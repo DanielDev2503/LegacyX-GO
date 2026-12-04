@@ -751,7 +751,7 @@
   function handleCopyLink() {
     soundFX.playUIClick();
     const roomCode = gameUI.matchId || gameUI.activeRoom?.id || 'CTNYRS';
-    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}/#room=${roomCode}` : roomCode;
+    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}/play#room=${roomCode}` : roomCode;
     navigator.clipboard?.writeText(fullUrl).catch(() => {});
     copyStatus = 'copied';
     setTimeout(() => {

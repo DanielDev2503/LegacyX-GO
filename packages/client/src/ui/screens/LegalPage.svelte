@@ -14,14 +14,10 @@
     initialDoc?: LegalDocId;
   } = $props();
 
-  let activeDocId = $state<LegalDocId>('privacy');
+  let activeDocId = $derived<LegalDocId>(initialDoc);
   let cookieAnalytics = $state(false);
   let cookieFunctional = $state(true);
   let savedToast = $state(false);
-
-  $effect(() => {
-    activeDocId = initialDoc;
-  });
 
   let activeDoc = $derived(
     LEGAL_DOCUMENTS.find((d) => d.id === activeDocId) ?? LEGAL_DOCUMENTS[0]
@@ -33,6 +29,7 @@
     if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
       try {
         window.history.pushState({}, '', getLegalHref(id));
+        window.dispatchEvent(new Event('popstate'));
       } catch {
         // Ignore security restrictions in non-HTTP test environments
       }
@@ -66,6 +63,10 @@
 <div class="legal-page-root" data-testid="standalone-legal-page">
   <header class="legal-topbar">
     <div class="brand-area">
+      <a href="/" class="legal-home-link">
+        <img src="/logo.webp" alt="Logo de LegacyX-GO" width="32" height="32" />
+        <span>LegacyX-GO</span>
+      </a>
       <div class="brand-meta">
         <strong class="brand-title">CENTRO LEGAL · {LEGAL_OPERATOR.domain}</strong>
         <span class="brand-sub">{LEGAL_OPERATOR.legalBaseUrl}</span>
@@ -76,6 +77,7 @@
       <span class="meta-chip">Titular: {LEGAL_OPERATOR.owner}</span>
       <span class="meta-chip">Contacto: {LEGAL_OPERATOR.supportEmail}</span>
       <span class="meta-chip">Actualizado: {LEGAL_OPERATOR.lastUpdated}</span>
+      <a href="/play" class="legal-play-link">Jugar</a>
     </div>
   </header>
 
@@ -177,6 +179,50 @@
     align-items: center;
     gap: 0.9rem;
     flex-wrap: wrap;
+  }
+
+  .legal-home-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 0.65rem 0 0.35rem;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    background: rgba(15, 23, 42, 0.85);
+    color: #ffffff;
+    text-decoration: none;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+
+  .legal-home-link:hover {
+    border-color: #00e5ff;
+  }
+
+  .legal-home-link img {
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .legal-play-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 0.95rem;
+    border-radius: 8px;
+    background: #00e5ff;
+    color: #04101b;
+    text-decoration: none;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.84rem;
+  }
+
+  .legal-play-link:hover {
+    filter: brightness(1.08);
   }
 
   .brand-meta {

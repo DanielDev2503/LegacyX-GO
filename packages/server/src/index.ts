@@ -74,7 +74,7 @@ function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefi
 
 function isKnownServerRoute(pathname: string): boolean {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/';
-  if (clean === '/' || clean === '/index.html') return true;
+  if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
   if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
   const lower = clean.toLowerCase();
   return (

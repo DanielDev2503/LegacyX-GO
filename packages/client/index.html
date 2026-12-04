@@ -9,6 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>LegacyX-GO</title>
+    <meta name="description" content="LegacyX-GO: fútbol multijugador 2D en tiempo real para navegador y móvil. Juega como invitado o inicia sesión con Google para guardar tu perfil, ranking y replays." />
     <!-- Tríada Tipográfica Oficial Cyber-Pitch HUD -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -40,10 +41,43 @@
         height: 100%;
         position: relative;
       }
+      #app > .seo-fallback {
+        box-sizing: border-box;
+        height: 100%;
+        overflow-y: auto;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 3rem 1.5rem;
+        color: #dde2f1;
+        font-family: 'Chivo', system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      #app > .seo-fallback h1 {
+        font-family: 'Space Grotesk', sans-serif;
+        color: #ffffff;
+        margin-top: 0;
+      }
+      #app > .seo-fallback a {
+        color: #00e5ff;
+        display: inline-block;
+        margin-right: 1rem;
+      }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="seo-fallback">
+        <h1>LegacyX-GO</h1>
+        <p>
+          LegacyX-GO es un juego de fútbol multijugador 2D en tiempo real para navegador y móvil. Puedes jugar como invitado sin registro o iniciar sesión con Google de forma opcional únicamente para autenticar tu cuenta, gestionar tu perfil de jugador, guardar estadísticas y ranking ELO, y almacenar replays en la nube.
+        </p>
+        <p>
+          <a href="/play">Jugar a LegacyX-GO</a>
+          <a href="/legal/privacy">Política de Privacidad</a>
+          <a href="/legal/terms">Condiciones del Servicio</a>
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

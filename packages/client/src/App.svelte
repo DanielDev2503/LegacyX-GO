@@ -64,26 +64,53 @@
   import KeybindModal from './ui/modals/KeybindModal.svelte';
   import ReplayViewerModal from './ui/modals/ReplayViewerModal.svelte';
   import LegalModal from './ui/modals/LegalModal.svelte';
+  import LandingPage from './ui/screens/LandingPage.svelte';
   import LegalPage from './ui/screens/LegalPage.svelte';
   import NotFoundPage from './ui/screens/NotFoundPage.svelte';
   import IntroVideoOverlay from './ui/components/IntroVideoOverlay.svelte';
   import GlobalTooltip from './ui/components/GlobalTooltip.svelte';
-  import { parseLegalDocFromLocation, isLegalRoute, isKnownAppRoute } from './legal/legalContent.js';
+  import { parseLegalDocFromLocation } from './legal/legalContent.js';
+  import {
+    resolveAppRoute,
+    hasPlayDeepLinkParams,
+    isEmbeddedAppRuntime,
+    type AppView
+  } from './routing/appRoutes.js';
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
-  let isLegalStandaloneRoute = $derived(isLegalRoute(currentPath));
-  let isUnknownAppRoute = $derived(!isLegalStandaloneRoute && !isKnownAppRoute(currentPath));
+  let appView = $state<AppView>('landing');
+  let legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
+  let showIntroOverlay = $state<boolean>(false);
 
-  let showIntroOverlay = $state<boolean>(
-    !hasPlayedIntroThisPageLoad &&
-      typeof window !== 'undefined' &&
-      isKnownAppRoute(window.location.pathname) &&
-      !isLegalRoute(window.location.pathname) &&
-      !window.location.search.includes('legal=') &&
-      !window.location.search.includes('room=') &&
-      !window.location.hash.includes('room=') &&
-      !window.location.hash.includes('access_token=')
-  );
+  function maybeStartIntro(): void {
+    if (hasPlayedIntroThisPageLoad || showIntroOverlay || typeof window === 'undefined') return;
+    if (hasPlayDeepLinkParams(window.location.search, window.location.hash)) return;
+    showIntroOverlay = true;
+  }
+
+  function syncRoute(): void {
+    const r = resolveAppRoute(
+      window.location.pathname,
+      window.location.search,
+      window.location.hash,
+      isEmbeddedAppRuntime()
+    );
+    if (r.redirectTo) {
+      window.history.replaceState(window.history.state, '', r.redirectTo);
+    }
+    currentPath = window.location.pathname || '/';
+    appView = r.view;
+    if (r.view === 'play') maybeStartIntro();
+  }
+
+  function navigateTo(href: string): void {
+    window.history.pushState(null, '', href);
+    syncRoute();
+  }
+
+  if (typeof window !== 'undefined') {
+    syncRoute();
+  }
 
   function handleIntroFinish(): void {
     hasPlayedIntroThisPageLoad = true;
@@ -112,11 +139,45 @@
 
   $effect(() => {
     if (typeof window === 'undefined') return;
-    const syncPath = () => {
-      currentPath = window.location.pathname || '/';
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  });
+
+  $effect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const handleSpaLinkClick = (e: MouseEvent) => {
+      if (
+        appView === 'play' ||
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      const anchor = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const target = anchor.getAttribute('target');
+      if ((target && target !== '_self') || anchor.hasAttribute('download')) return;
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) {
+        return;
+      }
+
+      e.preventDefault();
+      navigateTo(url.pathname + url.search + url.hash);
     };
-    window.addEventListener('popstate', syncPath);
-    return () => window.removeEventListener('popstate', syncPath);
+    document.addEventListener('click', handleSpaLinkClick);
+    return () => document.removeEventListener('click', handleSpaLinkClick);
   });
 
   $effect(() => {
@@ -172,7 +233,7 @@
   };
 
   if (typeof window !== 'undefined') {
-    const deepLinkedLegal = parseLegalDocFromLocation(window.location.search, window.location.pathname);
+    const deepLinkedLegal = parseLegalDocFromLocation(window.location.search, '');
     if (deepLinkedLegal && !gameUI.activeLegalDoc) {
       gameUI.activeLegalDoc = deepLinkedLegal;
     }
@@ -2391,10 +2452,12 @@
 </script>
 
 <main class="app-root">
-  {#if isLegalStandaloneRoute}
-    <LegalPage />
-  {:else if isUnknownAppRoute}
-    <NotFoundPage />
+  {#if appView === 'landing'}
+    <LandingPage />
+  {:else if appView === 'legal'}
+    <LegalPage initialDoc={legalDoc} />
+  {:else if appView === 'notFound'}
+    <NotFoundPage pathname={currentPath} />
   {:else}
     <!-- Capa 3: Canvas 2D en z-index 0 con GameRenderer desacoplado (solo montado en partida) -->
     {#if gameUI.currentScreen === 'IN_GAME'}

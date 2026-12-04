@@ -139,9 +139,8 @@ export class TeamSelectModal {
       btnCopyLink.addEventListener('click', (e) => {
         e.stopPropagation();
         const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-        const pathname = typeof window !== 'undefined' && window.location ? window.location.pathname : '';
         const roomUrl = this.currentRoomId
-          ? `${origin}${pathname}?room=${this.currentRoomId}`
+          ? `${origin}/play#room=${this.currentRoomId}`
           : (typeof window !== 'undefined' ? window.location.href : '');
         if (typeof navigator !== 'undefined' && navigator.clipboard) {
           navigator.clipboard.writeText(roomUrl).catch(() => {});

@@ -5,6 +5,7 @@
  */
 
 import { gameUI } from './gameUI.svelte.js';
+import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
 import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRecorder.svelte.js';
 
@@ -261,7 +262,9 @@ class UserProfileStore {
 
   public loginWithGoogle(): void {
     if (typeof window === 'undefined') return;
-    const redirectUrl = window.location.origin;
+    const redirectUrl = isEmbeddedAppRuntime()
+      ? window.location.origin
+      : `${window.location.origin}${PLAY_PATH}`;
     window.location.href = `${this.supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl)}`;
   }
 

@@ -576,8 +576,7 @@ export class RoomLobby {
     copyBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-      const pathname = typeof window !== 'undefined' && window.location ? window.location.pathname : '';
-      const roomUrl = this.roomId ? `${origin}${pathname}?room=${this.roomId}` : (typeof window !== 'undefined' ? window.location.href : '');
+      const roomUrl = this.roomId ? `${origin}/play#room=${this.roomId}` : (typeof window !== 'undefined' ? window.location.href : '');
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         navigator.clipboard.writeText(roomUrl).catch(() => {});
       }

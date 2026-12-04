@@ -129,6 +129,7 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     expect(isLegalRoute('/legal/rights')).toBe(true);
     expect(isLegalRoute('/unknown-path')).toBe(false);
     expect(isKnownAppRoute('/')).toBe(true);
+    expect(isKnownAppRoute('/play')).toBe(true);
     expect(isKnownAppRoute('/room/ABC123')).toBe(true);
     expect(isKnownAppRoute('/no-existe')).toBe(false);
     expect(parseLegalDocFromLocation('', '/legal')).toBe('privacy');
