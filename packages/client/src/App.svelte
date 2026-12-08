@@ -41,7 +41,7 @@
   import { gameApp } from './net/GameApp.js';
   import { SimulationTicker } from './net/SimulationTicker.js';
   import { SharedSimSync, type SharedSimSyncTelemetry } from './net/SharedSimSync.js';
-  import { computeMouseMovementVector, mouseButtonToCode, pollGamepadInput } from './controllers/InputManager.js';
+  import { computeMouseMovementVector, findActiveGamepad, mouseButtonToCode, pollGamepadInput } from './controllers/InputManager.js';
   import { matchRecorder } from './recorder/MatchRecorder.svelte.js';
   import { userProfile } from './ui/state/userProfile.svelte.js';
   import {
@@ -122,18 +122,49 @@
     if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
     const syncGamepadConnected = () => {
       try {
-        const pads = navigator.getGamepads?.() ?? [];
-        gameUI.isGamepadActive = Array.from(pads).some((p) => Boolean(p && p.connected));
+        const gp = findActiveGamepad(navigator.getGamepads?.(), gameUI.settings.gamepadDeadzone);
+        const nowConnected = Boolean(gp);
+        if (nowConnected && !gameUI.isGamepadActive) {
+          gameUI.touchControlsHiddenByGamepad = true;
+          gameUI.touchRestoreOverride = false;
+        } else if (!nowConnected && gameUI.isGamepadActive) {
+          gameUI.touchControlsHiddenByGamepad = false;
+          gameUI.touchRestoreOverride = false;
+        }
+        gameUI.isGamepadActive = nowConnected;
       } catch {
         gameUI.isGamepadActive = false;
+        gameUI.touchControlsHiddenByGamepad = false;
+        gameUI.touchRestoreOverride = false;
+      }
+    };
+    const onGamepadConnectedEvent = () => {
+      syncGamepadConnected();
+      if (gameUI.isGamepadActive) {
+        gameUI.touchControlsHiddenByGamepad = true;
+        gameUI.touchRestoreOverride = false;
+      }
+    };
+    const onTouchRestoreControls = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      if (gameUI.currentScreen !== 'IN_GAME' || gameUI.activeModal !== 'NONE' || gameUI.isHudEditorOpen) {
+        return;
+      }
+      if ((e.target as Element | null)?.closest?.('.canvas-layer')) {
+        gameUI.touchControlsHiddenByGamepad = false;
+        gameUI.touchRestoreOverride = true;
       }
     };
     syncGamepadConnected();
-    window.addEventListener('gamepadconnected', syncGamepadConnected);
+    const pollTimer = window.setInterval(syncGamepadConnected, 150);
+    window.addEventListener('gamepadconnected', onGamepadConnectedEvent);
     window.addEventListener('gamepaddisconnected', syncGamepadConnected);
+    window.addEventListener('pointerdown', onTouchRestoreControls, { passive: true });
     return () => {
-      window.removeEventListener('gamepadconnected', syncGamepadConnected);
+      window.clearInterval(pollTimer);
+      window.removeEventListener('gamepadconnected', onGamepadConnectedEvent);
       window.removeEventListener('gamepaddisconnected', syncGamepadConnected);
+      window.removeEventListener('pointerdown', onTouchRestoreControls);
     };
   });
 
@@ -1300,6 +1331,7 @@
     const scratchPadPrev = new Set<string>();
     const EMPTY_GAMEPAD_RESULT = {
       connected: false,
+      hasActivity: false,
       mask: 0,
       stickActive: false,
       aimAngle: null as number | null,
@@ -1318,15 +1350,10 @@
     function hasConnectedGamepadFast(): boolean {
       if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return false;
       try {
-        const pads = navigator.getGamepads();
-        if (!pads) return false;
-        for (let i = 0; i < pads.length; i++) {
-          if (pads[i] && pads[i]!.connected) return true;
-        }
+        return Boolean(findActiveGamepad(navigator.getGamepads(), gameUI.settings.gamepadDeadzone));
       } catch {
         return false;
       }
-      return false;
     }
 
     function computeLocalPlayerInput(consumeDash: boolean): PlayerInput {
@@ -1352,6 +1379,17 @@
       }
       if (gameUI.isGamepadActive !== padRes.connected) {
         gameUI.isGamepadActive = padRes.connected;
+      }
+      if (!padRes.connected) {
+        if (gameUI.touchControlsHiddenByGamepad) {
+          gameUI.touchControlsHiddenByGamepad = false;
+        }
+        if (gameUI.touchRestoreOverride) {
+          gameUI.touchRestoreOverride = false;
+        }
+      } else if (padRes.hasActivity) {
+        gameUI.touchControlsHiddenByGamepad = true;
+        gameUI.touchRestoreOverride = false;
       }
 
       if (consumeDash && !isTyping && gameUI.currentScreen === 'IN_GAME' && !gameUI.isHudEditorOpen) {

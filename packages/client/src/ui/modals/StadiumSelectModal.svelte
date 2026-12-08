@@ -30,8 +30,8 @@
       author: 'Yami',
       recommendedMode: '1v1',
       fieldSize: '800 x 380 px',
-      goalWidth: '120 px',
-      measuresText: '800 x 380 px | Arcos: 120 px',
+      goalWidth: '162 px',
+      measuresText: '800 x 380 px | Arcos: 162 px',
       colorHue: '#0d1d1a'
     },
     {
@@ -41,8 +41,8 @@
       author: 'Yami',
       recommendedMode: '2v2',
       fieldSize: '1000 x 460 px',
-      goalWidth: '130 px',
-      measuresText: '1000 x 460 px | Arcos: 130 px',
+      goalWidth: '176 px',
+      measuresText: '1000 x 460 px | Arcos: 176 px',
       colorHue: '#0a1926'
     },
     {
@@ -52,8 +52,8 @@
       author: 'Yami',
       recommendedMode: '3v3',
       fieldSize: '1200 x 540 px',
-      goalWidth: '140 px',
-      measuresText: '1200 x 540 px | Arcos: 140 px',
+      goalWidth: '189 px',
+      measuresText: '1200 x 540 px | Arcos: 189 px',
       colorHue: '#081d14'
     },
     {
@@ -63,9 +63,31 @@
       author: 'Yami',
       recommendedMode: '4v4',
       fieldSize: '1600 x 720 px',
-      goalWidth: '160 px',
-      measuresText: '1600 x 720 px | Arcos: 160 px',
+      goalWidth: '216 px',
+      measuresText: '1600 x 720 px | Arcos: 216 px',
       colorHue: '#061816'
+    },
+    {
+      id: '7v7',
+      canonicalId: '7v7',
+      name: 'Profesional',
+      author: 'Yami',
+      recommendedMode: '7v7',
+      fieldSize: '2100 x 940 px',
+      goalWidth: '245 px',
+      measuresText: '2100 x 940 px | Arcos: 245 px',
+      colorHue: '#071c22'
+    },
+    {
+      id: '11v11',
+      canonicalId: '11v11',
+      name: 'Mundialista',
+      author: 'Yami',
+      recommendedMode: '11v11',
+      fieldSize: '2700 x 1200 px',
+      goalWidth: '285 px',
+      measuresText: '2700 x 1200 px | Arcos: 285 px',
+      colorHue: '#0b1826'
     }
   ];
 
@@ -73,6 +95,8 @@
     const curr = (gameUI.selectedStadiumId || 'classic').toLowerCase();
     if (curr.includes('indiv') || curr.includes('1v1')) return 'individual';
     if (curr.includes('small') || curr.includes('peque') || curr.includes('2v2')) return 'small';
+    if (curr.includes('7v7') || curr.includes('profe')) return '7v7';
+    if (curr.includes('11v11') || curr.includes('mundial')) return '11v11';
     if (curr.includes('big') || curr.includes('grand') || curr.includes('4v4')) return 'big';
     return 'classic';
   }
@@ -218,7 +242,7 @@
       <aside class="stadium-sidebar">
         <div class="sidebar-header-row">
           <span>CATÁLOGO OFICIAL</span>
-          <span class="arenas-count">4 ESTADIOS</span>
+          <span class="arenas-count">{ARENA_CATALOG.length} ESTADIOS</span>
         </div>
 
         <div class="stadium-scroll-list">
@@ -663,10 +687,12 @@
   /* Right Detail Panel */
   .stadium-detail-panel {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     background: #080e18;
     overflow-y: auto;
+    overflow-x: hidden;
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     padding: 1.25rem;
@@ -875,13 +901,16 @@
     }
 
     .modal-backdrop {
-      padding: 0.35rem 0.5rem;
+      padding: max(0.35rem, env(safe-area-inset-top, 0.35rem))
+        max(0.5rem, env(safe-area-inset-right, 0.5rem))
+        max(0.35rem, env(safe-area-inset-bottom, 0.35rem))
+        max(0.5rem, env(safe-area-inset-left, 0.5rem));
     }
 
     .stadium-modal-card {
       width: min(98vw, 920px);
-      height: calc(100dvh - 0.7rem);
-      max-height: calc(100dvh - 0.7rem);
+      height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
 
     .modal-header-ribbon {
@@ -978,7 +1007,8 @@
     }
     .stadium-sidebar {
       width: 100%;
-      max-height: 36dvh;
+      max-height: none;
+      flex-shrink: 0;
       border-right: none;
       border-bottom: 1px solid rgba(0, 229, 255, 0.15);
     }
@@ -986,12 +1016,14 @@
       flex-direction: row;
       overflow-x: auto;
       overflow-y: hidden;
+      touch-action: pan-x;
+      -webkit-overflow-scrolling: touch;
       gap: 0.45rem;
       padding-bottom: 0.25rem;
     }
     .arena-card {
       flex: 0 0 auto;
-      min-width: 155px;
+      min-width: 128px;
     }
     .specs-list {
       grid-template-columns: 1fr;

@@ -11,6 +11,12 @@ import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRe
 
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
 export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
+export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
+  'elo',
+  'goals',
+  'assists',
+  'saves'
+] as const;
 
 export interface UserReplayRow {
   id: string;
@@ -160,11 +166,29 @@ class UserProfileStore {
   public authError = $state<string | null>(null);
   public authNotice = $state<string | null>(null);
 
-  // Leaderboard Global en el Lobby
+  // Leaderboard Global en el Lobby (caché instantáneo por categoría)
   public leaderboardCategory = $state<LeaderboardCategory>('elo');
   public leaderboard = $state<LeaderboardEntry[]>([]);
   public personalRank = $state<PersonalRankSummary | null>(null);
   public isLeaderboardLoading = $state<boolean>(false);
+  public leaderboardByCategory = $state<Record<LeaderboardCategory, LeaderboardEntry[]>>({
+    elo: [],
+    goals: [],
+    assists: [],
+    saves: []
+  });
+  public leaderboardLoadedByCategory = $state<Record<LeaderboardCategory, boolean>>({
+    elo: false,
+    goals: false,
+    assists: false,
+    saves: false
+  });
+  public personalRankByCategory = $state<Record<LeaderboardCategory, PersonalRankSummary | null>>({
+    elo: null,
+    goals: null,
+    assists: null,
+    saves: null
+  });
 
   public readonly canCreateRanked = $derived(
     !this.isGuest &&
@@ -183,7 +207,18 @@ class UserProfileStore {
     DEFAULT_SUPABASE_PUBLISHABLE_KEY
   );
   private refreshInFlight: Promise<string | null> | null = null;
-  private personalRankInFlight: Promise<PersonalRankSummary | null> | null = null;
+  private leaderboardFetchedAt: Record<LeaderboardCategory, number> = {
+    elo: 0,
+    goals: 0,
+    assists: 0,
+    saves: 0
+  };
+  private leaderboardInFlight: Partial<Record<LeaderboardCategory, Promise<void>>> = {};
+  private personalRankInFlightByCategory: Partial<
+    Record<LeaderboardCategory, Promise<PersonalRankSummary | null>>
+  > = {};
+  private serverLeaderboardApiAvailable: boolean | null = null;
+  private static readonly LEADERBOARD_TTL_MS = 45_000;
   private readonly tabSessionId: string =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
@@ -1098,58 +1133,127 @@ class UserProfileStore {
     }
   }
 
-  public async fetchLeaderboard(
-    category: LeaderboardCategory = this.leaderboardCategory
-  ): Promise<void> {
+  public selectLeaderboardCategory(category: LeaderboardCategory): void {
     this.leaderboardCategory = category;
-    this.isLeaderboardLoading = true;
+    this.leaderboard = this.leaderboardByCategory[category];
+    this.personalRank = this.personalRankByCategory[category];
+    const loaded = this.leaderboardLoadedByCategory[category];
+    this.isLeaderboardLoading = !loaded;
+    const isStale =
+      Date.now() - this.leaderboardFetchedAt[category] > UserProfileStore.LEADERBOARD_TTL_MS;
+    if (!loaded || isStale) {
+      void this.fetchLeaderboard(category, { silent: loaded, activate: false });
+    }
+  }
 
-    try {
-      const apiRes = await this.tryServerApi(
-        `/api/leaderboard?category=${encodeURIComponent(category)}&limit=50${
-          this.id ? `&playerId=${encodeURIComponent(this.id)}` : ''
-        }`
-      );
+  public async prefetchAllLeaderboards(force: boolean = false): Promise<void> {
+    await Promise.all(
+      LEADERBOARD_CATEGORIES.map((cat) =>
+        this.fetchLeaderboard(cat, { force, silent: true, activate: false })
+      )
+    );
+  }
 
-      if (apiRes.handled && apiRes.ok) {
-        const rows = Array.isArray(apiRes.data?.entries ?? apiRes.data?.leaderboard)
-          ? (apiRes.data.entries ?? apiRes.data.leaderboard)
-          : [];
-        this.leaderboard = rows
-          .filter((r: any) => r?.username && !/^inv_/i.test(String(r.username)))
-          .map((r: any) => ({
-            position: Number(r.position),
-            playerId: String(r.player_id ?? r.playerId),
-            username: String(r.username),
-            metricValue: Number(r.metric_value ?? r.metricValue ?? 0),
-            elo: Number(r.elo ?? 1000)
-          }));
-        const pr = apiRes.data?.personalRank;
-        if (pr) {
-          this.personalRank = {
-            position: Number(pr.position ?? pr.rank_position ?? 0),
-            elo: Number(pr.elo ?? this.elo),
-            goals: Number(pr.goals ?? this.stats.goals),
-            assists: Number(pr.assists ?? this.stats.assists),
-            saves: Number(pr.saves ?? this.stats.saves)
-          };
-          this.elo = this.personalRank.elo;
-        } else {
-          this.syncPersonalRankFromList();
-        }
-        return;
+  public async fetchLeaderboard(
+    category: LeaderboardCategory = this.leaderboardCategory,
+    options?: { force?: boolean; silent?: boolean; activate?: boolean }
+  ): Promise<void> {
+    const activate = options?.activate ?? true;
+    const force = options?.force ?? false;
+
+    if (activate) {
+      this.leaderboardCategory = category;
+      this.leaderboard = this.leaderboardByCategory[category];
+      this.personalRank = this.personalRankByCategory[category];
+    }
+
+    const isFresh =
+      this.leaderboardLoadedByCategory[category] &&
+      Date.now() - this.leaderboardFetchedAt[category] < UserProfileStore.LEADERBOARD_TTL_MS;
+    if (!force && isFresh) {
+      if (this.leaderboardCategory === category) {
+        this.isLeaderboardLoading = false;
       }
+      return;
+    }
 
-      // Fallback directo contra Supabase RPC get_leaderboard
-      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(this.jwt),
-        body: JSON.stringify({ category, limit_count: 50 })
-      });
-      if (rpcRes.ok) {
-        const rows = await rpcRes.json();
+    const existing = this.leaderboardInFlight[category];
+    if (existing && !force) {
+      return existing;
+    }
+
+    if (this.leaderboardCategory === category) {
+      this.isLeaderboardLoading = !this.leaderboardLoadedByCategory[category] && !options?.silent;
+    }
+
+    const run = (async () => {
+      try {
+        if (this.serverLeaderboardApiAvailable !== false) {
+          const apiRes = await this.tryServerApi(
+            `/api/leaderboard?category=${encodeURIComponent(category)}&limit=50${
+              this.id ? `&playerId=${encodeURIComponent(this.id)}` : ''
+            }`
+          );
+          if (!apiRes.handled) {
+            this.serverLeaderboardApiAvailable = false;
+          } else if (apiRes.ok) {
+            this.serverLeaderboardApiAvailable = true;
+            const rows = Array.isArray(apiRes.data?.entries ?? apiRes.data?.leaderboard)
+              ? (apiRes.data.entries ?? apiRes.data.leaderboard)
+              : [];
+            const mapped: LeaderboardEntry[] = rows
+              .filter((r: any) => r?.username && !/^inv_/i.test(String(r.username)))
+              .map((r: any) => ({
+                position: Number(r.position),
+                playerId: String(r.player_id ?? r.playerId),
+                username: String(r.username),
+                metricValue: Number(r.metric_value ?? r.metricValue ?? 0),
+                elo: Number(r.elo ?? 1000)
+              }));
+
+            this.leaderboardByCategory[category] = mapped;
+            this.leaderboardLoadedByCategory[category] = true;
+            this.leaderboardFetchedAt[category] = Date.now();
+
+            const pr = apiRes.data?.personalRank;
+            if (pr) {
+              const summary: PersonalRankSummary = {
+                position: Number(pr.position ?? pr.rank_position ?? 0),
+                elo: Number(pr.elo ?? this.elo),
+                goals: Number(pr.goals ?? this.stats.goals),
+                assists: Number(pr.assists ?? this.stats.assists),
+                saves: Number(pr.saves ?? this.stats.saves)
+              };
+              this.personalRankByCategory[category] = summary;
+              this.elo = summary.elo;
+            } else {
+              this.personalRankByCategory[category] = this.buildPersonalRankFromList(mapped);
+            }
+
+            if (this.leaderboardCategory === category) {
+              this.leaderboard = this.leaderboardByCategory[category];
+              this.personalRank = this.personalRankByCategory[category];
+            }
+            return;
+          }
+        }
+
+        // Fallback paralelo directo contra Supabase RPC (leaderboard + personal rank simultáneos)
+        const leaderboardPromise = fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard`, {
+          method: 'POST',
+          headers: this.supabaseHeaders(this.jwt),
+          body: JSON.stringify({ category, limit_count: 50 })
+        }).then(async (res) => (res.ok ? res.json() : null));
+
+        const personalPromise =
+          this.isAuthenticated && this.id
+            ? this.fetchPersonalRank(category, { skipListFallback: true })
+            : Promise.resolve(null);
+
+        const [rows, personalSummary] = await Promise.all([leaderboardPromise, personalPromise]);
+
         if (Array.isArray(rows)) {
-          this.leaderboard = rows
+          const mapped: LeaderboardEntry[] = rows
             .filter((r: any) => r?.username && !/^inv_/i.test(String(r.username)))
             .map((r: any) => ({
               position: Number(r.position),
@@ -1158,35 +1262,60 @@ class UserProfileStore {
               metricValue: Number(r.metric_value ?? 0),
               elo: Number(r.elo ?? 1000)
             }));
+          this.leaderboardByCategory[category] = mapped;
+          this.leaderboardLoadedByCategory[category] = true;
+          this.leaderboardFetchedAt[category] = Date.now();
+        } else if (!this.leaderboardLoadedByCategory[category]) {
+          this.leaderboardLoadedByCategory[category] = true;
         }
-      }
 
-      if (this.isAuthenticated && this.id) {
-        await this.fetchPersonalRank(category);
-      } else {
-        this.personalRank = null;
+        if (personalSummary) {
+          this.personalRankByCategory[category] = personalSummary;
+        } else if (this.isAuthenticated && this.id) {
+          this.personalRankByCategory[category] = this.buildPersonalRankFromList(
+            this.leaderboardByCategory[category]
+          );
+        } else {
+          this.personalRankByCategory[category] = null;
+        }
+
+        if (this.leaderboardCategory === category) {
+          this.leaderboard = this.leaderboardByCategory[category];
+          this.personalRank = this.personalRankByCategory[category];
+        }
+      } catch {
+        // Mantener último estado en caso offline
+      } finally {
+        if (this.leaderboardCategory === category) {
+          this.isLeaderboardLoading = false;
+        }
+        delete this.leaderboardInFlight[category];
       }
-    } catch {
-      // Mantener último estado en caso offline
-    } finally {
-      this.isLeaderboardLoading = false;
-    }
+    })();
+
+    this.leaderboardInFlight[category] = run;
+    return run;
   }
 
   public async fetchPersonalRank(
-    category: LeaderboardCategory = this.leaderboardCategory
+    category: LeaderboardCategory = this.leaderboardCategory,
+    options?: { skipListFallback?: boolean }
   ): Promise<PersonalRankSummary | null> {
     if (!this.isAuthenticated || !this.id) {
-      this.personalRank = null;
+      this.personalRankByCategory[category] = null;
+      if (this.leaderboardCategory === category) {
+        this.personalRank = null;
+      }
       return null;
     }
 
-    if (this.personalRankInFlight) {
-      return this.personalRankInFlight;
+    const existing = this.personalRankInFlightByCategory[category];
+    if (existing) {
+      return existing;
     }
 
     const playerId = this.id;
-    this.personalRankInFlight = (async () => {
+    const task = (async () => {
       try {
         const pRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/get_player_rank_summary`, {
           method: 'POST',
@@ -1198,56 +1327,67 @@ class UserProfileStore {
           const pRow = Array.isArray(pRows) ? pRows[0] : pRows;
           const pos = Number(pRow?.rank_position ?? pRow?.position ?? 0);
           if (pRow && pos > 0) {
-            this.personalRank = {
+            const summary: PersonalRankSummary = {
               position: pos,
               elo: Number(pRow.elo ?? this.elo),
               goals: Number(pRow.goals ?? this.stats.goals),
               assists: Number(pRow.assists ?? this.stats.assists),
               saves: Number(pRow.saves ?? this.stats.saves)
             };
-            this.elo = this.personalRank.elo;
-            return this.personalRank;
+            this.personalRankByCategory[category] = summary;
+            this.elo = summary.elo;
+            if (this.leaderboardCategory === category) {
+              this.personalRank = summary;
+            }
+            return summary;
           }
         }
       } catch {
         // Usar lista en caché si falla red
       }
 
-      this.syncPersonalRankFromList();
-      return this.personalRank;
+      if (options?.skipListFallback) {
+        return null;
+      }
+
+      const fallback = this.buildPersonalRankFromList(this.leaderboardByCategory[category]);
+      this.personalRankByCategory[category] = fallback;
+      if (this.leaderboardCategory === category) {
+        this.personalRank = fallback;
+      }
+      return fallback;
     })();
 
+    this.personalRankInFlightByCategory[category] = task;
     try {
-      return await this.personalRankInFlight;
+      return await task;
     } finally {
-      this.personalRankInFlight = null;
+      delete this.personalRankInFlightByCategory[category];
     }
   }
 
-  private syncPersonalRankFromList(): void {
+  private buildPersonalRankFromList(list: LeaderboardEntry[]): PersonalRankSummary | null {
     if (!this.isAuthenticated || !this.id) {
-      this.personalRank = null;
-      return;
+      return null;
     }
-    const found = this.leaderboard.find((item) => item.playerId === this.id);
+    const found = list.find((item) => item.playerId === this.id);
     if (found) {
-      this.personalRank = {
+      this.elo = found.elo;
+      return {
         position: found.position,
         elo: found.elo,
         goals: this.stats.goals,
         assists: this.stats.assists,
         saves: this.stats.saves
       };
-      this.elo = found.elo;
-    } else {
-      this.personalRank = {
-        position: this.leaderboard.length + 1,
-        elo: this.elo,
-        goals: this.stats.goals,
-        assists: this.stats.assists,
-        saves: this.stats.saves
-      };
     }
+    return {
+      position: list.length + 1,
+      elo: this.elo,
+      goals: this.stats.goals,
+      assists: this.stats.assists,
+      saves: this.stats.saves
+    };
   }
 
   public async changeUsernameOnce(newName: string): Promise<boolean> {

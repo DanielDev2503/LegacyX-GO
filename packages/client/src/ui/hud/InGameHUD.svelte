@@ -1399,7 +1399,7 @@
     </div>
   {/if}
 
-  {#if gameUI.isMobileLayout && (gameUI.isHudEditorOpen || (gameUI.activeModal === 'NONE' && !gameUI.isGamepadActive))}
+  {#if gameUI.shouldRenderMobileTouchControls}
     <MobileControlsOverlay />
   {/if}
 </div>

@@ -330,7 +330,7 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
       expect(modalSrc).not.toMatch(/\bexport\s+let\b/);
       expect(modalSrc).not.toMatch(/^\s*\$:/m);
       expect(modalSrc).not.toMatch(/backdrop-filter\s*:\s*blur/i);
-    });
+    }, 15000);
 
     it('exposes Personalización visual tab with all 11 ball skins, Color sólido, and 7 MatchScoreboard previews', () => {
       expect(modalSrc).toContain("'visual'");

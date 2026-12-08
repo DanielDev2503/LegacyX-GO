@@ -1485,7 +1485,10 @@
   @media (max-height: 520px), (max-width: 960px) {
     .gatekeeper-root {
       align-items: flex-start;
-      padding: 8px 10px;
+      padding: max(8px, env(safe-area-inset-top, 8px))
+        max(10px, env(safe-area-inset-right, 10px))
+        max(12px, env(safe-area-inset-bottom, 12px))
+        max(10px, env(safe-area-inset-left, 10px));
       overflow-y: auto;
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;

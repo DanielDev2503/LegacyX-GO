@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { StadiumRegistry } from '@legacyx/core';
+  import { DEFAULT_GAMEPLAY_CONFIG, StadiumRegistry } from '@legacyx/core';
 
   interface Props {
     stadiumId?: string;
@@ -18,7 +18,8 @@
   const cr = $derived(stadium.centerRadius || 80);
   const pr = $derived(Math.max(6, stadium.postRadius || 8));
   const penW = $derived(Math.round(w * 0.085));
-  const penH = $derived(Math.min(h - 24, gh * 2.85));
+  const penH = $derived(Math.min(h - 24, gh * 2.4));
+  const previewBallRadius = DEFAULT_GAMEPLAY_CONFIG.ballRadius;
 
   const padX = $derived(gd + 26);
   const padY = 26;
@@ -204,8 +205,8 @@
       >2</text>
     </g>
 
-    <!-- Balón central a escala física real (Radio = 5.8 px) -->
-    <circle cx={0} cy={0} r={5.8} fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
+    <!-- Balón central a escala física real -->
+    <circle cx={0} cy={0} r={previewBallRadius} fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
   </svg>
 
   {#if !compact}

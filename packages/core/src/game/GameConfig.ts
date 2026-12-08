@@ -4,18 +4,18 @@ export type PlayerPosition = 'GK' | 'DFC' | 'MC' | 'ST';
 export const PLAYER_POSITIONS: readonly PlayerPosition[] = ['GK', 'DFC', 'MC', 'ST'] as const;
 
 export interface GameplayConfig {
-  playerMaxSpeed: number;          // min: 0.7, max: 11.2, def: 3.9 (px/tick)
-  playerSpeed: number;             // min: 0.25, max: 4.0, def: 1.39 (multiplicador base de velocidad)
-  playerAcceleration: number;      // min: 0.03, max: 0.55, def: 0.16
-  kickingAcceleration: number;     // min: 0.02, max: 0.55, def: 0.16 (sin penalización)
-  kickStrength: number;            // min: 0.9, max: 18.2, def: 5.2 (0.2x - 4.0x)
+  playerMaxSpeed: number;          // min: 0.7, max: 11.2, def: 2.6 (px/tick)
+  playerSpeed: number;             // min: 0.25, max: 4.0, def: 0.93 (multiplicador base de velocidad)
+  playerAcceleration: number;      // min: 0.03, max: 0.55, def: 0.09
+  kickingAcceleration: number;     // min: 0.02, max: 0.55, def: 0.09 (sin penalización)
+  kickStrength: number;            // min: 0.9, max: 18.2, def: 3.5 (0.2x - 4.0x)
   kickMargin: number;              // min: 0.0, max: 15.0, def: 4.0 (px)
   playerRadius: number;            // min: 8.0, max: 30.0, def: 15.0 (px)
-  ballRadius: number;              // min: 3.0, max: 16.0, def: 8.0 (px)
-  ballRestitution: number;         // min: 0.0, max: 1.8, def: 0.58 (bCoef)
+  ballRadius: number;              // min: 3.0, max: 16.0, def: 10.0 (px)
+  ballRestitution: number;         // min: 0.0, max: 1.8, def: 0.50 (bCoef)
   boostMultiplier: number;         // min: 1.1, max: 4.0, def: 1.40 (Turbo Multiplier)
   turboStaminaDrain: number;       // min: 5, max: 100, def: 40 (%/s consumo del Turbo)
-  dashDistance: number;            // min: 3.75, max: 112.5, def: 48.0 (px, ~7 ticks continuos)
+  dashDistance: number;            // min: 3.75, max: 112.5, def: 42.0 (px, ~7 ticks continuos)
   dashCooldown: number;            // min: 0.0, max: 5.0, def: 1.25 (s)
   dashStaminaCost: number;         // min: 10, max: 100, def: 33 (% estamina que consume el Dash)
   dashSlowdownDuration: number;    // min: 0.0, max: 3.0, def: 1.0 (s penalización temporal post-dash)
@@ -25,10 +25,10 @@ export interface GameplayConfig {
   staminaRegenMoving: boolean;     // default: false
   staminaRegenMovingRate: number;  // min: 0, max: 200, def: 25 (% respecto a reposo)
   magnusCurveStrength: number;     // min: 0.0, max: 5.0, def: 1.25 (0.0x - 5.0x)
-  ballMass: number;                // min: 0.1, max: 10.0, def: 0.7
+  ballMass: number;                // min: 0.1, max: 10.0, def: 1.0
   playerMass: number;              // min: 0.1, max: 10.0, def: 2.0
-  playerFriction: number;          // min: 0.80, max: 0.999, def: 0.95 (damping jugador)
-  ballFriction: number;            // min: 0.80, max: 0.999, def: 0.988 (damping balón)
+  playerFriction: number;          // min: 0.80, max: 0.999, def: 0.96 (damping jugador)
+  ballFriction: number;            // min: 0.80, max: 0.999, def: 0.99 (damping balón)
   turboEnabled: boolean;           // default: true
   dashEnabled: boolean;            // default: true
   magnusEnabled: boolean;          // default: true
@@ -59,16 +59,16 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.7,
     max: 11.2,
     step: 0.1,
-    default: 3.9,
+    default: 2.6,
     label: 'Velocidad Jugador',
     unit: 'px/tick',
-    description: 'Escala 0.25x - 4.0x sobre velocidad terminal del jugador (3.9 = 234 px/s).'
+    description: 'Escala 0.25x - 4.0x sobre velocidad terminal del jugador (2.6 = 156 px/s, estándar Haxball).'
   },
   playerSpeed: {
     min: 0.25,
     max: 4.0,
     step: 0.05,
-    default: 1.39,
+    default: 0.93,
     label: 'Escala Velocidad Base',
     unit: 'x',
     description: 'Multiplicador directo de velocidad máxima base del jugador.'
@@ -77,7 +77,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.03,
     max: 0.55,
     step: 0.01,
-    default: 0.16,
+    default: 0.09,
     label: 'Aceleración Jugador',
     description: 'Aceleración motriz base del jugador por tick.'
   },
@@ -85,7 +85,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.02,
     max: 0.55,
     step: 0.005,
-    default: 0.16,
+    default: 0.09,
     label: 'Aceleración Pateando',
     description: 'Mantenido por compatibilidad; patear ya no penaliza la aceleración.'
   },
@@ -93,9 +93,9 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.9,
     max: 18.2,
     step: 0.05,
-    default: 5.2,
+    default: 3.5,
     label: 'Fuerza de Patada',
-    description: 'Escala 0.2x - 4.0x sobre el impulso cinemático de tiro (~515 px/s por defecto).'
+    description: 'Escala 0.2x - 4.0x sobre el impulso cinemático de tiro (~347 px/s por defecto).'
   },
   kickMargin: {
     min: 0.0,
@@ -119,7 +119,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 3.0,
     max: 16.0,
     step: 0.2,
-    default: 8.0,
+    default: 10.0,
     label: 'Radio del Balón',
     unit: 'px',
     description: 'Radio geométrico del balón en colisiones con postes y jugadores.'
@@ -128,7 +128,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.0,
     max: 1.8,
     step: 0.01,
-    default: 0.58,
+    default: 0.5,
     label: 'Rebote Balón (bCoef)',
     description: 'Coeficiente de restitución elástica (0.0 sin rebote, >1.0 superelástico).'
   },
@@ -153,7 +153,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 3.75,
     max: 112.5,
     step: 0.25,
-    default: 48.0,
+    default: 42.0,
     label: 'Distancia de Dash',
     unit: 'px',
     description: 'Desplazamiento ultrarrápido continuo durante ~7 ticks.'
@@ -233,7 +233,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.1,
     max: 10.0,
     step: 0.1,
-    default: 0.7,
+    default: 1.0,
     label: 'Masa del Balón',
     description: 'Masa inercial del balón en transferencias de momento y choques.'
   },
@@ -249,7 +249,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.80,
     max: 0.999,
     step: 0.005,
-    default: 0.95,
+    default: 0.96,
     label: 'Fricción Jugador',
     description: 'Factor de amortiguamiento/damping en el movimiento de jugadores.'
   },
@@ -257,7 +257,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     min: 0.80,
     max: 0.999,
     step: 0.005,
-    default: 0.988,
+    default: 0.99,
     label: 'Fricción Balón',
     description: 'Factor de amortiguamiento/damping por rozamiento del balón con el suelo.'
   },
@@ -273,18 +273,18 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
 };
 
 export const DEFAULT_GAMEPLAY_CONFIG: Readonly<GameplayConfig> = Object.freeze({
-  playerMaxSpeed: 3.9,
-  playerSpeed: 1.39,
-  playerAcceleration: 0.16,
-  kickingAcceleration: 0.16,
-  kickStrength: 5.2,
+  playerMaxSpeed: 2.6,
+  playerSpeed: 0.93,
+  playerAcceleration: 0.09,
+  kickingAcceleration: 0.09,
+  kickStrength: 3.5,
   kickMargin: 4.0,
   playerRadius: 15.0,
-  ballRadius: 8.0,
-  ballRestitution: 0.58,
+  ballRadius: 10.0,
+  ballRestitution: 0.5,
   boostMultiplier: 1.4,
   turboStaminaDrain: 40,
-  dashDistance: 48.0,
+  dashDistance: 42.0,
   dashCooldown: 1.25,
   dashStaminaCost: 33,
   dashSlowdownDuration: 1.0,
@@ -294,10 +294,10 @@ export const DEFAULT_GAMEPLAY_CONFIG: Readonly<GameplayConfig> = Object.freeze({
   staminaRegenMoving: false,
   staminaRegenMovingRate: 25,
   magnusCurveStrength: 1.25,
-  ballMass: 0.7,
+  ballMass: 1.0,
   playerMass: 2.0,
-  playerFriction: 0.95,
-  ballFriction: 0.988,
+  playerFriction: 0.96,
+  ballFriction: 0.99,
   turboEnabled: true,
   dashEnabled: true,
   magnusEnabled: true,
@@ -321,8 +321,8 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
     name: 'Ágil & Competitivo Equilibrado',
     badge: 'Por defecto',
     description:
-      'Balance principal calibrado para aprender en segundos con alto techo técnico en paredes, pases, turbo táctico y efecto Magnus.',
-    highlights: ['Balón 8.0 px', 'Vel. base 3.9 / Turbo 1.4x', '3 dashes (CD 1.25 s)', 'Rebote 0.58 · Retardo 1.0 s'],
+      'Tacto clásico de Haxball calibrado (control natural del balón, arranques limpios y pases precisos) con Turbo, Dash y efecto Magnus.',
+    highlights: ['Balón 10.0 px', 'Vel. base 2.6 · Acel. 0.09', 'Fricción 0.96/0.99 · Rebote 0.50', 'Patada 3.5 · Turbo/Dash/Magnus'],
     config: DEFAULT_GAMEPLAY_CONFIG
   },
   futsal: {
@@ -335,6 +335,7 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
     config: Object.freeze({
       ...DEFAULT_GAMEPLAY_CONFIG,
       ballRadius: 6.5,
+      ballMass: 0.7,
       playerMaxSpeed: 4.0,
       playerSpeed: 1.43,
       playerAcceleration: 0.17,
@@ -357,11 +358,12 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
     name: 'Estilo Arcade Clásico',
     badge: 'Accesible',
     description:
-      'Balón grande muy legible con inercia tradicional, mayor rebote elástico, patada potente y margen de disparo amplio.',
-    highlights: ['Balón 9.5 px', 'Vel. base 3.6 / Turbo 1.45x', 'Rebote 0.65 · Tiro 5.4', 'Margen patada 5.0 px'],
+      'Balón grande muy legible con mayor velocidad base, rebote elástico alto, patada potente y margen de disparo amplio.',
+    highlights: ['Balón 10.0 px', 'Vel. base 3.6 / Turbo 1.45x', 'Rebote 0.65 · Tiro 5.0', 'Margen patada 5.0 px'],
     config: Object.freeze({
       ...DEFAULT_GAMEPLAY_CONFIG,
-      ballRadius: 9.5,
+      ballRadius: 10.0,
+      ballMass: 0.8,
       playerMaxSpeed: 3.6,
       playerSpeed: 1.29,
       playerAcceleration: 0.14,
@@ -370,7 +372,7 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
       boostMultiplier: 1.45,
       ballRestitution: 0.65,
       ballFriction: 0.99,
-      kickStrength: 5.4,
+      kickStrength: 5.0,
       kickMargin: 5.0,
       dashDistance: 46.0,
       dashCooldown: 1.25,

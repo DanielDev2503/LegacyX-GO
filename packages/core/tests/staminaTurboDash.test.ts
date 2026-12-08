@@ -4,6 +4,7 @@ import { Player, INPUT_UP, INPUT_RIGHT, INPUT_KICK, INPUT_TURBO, INPUT_DASH } fr
 import { MatchPhase } from '../src/game/GameFSM';
 import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../src/entities/Disc';
 import { resolveDiscDiscCollision } from '../src/physics/Collision';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../src/game/GameConfig';
 
 describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', () => {
   let engine: GameEngine;
@@ -149,8 +150,12 @@ describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', ()
     expect(playerRed.stamina).toBeCloseTo(60, 0);
     expect(playerRed.isTurbo).toBe(true);
     const speed = Math.hypot(disc.vel.x, disc.vel.y);
-    // Agile Competitive default: playerMaxSpeed 3.9 * 60 = 234 px/s * 1.4 boost = 327.6 * 0.95 friction = 311.22
-    expect(speed).toBeCloseTo(327.6 * 0.95, 0.5);
+    const expectedTurboTerminal =
+      (DEFAULT_GAMEPLAY_CONFIG.playerMaxSpeed / 2.8) *
+      168 *
+      DEFAULT_GAMEPLAY_CONFIG.boostMultiplier *
+      DEFAULT_GAMEPLAY_CONFIG.playerFriction;
+    expect(speed).toBeCloseTo(expectedTurboTerminal, 0.5);
 
     // Drain remaining stamina (another 90 ticks = 1.5s, total 150 ticks = 2.5s)
     for (let i = 0; i < 90; i++) {

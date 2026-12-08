@@ -135,7 +135,9 @@
     { id: 'mediano', name: 'Mediano', dims: '1200x540', desc: 'Campo Clásico Estándar 3v3' },
     { id: 'AF 3v3', name: 'AF 3v3 Official', dims: '840x400', desc: 'Canónico Haxball 3v3' },
     { id: 'big', name: 'Big Pitch', dims: '1600x720', desc: 'Gran Estadio 4v4 / 5v5' },
-    { id: 'small', name: 'Small Field', dims: '1000x460', desc: 'Cancha Reducida 1v1 / 2v2' }
+    { id: 'small', name: 'Small Field', dims: '1000x460', desc: 'Cancha Reducida 1v1 / 2v2' },
+    { id: '7v7', name: 'Profesional (7v7)', dims: '2100x940', desc: 'Estadio Profesional 7v7' },
+    { id: '11v11', name: 'Mundialista (11v11)', dims: '2700x1200', desc: 'Estadio Mundialista 11v11' }
   ];
 
   const activePreviewStadiumId = $derived(
@@ -1393,7 +1395,8 @@
     }
 
     .launch-btn {
-      height: 42px;
+      min-height: 44px;
+      height: 44px;
       font-size: 13px;
     }
   }
@@ -1401,6 +1404,18 @@
   @media (max-height: 520px) and (orientation: landscape) and (min-width: 560px) {
     .columns-grid {
       grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .stadium-preview-box {
+      height: 94px;
+    }
+    .rules-grid {
+      grid-template-columns: 1fr;
+    }
+    .rule-btn.highlight {
+      grid-column: span 1;
     }
   }
 </style>

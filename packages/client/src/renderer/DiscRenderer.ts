@@ -7,7 +7,10 @@ import {
   type WorldCupBallSkin
 } from './ballDesigns.js';
 
-export { WORLD_CUP_BALL_SKINS, type BallSkin, type WorldCupBallSkin };
+import {
+  drawKitPatternShapes,
+  normalizeKitPattern
+} from '../ui/utils/kitPatterns.js';
 
 export interface ActivePitchEmote {
   emoji: string;
@@ -101,8 +104,8 @@ export class DiscRenderer {
   public redKit?: any;
   public blueKit?: any;
   public playerInfos: Map<number, PlayerVisualInfo> = new Map();
-  private ballRollAngleX: number = 0;
-  private ballRollAngleY: number = 0;
+  private ballRotMat: Float32Array = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  private ballRotFrames: number = 0;
 
   // Capacidad potencia de 2 (16) para máscara binaria (& 15) sin corrupción de anillo
   private static readonly POWER_TRAIL_CAPACITY = 16;
@@ -743,11 +746,63 @@ export class DiscRenderer {
     const { x, y } = disc;
     const vx = disc.vx || 0;
     const vy = disc.vy || 0;
-    const dt = 1 / 60;
-    const r = Math.max(1, radius);
+    const speed = Math.hypot(vx, vy);
+    if (speed > 0.01) {
+      const dt = 1 / 60;
+      const r = Math.max(1, radius);
+      const theta = Math.min(0.65, (speed * dt) / r);
+      const kx = -vy / speed;
+      const ky = vx / speed;
+      const c = Math.cos(theta);
+      const s = Math.sin(theta);
+      const omc = 1 - c;
 
-    this.ballRollAngleX -= (vx * dt) / r;
-    this.ballRollAngleY -= (vy * dt) / r;
+      const d00 = c + kx * kx * omc;
+      const d01 = kx * ky * omc;
+      const d02 = ky * s;
+      const d10 = d01;
+      const d11 = c + ky * ky * omc;
+      const d12 = -kx * s;
+      const d20 = -ky * s;
+      const d21 = kx * s;
+      const d22 = c;
+
+      const m = this.ballRotMat;
+      const a00 = m[0]!, a01 = m[1]!, a02 = m[2]!;
+      const a10 = m[3]!, a11 = m[4]!, a12 = m[5]!;
+      const a20 = m[6]!, a21 = m[7]!, a22 = m[8]!;
+
+      m[0] = d00 * a00 + d01 * a10 + d02 * a20;
+      m[1] = d00 * a01 + d01 * a11 + d02 * a21;
+      m[2] = d00 * a02 + d01 * a12 + d02 * a22;
+      m[3] = d10 * a00 + d11 * a10 + d12 * a20;
+      m[4] = d10 * a01 + d11 * a11 + d12 * a21;
+      m[5] = d10 * a02 + d11 * a12 + d12 * a22;
+      m[6] = d20 * a00 + d21 * a10 + d22 * a20;
+      m[7] = d20 * a01 + d21 * a11 + d22 * a21;
+      m[8] = d20 * a02 + d21 * a12 + d22 * a22;
+
+      this.ballRotFrames++;
+      if (this.ballRotFrames >= 120) {
+        this.ballRotFrames = 0;
+        // Periodic Gram-Schmidt orthonormalization on columns to prevent float drift
+        const l0 = Math.hypot(m[0]!, m[3]!, m[6]!) || 1;
+        m[0] = m[0]! / l0;
+        m[3] = m[3]! / l0;
+        m[6] = m[6]! / l0;
+        const dot01 = m[0]! * m[1]! + m[3]! * m[4]! + m[6]! * m[7]!;
+        m[1] = m[1]! - dot01 * m[0]!;
+        m[4] = m[4]! - dot01 * m[3]!;
+        m[7] = m[7]! - dot01 * m[6]!;
+        const l1 = Math.hypot(m[1]!, m[4]!, m[7]!) || 1;
+        m[1] = m[1]! / l1;
+        m[4] = m[4]! / l1;
+        m[7] = m[7]! / l1;
+        m[2] = m[3]! * m[7]! - m[6]! * m[4]!;
+        m[5] = m[6]! * m[1]! - m[0]! * m[7]!;
+        m[8] = m[0]! * m[4]! - m[3]! * m[1]!;
+      }
+    }
 
     drawBallDesign(ctx, {
       x,
@@ -756,8 +811,7 @@ export class DiscRenderer {
       skin: this.ballSkin,
       ballMode: this.ballMode,
       customColor: this.ballCustomColor,
-      rotX: this.ballRollAngleX,
-      rotY: this.ballRollAngleY,
+      rotMatrix: this.ballRotMat,
       isPowerShot: disc.isPowerShot
     });
   }
@@ -782,7 +836,7 @@ export class DiscRenderer {
     const primaryColor = kit?.primaryColor || (isRed ? '#e74c3c' : '#00e5ff');
     const secondaryColor = kit?.secondaryColor || '#ffffff';
     const tertiaryColor = kit?.tertiaryColor || visualInfo?.tertiaryColor || '#ffffff';
-    const pattern = kit?.pattern || 'solid';
+    const pattern = normalizeKitPattern(kit?.pattern);
 
     ctx.save();
     ctx.beginPath();
@@ -798,58 +852,7 @@ export class DiscRenderer {
       ctx.fill();
     }
 
-    switch (pattern) {
-      case 'vertical':
-      case 'vertical_stripe': {
-        ctx.fillStyle = secondaryColor;
-        const stripeW = radius * 0.42;
-        ctx.fillRect?.(x - stripeW * 1.5, y - radius, stripeW, radius * 2);
-        ctx.fillRect?.(x + stripeW * 0.5, y - radius, stripeW, radius * 2);
-        break;
-      }
-      case 'hoop': {
-        ctx.fillStyle = secondaryColor;
-        const stripeH = radius * 0.55;
-        ctx.fillRect?.(x - radius, y - stripeH * 0.5, radius * 2, stripeH);
-        break;
-      }
-      case 'diagonal':
-      case 'diagonal_right': {
-        ctx.save();
-        ctx.translate?.(x, y);
-        ctx.rotate?.(Math.PI / 4);
-        ctx.fillStyle = secondaryColor;
-        const bandW = radius * 0.55;
-        ctx.fillRect?.(-radius * 1.5, -bandW * 0.5, radius * 3, bandW);
-        ctx.restore();
-        break;
-      }
-      case 'diagonal_left': {
-        ctx.save();
-        ctx.translate?.(x, y);
-        ctx.rotate?.(-Math.PI / 4);
-        ctx.fillStyle = secondaryColor;
-        const bandW = radius * 0.55;
-        ctx.fillRect?.(-radius * 1.5, -bandW * 0.5, radius * 3, bandW);
-        ctx.restore();
-        break;
-      }
-      case 'halves': {
-        ctx.fillStyle = secondaryColor;
-        ctx.fillRect?.(x, y - radius, radius, radius * 2);
-        break;
-      }
-      case 'checkerboard':
-      case 'diagonal_checks': {
-        ctx.fillStyle = secondaryColor;
-        ctx.fillRect?.(x, y - radius, radius, radius);
-        ctx.fillRect?.(x - radius, y, radius, radius);
-        break;
-      }
-      case 'solid':
-      default:
-        break;
-    }
+    drawKitPatternShapes(ctx, x - radius, y - radius, radius * 2, radius * 2, pattern, secondaryColor);
     ctx.restore();
 
     // Borde fino perimetral hacia adentro: borde exterior = radio físico exacto
@@ -1132,19 +1135,42 @@ export class DiscRenderer {
   }
 
   public getBallRollAngles(): { x: number; y: number } {
-    return { x: this.ballRollAngleX, y: this.ballRollAngleY };
+    const m = this.ballRotMat;
+    // Exact SO(3) logarithmic map recovering axis-angle roll deltas (handles simultaneous vx & vy)
+    const cosT = Math.max(-1, Math.min(1, (m[0]! + m[4]! + m[8]! - 1) * 0.5));
+    const theta = Math.acos(cosT);
+    const sinc = theta < 1e-4 ? 1 - (theta * theta) / 6 : Math.sin(theta) / theta;
+    const denom = 2 * sinc;
+    return {
+      x: -(m[2]! - m[6]!) / denom,
+      y: -(m[5]! - m[7]!) / denom
+    };
   }
 
   public setBallRollAngles(x: number, y: number): void {
-    this.ballRollAngleX = x;
-    this.ballRollAngleY = y;
+    const yaw = -x;
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const cp = Math.cos(y);
+    const sp = Math.sin(y);
+    const m = this.ballRotMat;
+    m[0] = cy;
+    m[1] = 0;
+    m[2] = sy;
+    m[3] = sp * sy;
+    m[4] = cp;
+    m[5] = -sp * cy;
+    m[6] = -cp * sy;
+    m[7] = sp;
+    m[8] = cp * cy;
+    this.ballRotFrames = 0;
   }
 
   public resetBallTrails(): void {
     this.ballTrailCount = 0;
     this.powerTrailCount = 0;
-    this.ballRollAngleX = 0;
-    this.ballRollAngleY = 0;
+    this.ballRotMat.set([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    this.ballRotFrames = 0;
   }
 
   private recordBallTrailPoint(x: number, y: number, spinIntensity: number): void {

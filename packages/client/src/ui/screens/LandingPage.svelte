@@ -472,7 +472,17 @@
     .landing-header {
       flex-wrap: wrap;
       justify-content: center;
-      padding: 0.6rem 0.85rem;
+      padding: max(0.6rem, env(safe-area-inset-top, 0.6rem))
+        max(0.85rem, env(safe-area-inset-right, 0.85rem))
+        0.6rem
+        max(0.85rem, env(safe-area-inset-left, 0.85rem));
+    }
+
+    .landing-main {
+      padding: 1.4rem max(1rem, env(safe-area-inset-right, 1rem))
+        max(2rem, env(safe-area-inset-bottom, 2rem))
+        max(1rem, env(safe-area-inset-left, 1rem));
+      gap: 2.25rem;
     }
 
     .header-nav {
@@ -484,6 +494,21 @@
     .nav-play {
       padding: 0 0.75rem;
       font-size: 0.9rem;
+    }
+  }
+
+  @media (max-height: 520px) and (orientation: landscape) {
+    .landing-main {
+      padding: 1rem max(1.25rem, env(safe-area-inset-right, 1.25rem)) 1.5rem
+        max(1.25rem, env(safe-area-inset-left, 1.25rem));
+      gap: 1.5rem;
+    }
+    .hero {
+      padding: 0.5rem 0;
+      gap: 0.65rem;
+    }
+    h1 {
+      font-size: clamp(1.9rem, 5vw, 2.75rem);
     }
   }
 </style>

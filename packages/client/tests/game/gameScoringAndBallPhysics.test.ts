@@ -299,9 +299,9 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       const b1Stats = engine.getOrCreatePlayerStats('b1');
       const b1PointsBefore = b1Stats.points;
 
-      // Ball enters blue goal (red scores, blue concedes)
+      // Ball crosses completely past blue goal line (`p0.x + ballRadius`)
       const blueGoal = engine.stadium.goals[1];
-      engine.ball.pos.set(blueGoal.p0.x + 10, 0);
+      engine.ball.pos.set(blueGoal.p0.x + engine.ball.radius + 5, 0);
       engine.fsm.currentState = MatchPhase.PLAYING;
       engine.tick(new Map());
 

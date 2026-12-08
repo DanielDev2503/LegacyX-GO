@@ -13,17 +13,17 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
       expect(StadiumRegistry.small).toBeDefined();
       expect(StadiumRegistry.small.width).toBe(1000);
       expect(StadiumRegistry.small.height).toBe(460);
-      expect(StadiumRegistry.small.goalWidth).toBe(130);
+      expect(StadiumRegistry.small.goalWidth).toBe(176);
 
       expect(StadiumRegistry.classic).toBeDefined();
       expect(StadiumRegistry.classic.width).toBe(1200);
       expect(StadiumRegistry.classic.height).toBe(540);
-      expect(StadiumRegistry.classic.goalWidth).toBe(140);
+      expect(StadiumRegistry.classic.goalWidth).toBe(189);
 
       expect(StadiumRegistry.big).toBeDefined();
       expect(StadiumRegistry.big.width).toBe(1600);
       expect(StadiumRegistry.big.height).toBe(720);
-      expect(StadiumRegistry.big.goalWidth).toBe(160);
+      expect(StadiumRegistry.big.goalWidth).toBe(216);
     });
 
     it('creates stadium with dual boundary (pitch lines for ball vs run-off 45px for players)', () => {
@@ -119,7 +119,7 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
       expect(bluePlayer.dashDirY).toBe(0);
     });
 
-    it('applies calibrated dash displacement (~47 px for dashDistance=48) with at least 4 substeps in PhysicsWorld during dash', () => {
+    it('applies calibrated dash displacement (~41 px for Haxball default dashDistance=42) with at least 4 substeps in PhysicsWorld during dash', () => {
       const engine = new GameEngine();
       engine.fsm.currentState = MatchPhase.PLAYING;
       const player = new Player({ id: 'p1', name: 'Tester', team: 'red', isHost: true });
@@ -152,8 +152,8 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
       }
 
       expect(player.isDashing).toBe(false);
-      expect(disc.pos.x).toBeGreaterThanOrEqual(44.0);
-      expect(disc.pos.x).toBeLessThanOrEqual(49.0);
+      expect(disc.pos.x).toBeGreaterThanOrEqual(39.0);
+      expect(disc.pos.x).toBeLessThanOrEqual(45.0);
     });
   });
 

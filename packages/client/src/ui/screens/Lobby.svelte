@@ -103,6 +103,12 @@
   const activeRankingUnit = $derived(
     rankingTabs.find((t) => t.id === userProfile.leaderboardCategory)?.unit || 'ELO'
   );
+  const activeRankingEntries = $derived(
+    userProfile.leaderboardByCategory[userProfile.leaderboardCategory] ?? []
+  );
+  const isRankingColdLoading = $derived(
+    !userProfile.leaderboardLoadedByCategory[userProfile.leaderboardCategory]
+  );
 
   function handleSearchInput(e: Event) {
     gameUI.roomFilterQuery = (e.target as HTMLInputElement).value;
@@ -117,7 +123,7 @@
       autoProbeVisibleRooms();
     });
     gameUI.refreshRooms();
-    void userProfile.fetchLeaderboard(userProfile.leaderboardCategory);
+    void userProfile.prefetchAllLeaderboards(true);
     setTimeout(() => {
       isRefreshing = false;
     }, 600);
@@ -125,7 +131,7 @@
 
   function selectRankingCategory(cat: LeaderboardCategory) {
     soundFX.playUIClick();
-    void userProfile.fetchLeaderboard(cat);
+    userProfile.selectLeaderboardCategory(cat);
   }
 
   function goCreateAccount() {
@@ -196,8 +202,11 @@
     void attemptInviteAutoJoin(targetRoomId);
   });
 
+  let didPrefetchLeaderboards = false;
   $effect(() => {
-    void userProfile.fetchLeaderboard(userProfile.leaderboardCategory);
+    if (didPrefetchLeaderboards) return;
+    didPrefetchLeaderboards = true;
+    void userProfile.prefetchAllLeaderboards(false);
   });
 
   $effect(() => {
@@ -302,12 +311,12 @@
   }
 
   function personalMetricText(): string {
-    const pr = userProfile.personalRank;
-    if (!pr) return `${userProfile.elo} ELO`;
-    if (userProfile.leaderboardCategory === 'goals') return `${pr.goals} Goles`;
-    if (userProfile.leaderboardCategory === 'assists') return `${pr.assists} Asist.`;
-    if (userProfile.leaderboardCategory === 'saves') return `${pr.saves} Ataj.`;
-    return `${pr.elo} ELO`;
+    const cat = userProfile.leaderboardCategory;
+    const pr = userProfile.personalRankByCategory[cat] ?? userProfile.personalRank;
+    if (cat === 'goals') return `${pr?.goals ?? userProfile.stats.goals} Goles`;
+    if (cat === 'assists') return `${pr?.assists ?? userProfile.stats.assists} Asist.`;
+    if (cat === 'saves') return `${pr?.saves ?? userProfile.stats.saves} Ataj.`;
+    return `${pr?.elo ?? userProfile.elo} ELO`;
   }
 
   type DisconnectKind = 'kicked' | 'banned' | 'banned_join' | 'closed';
@@ -677,14 +686,20 @@
 
         <!-- Lista Ordenada (Nunca Invitados) -->
         <div class="ranking-list">
-          {#if userProfile.isLeaderboardLoading && userProfile.leaderboard.length === 0}
-            <div class="ranking-empty">Consultando clasificación oficial...</div>
-          {:else if userProfile.leaderboard.length === 0}
+          {#if isRankingColdLoading}
+            {#each [1, 2, 3, 4, 5, 6] as sk (sk)}
+              <div class="rank-skeleton-row" aria-hidden="true">
+                <span class="sk-pos"></span>
+                <span class="sk-name"></span>
+                <span class="sk-val"></span>
+              </div>
+            {/each}
+          {:else if activeRankingEntries.length === 0}
             <div class="ranking-empty">
               Aún no hay partidas Ranked registradas en esta categoría.
             </div>
           {:else}
-            {#each userProfile.leaderboard as entry (entry.playerId)}
+            {#each activeRankingEntries as entry (entry.playerId)}
               <div
                 class="rank-row"
                 class:top-1={entry.position === 1}
@@ -725,7 +740,7 @@
           {#if !userProfile.isGuest && userProfile.isAuthenticated}
             <div class="personal-rank-bar">
               <span class="personal-pos">
-                #{userProfile.personalRank?.position ?? '-'}
+                #{(userProfile.personalRankByCategory[userProfile.leaderboardCategory] ?? userProfile.personalRank)?.position ?? '-'}
               </span>
               <span class="personal-name">{userProfile.username}</span>
               <span class="personal-val">{personalMetricText()}</span>
@@ -1584,6 +1599,49 @@
     padding: 1.5rem 0.75rem;
   }
 
+  .rank-skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    background: #0c1422;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  .sk-pos,
+  .sk-name,
+  .sk-val {
+    height: 11px;
+    border-radius: 4px;
+    background: linear-gradient(
+      90deg,
+      rgba(148, 163, 184, 0.12) 25%,
+      rgba(0, 229, 255, 0.18) 50%,
+      rgba(148, 163, 184, 0.12) 75%
+    );
+    background-size: 200% 100%;
+    animation: rankShimmer 1.2s ease-in-out infinite;
+  }
+
+  .sk-pos {
+    width: 24px;
+  }
+
+  .sk-name {
+    flex: 1;
+  }
+
+  .sk-val {
+    width: 48px;
+  }
+
+  @keyframes rankShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
   .rank-row {
     display: flex;
     align-items: center;
@@ -1963,7 +2021,8 @@
   /* ===== Mobile / Landscape táctil ===== */
   @media (max-height: 520px), (max-width: 960px) {
     .lobby-root {
-      padding: 6px;
+      padding: max(6px, env(safe-area-inset-top, 6px)) max(6px, env(safe-area-inset-right, 6px))
+        max(6px, env(safe-area-inset-bottom, 6px)) max(6px, env(safe-area-inset-left, 6px));
       overflow-y: auto;
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
@@ -2184,5 +2243,21 @@
   .legal-dot {
     color: #475569;
     font-size: 11px;
+  }
+
+  @media (max-width: 960px) and (min-height: 521px) {
+    .rooms-card {
+      height: auto;
+      min-height: 290px;
+      max-height: 54dvh;
+    }
+    .ranking-card {
+      height: auto;
+      min-height: 330px;
+      max-height: 58dvh;
+    }
+    .card-header {
+      flex-wrap: wrap;
+    }
   }
 </style>

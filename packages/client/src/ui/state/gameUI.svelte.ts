@@ -124,6 +124,10 @@ export type StadiumPresetKey =
   | 'mediano'
   | 'classic'
   | 'big'
+  | '7v7'
+  | '11v11'
+  | 'profesional'
+  | 'mundialista'
   | '1v1'
   | '2v2'
   | '3v3'
@@ -132,10 +136,16 @@ export type StadiumPresetKey =
   | 'Pequeño'
   | 'Mediano'
   | 'Grande'
+  | 'Profesional'
+  | 'Mundialista'
   | 'Individual (1v1)'
   | 'Pequeño (2v2)'
   | 'Mediano (3v3)'
   | 'Grande (4v4)'
+  | 'Profesional (7v7)'
+  | 'Mundialista (11v11)'
+  | 'Estadio 7v7'
+  | 'Estadio 11v11'
   | 'af_3v3'
   | 'AF 3v3 Official'
   | 'Classic Field'
@@ -154,19 +164,7 @@ export type StadiumPresetKey =
   | 'hockey';
 export type TeamSlot = 'red' | 'blue' | 'spectator';
 
-export type PatternType =
-  | 'solid'
-  | 'vertical'
-  | 'hoop'
-  | 'vertical_stripe'
-  | 'diagonal_right'
-  | 'diagonal_left'
-  | 'halves'
-  | 'checkerboard'
-  | 'diagonal'
-  | 'cross'
-  | 'chevrons'
-  | 'diagonal_checks';
+export type PatternType = import('../utils/kitPatterns').KitPatternId;
 
 export interface KitConfig {
   primaryColor: string;
@@ -1652,6 +1650,15 @@ class GameUIStore {
   public onTriggerShake: ((intensity: number, durationMs: number) => void) | null = null;
   public onSimLagChanged: ((cfg: { enabled: boolean; rttMs: number; jitterMs: number; lossPct: number }) => void) | null = null;
   public isGamepadActive = $state<boolean>(false);
+  public touchControlsHiddenByGamepad = $state<boolean>(false);
+  public touchRestoreOverride = $state<boolean>(false);
+  public readonly shouldRenderMobileTouchControls = $derived(
+    this.isMobileLayout &&
+      (this.isHudEditorOpen ||
+        (this.activeModal === 'NONE' &&
+          !this.touchControlsHiddenByGamepad &&
+          (!this.isGamepadActive || this.touchRestoreOverride)))
+  );
   public simLagConfig = $state<{ enabled: boolean; rttMs: number; jitterMs: number; lossPct: number }>({
     enabled: false,
     rttMs: 0,
@@ -3645,7 +3652,7 @@ class GameUIStore {
     if (this.currentScreen === 'IN_GAME' && this.isMatchActive && this.fsmPhase !== 'STOPPED' && this.matchPhase !== 0) {
       return false;
     }
-    const idMap: Record<string, 'individual' | 'small' | 'medium' | 'big' | 'classic' | 'af_3v3'> = {
+    const idMap: Record<string, 'individual' | 'small' | 'medium' | 'big' | '7v7' | '11v11' | 'classic' | 'af_3v3'> = {
       individual: 'individual',
       '1v1': 'individual',
       'Individual (1v1)': 'individual',
@@ -3677,6 +3684,16 @@ class GameUIStore {
       Grande: 'big',
       bigstadium: 'big',
       'Big Stadium': 'big',
+      '7v7': '7v7',
+      profesional: '7v7',
+      Profesional: '7v7',
+      'Profesional (7v7)': '7v7',
+      'Estadio 7v7': '7v7',
+      '11v11': '11v11',
+      mundialista: '11v11',
+      Mundialista: '11v11',
+      'Mundialista (11v11)': '11v11',
+      'Estadio 11v11': '11v11',
       af_3v3: 'af_3v3',
       af3v3: 'af_3v3',
       'AF 3v3': 'af_3v3',
@@ -3688,6 +3705,8 @@ class GameUIStore {
       medium: 'Mediano (3v3)',
       classic: 'Mediano (3v3)',
       big: 'Grande (4v4)',
+      '7v7': 'Profesional (7v7)',
+      '11v11': 'Mundialista (11v11)',
       af_3v3: 'AF 3v3 Official'
     };
     const canonical = (idMap[stadiumId] ?? 'classic') as any;

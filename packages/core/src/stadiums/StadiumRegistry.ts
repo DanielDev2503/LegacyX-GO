@@ -8,6 +8,10 @@ export type StadiumId =
   | 'medium'
   | 'mediano'
   | 'big'
+  | '7v7'
+  | '11v11'
+  | 'profesional'
+  | 'mundialista'
   | '1v1'
   | '2v2'
   | '3v3'
@@ -16,10 +20,16 @@ export type StadiumId =
   | 'Pequeño'
   | 'Mediano'
   | 'Grande'
+  | 'Profesional'
+  | 'Mundialista'
   | 'Individual (1v1)'
   | 'Pequeño (2v2)'
   | 'Mediano (3v3)'
   | 'Grande (4v4)'
+  | 'Profesional (7v7)'
+  | 'Mundialista (11v11)'
+  | 'Estadio 7v7'
+  | 'Estadio 11v11'
   | 'AF 3v3 Official'
   | 'af3v3'
   | 'AF 3v3'
@@ -51,11 +61,11 @@ export interface StadiumPreset {
 export const STADIUM_INDIVIDUAL: StadiumPreset = {
   id: 'individual',
   name: 'Individual (1v1)',
-  description: '800x380 - Arcos 120 (1v1) by Yami',
+  description: '800x380 - Arcos 162 (1v1) by Yami',
   width: 800,
   height: 380,
-  goalSize: 120,
-  goalWidth: 120,
+  goalSize: 162,
+  goalWidth: 162,
   goalDepth: 35,
   runOff: 45,
   spawnDistance: 240,
@@ -68,11 +78,11 @@ export const STADIUM_INDIVIDUAL: StadiumPreset = {
 export const STADIUM_SMALL: StadiumPreset = {
   id: 'small',
   name: 'Pequeño (2v2)',
-  description: '1000x460 - Arcos 130 (2v2) by Yami',
+  description: '1000x460 - Arcos 176 (2v2) by Yami',
   width: 1000,
   height: 460,
-  goalSize: 130,
-  goalWidth: 130,
+  goalSize: 176,
+  goalWidth: 176,
   goalDepth: 35,
   runOff: 45,
   spawnDistance: 300,
@@ -85,11 +95,11 @@ export const STADIUM_SMALL: StadiumPreset = {
 export const STADIUM_CLASSIC: StadiumPreset = {
   id: 'classic',
   name: 'Mediano (3v3 Clásico)',
-  description: '1200x540 - Arcos 140 (3v3) by Yami',
+  description: '1200x540 - Arcos 189 (3v3) by Yami',
   width: 1200,
   height: 540,
-  goalSize: 140,
-  goalWidth: 140,
+  goalSize: 189,
+  goalWidth: 189,
   goalDepth: 35,
   runOff: 45,
   spawnDistance: 360,
@@ -102,11 +112,11 @@ export const STADIUM_CLASSIC: StadiumPreset = {
 export const STADIUM_BIG: StadiumPreset = {
   id: 'big',
   name: 'Grande (4v4)',
-  description: '1600x720 - Arcos 160 (4v4) by Yami',
+  description: '1600x720 - Arcos 216 (4v4) by Yami',
   width: 1600,
   height: 720,
-  goalSize: 160,
-  goalWidth: 160,
+  goalSize: 216,
+  goalWidth: 216,
   goalDepth: 35,
   runOff: 45,
   spawnDistance: 480,
@@ -116,14 +126,48 @@ export const STADIUM_BIG: StadiumPreset = {
   postColor: '#ffffff'
 };
 
+export const STADIUM_7V7: StadiumPreset = {
+  id: '7v7',
+  name: 'Profesional (7v7)',
+  description: '2100x940 - Arcos 245 (7v7) by Yami',
+  width: 2100,
+  height: 940,
+  goalSize: 245,
+  goalWidth: 245,
+  goalDepth: 40,
+  runOff: 50,
+  spawnDistance: 620,
+  kickOffRadius: 105,
+  bgColor: '#1D2431',
+  postRadius: 8,
+  postColor: '#ffffff'
+};
+
+export const STADIUM_11V11: StadiumPreset = {
+  id: '11v11',
+  name: 'Mundialista (11v11)',
+  description: '2700x1200 - Arcos 285 (11v11) by Yami',
+  width: 2700,
+  height: 1200,
+  goalSize: 285,
+  goalWidth: 285,
+  goalDepth: 45,
+  runOff: 55,
+  spawnDistance: 780,
+  kickOffRadius: 120,
+  bgColor: '#1D2431',
+  postRadius: 9,
+  postColor: '#ffffff'
+};
+
 export const STADIUM_AF_3V3: StadiumPreset = {
   id: 'AF 3v3',
   name: 'AF 3v3 Official',
-  description: '840x400 - Arcos 130 (AF 3v3)',
+  description: '840x400 - Arcos 176 (AF 3v3)',
   width: 840,
   height: 400,
-  goalSize: 130,
-  goalWidth: 130,
+  goalSize: 176,
+  goalWidth: 176,
   goalDepth: 35,
   kickOffRadius: 75,
   runOff: 50,
@@ -160,7 +204,11 @@ export const STADIUM_PRESETS: Record<string, StadiumPreset> = {
   Mediano: STADIUM_CLASSIC,
   '3v3': STADIUM_CLASSIC,
   big: STADIUM_BIG,
-  '4v4': STADIUM_BIG
+  '4v4': STADIUM_BIG,
+  '7v7': STADIUM_7V7,
+  profesional: STADIUM_7V7,
+  '11v11': STADIUM_11V11,
+  mundialista: STADIUM_11V11
 };
 
 export type StadiumRegistryMap = Record<string, StadiumPreset> & {
@@ -196,6 +244,22 @@ export function createStadium(id: StadiumId | string = defaultStadium, customOpt
     preset = STADIUM_SMALL;
   } else if (id === 'big' || id === '4v4' || id === 'Big' || id === 'Grande' || id === 'Grande (4v4)' || id === 'Big Stadium') {
     preset = STADIUM_BIG;
+  } else if (
+    id === '7v7' ||
+    id === 'profesional' ||
+    id === 'Profesional' ||
+    id === 'Profesional (7v7)' ||
+    id === 'Estadio 7v7'
+  ) {
+    preset = STADIUM_7V7;
+  } else if (
+    id === '11v11' ||
+    id === 'mundialista' ||
+    id === 'Mundialista' ||
+    id === 'Mundialista (11v11)' ||
+    id === 'Estadio 11v11'
+  ) {
+    preset = STADIUM_11V11;
   } else if (
     id === 'classic' ||
     id === 'medium' ||

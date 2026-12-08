@@ -1696,12 +1696,15 @@
     }
 
     .modal-backdrop {
-      padding: 0.3rem 0.45rem;
+      padding: max(0.3rem, env(safe-area-inset-top, 0.3rem))
+        max(0.45rem, env(safe-area-inset-right, 0.45rem))
+        max(0.3rem, env(safe-area-inset-bottom, 0.3rem))
+        max(0.45rem, env(safe-area-inset-left, 0.45rem));
     }
 
     .modal-card {
-      height: calc(100dvh - 0.6rem);
-      max-height: calc(100dvh - 0.6rem);
+      height: calc(100dvh - 0.6rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 0.6rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
       max-width: 100%;
     }
 
@@ -1918,6 +1921,7 @@
     .sidebar {
       width: 100%;
       height: auto;
+      flex-shrink: 0;
       border-right: none;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       padding: 0.55rem 0.65rem;
@@ -1925,6 +1929,9 @@
     .nav-tabs {
       flex-direction: row;
       overflow-x: auto;
+      touch-action: pan-x;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
       margin-top: 0.45rem;
     }
     .tab-btn {

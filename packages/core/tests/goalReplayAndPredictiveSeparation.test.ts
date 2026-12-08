@@ -6,6 +6,7 @@ import {
   BinaryProtocol,
   JitterBuffer,
   applyPredictiveRenderSeparation,
+  DEFAULT_GAMEPLAY_CONFIG,
   INPUT_FLAG_RIGHT,
   INPUT_FLAG_UP,
   INPUT_FLAG_KICK,
@@ -293,8 +294,8 @@ describe('Goal Replay (4s = 3s pre-goal + 1s post-goal), Skip Auth, Predictive S
     // 150 ms after latest snapshot -> still smoothly extrapolating with partial velocity decay
     const midExtrap = jbHighPing.getInterpolatedSnapshot(1166);
     expect(midExtrap).not.toBeNull();
-    // Clamped to arenaHalfW (420) - ballRadius (DEFAULT_GAMEPLAY_CONFIG.ballRadius = 8) = 412
-    expect(midExtrap!.discs[0]!.x).toBe(412);
+    // Clamped to arenaHalfW (420) - DEFAULT_GAMEPLAY_CONFIG.ballRadius
+    expect(midExtrap!.discs[0]!.x).toBe(420 - DEFAULT_GAMEPLAY_CONFIG.ballRadius);
     expect(midExtrap!.discs[0]!.vx).toBe(0);
 
     // Without clamping near center: verify smooth velocity decay between 100ms and 200ms

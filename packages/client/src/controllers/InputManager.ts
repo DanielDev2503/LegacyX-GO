@@ -17,6 +17,7 @@ import { DEFAULT_GAMEPAD_BINDS, type GamepadBindConfig } from '../ui/state/gameU
 
 export interface GamepadPollResult {
   connected: boolean;
+  hasActivity: boolean;
   gamepadName: string;
   mask: number;
   dashRisingEdge: boolean;
@@ -28,6 +29,47 @@ export interface GamepadPollResult {
   aimThrottle: number;
 }
 
+export function findActiveGamepad(
+  pads: ArrayLike<Gamepad | null> | null | undefined,
+  deadzone: number = 0.18
+): Gamepad | null {
+  if (!pads || typeof pads.length !== 'number') return null;
+  const threshold = Math.max(0.12, Math.min(0.45, deadzone));
+  let firstStandard: Gamepad | null = null;
+  let firstConnected: Gamepad | null = null;
+
+  for (let i = 0; i < pads.length; i++) {
+    const candidate = pads[i];
+    if (!candidate || !candidate.connected) continue;
+    const btnLen = candidate.buttons?.length ?? 0;
+    const axisLen = candidate.axes?.length ?? 0;
+    if (btnLen === 0 && axisLen === 0) continue;
+
+    let hasActive = false;
+    for (let b = 0; b < btnLen; b++) {
+      const btn = candidate.buttons[b];
+      if (btn && (btn.pressed || btn.value > 0.5)) {
+        hasActive = true;
+        break;
+      }
+    }
+    if (!hasActive) {
+      for (let a = 0; a < axisLen; a++) {
+        const ax = Number(candidate.axes[a] ?? 0);
+        if (Number.isFinite(ax) && Math.abs(ax) > threshold) {
+          hasActive = true;
+          break;
+        }
+      }
+    }
+    if (hasActive) return candidate;
+    if (!firstStandard && candidate.mapping === 'standard') firstStandard = candidate;
+    if (!firstConnected) firstConnected = candidate;
+  }
+
+  return firstStandard ?? firstConnected;
+}
+
 export function pollGamepadInput(
   binds: GamepadBindConfig = DEFAULT_GAMEPAD_BINDS,
   deadzone: number = 0.18,
@@ -35,6 +77,7 @@ export function pollGamepadInput(
 ): GamepadPollResult {
   const empty: GamepadPollResult = {
     connected: false,
+    hasActivity: false,
     gamepadName: '',
     mask: 0,
     dashRisingEdge: false,
@@ -58,14 +101,7 @@ export function pollGamepadInput(
     return empty;
   }
 
-  let gp: Gamepad | null = null;
-  for (let i = 0; i < pads.length; i++) {
-    const candidate = pads[i];
-    if (candidate && candidate.connected) {
-      gp = candidate;
-      break;
-    }
-  }
+  const gp = findActiveGamepad(pads, deadzone);
   if (!gp) {
     prevButtons.clear();
     return empty;
@@ -135,8 +171,14 @@ export function pollGamepadInput(
     prevButtons.add(b);
   }
 
+  const hasActivity =
+    down.size > 0 ||
+    stickActive ||
+    (gp.axes || []).some((a) => Number.isFinite(Number(a)) && Math.abs(Number(a)) > clampedDeadzone);
+
   return {
     connected: true,
+    hasActivity,
     gamepadName: gp.id || 'Mando USB/Bluetooth',
     mask,
     dashRisingEdge,

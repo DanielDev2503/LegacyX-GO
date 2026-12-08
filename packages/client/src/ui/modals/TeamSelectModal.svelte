@@ -265,8 +265,6 @@
     (gameUI.isPracticeMode || gameUI.isHost) && gameUI.roomType !== 'ranked'
   );
   let canClearTeams = $derived(gameUI.isPracticeMode || gameUI.isHost || gameUI.isAdmin);
-  let showRedControls = $state(true);
-  let showBlueControls = $state(true);
   let redFormation = $derived(computeFormationLabel(redPlayers));
   let blueFormation = $derived(computeFormationLabel(bluePlayers));
 
@@ -1167,7 +1165,6 @@
               {/if}
             </div>
             <span class="token-nickname">{p.name || p.nickname}</span>
-            <span class="token-ping-line">{p.isBot ? 'BOT IA' : `${p.ping ?? 0}ms`}</span>
           </div>
         {/snippet}
 
@@ -1313,9 +1310,35 @@
                 </div>
               </div>
 
-              <div class="formation-badge red-formation">{redFormation}</div>
+              <div class="formation-controls-row">
+                {#if canManageBots}
+                  <button
+                    type="button"
+                    class="formation-action-btn is-add-bot"
+                    data-testid="btn-add-bot-red"
+                    title="Añadir Bot al equipo Rojo"
+                    onclick={() => handleAddBotTo('red')}
+                  >
+                    <span>+ Bot</span>
+                  </button>
+                {/if}
+                <div class="formation-badge red-formation">{redFormation}</div>
+                {#if canClearTeams}
+                  <button
+                    type="button"
+                    class="formation-action-btn is-clear"
+                    data-testid="btn-clear-red"
+                    disabled={redPlayers.length === 0}
+                    title="Vaciar equipo Rojo"
+                    onclick={() => handleClearTeamList('red')}
+                  >
+                    <span aria-hidden="true">🗑</span>
+                    <span>Vaciar</span>
+                  </button>
+                {/if}
+              </div>
 
-              <div id="redPlayersList" class="vertical-half-pitch red-pitch">
+              <div id="redPlayersList" class="vertical-half-pitch red-pitch custom-scrollbar-red">
                 <div class="vpitch-goal-arc top-goal" aria-hidden="true"></div>
                 <div class="vpitch-mid-curve bottom-curve" aria-hidden="true"></div>
                 {#each RED_ZONE_ORDER as zonePos (zonePos)}
@@ -1333,7 +1356,7 @@
                     <span class="zone-header-pill role-{zonePos.toLowerCase()}" title={POSITION_META[zonePos].title}>
                       {POSITION_META[zonePos].label}
                     </span>
-                    <div class="zone-players-stack vertical-stack custom-scrollbar-red">
+                    <div class="zone-players-stack vertical-stack">
                       {#each zoneMembers as p (p.id)}
                         {@render playerPitchToken(p, 'red')}
                       {/each}
@@ -1341,46 +1364,6 @@
                   </div>
                 {/each}
               </div>
-
-              {#if canManageBots || canClearTeams}
-                <div class="team-controls-box red-controls">
-                  <button
-                    type="button"
-                    class="team-controls-toggle red-toggle"
-                    onclick={() => (showRedControls = !showRedControls)}
-                  >
-                    <span>Controles de Equipo</span>
-                    <span>{showRedControls ? '▾' : '▸'}</span>
-                  </button>
-                  {#if showRedControls}
-                    <div class="team-controls-actions">
-                      {#if canManageBots}
-                        <button
-                          type="button"
-                          class="tctrl-btn tctrl-add-bot"
-                          data-testid="btn-add-bot-red"
-                          onclick={() => handleAddBotTo('red')}
-                        >
-                          <span>Añadir Bot</span>
-                          <span>+</span>
-                        </button>
-                      {/if}
-                      {#if canClearTeams}
-                        <button
-                          type="button"
-                          class="tctrl-btn tctrl-clear"
-                          data-testid="btn-clear-red"
-                          disabled={redPlayers.length === 0}
-                          onclick={() => handleClearTeamList('red')}
-                        >
-                          <span>Vaciar Equipo</span>
-                          <span>🗑</span>
-                        </button>
-                      {/if}
-                    </div>
-                  {/if}
-                </div>
-              {/if}
             </section>
 
             <!-- COLUMNA CENTRAL: ESPECTADORES + SILLAS + REGLAS -->
@@ -1463,7 +1446,6 @@
                             {/if}
                           </div>
                           <span class="seat-player-name">{chairPlayer.name || chairPlayer.nickname}</span>
-                          <span class="seat-ping">{chairPlayer.ping ?? 0}ms</span>
                         </div>
                       {:else}
                         <div
@@ -1565,9 +1547,35 @@
                 </div>
               </div>
 
-              <div class="formation-badge blue-formation">{blueFormation}</div>
+              <div class="formation-controls-row">
+                {#if canManageBots}
+                  <button
+                    type="button"
+                    class="formation-action-btn is-add-bot"
+                    data-testid="btn-add-bot-blue"
+                    title="Añadir Bot al equipo Azul"
+                    onclick={() => handleAddBotTo('blue')}
+                  >
+                    <span>+ Bot</span>
+                  </button>
+                {/if}
+                <div class="formation-badge blue-formation">{blueFormation}</div>
+                {#if canClearTeams}
+                  <button
+                    type="button"
+                    class="formation-action-btn is-clear"
+                    data-testid="btn-clear-blue"
+                    disabled={bluePlayers.length === 0}
+                    title="Vaciar equipo Azul"
+                    onclick={() => handleClearTeamList('blue')}
+                  >
+                    <span aria-hidden="true">🗑</span>
+                    <span>Vaciar</span>
+                  </button>
+                {/if}
+              </div>
 
-              <div id="bluePlayersList" class="vertical-half-pitch blue-pitch">
+              <div id="bluePlayersList" class="vertical-half-pitch blue-pitch custom-scrollbar">
                 <div class="vpitch-goal-arc top-goal" aria-hidden="true"></div>
                 <div class="vpitch-mid-curve bottom-curve" aria-hidden="true"></div>
                 {#each RED_ZONE_ORDER as zonePos (zonePos)}
@@ -1585,7 +1593,7 @@
                     <span class="zone-header-pill role-{zonePos.toLowerCase()}" title={POSITION_META[zonePos].title}>
                       {POSITION_META[zonePos].label}
                     </span>
-                    <div class="zone-players-stack vertical-stack custom-scrollbar">
+                    <div class="zone-players-stack vertical-stack">
                       {#each zoneMembers as p (p.id)}
                         {@render playerPitchToken(p, 'blue')}
                       {/each}
@@ -1593,46 +1601,6 @@
                   </div>
                 {/each}
               </div>
-
-              {#if canManageBots || canClearTeams}
-                <div class="team-controls-box blue-controls">
-                  <button
-                    type="button"
-                    class="team-controls-toggle blue-toggle"
-                    onclick={() => (showBlueControls = !showBlueControls)}
-                  >
-                    <span>Controles de Equipo</span>
-                    <span>{showBlueControls ? '▾' : '▸'}</span>
-                  </button>
-                  {#if showBlueControls}
-                    <div class="team-controls-actions">
-                      {#if canManageBots}
-                        <button
-                          type="button"
-                          class="tctrl-btn tctrl-add-bot"
-                          data-testid="btn-add-bot-blue"
-                          onclick={() => handleAddBotTo('blue')}
-                        >
-                          <span>Añadir Bot</span>
-                          <span>+</span>
-                        </button>
-                      {/if}
-                      {#if canClearTeams}
-                        <button
-                          type="button"
-                          class="tctrl-btn tctrl-clear"
-                          data-testid="btn-clear-blue"
-                          disabled={bluePlayers.length === 0}
-                          onclick={() => handleClearTeamList('blue')}
-                        >
-                          <span>Vaciar Equipo</span>
-                          <span>🗑</span>
-                        </button>
-                      {/if}
-                    </div>
-                  {/if}
-                </div>
-              {/if}
             </section>
           </div>
         </div>
@@ -2313,12 +2281,12 @@
 
   .corridor-container {
     position: fixed;
-    top: 48px;
-    bottom: calc(var(--chat-height, 148px) + 12px);
+    top: 50px;
+    bottom: calc(var(--chat-height, 160px) + 18px);
     left: 50%;
     transform: translateX(-50%);
-    width: min(95vw, 1140px);
-    max-height: calc(100dvh - var(--chat-height, 148px) - 62px);
+    width: min(calc(100vw - 180px), 1060px);
+    max-height: calc(100dvh - var(--chat-height, 160px) - 68px);
     pointer-events: none;
   }
 
@@ -2632,17 +2600,60 @@
   .broadcast-team-col.blue-col { border-color: rgba(56, 189, 248, 0.38); }
   .broadcast-team-col.is-drag-over { border-color: #00e5ff; box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.15); }
 
+  .formation-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
   .formation-badge {
     align-self: center;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
     font-weight: 800;
-    padding: 0.12rem 0.75rem;
+    padding: 0.14rem 0.65rem;
     border-radius: 999px;
     background: #172133;
     border: 1px solid rgba(148, 163, 184, 0.3);
     color: #e2e8f0;
     flex-shrink: 0;
+  }
+
+  .formation-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: #152033;
+    color: #e2e8f0;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.66rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+
+  .formation-action-btn.is-add-bot:hover:not(:disabled) {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.15);
+    color: #67e8f9;
+  }
+
+  .formation-action-btn.is-clear:hover:not(:disabled) {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+  }
+
+  .formation-action-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
   }
 
   .vertical-half-pitch {
@@ -2651,9 +2662,9 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 0.22rem;
-    padding: 0.35rem;
+    justify-content: flex-start;
+    gap: 0.32rem;
+    padding: 0.4rem 0.35rem;
     border-radius: 0.5rem;
     border: 1.5px solid rgba(148, 163, 184, 0.28);
     background: repeating-linear-gradient(
@@ -2694,13 +2705,21 @@
   .pitch-zone-col.vertical-zone {
     position: relative;
     z-index: 2;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0.2rem 0.18rem;
+    gap: 0.24rem;
+    min-height: 52px;
+    padding: 0.24rem 0.2rem 0.3rem 0.2rem;
     border-radius: 0.38rem;
     border: 1px dashed transparent;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    overflow: visible;
+  }
+
+  .pitch-zone-col.vertical-zone:last-child {
+    border-bottom-color: transparent;
   }
 
   .pitch-zone-col.vertical-zone.is-zone-hover {
@@ -2709,20 +2728,17 @@
   }
 
   .zone-players-stack.vertical-stack {
+    flex: 0 0 auto;
+    overflow: visible;
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     justify-content: center;
     align-items: flex-start;
-    gap: 0.35rem 0.45rem;
+    gap: 0.32rem 0.38rem;
     width: 100%;
-  }
-
-  .token-ping-line {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.56rem;
-    font-weight: 700;
-    color: #34d399;
-    line-height: 1;
+    padding: 0.1rem 0;
+    min-height: 0;
   }
 
   .token-bot-badge {
@@ -2739,56 +2755,6 @@
     font-weight: 900;
     line-height: 1;
   }
-
-  .team-controls-box {
-    flex-shrink: 0;
-    border-radius: 0.45rem;
-    background: #101724;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    overflow: hidden;
-  }
-
-  .team-controls-toggle {
-    width: 100%;
-    padding: 0.3rem 0.55rem;
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #ffffff;
-    cursor: pointer;
-  }
-
-  .team-controls-toggle.red-toggle { background: rgba(153, 27, 27, 0.72); }
-  .team-controls-toggle.blue-toggle { background: rgba(30, 64, 175, 0.72); }
-
-  .team-controls-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.25rem;
-  }
-
-  .tctrl-btn {
-    width: 100%;
-    padding: 0.26rem 0.5rem;
-    border-radius: 0.32rem;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    background: #172030;
-    color: #e2e8f0;
-    font-size: 0.68rem;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-  }
-
-  .tctrl-btn:hover:not(:disabled) { border-color: #00e5ff; background: #1e293b; }
-  .tctrl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .broadcast-center-col {
     display: flex;
@@ -2870,14 +2836,6 @@
     line-height: 1;
   }
 
-  .seat-ping {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.52rem;
-    font-weight: 700;
-    color: #34d399;
-    line-height: 1;
-  }
-
   .seat-empty-plus {
     width: 22px;
     height: 22px;
@@ -2951,25 +2909,6 @@
     background: rgba(0, 229, 255, 0.14);
   }
 
-  .pitch-zone-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 0.35rem 0.2rem;
-    border-right: 1px dashed rgba(255, 255, 255, 0.08);
-    min-height: 0;
-    transition: background 0.14s ease;
-  }
-
-  .pitch-zone-col:last-child {
-    border-right: none;
-  }
-
-  .pitch-zone-col.is-zone-hover {
-    background: rgba(0, 229, 255, 0.2);
-    box-shadow: inset 0 0 12px rgba(0, 229, 255, 0.35);
-  }
-
   .zone-header-pill {
     font-family: 'Space Grotesk', system-ui, sans-serif;
     font-size: 0.65rem;
@@ -2979,7 +2918,7 @@
     border-radius: 999px;
     background: rgba(8, 13, 23, 0.85);
     border: 1px solid currentColor;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.15rem;
     flex-shrink: 0;
   }
 
@@ -2988,29 +2927,18 @@
   .role-mc { color: #34d399; }
   .role-st { color: #ff6b81; }
 
-  .zone-players-stack {
-    flex: 1;
-    width: 100%;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    padding: 0.15rem 0;
-    min-height: 0;
-  }
-
   .pitch-player-token {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.18rem;
-    padding: 0.22rem 0.28rem;
+    padding: 0.24rem 0.34rem;
     border-radius: 0.45rem;
-    background: rgba(8, 14, 24, 0.72);
+    background: rgba(8, 14, 24, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    max-width: 100%;
+    min-width: 58px;
+    max-width: 92px;
+    flex-shrink: 0;
     transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
   }
 
@@ -4146,12 +4074,17 @@
 
   /* Responsive Mobile Landscape & Compact Touch Viewports */
   @media (max-height: 520px), (max-width: 960px) {
+    .modal-backdrop,
+    .corridor-viewport {
+      z-index: 112;
+    }
+
     .corridor-container,
     .corridor-container.is-mobile-carousel {
-      top: calc(36px + env(safe-area-inset-top, 0px));
-      bottom: calc(38px + env(safe-area-inset-bottom, 0px));
-      width: min(98vw, 1140px);
-      max-height: calc(100dvh - 76px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      top: calc(48px + env(safe-area-inset-top, 0px));
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      width: min(96vw, 1040px);
+      max-height: calc(100dvh - 60px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
 
     .modal-header {
@@ -4206,7 +4139,7 @@
     }
 
     .banquillo-chairs-grid.broadcast-chairs {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0.2rem;
     }
 
@@ -4218,7 +4151,7 @@
     }
 
     .pitch-lineup-workspace.broadcast-3col {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1fr);
       gap: 0.3rem;
       padding: 0.28rem 0.35rem;
     }
@@ -4250,18 +4183,87 @@
     }
   }
 
-  @media (max-width: 680px) {
+  @media (max-width: 1240px), (max-height: 560px) {
+    .external-nav-tab {
+      display: none;
+    }
+  }
+
+  @media (max-width: 680px) and (min-height: 521px), (max-width: 560px) {
     .pitch-lineup-workspace.broadcast-3col {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-      gap: 0.22rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: auto;
+      gap: 0.35rem;
+      overflow-y: auto;
+    }
+    .red-col {
+      order: 1;
+    }
+    .blue-col {
+      order: 2;
+    }
+    .broadcast-center-col {
+      order: 3;
+      grid-column: 1 / -1;
+      max-height: 175px;
+    }
+    .pitch-team-bar {
+      height: auto;
+      min-height: 28px;
+      flex-wrap: wrap;
+      padding: 0.2rem 0.32rem;
+      gap: 0.18rem;
+    }
+    .bench-header-actions {
+      flex-wrap: wrap;
+      gap: 0.16rem;
     }
     .banquillo-chairs-grid.broadcast-chairs {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .formation-controls-row {
+      gap: 0.22rem;
+    }
+    .formation-action-btn {
+      padding: 0.14rem 0.32rem;
+      font-size: 0.58rem;
     }
     .side-transfer-rail { display: none; }
     .settings-2col-grid,
     .tables-parallel-grid {
       grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .modal-header {
+      height: auto;
+      min-height: 36px;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0.28rem 0.45rem;
+      gap: 0.25rem;
+    }
+    .room-identity {
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      justify-content: space-between;
+    }
+    .header-actions {
+      width: 100%;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+    .header-divider {
+      display: none;
+    }
+    .corridor-container,
+    .corridor-container.is-mobile-carousel {
+      top: calc(50px + env(safe-area-inset-top, 0px));
+    }
+    .room-title {
+      max-width: 130px;
     }
   }
 </style>

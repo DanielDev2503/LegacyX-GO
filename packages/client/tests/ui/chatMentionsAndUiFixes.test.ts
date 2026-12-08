@@ -383,7 +383,7 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       const { html: authHtml } = render(Lobby);
       expect(authHtml).toContain('Cerrar sesión');
       expect(authHtml).not.toContain('CERRAR SESIÓN');
-      expect(authHtml).not.toContain('<span>Inicio</span>');
+      expect(authHtml).not.toMatch(/<span[^>]*>Inicio<\/span>/);
       expect(authHtml).toContain('34 ms');
       expect(authHtml).toContain('ping-optimal');
       expect(lobbySrc).toContain("room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'");
@@ -391,7 +391,7 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       userProfile.isAuthenticated = false;
       userProfile.isGuest = true;
       const { html: guestHtml } = render(Lobby);
-      expect(guestHtml).toContain('<span>Inicio</span>');
+      expect(guestHtml).toMatch(/<span[^>]*>Inicio<\/span>/);
       expect(guestHtml).not.toContain('Cerrar sesión');
     });
   });

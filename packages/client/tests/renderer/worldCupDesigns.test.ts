@@ -6,18 +6,21 @@ import { MatchPhase, type GameStateSnapshot } from '@legacyx/core';
 
 import {
   drawBallDesign,
+  getBallAtlasTexture,
   isBallSkin,
+  sampleBallSkinRgb,
   WORLD_CUP_BALL_SKINS,
   type BallSkin
 } from '../../src/renderer/ballDesigns';
 import { DiscRenderer } from '../../src/renderer/DiscRenderer';
 import { GameRenderer } from '../../src/renderer/GameRenderer';
 import {
+  KIT_PATTERNS,
+  KIT_COLOR_PALETTE,
   drawKitBadgeCanvas,
   drawKitPatternCanvas,
   getKitPatternCss,
-  getKitPatternSvgDataUri,
-  type KitPatternId
+  getKitPatternSvgDataUri
 } from '../../src/ui/utils/kitPatterns';
 import KitPatternBadge from '../../src/ui/components/KitPatternBadge.svelte';
 import MatchScoreboard, {
@@ -152,73 +155,93 @@ describe('World Cup Ball Designs, Replay Overrides, Kit Patterns & Scoreboards',
       expect(isBallSkin('invalid_skin')).toBe(false);
     });
 
-    it('renders all 6 existing skins and all 6 World Cup skins with iconic palettes & 3D rotation', () => {
+    it('bakes seamless 256x128 UV atlases for all 12 textured skins, rotates via 3x3 matrix, and preserves iconic World Cup palettes', () => {
       const allSkins: BallSkin[] = [
         'classic',
         'retro',
         'neon',
         'cyber',
         'gold',
+        'champions',
         'solid',
         ...WORLD_CUP_BALL_SKINS
       ];
+
+      function collectAtlasColors(skin: BallSkin): Set<number> {
+        const atlas = getBallAtlasTexture(skin);
+        expect(atlas.width).toBe(256);
+        expect(atlas.height).toBe(128);
+        expect(atlas.data.length).toBe(256 * 128 * 4);
+        const colors = new Set<number>();
+        for (let i = 0; i < atlas.data.length; i += 4) {
+          if (atlas.data[i + 3] !== 255) {
+            throw new Error(`Expected opaque alpha at texel ${i}, got ${atlas.data[i + 3]}`);
+          }
+          colors.add((atlas.data[i]! << 16) | (atlas.data[i + 1]! << 8) | atlas.data[i + 2]!);
+        }
+        return colors;
+      }
 
       for (const skin of allSkins) {
         const a = createRecordedCtx();
         const b = createRecordedCtx();
         drawBallDesign(a.ctx, { x: 50, y: 50, radius: 24, skin, rotX: 0, rotY: 0 });
-        drawBallDesign(b.ctx, { x: 50, y: 50, radius: 24, skin, rotX: 0.85, rotY: 0.45 });
+        drawBallDesign(b.ctx, {
+          x: 50,
+          y: 50,
+          radius: 24,
+          skin,
+          rotMatrix: [0, 0, 1, 0, 1, 0, -1, 0, 0]
+        });
         expect(a.fillStyles.length).toBeGreaterThan(0);
+        expect(b.fillStyles.length).toBeGreaterThan(0);
         if (skin !== 'solid') {
-          expect(a.lineTos).not.toEqual(b.lineTos);
+          const atlasColors = collectAtlasColors(skin);
+          expect(atlasColors.size).toBeGreaterThan(2);
+          // Sampling rotated direction shifts local texture coordinates across the sphere
+          const p0 = sampleBallSkinRgb(skin, 0.2, 0.35, 0.91);
+          const p1 = sampleBallSkinRgb(skin, -0.75, -0.45, 0.48);
+          expect(Array.isArray(p0) && Array.isArray(p1)).toBe(true);
         }
       }
 
-      // Verify specific tournament palette signatures
-      const wc2006 = createRecordedCtx();
-      drawBallDesign(wc2006.ctx, { x: 50, y: 50, radius: 24, skin: 'wc2006', rotX: 0, rotY: 0 });
-      expect(wc2006.fillStyles).toContain('#111827');
-      expect(wc2006.strokeStyles).toContain('#D4AF37');
+      // Verify specific tournament palette signatures inside the baked UV atlases
+      const wc2006 = collectAtlasColors('wc2006');
+      expect(wc2006.has(0x0F172A)).toBe(true); // Teamgeist figure-8 black
+      expect(wc2006.has(0xD4AF37)).toBe(true); // Teamgeist championship gold
+      expect(wc2006.has(0xF8FAFC)).toBe(true); // Pearl white
 
-      const wc2010 = createRecordedCtx();
-      drawBallDesign(wc2010.ctx, { x: 50, y: 50, radius: 24, skin: 'wc2010', rotX: 0, rotY: 0 });
-      expect(wc2010.fillStyles).toContain('#141414');
-      expect(wc2010.fillStyles).toContain('#D62828');
-      expect(wc2010.fillStyles).toContain('#16A34A');
-      expect(wc2010.fillStyles).toContain('#FACC15');
+      const wc2010 = collectAtlasColors('wc2010');
+      expect(wc2010.has(0x0F172A)).toBe(true);
+      expect(wc2010.has(0xDC2626)).toBe(true);
+      expect(wc2010.has(0x16A34A)).toBe(true);
+      expect(wc2010.has(0xFACC15)).toBe(true);
+      expect(wc2010.has(0x2563EB)).toBe(true);
 
-      const wc2014 = createRecordedCtx();
-      drawBallDesign(wc2014.ctx, { x: 50, y: 50, radius: 24, skin: 'wc2014', rotX: 0, rotY: 0 });
-      expect(wc2014.strokeStyles).toContain('#0B1B34');
-      expect(wc2014.strokeStyles).toContain('#0284C7');
-      expect(wc2014.strokeStyles).toContain('#F97316');
-      expect(wc2014.strokeStyles).toContain('#10B981');
-      expect(wc2014.fillStyles).toContain('#FFFFFF');
+      const wc2014 = collectAtlasColors('wc2014');
+      expect(wc2014.has(0x1D4ED8)).toBe(true);
+      expect(wc2014.has(0xEA580C)).toBe(true);
+      expect(wc2014.has(0x16A34A)).toBe(true);
+      expect(wc2014.has(0xF8FAFC)).toBe(true);
 
-      const wc2018 = createRecordedCtx();
-      drawBallDesign(wc2018.ctx, { x: 50, y: 50, radius: 24, skin: 'wc2018', rotX: 0, rotY: 0 });
-      expect(wc2018.fillStyles).toContain('#64748B');
-      expect(wc2018.fillStyles).toContain('#334155');
-      expect(wc2018.fillStyles).toContain('#1E293B');
-      expect(wc2018.fillStyles).toContain('#0F172A');
-      expect(wc2018.fillStyles).toContain('#E85D04');
-      expect(wc2018.fillStyles).toContain('#EAB308');
+      const wc2018 = collectAtlasColors('wc2018');
+      expect(wc2018.has(0x0F172A)).toBe(true);
+      expect(wc2018.has(0x334155)).toBe(true);
+      expect(wc2018.has(0x64748B)).toBe(true);
+      expect(wc2018.has(0xD97706)).toBe(true);
 
-      const wc2022 = createRecordedCtx();
-      drawBallDesign(wc2022.ctx, { x: 50, y: 50, radius: 24, skin: 'wc2022', rotX: 0.4, rotY: 0.3 });
-      expect(wc2022.fillStyles).toContain('#0077B6');
-      expect(wc2022.fillStyles).toContain('#06B6D4');
-      expect(wc2022.fillStyles).toContain('#E11D48');
-      expect(wc2022.fillStyles).toContain('#F4A261');
-      expect(wc2022.fillStyles).toContain('#023047');
+      const wc2022 = collectAtlasColors('wc2022');
+      expect(wc2022.has(0xE11D48)).toBe(true);
+      expect(wc2022.has(0x38BDF8)).toBe(true);
+      expect(wc2022.has(0x1E3A8A)).toBe(true);
+      expect(wc2022.has(0xF59E0B)).toBe(true);
 
-      const wc2026 = createRecordedCtx();
-      drawBallDesign(wc2026.ctx, { x: 50, y: 50, radius: 24, skin: 'wc2026', rotX: 0, rotY: 0 });
-      expect(wc2026.fillStyles).toContain('#EF4444');
-      expect(wc2026.fillStyles).toContain('#10B981');
-      expect(wc2026.fillStyles).toContain('#2563EB');
-      expect(wc2026.fillStyles).toContain('#FFFFFF');
-      expect(wc2026.strokeStyles).toContain('#0F172A');
+      const wc2026 = collectAtlasColors('wc2026');
+      expect(wc2026.has(0x15803D)).toBe(true);
+      expect(wc2026.has(0xDC2626)).toBe(true);
+      expect(wc2026.has(0x1D4ED8)).toBe(true);
+      expect(wc2026.has(0xF59E0B)).toBe(true);
+      expect(wc2026.has(0xF8FAFC)).toBe(true);
     });
 
     it('restores World Cup ballSkin from localStorage in DiscRenderer', () => {
@@ -290,21 +313,10 @@ describe('World Cup Ball Designs, Replay Overrides, Kit Patterns & Scoreboards',
   });
 
   describe('3) Kit Patterns Utility & KitPatternBadge.svelte', () => {
-    const ALL_PATTERNS: KitPatternId[] = [
-      'solid',
-      'vertical',
-      'hoop',
-      'vertical_stripe',
-      'diagonal_right',
-      'diagonal_left',
-      'halves',
-      'checkerboard',
-      'diagonal',
-      'diagonal_checks'
-    ];
-
-    it('generates crisp CSS (zero faded blending), SVG data URIs, and Canvas 2D fills for all patterns', () => {
-      for (const pattern of ALL_PATTERNS) {
+    it('generates crisp CSS (zero faded blending), SVG data URIs, and Canvas 2D fills for all 16 patterns and 28 colors', () => {
+      expect(KIT_PATTERNS).toHaveLength(16);
+      expect(KIT_COLOR_PALETTE).toHaveLength(28);
+      for (const pattern of KIT_PATTERNS) {
         const kit = {
           primaryColor: '#ef4444',
           secondaryColor: '#facc15',

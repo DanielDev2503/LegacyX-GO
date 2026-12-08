@@ -24,6 +24,11 @@
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
   import SocialLinksSection from '../components/SocialLinksSection.svelte';
   import { LEGAL_DOCUMENTS, LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
+  import {
+    KIT_PATTERN_CATALOG,
+    KIT_COLOR_PALETTE,
+    getKitPatternCss
+  } from '../utils/kitPatterns.js';
 
   type SettingsTab = 'controls' | 'audio' | 'video' | 'visual' | 'kits' | 'avatar' | 'account' | 'social' | 'legal';
   let activeTab = $state<SettingsTab>(
@@ -135,16 +140,32 @@
 
   const EMOJI_PALETTE = EMOJI_CATALOG;
 
-  const PATTERNS_LIST = [
-    { id: 'solid', name: 'Liso' },
-    { id: 'vertical', name: 'Franjas verticales' },
-    { id: 'hoop', name: 'Franja horizontal' },
-    { id: 'vertical_stripe', name: 'Franja vertical' },
-    { id: 'diagonal_right', name: 'Franja diagonal derecha' },
-    { id: 'diagonal_left', name: 'Franja diagonal izquierda' },
-    { id: 'halves', name: 'Mitades' },
-    { id: 'checkerboard', name: 'Cuadros' }
-  ] as const;
+  type KitColorChannel = 'primaryColor' | 'secondaryColor' | 'tertiaryColor';
+  let activeKitColorChannel = $state<KitColorChannel>('primaryColor');
+  let activeChannelHex = $derived(
+    activeKitColorChannel === 'primaryColor'
+      ? currentKit.primaryColor
+      : activeKitColorChannel === 'secondaryColor'
+        ? currentKit.secondaryColor
+        : currentKit.tertiaryColor || '#ffffff'
+  );
+
+  function selectKitPaletteColor(hex: string) {
+    soundFX.playUIClick();
+    currentKit[activeKitColorChannel] = hex;
+    gameUI.saveSettings();
+  }
+
+  function selectBallPaletteColor(hex: string) {
+    soundFX.playUIClick();
+    gameUI.settings.ballCustomColor = hex;
+    gameUI.saveSettings();
+  }
+
+  function getPaletteColorName(hex?: string): string {
+    const norm = (hex || '').toLowerCase();
+    return KIT_COLOR_PALETTE.find((c) => c.hex.toLowerCase() === norm)?.name || hex || 'Personalizado';
+  }
 
   function switchTab(tab: SettingsTab) {
     soundFX.playUIClick();
@@ -477,11 +498,11 @@
       drawBallDesign(ctx, {
         x: canvas.width / 2,
         y: canvas.height / 2,
-        radius: canvas.width * 0.38,
+        radius: canvas.width * 0.42,
         skin: opts.skin,
         customColor: opts.customColor || gameUI.settings.ballCustomColor,
-        rotX: 0.35,
-        rotY: 0.25
+        rotX: 0.42,
+        rotY: 0.30
       });
     };
     render();
@@ -2915,7 +2936,7 @@
                           }}
                         >
                           <div class="ball-circle">
-                            <canvas width="54" height="54" use:ballPreview={{ skin: ball.id as BallSkin }}></canvas>
+                            <canvas width="84" height="84" use:ballPreview={{ skin: ball.id as BallSkin }}></canvas>
                           </div>
                           <strong class="ball-name">{ball.label}</strong>
                           {#if ball.era}
@@ -2929,31 +2950,23 @@
                       <div class="color-preview-disc" style="background-color: {gameUI.settings.ballCustomColor};">
                         <div class="ball-shine-overlay"></div>
                       </div>
-                      <div class="color-picker-inputs">
-                        <label for="ball-hex-color">Color plano del balón</label>
-                        <div class="inputs-row">
-                          <input
-                            id="ball-hex-color"
-                            type="color"
-                            value={gameUI.settings.ballCustomColor}
-                            oninput={(e) => {
-                              gameUI.settings.ballCustomColor = (e.currentTarget as HTMLInputElement).value;
-                              gameUI.saveSettings();
-                            }}
-                          />
-                          <input
-                            type="text"
-                            class="hex-text-input"
-                            maxlength="7"
-                            value={gameUI.settings.ballCustomColor}
-                            oninput={(e) => {
-                              const val = (e.currentTarget as HTMLInputElement).value;
-                              if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
-                                gameUI.settings.ballCustomColor = val;
-                                if (val.length === 7) gameUI.saveSettings();
-                              }
-                            }}
-                          />
+                      <div class="ball-palette-wrap">
+                        <div class="palette-header-line">
+                          <span>Color plano del balón</span>
+                          <strong>{getPaletteColorName(gameUI.settings.ballCustomColor)}</strong>
+                        </div>
+                        <div class="palette-swatch-grid compact" role="listbox" aria-label="Paleta de color del balón">
+                          {#each KIT_COLOR_PALETTE as swatch (swatch.hex)}
+                            <button
+                              type="button"
+                              class="palette-swatch"
+                              class:active={gameUI.settings.ballCustomColor?.toLowerCase() === swatch.hex.toLowerCase()}
+                              style="background-color: {swatch.hex};"
+                              title={swatch.name}
+                              aria-label={swatch.name}
+                              onclick={() => selectBallPaletteColor(swatch.hex)}
+                            ></button>
+                          {/each}
                         </div>
                       </div>
                     </div>
@@ -3092,72 +3105,61 @@
           <div class="kits-layout-grid">
             <!-- Columna Izquierda: Colores, Contorno y Patrones -->
             <div class="kits-controls-col">
-              <!-- Fila de 3 Colores: Primario, Secundario, Terciario (Borde y Dorsal) -->
-              <div class="form-row-3col">
-                <div class="color-picker-box">
-                  <label for="kit-color-primary">Primario</label>
-                  <div class="color-control">
-                    <input
-                      id="kit-color-primary"
-                      type="color"
-                      bind:value={currentKit.primaryColor}
-                      oninput={() => gameUI.saveSettings()}
-                    />
-                    <input
-                      type="text"
-                      class="hex-mini-input"
-                      maxlength="7"
-                      bind:value={currentKit.primaryColor}
-                      oninput={() => gameUI.saveSettings()}
-                    />
-                  </div>
+              <!-- Selector de 3 canales + paleta cerrada de colores futbolísticos -->
+              <div class="kit-palette-section">
+                <div class="kit-channel-tabs" role="tablist" aria-label="Canal de color de camiseta">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeKitColorChannel === 'primaryColor'}
+                    class="kit-channel-btn"
+                    class:active={activeKitColorChannel === 'primaryColor'}
+                    onclick={() => { soundFX.playUIClick(); activeKitColorChannel = 'primaryColor'; }}
+                  >
+                    <span class="channel-dot" style="background-color: {currentKit.primaryColor};"></span>
+                    <span>Primario</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeKitColorChannel === 'secondaryColor'}
+                    class="kit-channel-btn"
+                    class:active={activeKitColorChannel === 'secondaryColor'}
+                    onclick={() => { soundFX.playUIClick(); activeKitColorChannel = 'secondaryColor'; }}
+                  >
+                    <span class="channel-dot" style="background-color: {currentKit.secondaryColor};"></span>
+                    <span>Secundario</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeKitColorChannel === 'tertiaryColor'}
+                    class="kit-channel-btn"
+                    class:active={activeKitColorChannel === 'tertiaryColor'}
+                    onclick={() => { soundFX.playUIClick(); activeKitColorChannel = 'tertiaryColor'; }}
+                  >
+                    <span class="channel-dot" style="background-color: {currentKit.tertiaryColor || '#ffffff'};"></span>
+                    <span>Borde / Dorsal</span>
+                  </button>
                 </div>
 
-                <div class="color-picker-box">
-                  <label for="kit-color-secondary">Secundario</label>
-                  <div class="color-control">
-                    <input
-                      id="kit-color-secondary"
-                      type="color"
-                      bind:value={currentKit.secondaryColor}
-                      oninput={() => gameUI.saveSettings()}
-                    />
-                    <input
-                      type="text"
-                      class="hex-mini-input"
-                      maxlength="7"
-                      bind:value={currentKit.secondaryColor}
-                      oninput={() => gameUI.saveSettings()}
-                    />
-                  </div>
+                <div class="palette-header-line">
+                  <span>Color ({activeKitColorChannel === 'primaryColor' ? 'Primario' : activeKitColorChannel === 'secondaryColor' ? 'Secundario' : 'Borde / Dorsal'})</span>
+                  <strong>{getPaletteColorName(activeChannelHex)}</strong>
                 </div>
 
-                <div class="color-picker-box">
-                  <label for="kit-color-tertiary">Borde/Dorsal</label>
-                  <div class="color-control">
-                    <input
-                      id="kit-color-tertiary"
-                      type="color"
-                      value={currentKit.tertiaryColor || '#ffffff'}
-                      oninput={(e) => {
-                        currentKit.tertiaryColor = (e.currentTarget as HTMLInputElement).value;
-                        gameUI.saveSettings();
-                      }}
-                    />
-                    <input
-                      type="text"
-                      class="hex-mini-input"
-                      maxlength="7"
-                      value={currentKit.tertiaryColor || '#ffffff'}
-                      oninput={(e) => {
-                        const val = (e.currentTarget as HTMLInputElement).value;
-                        if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
-                          currentKit.tertiaryColor = val;
-                          if (val.length === 7) gameUI.saveSettings();
-                        }
-                      }}
-                    />
-                  </div>
+                <div class="palette-swatch-grid" role="listbox" aria-label="Paleta oficial de colores">
+                  {#each KIT_COLOR_PALETTE as swatch (swatch.hex)}
+                    <button
+                      type="button"
+                      class="palette-swatch"
+                      class:active={activeChannelHex.toLowerCase() === swatch.hex.toLowerCase()}
+                      style="background-color: {swatch.hex};"
+                      title={swatch.name}
+                      aria-label={swatch.name}
+                      onclick={() => selectKitPaletteColor(swatch.hex)}
+                    ></button>
+                  {/each}
                 </div>
               </div>
 
@@ -3175,15 +3177,16 @@
                 </label>
               </div>
 
-              <!-- Rejilla de 8 Patrones Visuales (sin etiquetas de texto) -->
-              <span class="group-subtitle pt-1">Patrón de Camiseta</span>
+              <!-- Rejilla de 16 Patrones Visuales -->
+              <span class="group-subtitle pt-1">Patrón de Camiseta ({KIT_PATTERN_CATALOG.find((p) => p.id === currentKit.pattern)?.name || 'Liso'})</span>
               <div class="patterns-grid">
-                {#each PATTERNS_LIST as pattern}
+                {#each KIT_PATTERN_CATALOG as pattern (pattern.id)}
                   <button
                     type="button"
                     class="pattern-card"
                     class:active={currentKit.pattern === pattern.id}
                     onclick={() => {
+                      soundFX.playUIClick();
                       currentKit.pattern = pattern.id as PatternType;
                       gameUI.saveSettings();
                     }}
@@ -3191,8 +3194,8 @@
                     aria-label={pattern.name}
                   >
                     <div
-                      class="pattern-sample {pattern.id}"
-                      style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"
+                      class="pattern-sample"
+                      style="background: {getKitPatternCss({ ...currentKit, pattern: pattern.id })};"
                     ></div>
                   </button>
                 {/each}
@@ -3210,27 +3213,8 @@
                   <span class="pitch-preview-label">Camiseta</span>
                   <div
                     class="kit-live-disc"
-                    style="background-color: {currentKit.primaryColor}; border-color: {currentKit.tertiaryColor || currentKit.secondaryColor};"
+                    style="background: {getKitPatternCss(currentKit)}; border-color: {currentKit.tertiaryColor || currentKit.secondaryColor};"
                   >
-                    {#if currentKit.pattern === 'vertical'}
-                      <div class="live-pattern-overlay vertical-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'hoop'}
-                      <div class="live-pattern-overlay hoop-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'vertical_stripe'}
-                      <div class="live-pattern-overlay vertical-stripe-center" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'diagonal_right' || currentKit.pattern === 'diagonal'}
-                      <div class="live-pattern-overlay diagonal-right-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'diagonal_left'}
-                      <div class="live-pattern-overlay diagonal-left-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'halves'}
-                      <div class="live-pattern-overlay halves-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'checkerboard' || currentKit.pattern === 'diagonal_checks'}
-                      <div class="live-pattern-overlay checkerboard-pattern" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'cross'}
-                      <div class="live-pattern-overlay cross-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {:else if currentKit.pattern === 'chevrons'}
-                      <div class="live-pattern-overlay chevrons-stripes" style="--c1: {currentKit.primaryColor}; --c2: {currentKit.secondaryColor};"></div>
-                    {/if}
 
                     <span
                       class="captain-badge"
@@ -4595,39 +4579,19 @@
   }
 
   .ball-circle {
-    width: 40px;
-    height: 40px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     margin-bottom: 0.4rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
   }
 
-  .classic-ball {
-    background: #f1f5f9;
-    border: 2px solid #0f172a;
-  }
-
-  .neon-ball {
-    background: #0f172a;
-    border: 2px solid #ccff00;
-  }
-
-  .retro-ball {
-    background: #78350f;
-    border: 2px solid #451a03;
-  }
-
-  .futsal-ball {
-    background: #ffffff;
-    border: 2px solid #ff0055;
-  }
-
-  .ball-svg {
-    width: 100%;
-    height: 100%;
+  .ball-circle canvas {
+    width: 48px;
+    height: 48px;
+    display: block;
   }
 
   .ball-name {
@@ -4647,6 +4611,7 @@
   .color-preview-disc {
     width: 52px;
     height: 52px;
+    flex-shrink: 0;
     border-radius: 50%;
     border: 2px solid rgba(255, 255, 255, 0.3);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -4660,42 +4625,116 @@
     background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.6) 0%, transparent 60%);
   }
 
-  .color-picker-inputs {
+  .ball-palette-wrap {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.45rem;
   }
 
-  .color-picker-inputs label {
-    font-size: 0.8rem;
-    color: #cbd5e1;
+  .kit-palette-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.6rem;
+    background: rgba(11, 17, 30, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0.5rem;
   }
 
-  .inputs-row {
+  .kit-channel-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.38rem;
+  }
+
+  .kit-channel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38rem;
+    padding: 0.42rem 0.45rem;
+    background: #0b111e;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0.42rem;
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .kit-channel-btn:hover {
+    border-color: rgba(0, 229, 255, 0.4);
+    color: #e2e8f0;
+  }
+
+  .kit-channel-btn.active {
+    background: rgba(0, 229, 255, 0.14);
+    border-color: #00e5ff;
+    color: #f8fafc;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
+  }
+
+  .channel-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    flex-shrink: 0;
+  }
+
+  .palette-header-line {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.5rem;
+    font-size: 0.72rem;
+    color: #94a3b8;
   }
 
-  .inputs-row input[type="color"] {
-    width: 32px;
-    height: 32px;
-    border: none;
-    border-radius: 0.375rem;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .hex-text-input {
-    width: 85px;
-    padding: 0.35rem 0.5rem;
-    background: #0b111e;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 0.375rem;
+  .palette-header-line strong {
     color: #00e5ff;
-    font-family: 'JetBrains Mono', monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 0.8rem;
+    font-weight: 700;
+    font-size: 0.73rem;
+  }
+
+  .palette-swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.36rem;
+  }
+
+  .palette-swatch-grid.compact {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.32rem;
+  }
+
+  .palette-swatch {
+    width: 100%;
+    aspect-ratio: 1;
+    min-height: 24px;
+    max-height: 30px;
+    border-radius: 0.38rem;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .palette-swatch:hover {
+    transform: scale(1.08);
+    border-color: rgba(255, 255, 255, 0.7);
+    z-index: 2;
+  }
+
+  .palette-swatch.active {
+    border-color: #00e5ff;
+    box-shadow: 0 0 0 2px #050811, 0 0 10px rgba(0, 229, 255, 0.75);
+    transform: scale(1.08);
+    z-index: 3;
   }
 
   /* SECTION 4: EQUIPACIONES */
@@ -4767,12 +4806,6 @@
     overflow-x: hidden;
   }
 
-  .team-name-tag-row {
-    display: flex;
-    gap: 0.75rem;
-    align-items: flex-end;
-  }
-
   .team-name-group {
     flex: 1;
   }
@@ -4786,14 +4819,6 @@
     text-align: center;
     font-family: 'JetBrains Mono', monospace;
     font-weight: 700;
-  }
-
-  .form-row-3col {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.65rem;
-    width: 100%;
-    box-sizing: border-box;
   }
 
   /* Checkbox Contorno */
@@ -4857,20 +4882,13 @@
     font-weight: 600;
   }
 
-  .form-row-4col {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.45rem;
-  }
-
   .input-group {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
   }
 
-  .input-group label,
-  .color-picker-box label {
+  .input-group label {
     font-size: 0.775rem;
     color: #94a3b8;
     font-weight: 600;
@@ -4885,51 +4903,24 @@
     font-size: 0.85rem;
   }
 
-  .color-control {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .color-control input[type="color"] {
-    width: 30px;
-    height: 30px;
-    background: transparent;
-    border: none;
-    border-radius: 0.375rem;
-    cursor: pointer;
-  }
-
-  .hex-mini-input {
-    width: 68px;
-    padding: 0.3rem 0.4rem;
-    background: #0b111e;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 0.375rem;
-    color: #e2e8f0;
-    font-family: 'JetBrains Mono', monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 0.75rem;
-  }
-
   .group-subtitle {
     font-size: 0.8rem;
     font-weight: 700;
     color: #cbd5e1;
   }
 
-  /* 8 patterns grid without text labels */
+  /* 16 patterns grid without text labels */
   .patterns-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
   .pattern-card {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.5rem;
+    padding: 0.42rem;
     background: rgba(11, 17, 30, 0.6);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 0.5rem;
@@ -4949,62 +4940,10 @@
   }
 
   .pattern-sample {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.2);
-  }
-
-  .pattern-sample.solid {
-    background-color: var(--c1);
-  }
-
-  .pattern-sample.vertical {
-    background: repeating-linear-gradient(90deg, var(--c1) 0, var(--c1) 5px, var(--c2) 5px, var(--c2) 10px);
-  }
-
-  .pattern-sample.hoop {
-    background: linear-gradient(180deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .pattern-sample.vertical_stripe {
-    background: linear-gradient(90deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .pattern-sample.diagonal_right {
-    background: linear-gradient(45deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .pattern-sample.diagonal_left {
-    background: linear-gradient(135deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .pattern-sample.halves {
-    background: linear-gradient(90deg, var(--c1) 50%, var(--c2) 50%);
-  }
-
-  .pattern-sample.checkerboard {
-    background-image: conic-gradient(var(--c1) 90deg, var(--c2) 90deg 180deg, var(--c1) 180deg 270deg, var(--c2) 270deg);
-    background-size: 16px 16px;
-  }
-
-  /* Legacy fallback patterns */
-  .pattern-sample.diagonal {
-    background: linear-gradient(45deg, var(--c1) 50%, var(--c2) 50%);
-  }
-
-  .pattern-sample.cross {
-    background: linear-gradient(var(--c2), var(--c2)) no-repeat center/30% 100%,
-      linear-gradient(var(--c2), var(--c2)) no-repeat center/100% 30%,
-      var(--c1);
-  }
-
-  .pattern-sample.chevrons {
-    background: repeating-linear-gradient(135deg, var(--c1) 0 5px, var(--c2) 5px 10px);
-  }
-
-  .pattern-sample.diagonal_checks {
-    background: repeating-linear-gradient(45deg, var(--c1) 0, var(--c1) 5px, var(--c2) 5px, var(--c2) 10px);
+    border: 2px solid rgba(255, 255, 255, 0.22);
   }
 
   /* Kit Preview Column */
@@ -5091,58 +5030,6 @@
     justify-content: center;
     overflow: hidden;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-  }
-
-  .live-pattern-overlay {
-    position: absolute;
-    inset: 0;
-  }
-
-  .live-pattern-overlay.vertical-stripes {
-    background: repeating-linear-gradient(90deg, var(--c1) 0, var(--c1) 8px, var(--c2) 8px, var(--c2) 16px);
-  }
-
-  .live-pattern-overlay.hoop-stripes {
-    background: linear-gradient(180deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .live-pattern-overlay.vertical-stripe-center {
-    background: linear-gradient(90deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .live-pattern-overlay.diagonal-right-stripes {
-    background: linear-gradient(45deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .live-pattern-overlay.diagonal-left-stripes {
-    background: linear-gradient(135deg, var(--c1) 0%, var(--c1) 32%, var(--c2) 32%, var(--c2) 68%, var(--c1) 68%, var(--c1) 100%);
-  }
-
-  .live-pattern-overlay.halves-stripes {
-    background: linear-gradient(90deg, var(--c1) 50%, var(--c2) 50%);
-  }
-
-  .live-pattern-overlay.checkerboard-pattern {
-    background-image: conic-gradient(var(--c1) 90deg, var(--c2) 90deg 180deg, var(--c1) 180deg 270deg, var(--c2) 270deg);
-    background-size: 24px 24px;
-  }
-
-  .live-pattern-overlay.diagonal-stripes {
-    background: linear-gradient(45deg, var(--c1) 50%, var(--c2) 50%);
-  }
-
-  .live-pattern-overlay.cross-stripes {
-    background: linear-gradient(var(--c2), var(--c2)) no-repeat center/28% 100%,
-      linear-gradient(var(--c2), var(--c2)) no-repeat center/100% 28%,
-      var(--c1);
-  }
-
-  .live-pattern-overlay.chevrons-stripes {
-    background: repeating-linear-gradient(135deg, var(--c1) 0 8px, var(--c2) 8px 16px);
-  }
-
-  .live-pattern-overlay.diagonal-checks-stripes {
-    background: repeating-linear-gradient(45deg, var(--c1) 0, var(--c1) 8px, var(--c2) 8px, var(--c2) 16px);
   }
 
   .captain-badge {
@@ -5269,37 +5156,6 @@
     text-align: center;
   }
 
-  .emoji-compact-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 0.4rem;
-  }
-
-  .emoji-choice-btn-compact {
-    height: 38px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(11, 17, 30, 0.7);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 0.375rem;
-    font-size: 1.25rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .emoji-choice-btn-compact:hover {
-    background: rgba(0, 229, 255, 0.1);
-    border-color: #00e5ff;
-    transform: scale(1.06);
-  }
-
-  .emoji-choice-btn-compact.selected {
-    background: rgba(0, 229, 255, 0.2);
-    border-color: #00e5ff;
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
-  }
-
   /* Username Change Card */
   .username-change-card {
     background: #141b26;
@@ -5333,12 +5189,6 @@
     background: rgba(239, 68, 68, 0.15);
     border: 1px solid rgba(239, 68, 68, 0.4);
     color: #f87171;
-  }
-
-  .lock-status-badge.guest {
-    background: rgba(148, 163, 184, 0.15);
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    color: #94a3b8;
   }
 
   .name-locked-notice p {
@@ -5581,24 +5431,6 @@
     width: 110px;
   }
 
-  .inline-emoji-select {
-    padding: 0.2rem 0.35rem;
-    background: #0b111e;
-    border: 1px solid rgba(0, 229, 255, 0.3);
-    border-radius: 0.25rem;
-    font-size: 1.1rem;
-    color: #f1f5f9;
-    cursor: pointer;
-    text-align: center;
-    outline: none;
-    transition: border-color 0.15s, box-shadow 0.15s;
-  }
-
-  .inline-emoji-select:focus {
-    border-color: #00e5ff;
-    box-shadow: 0 0 8px rgba(0, 229, 255, 0.35);
-  }
-
   .delete-td {
     text-align: center;
   }
@@ -5649,24 +5481,6 @@
 
   .emoji-field {
     width: 68px;
-  }
-
-  .trigger-emoji-select {
-    padding: 0.3rem 0.35rem;
-    background: #0b111e;
-    border: 1px solid rgba(0, 229, 255, 0.3);
-    border-radius: 0.375rem;
-    font-size: 1.05rem;
-    color: #f1f5f9;
-    cursor: pointer;
-    text-align: center;
-    outline: none;
-    transition: border-color 0.15s, box-shadow 0.15s;
-  }
-
-  .trigger-emoji-select:focus {
-    border-color: #00e5ff;
-    box-shadow: 0 0 8px rgba(0, 229, 255, 0.35);
   }
 
   .btn-add-trigger {
@@ -6253,13 +6067,20 @@
     }
 
     .modal-backdrop {
-      padding: 0.35rem 0.5rem;
+      padding: max(0.35rem, env(safe-area-inset-top, 0.35rem))
+        max(0.5rem, env(safe-area-inset-right, 0.5rem))
+        max(0.35rem, env(safe-area-inset-bottom, 0.35rem))
+        max(0.5rem, env(safe-area-inset-left, 0.5rem));
     }
 
     .settings-modal-card {
-      height: calc(100dvh - 0.7rem);
-      max-height: calc(100dvh - 0.7rem);
+      height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
       max-width: 100%;
+    }
+
+    .tactical-pitch-box {
+      height: 150px;
     }
 
     .tabs-sidebar {
@@ -6471,23 +6292,35 @@
   }
 
   @media (max-width: 560px) {
-    .form-row-3col {
-      grid-template-columns: 1fr;
+    .kit-channel-tabs {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .kit-channel-btn {
+      font-size: 0.66rem;
+      padding: 0.36rem 0.25rem;
+    }
+    .solid-color-picker-box {
+      flex-direction: column;
+      align-items: flex-start;
     }
   }
 
   @media (max-width: 680px) and (min-height: 521px) {
     .settings-modal-card {
       flex-direction: column;
-      height: calc(100dvh - 0.7rem);
-      max-height: calc(100dvh - 0.7rem);
+      height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
     .tabs-sidebar {
       width: 100%;
       height: auto;
+      flex-shrink: 0;
       flex-direction: row;
       align-items: center;
       overflow-x: auto;
+      touch-action: pan-x;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
       border-right: none;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       padding: 0.45rem;
@@ -6495,6 +6328,7 @@
     }
     .sidebar-back-row {
       padding: 0;
+      flex-shrink: 0;
     }
     .sidebar-header {
       display: none;
@@ -6508,6 +6342,7 @@
       border-left: none;
       border-bottom: 2px solid transparent;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .tab-btn.active {
       border-left: none;
@@ -6518,7 +6353,7 @@
       grid-template-columns: 1fr;
     }
     .ball-cards-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 

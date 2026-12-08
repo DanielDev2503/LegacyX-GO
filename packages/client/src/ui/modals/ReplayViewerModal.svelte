@@ -2350,13 +2350,16 @@
   /* Responsive — Mobile Landscape & Compact Touch Viewports */
   @media (max-height: 520px), (max-width: 960px) {
     .modal-backdrop {
-      padding: 6px 10px;
+      padding: max(6px, env(safe-area-inset-top, 6px))
+        max(10px, env(safe-area-inset-right, 10px))
+        max(6px, env(safe-area-inset-bottom, 6px))
+        max(10px, env(safe-area-inset-left, 10px));
     }
 
     .replay-shell {
       width: 100%;
-      height: calc(100vh - 12px);
-      max-height: 98vh;
+      height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: 98dvh;
       border-radius: 10px;
     }
 
