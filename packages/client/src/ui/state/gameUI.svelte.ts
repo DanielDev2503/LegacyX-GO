@@ -22,6 +22,7 @@ export const CHAT_COOLDOWN_MS = 1500;
 export const PENDING_INVITE_STORAGE_KEY = 'legacyx_pending_invite_room';
 
 export type ScreenType = 'GATEKEEPER' | 'LOBBY' | 'ROOM_CREATOR' | 'IN_GAME';
+export type LobbyTabType = 'play' | 'solo' | 'club' | 'shop' | 'ranking' | 'replays';
 export type ModalType =
   | 'NONE'
   | 'SETTINGS'
@@ -56,7 +57,11 @@ export type BallSkinType =
   | 'wc2014'
   | 'wc2018'
   | 'wc2022'
-  | 'wc2026';
+  | 'wc2026'
+  | 'plasma_orb'
+  | 'obsidian_pro'
+  | 'solar_core'
+  | 'prismatic_star';
 
 export type ScoreboardDesignType =
   | 'original'
@@ -80,7 +85,11 @@ export const VALID_BALL_TEXTURE_SKINS: readonly Exclude<BallSkinType, 'solid'>[]
   'wc2014',
   'wc2018',
   'wc2022',
-  'wc2026'
+  'wc2026',
+  'plasma_orb',
+  'obsidian_pro',
+  'solar_core',
+  'prismatic_star'
 ];
 
 export const VALID_SCOREBOARD_DESIGNS: readonly ScoreboardDesignType[] = [
@@ -288,6 +297,7 @@ export interface SettingsConfig {
   chatMentionSoundEnabled: boolean;
   chatEmotesSoundEnabled: boolean;
   chatSoundEnabled: boolean;
+  muteGlobalChatInMatch: boolean;
 
   // Canal 3: SFX
   kickSoundEnabled: boolean;
@@ -352,6 +362,7 @@ export interface SettingsConfig {
   autoExtrapolation: boolean;
   netDeformationEnabled: boolean;
   showStatsMonitor: boolean;
+  vfxCosmeticMode: 'all' | 'self_only' | 'basic';
 
   // Equipaciones (Local / Visitante)
   localKit: TeamKitConfig;
@@ -388,6 +399,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   chatMentionSoundEnabled: true,
   chatEmotesSoundEnabled: true,
   chatSoundEnabled: true,
+  muteGlobalChatInMatch: true,
 
   kickSoundEnabled: true,
   postHitSoundEnabled: true,
@@ -453,6 +465,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   autoExtrapolation: true,
   netDeformationEnabled: true,
   showStatsMonitor: true,
+  vfxCosmeticMode: 'all',
 
   localKit: {
     name: 'RED',
@@ -909,11 +922,23 @@ export interface RoomInfo {
 export interface RosterPlayer {
   id: number;
   peerId: string;
+  accountId?: string | null;
   nickname: string;
   name?: string;
   number?: number;
   avatar: string;
   avatarType?: 'letters' | 'emoji' | string;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  frameId?: string;
+  tagId?: string | null;
+  level?: number;
+  prestige?: number;
+  countryCode?: string;
+  turboSkinId?: string;
+  magnusSkinId?: string;
+  goalExplosionId?: string;
+  goalExplosionPhysics?: 'radial_push' | 'black_hole' | 'seismic_pulse';
   team: TeamSlot;
   position?: PlayerPosition;
   teamOrder?: number;
@@ -933,6 +958,12 @@ export interface ChatEntry {
   id: number | string;
   team: 'RED' | 'BLUE' | 'SPEC' | 'SYSTEM';
   sender: string;
+  senderAccountId?: string | null;
+  senderAvatarUrl?: string | null;
+  senderAvatarPresetId?: string;
+  senderFrameId?: string;
+  senderTagId?: string | null;
+  senderLevel?: number;
   isHost?: boolean;
   isSystem?: boolean;
   senderTeam?: 'red' | 'blue' | 'spectator' | 'system';
@@ -1139,6 +1170,16 @@ class GameUIStore {
   // Navigation & Screens
   public currentScreen = $state<ScreenType>('GATEKEEPER');
   public activeModal = $state<ModalType>('NONE');
+  public activeLobbyTab = $state<LobbyTabType>('play');
+  public isProfileEditorOpen = $state<boolean>(false);
+
+  public openProfileEditor(): void {
+    this.isProfileEditorOpen = true;
+  }
+
+  public closeProfileEditor(): void {
+    this.isProfileEditorOpen = false;
+  }
 
   // Player identity & Club
   public nickname = $state('');
@@ -2325,6 +2366,10 @@ class GameUIStore {
             ballMode: normalizedBall.ballMode,
             ballSkin: normalizedBall.ballSkin,
             ballCustomColor: normalizedBall.ballCustomColor,
+            vfxCosmeticMode:
+              parsed.vfxCosmeticMode === 'self_only' || parsed.vfxCosmeticMode === 'basic'
+                ? parsed.vfxCosmeticMode
+                : 'all',
             scoreboardDesign,
             fpsCap:
               typeof parsed.fpsCap === 'number' && Number.isFinite(parsed.fpsCap) && parsed.fpsCap >= 0

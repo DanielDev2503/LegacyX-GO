@@ -580,6 +580,73 @@ export class SoundFX {
   }
 
   /**
+   * Procedural Goal Explosion SFX per customized explosion skin (with explicit node cleanup)
+   */
+  public playGoalExplosion(explosionId: string = 'explosion_cyber_wave'): void {
+    if (this._isMuted || !this.goalSoundEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    try {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const dest = this.sfxGain || this.masterGain;
+
+      let startFreq = 180;
+      let endFreq = 48;
+      let wave: OscillatorType = 'sawtooth';
+      let dur = 0.45;
+
+      if (explosionId === 'explosion_supernova') {
+        wave = 'sine';
+        startFreq = 60;
+        endFreq = 420;
+        dur = 0.65;
+      } else if (explosionId === 'explosion_storm') {
+        wave = 'square';
+        startFreq = 520;
+        endFreq = 95;
+        dur = 0.42;
+      } else if (explosionId === 'explosion_champion_confetti') {
+        wave = 'triangle';
+        startFreq = 440;
+        endFreq = 880;
+        dur = 0.4;
+      } else if (explosionId === 'explosion_holo_emblem') {
+        wave = 'sawtooth';
+        startFreq = 240;
+        endFreq = 55;
+        dur = 0.55;
+      } else if (explosionId === 'explosion_pixel_shatter') {
+        wave = 'square';
+        startFreq = 680;
+        endFreq = 140;
+        dur = 0.35;
+      }
+
+      osc.type = wave;
+      osc.frequency.setValueAtTime(startFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.28, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(t);
+      osc.stop(t + dur);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
+    } catch {
+      // AudioContext fallback
+    }
+  }
+
+  /**
    * Collective stadium crowd "OOOOH!" gasp on post hits or heroic goalie saves
    */
   public playCrowdGasp(): void {

@@ -11,6 +11,17 @@ export interface ClientProfileOptions {
   elo?: number;
   avatar?: string;
   avatarType?: string;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  frameId?: string;
+  tagId?: string | null;
+  level?: number;
+  prestige?: number;
+  countryCode?: string;
+  turboSkinId?: string;
+  magnusSkinId?: string;
+  goalExplosionId?: string;
+  goalExplosionPhysics?: 'radial_push' | 'black_hole' | 'seismic_pulse';
   kit?: any;
   localKit?: any;
   visitorKit?: any;
@@ -118,6 +129,14 @@ export class NetworkClient {
   public onChatMessage?: (sender: string, text: string, team?: string, isHost?: boolean, id?: string) => void;
   public onEmote?: (playerId: number, emoji: string) => void;
   public onGameFx?: (fx: string, intensity?: number, countdownValue?: number) => void;
+  public onGoalExplosion?: (
+    goalX: number,
+    goalY: number,
+    explosionId: string,
+    physicsType: 'radial_push' | 'black_hole' | 'seismic_pulse',
+    scorerPlayerId: number | null,
+    isOwnGoal: boolean
+  ) => void;
   public onMatchBanner?: (banner: Record<string, unknown>) => void;
   public onScoreEvent?: (payload: Record<string, unknown>) => void;
   public onSnapshotBuffer?: (buffer: ArrayBuffer) => void;
@@ -255,6 +274,17 @@ export class NetworkClient {
       number: this.number,
       avatar: this.profile.avatar,
       avatarType: this.profile.avatarType,
+      avatarUrl: this.profile.avatarUrl ?? null,
+      avatarPresetId: this.profile.avatarPresetId ?? 'preset_cyber_01',
+      frameId: this.profile.frameId ?? 'frame_default',
+      tagId: this.profile.tagId ?? null,
+      level: this.profile.level ?? 1,
+      prestige: this.profile.prestige ?? 0,
+      countryCode: this.profile.countryCode,
+      turboSkinId: this.profile.turboSkinId ?? 'turbo_classic',
+      magnusSkinId: this.profile.magnusSkinId ?? 'magnus_cyan',
+      goalExplosionId: this.profile.goalExplosionId ?? 'explosion_cyber_wave',
+      goalExplosionPhysics: this.profile.goalExplosionPhysics ?? 'radial_push',
       kit: this.profile.kit,
       localKit: this.profile.localKit,
       visitorKit: this.profile.visitorKit
@@ -744,6 +774,17 @@ export class NetworkClient {
           typeof msg.countdownValue === 'number' ? msg.countdownValue : undefined
         );
       }
+    } else if (msg.type === 'GOAL_EXPLOSION') {
+      const gx = Number(msg.goalX ?? 0);
+      const gy = Number(msg.goalY ?? 0);
+      const expId = String(msg.explosionId || 'explosion_cyber_wave');
+      const phys =
+        msg.physicsType === 'black_hole' || msg.physicsType === 'seismic_pulse'
+          ? msg.physicsType
+          : 'radial_push';
+      const scorerId = typeof msg.scorerPlayerId === 'number' ? msg.scorerPlayerId : null;
+      const isOg = Boolean(msg.isOwnGoal);
+      this.onGoalExplosion?.(gx, gy, expId, phys, scorerId, isOg);
     } else if (msg.type === 'MATCH_BANNER_EVENT') {
       const bannerObj =
         msg.banner && typeof msg.banner === 'object'

@@ -1626,6 +1626,21 @@
                         <span class="toggle-slider"></span>
                       </label>
                     </div>
+
+                    <div class="subtoggle-row">
+                      <span>Silenciar avisos de Chat Global durante partidos</span>
+                      <label class="switch-toggle mini" aria-label="Silenciar avisos de Chat Global durante partidos">
+                        <input
+                          type="checkbox"
+                          checked={gameUI.settings.muteGlobalChatInMatch}
+                          onchange={(e) => {
+                            gameUI.settings.muteGlobalChatInMatch = (e.currentTarget as HTMLInputElement).checked;
+                            gameUI.saveSettings();
+                          }}
+                        />
+                        <span class="toggle-slider"></span>
+                      </label>
+                    </div>
                   </div>
                 {/if}
               </div>
@@ -2618,6 +2633,54 @@
                       }}
                     >
                       Grande
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Cosméticos VFX en Cancha -->
+              <div class="video-setting-row wrap-on-narrow">
+                <div class="setting-copy">
+                  <span class="setting-title">Cosméticos VFX en Cancha</span>
+                  <span class="setting-desc">Controla estelas de Turbo, Magnus y Explosiones visibles en partido</span>
+                </div>
+                <div class="setting-control">
+                  <div class="segmented-pills">
+                    <button
+                      type="button"
+                      class="seg-pill"
+                      class:active={gameUI.settings.vfxCosmeticMode === 'all'}
+                      onclick={() => {
+                        soundFX.playUIClick();
+                        gameUI.settings.vfxCosmeticMode = 'all';
+                        gameUI.saveSettings();
+                      }}
+                    >
+                      Todos
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-pill"
+                      class:active={gameUI.settings.vfxCosmeticMode === 'self_only'}
+                      onclick={() => {
+                        soundFX.playUIClick();
+                        gameUI.settings.vfxCosmeticMode = 'self_only';
+                        gameUI.saveSettings();
+                      }}
+                    >
+                      Solo míos
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-pill"
+                      class:active={gameUI.settings.vfxCosmeticMode === 'basic'}
+                      onclick={() => {
+                        soundFX.playUIClick();
+                        gameUI.settings.vfxCosmeticMode = 'basic';
+                        gameUI.saveSettings();
+                      }}
+                    >
+                      Básico
                     </button>
                   </div>
                 </div>

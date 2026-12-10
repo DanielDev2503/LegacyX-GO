@@ -330,6 +330,7 @@ export function applyReplayRendererConfig(
 
   const rendererAny = renderer as unknown as {
     setTheme?: (t: LxrTheme) => void;
+    setVfxCosmeticMode?: (m: 'all' | 'self_only' | 'basic') => void;
     theme?: LxrTheme;
     minimapRenderer?: {
       setSettings?: (s: {
@@ -367,6 +368,9 @@ export function applyReplayRendererConfig(
       rendererAny.discRenderer.theme = theme;
     }
   }
+  rendererAny.setVfxCosmeticMode?.(
+    (v3 as { vfxCosmeticMode?: 'all' | 'self_only' | 'basic' } | null)?.vfxCosmeticMode ?? 'all'
+  );
 
   if (rendererAny.discRenderer) {
     rendererAny.discRenderer.ballMode = ballMode;

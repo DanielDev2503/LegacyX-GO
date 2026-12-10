@@ -23,6 +23,8 @@ class MusicPlayerManager {
   private fetchedOnce = false;
   private hasPickedInitialTrack = false;
   private lastMatchActive = false;
+  private duckMultiplier = 1;
+  private duckTimer: ReturnType<typeof setTimeout> | null = null;
 
   private pickRandomIndex(excludeIndex?: number): number {
     if (this.tracks.length <= 1) return 0;
@@ -63,7 +65,20 @@ class MusicPlayerManager {
   public computeTargetVolume(isMatchActive: boolean = this.lastMatchActive): number {
     if (gameUI.settings.isMuted || !gameUI.settings.musicEnabled) return 0;
     if (isMatchActive && !gameUI.settings.musicInMatch) return 0;
-    return Math.max(0, Math.min(1, gameUI.settings.masterVolume * gameUI.settings.musicVolume));
+    return Math.max(0, Math.min(1, gameUI.settings.masterVolume * gameUI.settings.musicVolume * this.duckMultiplier));
+  }
+
+  public duckForGoal(durationMs: number = 2200): void {
+    this.duckMultiplier = 0.32;
+    this.syncVolume(this.lastMatchActive);
+    if (this.duckTimer) {
+      clearTimeout(this.duckTimer);
+    }
+    this.duckTimer = setTimeout(() => {
+      this.duckMultiplier = 1;
+      this.duckTimer = null;
+      this.syncVolume(this.lastMatchActive);
+    }, Math.max(400, durationMs));
   }
 
   public syncVolume(isMatchActive: boolean = this.lastMatchActive): void {

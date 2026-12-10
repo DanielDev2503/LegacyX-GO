@@ -20,6 +20,15 @@ export const WORLD_CUP_BALL_SKINS = [
 
 export type WorldCupBallSkin = (typeof WORLD_CUP_BALL_SKINS)[number];
 
+export const SHOP_BALL_SKINS = [
+  'plasma_orb',
+  'obsidian_pro',
+  'solar_core',
+  'prismatic_star'
+] as const;
+
+export type ShopBallSkin = (typeof SHOP_BALL_SKINS)[number];
+
 export type BallSkin =
   | 'classic'
   | 'retro'
@@ -28,7 +37,8 @@ export type BallSkin =
   | 'gold'
   | 'solid'
   | 'champions'
-  | WorldCupBallSkin;
+  | WorldCupBallSkin
+  | ShopBallSkin;
 
 export function isBallSkin(value: string): value is BallSkin {
   return (
@@ -39,7 +49,8 @@ export function isBallSkin(value: string): value is BallSkin {
     value === 'gold' ||
     value === 'solid' ||
     value === 'champions' ||
-    (WORLD_CUP_BALL_SKINS as readonly string[]).includes(value)
+    (WORLD_CUP_BALL_SKINS as readonly string[]).includes(value) ||
+    (SHOP_BALL_SKINS as readonly string[]).includes(value)
   );
 }
 
@@ -660,6 +671,35 @@ function shadeWc2026Trionda(x: number, y: number, z: number): RgbTuple {
   return C_PEARL;
 }
 
+function shadePlasmaOrb(x: number, y: number, z: number): RgbTuple {
+  const wave = Math.sin(x * 7.5 + y * 5.0) * Math.cos(z * 6.5 - x * 4.0);
+  if (Math.abs(wave) > 0.42) return C_CYAN;
+  if (wave > 0.15) return [168, 85, 247];
+  return [12, 18, 36];
+}
+
+function shadeObsidianPro(x: number, y: number, z: number): RgbTuple {
+  const band = Math.abs(Math.sin((x + y * 0.65) * 6.2) * Math.cos((z - y * 0.5) * 6.2));
+  if (band < 0.08) return C_GOLD;
+  return [22, 26, 36];
+}
+
+function shadeSolarCore(x: number, y: number, z: number): RgbTuple {
+  const flare = Math.sin(x * 8.0) * Math.sin(y * 8.0) + z * 0.4;
+  if (flare > 0.55) return [254, 240, 138];
+  if (flare > 0.05) return [249, 115, 22];
+  return [42, 14, 14];
+}
+
+function shadePrismaticStar(x: number, y: number, z: number): RgbTuple {
+  const angle = Math.atan2(y, x);
+  const ring = Math.abs(Math.cos(angle * 5) * Math.sin(z * 4.5));
+  if (ring > 0.58) return C_PEARL;
+  if (ring > 0.32) return C_CYAN;
+  if (y > 0) return [236, 72, 153];
+  return [59, 130, 246];
+}
+
 export function sampleBallSkinRgb(skin: BallSkin, sx: number, sy: number, sz: number): RgbTuple {
   const len = Math.hypot(sx, sy, sz) || 1;
   const x = sx / len;
@@ -667,6 +707,14 @@ export function sampleBallSkinRgb(skin: BallSkin, sx: number, sy: number, sz: nu
   const z = sz / len;
 
   switch (skin) {
+    case 'plasma_orb':
+      return shadePlasmaOrb(x, y, z);
+    case 'obsidian_pro':
+      return shadeObsidianPro(x, y, z);
+    case 'solar_core':
+      return shadeSolarCore(x, y, z);
+    case 'prismatic_star':
+      return shadePrismaticStar(x, y, z);
     case 'wc2006':
       return shadeWc2006Teamgeist(x, y, z);
     case 'wc2010':
@@ -902,6 +950,14 @@ function getRimColor(skin: BallSkin): string {
       return '#E11D48';
     case 'wc2026':
       return '#2563EB';
+    case 'plasma_orb':
+      return '#A855F7';
+    case 'obsidian_pro':
+      return '#FFD700';
+    case 'solar_core':
+      return '#F97316';
+    case 'prismatic_star':
+      return '#EC4899';
     default:
       return '#0284C7';
   }

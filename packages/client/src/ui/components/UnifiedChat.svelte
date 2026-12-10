@@ -1,0 +1,668 @@
+<script lang="ts">
+  import { chatStore, type GlobalChatRegion } from '../state/ChatStore.svelte.js';
+  import { userProfile } from '../state/userProfile.svelte.js';
+  import { playerCardStore } from '../state/playerCardStore.svelte.js';
+  import { clubStore } from '../state/ClubStore.svelte.js';
+  import { soundFX } from '../../audio/SoundFX.js';
+  import AvatarWithFrame from './AvatarWithFrame.svelte';
+  import PlayerTagBadge from './PlayerTagBadge.svelte';
+
+  let draft = $state('');
+  let dmPickerOpen = $state(false);
+  let dmSearch = $state('');
+  let scrollEl = $state<HTMLDivElement | null>(null);
+  let inputEl = $state<HTMLInputElement | null>(null);
+  let nowTick = $state(Date.now());
+
+  const REGIONS: readonly GlobalChatRegion[] = ['LATAM', 'NA', 'EU'];
+
+  const filteredDmContacts = $derived.by(() => {
+    const q = dmSearch.trim().toLowerCase();
+    if (!q) return chatStore.dmContacts;
+    return chatStore.dmContacts.filter((c) => c.username.toLowerCase().includes(q));
+  });
+
+  $effect(() => {
+    void chatStore.currentGlobalMessages.length;
+    void chatStore.currentClubMessages.length;
+    void chatStore.activeDmMessages.length;
+    if (scrollEl) {
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+    }
+  });
+
+  $effect(() => {
+    if (chatStore.focusInputNonce > 0) {
+      queueMicrotask(() => inputEl?.focus());
+    }
+  });
+
+  $effect(() => {
+    if (chatStore.slowModeUntilMs <= Date.now()) return;
+    const t = setInterval(() => {
+      nowTick = Date.now();
+    }, 250);
+    return () => clearInterval(t);
+  });
+
+  const slowCooldownSec = $derived(
+    Math.max(0, Math.ceil((chatStore.slowModeUntilMs - nowTick) / 1000))
+  );
+
+  function handleSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    const res = chatStore.dispatchMultichannelInput(
+      draft,
+      chatStore.activeLobbyChannel,
+      (txt) => chatStore.sendGlobalMessage(txt)
+    );
+    if (res.ok) {
+      draft = '';
+      soundFX.playUIClick();
+    }
+  }
+
+  function openSenderCard(
+    e: MouseEvent,
+    sender: {
+      id: string;
+      username: string;
+      avatarUrl?: string | null;
+      avatarPresetId?: string;
+      frameId?: string;
+      tagId?: string | null;
+      level?: number;
+      prestige?: number;
+    }
+  ) {
+    soundFX.playUIClick();
+    void playerCardStore.open(
+      {
+        accountId: sender.id,
+        nickname: sender.username,
+        isGuest: false,
+        avatarUrl: sender.avatarUrl ?? null,
+        avatarPresetId: sender.avatarPresetId ?? 'preset_cyber_01',
+        frameId: sender.frameId ?? 'frame_default',
+        tagId: sender.tagId ?? null,
+        level: sender.level ?? 1,
+        prestige: sender.prestige ?? 0
+      },
+      { x: e.clientX, y: e.clientY }
+    );
+  }
+</script>
+
+<section class="unified-chat" aria-label="Chat Global y Social">
+  <div class="uc-tabs" role="tablist">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={chatStore.activeLobbyChannel === 'global'}
+      class="uc-tab"
+      class:is-active={chatStore.activeLobbyChannel === 'global'}
+      onclick={() => chatStore.selectLobbyChannel('global')}
+    >
+      Global
+      {#if chatStore.unreadByChannel.global > 0}
+        <span class="uc-badge">{chatStore.unreadByChannel.global}</span>
+      {/if}
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={chatStore.activeLobbyChannel === 'club'}
+      class="uc-tab"
+      class:is-active={chatStore.activeLobbyChannel === 'club'}
+      onclick={() => chatStore.selectLobbyChannel('club')}
+    >
+      Club
+      {#if chatStore.unreadByChannel.club > 0}
+        <span class="uc-badge">{chatStore.unreadByChannel.club}</span>
+      {/if}
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={chatStore.activeLobbyChannel === 'dm'}
+      class="uc-tab"
+      class:is-active={chatStore.activeLobbyChannel === 'dm'}
+      onclick={() => chatStore.selectLobbyChannel('dm')}
+    >
+      Privado ▾
+      {#if chatStore.unreadByChannel.dm > 0}
+        <span class="uc-badge">{chatStore.unreadByChannel.dm}</span>
+      {/if}
+    </button>
+  </div>
+
+  {#if chatStore.activeLobbyChannel === 'global'}
+    <div class="uc-region-bar">
+      <span class="uc-region-label">Región</span>
+      <div class="uc-region-pills">
+        {#each REGIONS as reg}
+          <button
+            type="button"
+            class="uc-reg-btn"
+            class:is-active={chatStore.globalRegion === reg}
+            onclick={() => {
+              soundFX.playUIClick();
+              chatStore.setGlobalRegion(reg);
+            }}
+          >{reg}</button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+      {#if chatStore.currentGlobalMessages.length === 0}
+        <div class="uc-empty">Canal Global {chatStore.globalRegion} listo. Sé respetuoso con la comunidad.</div>
+      {:else}
+        {#each chatStore.currentGlobalMessages as msg (msg.id)}
+          {#if msg.isSystem}
+            <div class="uc-line is-system">{msg.content}</div>
+          {:else}
+            <div class="uc-line">
+              <AvatarWithFrame
+                avatarUrl={msg.senderAvatarUrl}
+                avatarPresetId={msg.senderAvatarPresetId}
+                frameId={msg.senderFrameId}
+                level={msg.senderLevel}
+                prestige={msg.senderPrestige}
+                size="xs"
+                clickable={true}
+                onclick={(e) =>
+                  openSenderCard(e, {
+                    id: msg.senderId,
+                    username: msg.senderUsername,
+                    avatarUrl: msg.senderAvatarUrl,
+                    avatarPresetId: msg.senderAvatarPresetId,
+                    frameId: msg.senderFrameId,
+                    tagId: msg.senderTagId,
+                    level: msg.senderLevel,
+                    prestige: msg.senderPrestige
+                  })}
+              />
+              <div class="uc-line-body">
+                <div class="uc-line-meta">
+                  <button
+                    type="button"
+                    class="uc-sender-btn"
+                    onclick={(e) =>
+                      openSenderCard(e, {
+                        id: msg.senderId,
+                        username: msg.senderUsername,
+                        avatarUrl: msg.senderAvatarUrl,
+                        avatarPresetId: msg.senderAvatarPresetId,
+                        frameId: msg.senderFrameId,
+                        tagId: msg.senderTagId,
+                        level: msg.senderLevel,
+                        prestige: msg.senderPrestige
+                      })}
+                  >
+                    {msg.senderUsername}
+                  </button>
+                  <span class="uc-lvl">Nv.{msg.senderLevel}</span>
+                  <PlayerTagBadge tagId={msg.senderTagId} compact={true} />
+                </div>
+                <p class="uc-text">{msg.content}</p>
+              </div>
+            </div>
+          {/if}
+        {/each}
+      {/if}
+    </div>
+
+    {#if chatStore.lastGlobalError}
+      <div class="uc-error">{chatStore.lastGlobalError}</div>
+    {/if}
+
+    {#if !chatStore.canWriteGlobal}
+      <div class="uc-readonly-banner">
+        {#if userProfile.isGuest || !userProfile.isAuthenticated}
+          Modo solo lectura · Inicia sesión con cuenta verificada para escribir.
+        {:else}
+          Modo solo lectura · Alcanza Nivel 3 para escribir en el Chat Global (actual: Nv.{userProfile.level}).
+        {/if}
+      </div>
+    {/if}
+
+    <form class="uc-form" onsubmit={handleSubmit}>
+      <input
+        bind:this={inputEl}
+        type="text"
+        maxlength="240"
+        bind:value={draft}
+        disabled={!chatStore.canWriteGlobal}
+        placeholder={chatStore.canWriteGlobal ? `Mensaje en ${chatStore.globalRegion} (/c, /w, /r)...` : 'Solo lectura'}
+      />
+      <button type="submit" disabled={!chatStore.canWriteGlobal || slowCooldownSec > 0}>
+        {slowCooldownSec > 0 ? `${slowCooldownSec}s` : 'Enviar'}
+      </button>
+    </form>
+  {:else if chatStore.activeLobbyChannel === 'club'}
+    {#if !clubStore.myClub}
+      <div class="uc-empty-box">
+        <strong>Chat de Club</strong>
+        <p>Únete o crea un Club en la pestaña CLUB para chatear con tus compañeros.</p>
+      </div>
+    {:else}
+      <div class="uc-region-bar">
+        <span class="uc-region-label">[{clubStore.myClub.acronym}] {clubStore.myClub.name}</span>
+      </div>
+      <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+        {#if chatStore.currentClubMessages.length === 0}
+          <div class="uc-empty">No hay mensajes recientes en el club.</div>
+        {:else}
+          {#each chatStore.currentClubMessages as cmsg (cmsg.id)}
+            <div class="uc-line">
+              <div class="uc-line-body">
+                <div class="uc-line-meta">
+                  <button
+                    type="button"
+                    class="uc-sender-btn"
+                    onclick={(e) =>
+                      openSenderCard(e, {
+                        id: cmsg.senderId,
+                        username: cmsg.senderUsername,
+                        avatarUrl: cmsg.senderAvatarUrl,
+                        avatarPresetId: cmsg.senderAvatarPresetId,
+                        frameId: cmsg.senderFrameId,
+                        tagId: cmsg.senderTagId
+                      })}
+                  >
+                    {cmsg.senderUsername}
+                  </button>
+                </div>
+                <p class="uc-text">{cmsg.content}</p>
+              </div>
+            </div>
+          {/each}
+        {/if}
+      </div>
+      {#if chatStore.lastClubError}
+        <div class="uc-error">{chatStore.lastClubError}</div>
+      {/if}
+      <form class="uc-form" onsubmit={handleSubmit}>
+        <input
+          bind:this={inputEl}
+          type="text"
+          maxlength="400"
+          bind:value={draft}
+          placeholder="Mensaje al club..."
+        />
+        <button type="submit">Enviar</button>
+      </form>
+    {/if}
+  {:else}
+    <!-- PRIVADO / DM -->
+    <div class="uc-dm-bar">
+      <button
+        type="button"
+        class="uc-dm-pill"
+        onclick={() => (dmPickerOpen = !dmPickerOpen)}
+      >
+        <span>Para:</span>
+        <strong>{chatStore.activeDmPeerName || 'Seleccionar amigo ▾'}</strong>
+      </button>
+      {#if dmPickerOpen}
+        <div class="uc-dm-dropdown">
+          <input type="search" placeholder="Buscar amigo o reciente..." bind:value={dmSearch} />
+          <div class="uc-dm-list custom-scrollbar">
+            {#if filteredDmContacts.length === 0}
+              <span class="uc-empty-sm">Sin contactos disponibles.</span>
+            {:else}
+              {#each filteredDmContacts as contact (contact.userId)}
+                <button
+                  type="button"
+                  class="uc-dm-option"
+                  class:is-selected={chatStore.activeDmPeerId === contact.userId}
+                  onclick={() => {
+                    chatStore.selectDmRecipient(contact.userId, contact.username);
+                    dmPickerOpen = false;
+                  }}
+                >
+                  <span>{contact.online ? '🟢' : '⚪'} {contact.username}</span>
+                  {#if contact.unread > 0}
+                    <span class="uc-badge">{contact.unread}</span>
+                  {/if}
+                </button>
+              {/each}
+            {/if}
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+      {#if !chatStore.activeDmPeerId}
+        <div class="uc-empty">Elige un contacto arriba o usa /w nick mensaje.</div>
+      {:else if chatStore.activeDmMessages.length === 0}
+        <div class="uc-empty">Inicia una conversación privada con {chatStore.activeDmPeerName}.</div>
+      {:else}
+        {#each chatStore.activeDmMessages as dm (dm.id)}
+          {@const isMine = dm.senderId === userProfile.id}
+          <div class="uc-dm-bubble" class:is-mine={isMine}>
+            <span class="dm-author">{isMine ? 'Tú' : chatStore.activeDmPeerName}:</span>
+            <span>{dm.content}</span>
+          </div>
+        {/each}
+      {/if}
+    </div>
+
+    {#if chatStore.lastDmError}
+      <div class="uc-error">{chatStore.lastDmError}</div>
+    {/if}
+
+    <form class="uc-form" onsubmit={handleSubmit}>
+      <input
+        bind:this={inputEl}
+        type="text"
+        maxlength="400"
+        bind:value={draft}
+        disabled={userProfile.isGuest || !userProfile.isAuthenticated}
+        placeholder={userProfile.isGuest ? 'Cuenta verificada requerida' : `Mensaje privado... (/r)`}
+      />
+      <button type="submit" disabled={userProfile.isGuest || !userProfile.isAuthenticated || !chatStore.activeDmPeerId}>
+        Enviar
+      </button>
+    </form>
+  {/if}
+</section>
+
+<style>
+  .unified-chat {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    border-radius: 10px;
+    overflow: hidden;
+    font-family: 'Chivo', system-ui, sans-serif;
+  }
+
+  .uc-tabs {
+    display: flex;
+    background: #080e18;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .uc-tab {
+    flex: 1;
+    padding: 8px 6px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .uc-tab.is-active {
+    color: #00e5ff;
+    border-bottom-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.08);
+  }
+
+  .uc-badge {
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #00e5ff;
+    color: #080e18;
+    font-size: 0.65rem;
+    font-weight: 800;
+  }
+
+  .uc-region-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: #0c1424;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .uc-region-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+
+  .uc-region-pills {
+    display: flex;
+    gap: 4px;
+  }
+
+  .uc-reg-btn {
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .uc-reg-btn.is-active {
+    border-color: #00e5ff;
+    color: #00e5ff;
+  }
+
+  .uc-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .uc-empty,
+  .uc-empty-box,
+  .uc-empty-sm {
+    font-size: 0.74rem;
+    color: #64748b;
+    padding: 8px;
+  }
+
+  .uc-empty-box {
+    margin: auto;
+    text-align: center;
+  }
+
+  .uc-line {
+    display: flex;
+    gap: 7px;
+    align-items: flex-start;
+  }
+
+  .uc-line.is-system {
+    color: #facc15;
+    font-size: 0.74rem;
+  }
+
+  .uc-line-body {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .uc-line-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .uc-sender-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #38bdf8;
+    font-weight: 800;
+    font-size: 0.76rem;
+    cursor: pointer;
+  }
+
+  .uc-lvl {
+    font-size: 0.64rem;
+    color: #94a3b8;
+  }
+
+  .uc-text {
+    margin: 2px 0 0;
+    font-size: 0.76rem;
+    color: #e2e8f0;
+    word-break: break-word;
+    user-select: text;
+  }
+
+  .uc-dm-bar {
+    position: relative;
+    padding: 6px 8px;
+    background: #0c1424;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .uc-dm-pill {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    background: #111b2e;
+    color: #cbd5e1;
+    font-size: 0.74rem;
+    display: flex;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+
+  .uc-dm-dropdown {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: calc(100% + 4px);
+    z-index: 30;
+    background: #0b1322;
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 8px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .uc-dm-dropdown input {
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: #080e18;
+    color: #f8fafc;
+    font-size: 0.74rem;
+  }
+
+  .uc-dm-list {
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .uc-dm-option {
+    padding: 5px 7px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .uc-dm-option:hover,
+  .uc-dm-option.is-selected {
+    background: rgba(0, 229, 255, 0.14);
+  }
+
+  .uc-dm-bubble {
+    font-size: 0.75rem;
+    color: #e2e8f0;
+    padding: 5px 8px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.9);
+    word-break: break-word;
+  }
+
+  .uc-dm-bubble.is-mine {
+    border-left: 2px solid #00e5ff;
+  }
+
+  .dm-author {
+    font-weight: 800;
+    color: #38bdf8;
+    margin-right: 4px;
+  }
+
+  .uc-error,
+  .uc-readonly-banner {
+    padding: 6px 10px;
+    font-size: 0.7rem;
+  }
+
+  .uc-error {
+    background: rgba(255, 71, 87, 0.15);
+    color: #ffb4ab;
+  }
+
+  .uc-readonly-banner {
+    background: #161c26;
+    color: #94a3b8;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .uc-form {
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+    background: #080e18;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .uc-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #161c26;
+    color: #f8fafc;
+    font-size: 0.78rem;
+  }
+
+  .uc-form button {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    color: #00e5ff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .uc-form button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+</style>

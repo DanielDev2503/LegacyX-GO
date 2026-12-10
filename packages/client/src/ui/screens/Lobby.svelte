@@ -1,132 +1,146 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
   import { userProfile, type LeaderboardCategory } from '../state/userProfile.svelte.js';
+  import { chatStore } from '../state/ChatStore.svelte.js';
+  import { presenceStore } from '../state/PresenceStore.svelte.js';
+  import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { sharedSignaling } from '../../net/SignalingClient.js';
   import { gameApp } from '../../net/GameApp.js';
+  import { FEATURED_COSMETIC_HIGHLIGHTS, getRarityMeta } from '../config/cosmeticsCatalog.js';
   import CountryFlagSvg from '../components/CountryFlagSvg.svelte';
   import TutorialModal from '../modals/TutorialModal.svelte';
+  import LobbyTopBar from '../components/LobbyTopBar.svelte';
+  import LobbyDailyMissionsTile from '../components/LobbyDailyMissionsTile.svelte';
+  import LobbySoloModesView from '../components/LobbySoloModesView.svelte';
+  import LobbyRankingView from '../components/LobbyRankingView.svelte';
+  import LobbyReplaysView from '../components/LobbyReplaysView.svelte';
+  import ShopView from '../components/ShopView.svelte';
+  import ClubView from '../components/ClubView.svelte';
+  import SocialDrawer from '../components/SocialDrawer.svelte';
+  import UnifiedChat from '../components/UnifiedChat.svelte';
 
   let showTutorial = $state(false);
   let checkedTutorialOnce = false;
-
   const GUEST_TUTORIAL_SESSION_KEY = 'legacyx_tutorial_seen_guest_v1';
-
-  function dismissTutorial() {
-    showTutorial = false;
-    try {
-      if (userProfile.isAuthenticated && !userProfile.isGuest && userProfile.id) {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(`legacyx_tutorial_seen_${userProfile.id}`, '1');
-        }
-      } else if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem(GUEST_TUTORIAL_SESSION_KEY, '1');
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
-  $effect(() => {
-    if (checkedTutorialOnce || typeof window === 'undefined') return;
-    checkedTutorialOnce = true;
-    try {
-      if (userProfile.isAuthenticated && !userProfile.isGuest && userProfile.id) {
-        const key = `legacyx_tutorial_seen_${userProfile.id}`;
-        const seen = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem(key));
-        const isFirstEntry = (userProfile.stats?.matchesPlayed ?? 0) === 0;
-        if (!seen && isFirstEntry) {
-          showTutorial = true;
-        }
-      } else {
-        const seenGuest =
-          typeof sessionStorage !== 'undefined' &&
-          Boolean(sessionStorage.getItem(GUEST_TUTORIAL_SESSION_KEY));
-        if (!seenGuest) {
-          showTutorial = true;
-        }
-      }
-    } catch {
-      // Ignore storage access restriction
-    }
-  });
 
   let passwordInput = $state('');
   let passwordError = $state('');
-  let isRefreshing = $state(false);
-  let hoveredRoomId = $state<string | null>(null);
-  let joiningRoomId = $state<string | null>(null);
+  let isAutoJoiningInvite = $state(false);
   let pendingRankedInviteRoomId = $state<string | null>(null);
-  let isAutoJoiningInvite = false;
-  let isLobbyUnmounted = false;
+  let searchDraft = $state(gameUI.roomFilterQuery || '');
+  let featuredIdx = $state(0);
 
-  $effect(() => () => {
-    isLobbyUnmounted = true;
+  function dismissTutorial() {
+    showTutorial = false;
+    if (typeof window !== 'undefined') {
+      try {
+        if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.id) {
+          localStorage.setItem(`legacyx_tutorial_seen_${userProfile.id}`, '1');
+        } else {
+          sessionStorage.setItem(GUEST_TUTORIAL_SESSION_KEY, '1');
+        }
+      } catch {
+        // Ignorar en entornos sin storage
+      }
+    }
+  }
+
+  onMount(() => {
+    if (!userProfile.isGuest && userProfile.isAuthenticated) {
+      void userProfile.loadProgressionAndInventory();
+      void presenceStore.loadSocialState();
+      void clubStore.loadClubState();
+      presenceStore.broadcastPresence('lobby');
+      presenceStore.requestPresenceSnapshot();
+    } else {
+      void clubStore.loadClubState();
+    }
+    void userProfile.prefetchAllLeaderboards();
+    userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory);
+    autoProbeVisibleRooms();
+
+    const featuredTimer = setInterval(() => {
+      featuredIdx = (featuredIdx + 1) % FEATURED_COSMETIC_HIGHLIGHTS.length;
+    }, 6500);
+
+    if (!checkedTutorialOnce && typeof window !== 'undefined') {
+      checkedTutorialOnce = true;
+      try {
+        if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.id) {
+          const key = `legacyx_tutorial_seen_${userProfile.id}`;
+          if (!localStorage.getItem(key)) {
+            showTutorial = true;
+          }
+        } else {
+          const seen = Boolean(sessionStorage.getItem(GUEST_TUTORIAL_SESSION_KEY));
+          if (!seen) {
+            showTutorial = true;
+          }
+        }
+      } catch {
+        // Ignorar errores de storage
+      }
+    }
+
+    return () => clearInterval(featuredTimer);
   });
 
   function getPingTier(pingMs: number): 'optimal' | 'good' | 'high' | 'pending' {
-    if (!(pingMs > 0)) return 'pending';
-    if (pingMs <= 60) return 'optimal';
-    if (pingMs <= 120) return 'good';
+    if (!Number.isFinite(pingMs) || pingMs <= 0) return 'pending';
+    if (pingMs < 75) return 'optimal';
+    if (pingMs < 135) return 'good';
     return 'high';
   }
 
   function handleRoomHover(roomId: string) {
-    hoveredRoomId = roomId;
-    void sharedSignaling.probeRoomPing(roomId).then((measured) => {
-      if (measured > 0) {
-        gameUI.updateRoomHoverPing(roomId, measured);
+    if (!roomId) return;
+    sharedSignaling.probeRoomPing(roomId).then((latency) => {
+      if (typeof latency === 'number' && latency > 0) {
+        gameUI.updateRoomHoverPing(roomId, latency);
       }
     });
   }
 
-  // Mobile has no hover: probe unmeasured visible rooms automatically.
-  // probeRoomPing dedupes in-flight probes and caches results internally.
-  const AUTO_PING_MAX_ROOMS = 12;
   function autoProbeVisibleRooms() {
-    for (const room of gameUI.filteredRooms.slice(0, AUTO_PING_MAX_ROOMS)) {
-      if (room.ping > 0) continue;
-      const roomId = room.id;
-      void sharedSignaling.probeRoomPing(roomId).then((measured) => {
-        if (!isLobbyUnmounted && measured > 0) gameUI.updateRoomHoverPing(roomId, measured);
-      });
+    for (const room of gameUI.filteredRooms.slice(0, 8)) {
+      if (!room.ping || room.ping <= 0) {
+        handleRoomHover(room.id);
+      }
     }
   }
 
-  const rankingTabs: ReadonlyArray<{ id: LeaderboardCategory; label: string; unit: string }> = [
-    { id: 'elo', label: 'Mayor ELO', unit: 'ELO' },
-    { id: 'goals', label: 'Goles', unit: 'Goles' },
-    { id: 'assists', label: 'Asistencias', unit: 'Asist.' },
-    { id: 'saves', label: 'Atajadas', unit: 'Ataj.' }
-  ];
+  const featuredItem = $derived(
+    FEATURED_COSMETIC_HIGHLIGHTS[featuredIdx % FEATURED_COSMETIC_HIGHLIGHTS.length] ??
+      FEATURED_COSMETIC_HIGHLIGHTS[0]!
+  );
+  const featuredRarity = $derived(getRarityMeta(featuredItem.rarity));
 
-  const activeRankingUnit = $derived(
-    rankingTabs.find((t) => t.id === userProfile.leaderboardCategory)?.unit || 'ELO'
+  const averageLobbyPing = $derived.by(() => {
+    const measured = gameUI.rooms.map((r) => r.ping).filter((p) => Number.isFinite(p) && p > 0);
+    if (measured.length === 0) return null;
+    return Math.round(measured.reduce((acc, v) => acc + v, 0) / measured.length);
+  });
+
+  const rankingPreviewList = $derived(
+    (userProfile.leaderboardByCategory[userProfile.leaderboardCategory] ?? []).slice(0, 4)
   );
-  const activeRankingEntries = $derived(
-    userProfile.leaderboardByCategory[userProfile.leaderboardCategory] ?? []
-  );
-  const isRankingColdLoading = $derived(
-    !userProfile.leaderboardLoadedByCategory[userProfile.leaderboardCategory]
+  const isRankingPreviewLoading = $derived(
+    userProfile.isLeaderboardLoading &&
+      !userProfile.leaderboardLoadedByCategory[userProfile.leaderboardCategory]
   );
 
   function handleSearchInput(e: Event) {
-    gameUI.roomFilterQuery = (e.target as HTMLInputElement).value;
+    const val = (e.currentTarget as HTMLInputElement).value;
+    searchDraft = val;
+    gameUI.roomFilterQuery = val;
   }
 
   function handleRefreshRooms() {
     soundFX.playUIClick();
-    isRefreshing = true;
-    void sharedSignaling.ensureConnected().then(() => {
-      sharedSignaling.send({ type: 'get_rooms' });
-      sharedSignaling.send({ type: 'ROOM_LIST' });
-      autoProbeVisibleRooms();
-    });
     gameUI.refreshRooms();
-    void userProfile.prefetchAllLeaderboards(true);
-    setTimeout(() => {
-      isRefreshing = false;
-    }, 600);
+    autoProbeVisibleRooms();
   }
 
   function selectRankingCategory(cat: LeaderboardCategory) {
@@ -139,51 +153,61 @@
     if (pendingRankedInviteRoomId) {
       gameUI.pendingInviteRoomId = pendingRankedInviteRoomId;
       pendingRankedInviteRoomId = null;
-      userProfile.gatekeeperTab = 'login';
-    } else {
-      userProfile.gatekeeperTab = 'register';
     }
+    userProfile.gatekeeperTab = 'register';
     gameUI.navigateTo('GATEKEEPER');
   }
 
   async function attemptInviteAutoJoin(targetRoomId: string): Promise<void> {
+    if (!targetRoomId) {
+      isAutoJoiningInvite = false;
+      return;
+    }
+    gameUI.lobbyError = null;
     try {
       await sharedSignaling.ensureConnected().catch(() => {});
       const ok = await gameApp.joinRoom(targetRoomId);
-      if (isLobbyUnmounted) return;
-
       if (ok) {
         gameUI.navigateTo('IN_GAME');
         gameUI.clearModalStack();
         gameUI.openModal('TEAM_SELECT');
+        gameUI.pendingInviteRoomId = null;
+        pendingRankedInviteRoomId = null;
+        gameUI.clearRoomInviteUrl();
         return;
       }
 
-      const errCode = gameApp.lastJoinErrorCode;
+      const errMsg = gameApp.lastJoinError || '';
+      const errCode = gameApp.lastJoinErrorCode || '';
+      const existingRoom = gameUI.rooms.find((r) => r.id === targetRoomId);
+
       if (errCode === 'INVALID_PASSWORD') {
-        gameUI.lobbyError = null;
-        const existingRoom = gameUI.rooms.find((r) => r.id === targetRoomId);
-        const room: RoomInfo = existingRoom ?? {
+        gameUI.pendingInviteRoomId = null;
+        gameUI.clearRoomInviteUrl();
+        gameUI.pendingPasswordRoom = existingRoom ?? {
           id: targetRoomId,
           name: `Sala ${targetRoomId}`,
           playersCount: 1,
           maxPlayers: 12,
           ping: 0,
-          roomType: 'casual',
           isPrivate: true,
-          stadium: 'mediano'
+          stadium: 'mediano',
+          roomType: 'casual',
+          countryCode: 'UN'
         };
-        gameUI.pendingPasswordRoom = room;
         passwordInput = '';
         passwordError = '';
         gameUI.openModal('PASSWORD_PROMPT');
       } else if (errCode === 'RANKED_ACCOUNT_REQUIRED') {
         pendingRankedInviteRoomId = targetRoomId;
-      }
-    } catch {
-      if (!isLobbyUnmounted && !gameUI.lobbyError) {
         gameUI.lobbyError =
-          gameApp.lastJoinError || 'No se pudo conectar con la sala invitada.';
+          errMsg || 'Esta invitación es para una sala RANKED. Inicia sesión con una cuenta oficial para entrar.';
+        gameUI.pendingInviteRoomId = null;
+      } else {
+        gameUI.lobbyError =
+          errMsg || `La sala invitada (${targetRoomId}) ya no está disponible o alcanzó su límite.`;
+        gameUI.pendingInviteRoomId = null;
+        gameUI.clearRoomInviteUrl();
       }
     } finally {
       isAutoJoiningInvite = false;
@@ -193,139 +217,63 @@
   $effect(() => {
     const targetRoomId = gameUI.pendingInviteRoomId;
     if (!targetRoomId || isAutoJoiningInvite) return;
-
     isAutoJoiningInvite = true;
-    pendingRankedInviteRoomId = null;
-    gameUI.pendingInviteRoomId = null;
-    gameUI.clearRoomInviteUrl();
-
     void attemptInviteAutoJoin(targetRoomId);
   });
 
-  let didPrefetchLeaderboards = false;
-  $effect(() => {
-    if (didPrefetchLeaderboards) return;
-    didPrefetchLeaderboards = true;
-    void userProfile.prefetchAllLeaderboards(false);
-  });
-
-  $effect(() => {
-    let disposed = false;
-
-    const onRoomList = (data: { rooms?: Array<any>; onlineCount?: number }) => {
-      if (disposed) return;
-      if (Array.isArray(data.rooms)) {
-        const previousPings = new Map(gameUI.rooms.map((rm) => [rm.id, rm.ping]));
-        gameUI.rooms = data.rooms.map((r: any) => {
-          const id = r.id || `R-${Math.random().toString(36).substring(2, 6)}`;
-          const measuredPing =
-            typeof r.ping === 'number' && r.ping > 0 ? r.ping : (previousPings.get(id) ?? 0);
-          return {
-            id,
-            name: r.name || 'Sala Pública',
-            playersCount: r.playerCount ?? r.playersCount ?? 1,
-            maxPlayers: Math.min(30, Math.max(2, r.maxPlayers ?? 12)),
-            ping: measuredPing,
-            hostPingMs: typeof r.hostPingMs === 'number' ? r.hostPingMs : undefined,
-            countryCode: typeof r.countryCode === 'string' && r.countryCode ? r.countryCode : 'UN',
-            roomType: r.roomType === 'ranked' ? 'ranked' : 'casual',
-            isPrivate: Boolean(r.isPrivate ?? r.hasPassword),
-            stadium: r.stadiumId || r.stadium || 'AF 3v3'
-          };
-        });
-        autoProbeVisibleRooms();
-      }
-      if (typeof data.onlineCount === 'number') {
-        gameUI.onlineUsersCount = data.onlineCount;
-      }
-    };
-
-    sharedSignaling.off('room_list', onRoomList);
-    sharedSignaling.off('ROOM_LIST', onRoomList);
-    sharedSignaling.on('room_list', onRoomList);
-    sharedSignaling.on('ROOM_LIST', onRoomList);
-
-    void sharedSignaling.ensureConnected().then(() => {
-      if (disposed) return;
-      sharedSignaling.send({ type: 'get_rooms' });
-      sharedSignaling.send({ type: 'ROOM_LIST' });
-    });
-
-    return () => {
-      disposed = true;
-      sharedSignaling.off('room_list', onRoomList);
-      sharedSignaling.off('ROOM_LIST', onRoomList);
-    };
-  });
-
   async function enterJoinedRoom(room: RoomInfo, password?: string): Promise<boolean> {
-    if (joiningRoomId) return false;
-    joiningRoomId = room.id;
-    try {
-      const ok = await gameApp.joinRoom(room.id, password, { waitForHandshake: true });
-      if (!ok || isLobbyUnmounted) return false;
+    const ok = await gameApp.joinRoom(room.id, password);
+    if (ok) {
       gameUI.navigateTo('IN_GAME');
       gameUI.clearModalStack();
       gameUI.openModal('TEAM_SELECT');
+      pendingRankedInviteRoomId = null;
+      gameUI.clearRoomInviteUrl();
       return true;
-    } finally {
-      joiningRoomId = null;
     }
+    return false;
   }
 
   async function handleJoinRoom(room: RoomInfo) {
-    gameUI.lobbyError = null;
+    soundFX.playUIClick();
     if (room.roomType === 'ranked' && !userProfile.canJoinRanked) {
-      soundFX.playUIClick();
       gameUI.lobbyError =
-        'Esta sala es Clasificatoria. Debes iniciar sesión con una cuenta verificada para entrar.';
+        'Las salas RANKED requieren una cuenta verificada. Regístrate o inicia sesión para competir por ELO.';
       return;
     }
-
+    gameUI.lobbyError = null;
     if (room.isPrivate) {
       gameUI.pendingPasswordRoom = room;
       passwordInput = '';
       passwordError = '';
       gameUI.openModal('PASSWORD_PROMPT');
-    } else {
-      soundFX.playUIClick();
-      if (!(await enterJoinedRoom(room))) {
-        gameUI.refreshRooms();
-      }
+      return;
+    }
+    const ok = await enterJoinedRoom(room);
+    if (!ok) {
+      gameUI.lobbyError = gameApp.lastJoinError || 'No se pudo entrar a la sala seleccionada.';
     }
   }
 
   async function handleConfirmPassword() {
-    if (!passwordInput.trim()) {
-      passwordError = 'Ingresa una contraseña válida';
-      return;
-    }
-    soundFX.playUIClick();
-    if (gameUI.pendingPasswordRoom) {
-      const room = gameUI.pendingPasswordRoom;
-      if (!(await enterJoinedRoom(room, passwordInput.trim()))) {
-        passwordError =
-          gameApp.lastJoinError || 'No se pudo entrar: contraseña incorrecta o sala no disponible';
-      }
+    if (!gameUI.pendingPasswordRoom) return;
+    const room = gameUI.pendingPasswordRoom;
+    const ok = await enterJoinedRoom(room, passwordInput);
+    if (ok) {
+      passwordError = '';
+      gameUI.closeModal();
+    } else {
+      passwordError = gameApp.lastJoinError || 'Contraseña incorrecta.';
     }
   }
 
-  function personalMetricText(): string {
-    const cat = userProfile.leaderboardCategory;
-    const pr = userProfile.personalRankByCategory[cat] ?? userProfile.personalRank;
-    if (cat === 'goals') return `${pr?.goals ?? userProfile.stats.goals} Goles`;
-    if (cat === 'assists') return `${pr?.assists ?? userProfile.stats.assists} Asist.`;
-    if (cat === 'saves') return `${pr?.saves ?? userProfile.stats.saves} Ataj.`;
-    return `${pr?.elo ?? userProfile.elo} ELO`;
-  }
-
-  type DisconnectKind = 'kicked' | 'banned' | 'banned_join' | 'closed';
+  type DisconnectKind = NonNullable<typeof gameUI.roomDisconnectNotice>['kind'];
 
   function getDisconnectBadgeLabel(kind: DisconnectKind): string {
-    if (kind === 'banned') return 'BANEADO DE LA SALA';
-    if (kind === 'banned_join') return 'ACCESO DENEGADO';
-    if (kind === 'kicked') return 'EXPULSADO DE LA SALA';
-    return 'SALA CERRADA';
+    if (kind === 'banned' || kind === 'banned_join') return 'BAN DE SALA';
+    if (kind === 'kicked') return 'EXPULSIÓN';
+    if (kind === 'closed') return 'SALA CERRADA';
+    return 'DESCONEXIÓN';
   }
 
   function getDisconnectVariant(kind: DisconnectKind): 'ban' | 'kick' | 'closed' {
@@ -350,416 +298,285 @@
 <svelte:window onkeydown={handleLobbyWindowKeyDown} />
 
 <div class="lobby-root">
-  <!-- Main Full-Height Layout: h-[calc(100vh-2rem)] -->
-  <div class="lobby-workspace">
-    <!-- LEFT COLUMN: Explorador de Salas estirado a altura completa -->
-    <section class="rooms-card">
-      <header class="card-header">
-        <div class="header-left-group">
-          {#if userProfile.isAuthenticated}
-            <button
-              type="button"
-              class="nav-pill-btn"
-              onmouseenter={() => soundFX.playUIHover()}
-              onclick={() => {
-                soundFX.playUIClick();
-                userProfile.logout();
-                gameUI.navigateTo('GATEKEEPER');
-              }}
-              title="Cerrar sesión"
-            >
-              <svg class="back-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
-              </svg>
-              <span>Cerrar sesión</span>
-            </button>
-          {:else}
-            <button
-              type="button"
-              class="nav-pill-btn"
-              onmouseenter={() => soundFX.playUIHover()}
-              onclick={() => gameUI.navigateTo('GATEKEEPER')}
-              title="Volver al Inicio"
-            >
-              <svg class="back-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <line x1="19" y1="12" x2="5" y2="12"></line>
-                <polyline points="12 19 5 12 12 5"></polyline>
-              </svg>
-              <span>Inicio</span>
-            </button>
-          {/if}
+  <LobbyTopBar
+    onOpenTutorial={() => (showTutorial = true)}
+    onGoCreateAccount={goCreateAccount}
+    onToggleMobileChat={() => chatStore.toggleMobileDrawer()}
+    averagePingMs={averageLobbyPing}
+  />
 
-          <div class="title-with-bar">
-            <div class="accent-bar"></div>
-            <h2 class="card-title">EXPLORADOR DE SALAS</h2>
-          </div>
-        </div>
-
-        <div class="header-right-actions">
-          <button
-            type="button"
-            class="nav-pill-btn tutorial-pill-btn"
-            data-testid="btn-open-tutorial"
-            onmouseenter={() => soundFX.playUIHover()}
-            onclick={() => {
-              soundFX.playUIClick();
-              showTutorial = true;
-            }}
-            title="Ver tutorial de controles y modos"
-          >
-            <span>? Tutorial</span>
+  {#if gameUI.lobbyError}
+    <div class="lobby-error-banner" role="alert">
+      <span class="err-msg">{gameUI.lobbyError}</span>
+      <div class="err-actions">
+        {#if userProfile.isGuest || pendingRankedInviteRoomId}
+          <button type="button" class="err-login-btn" onclick={goCreateAccount}>
+            Crear cuenta / Iniciar sesión
           </button>
-
-          <div class="online-pill">
-            <span class="pulse-dot"></span>
-            <span class="online-text">
-              {gameUI.onlineUsersCount} {gameUI.onlineUsersCount === 1 ? 'en línea' : 'en línea'}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <!-- Error Banner (ej. rechazo de invitado en sala Ranked) -->
-      {#if gameUI.lobbyError}
-        <div class="lobby-error-banner" role="alert">
-          <div class="err-left">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <span>{gameUI.lobbyError}</span>
-          </div>
-          <div class="err-actions">
-            {#if userProfile.isGuest || pendingRankedInviteRoomId}
-              <button type="button" class="err-login-btn" onclick={goCreateAccount}>
-                Iniciar sesión
-              </button>
-            {/if}
-            <button
-              type="button"
-              class="err-dismiss-btn"
-              onclick={() => {
-                gameUI.lobbyError = null;
-                pendingRankedInviteRoomId = null;
-              }}
-              aria-label="Cerrar aviso"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      {/if}
-
-      <!-- Filter / Search Row -->
-      <div class="filter-row">
-        <div class="search-input-wrapper">
-          <svg class="search-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input
-            type="text"
-            class="search-input"
-            placeholder="Filtrar sala por nombre, país o ID..."
-            value={gameUI.roomFilterQuery}
-            oninput={handleSearchInput}
-          />
-        </div>
+        {/if}
         <button
           type="button"
-          class="refresh-btn"
-          class:spinning={isRefreshing}
-          title="Actualizar lista de salas"
-          onclick={handleRefreshRooms}
-        >
-          <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Scrollable Room List (flex-1 min-h-0 overflow-y-auto) -->
-      <div class="room-list">
-        {#each gameUI.filteredRooms as room (room.id)}
-          {@const ratio = room.maxPlayers > 0 ? room.playersCount / room.maxPlayers : 0}
-          {@const pingTier = getPingTier(room.ping)}
-          <div
-            class="room-row"
-            role="listitem"
-            onmouseenter={() => handleRoomHover(room.id)}
-            onfocusin={() => handleRoomHover(room.id)}
-            onmouseleave={() => {
-              if (hoveredRoomId === room.id) hoveredRoomId = null;
-            }}
-            onfocusout={() => {
-              if (hoveredRoomId === room.id) hoveredRoomId = null;
-            }}
-          >
-            <div class="room-info">
-              <CountryFlagSvg code={room.countryCode || 'UN'} size={19} />
-
-              {#if room.isPrivate}
-                <svg class="lock-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" aria-label="Sala con contraseña">
-                  <rect x="3" y="11" width="18" height="11" rx="2"></rect>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-              {/if}
-
-              {#if room.roomType === 'ranked'}
-                <span class="mode-tag ranked">RANKED</span>
-              {:else}
-                <span class="mode-tag casual">CASUAL</span>
-              {/if}
-
-              <span class="room-name" title={room.name}>{room.name}</span>
-              <span class="stadium-mini-label">{room.stadium}</span>
-            </div>
-
-            <div class="room-meta">
-              {#if hoveredRoomId === room.id || room.ping > 0}
-                <span
-                  class="hover-ping-pill"
-                  class:ping-optimal={pingTier === 'optimal'}
-                  class:ping-good={pingTier === 'good'}
-                  class:ping-high={pingTier === 'high'}
-                  class:ping-pending={pingTier === 'pending'}
-                >
-                  {room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'}
-                </span>
-              {/if}
-
-              <span
-                class="capacity-badge"
-                class:occ-free={ratio < 0.75}
-                class:occ-warn={ratio >= 0.75 && ratio < 1}
-                class:occ-full={ratio >= 1}
-              >
-                {room.playersCount} / {room.maxPlayers}
-              </span>
-
-              <button
-                type="button"
-                class="join-room-btn"
-                class:private={room.isPrivate}
-                onmouseenter={() => soundFX.playUIHover()}
-                onfocus={() => handleRoomHover(room.id)}
-                onclick={() => handleJoinRoom(room)}
-              >
-                {#if room.isPrivate}
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3">
-                    <rect x="3" y="11" width="18" height="11" rx="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg>
-                {/if}
-                <span>UNIRSE</span>
-              </button>
-            </div>
-          </div>
-        {:else}
-          <div class="empty-rooms">
-            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#00e5ff" stroke-width="1.5">
-              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-              <line x1="12" y1="4" x2="12" y2="20"></line>
-              <circle cx="12" cy="12" r="3.2"></circle>
-            </svg>
-            <p class="empty-title">No hay salas públicas disponibles.</p>
-            <p class="empty-subtitle">Crea una sala nueva o entra al Modo Entrenamiento.</p>
-          </div>
-        {/each}
-      </div>
-
-      <!-- Footer Actions -->
-      <footer class="card-footer">
-        <button
-          type="button"
-          class="btn-create-room"
-          onmouseenter={() => soundFX.playUIHover()}
-          onclick={() => gameUI.navigateTo('ROOM_CREATOR')}
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          <span>CREAR SALA</span>
-        </button>
-
-        <button
-          type="button"
-          class="btn-secondary-hud"
-          title="Abrir reproductor de repeticiones"
-          onmouseenter={() => soundFX.playUIHover()}
+          class="err-dismiss-btn"
+          aria-label="Cerrar aviso"
           onclick={() => {
-            soundFX.playUIClick();
-            if (!userProfile.isAuthenticated) {
-              gameUI.lobbyError = 'Solo cuentas registradas pueden ver o grabar repeticiones.';
-              return;
-            }
-            gameUI.openModal('REPLAY_VIEWER');
+            gameUI.lobbyError = null;
+            pendingRankedInviteRoomId = null;
           }}
         >
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-          </svg>
-          <span>VER REPETICIÓN</span>
-        </button>
-
-        <button
-          type="button"
-          class="btn-secondary-hud"
-          title="Configuración general"
-          onmouseenter={() => soundFX.playUIHover()}
-          onclick={() => gameUI.openModal('SETTINGS')}
-        >
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-          <span>AJUSTES</span>
-        </button>
-      </footer>
-    </section>
-
-    <!-- RIGHT COLUMN: Perfil + Ranking Global por Pestañas + Modo Entrenamiento -->
-    <aside class="right-column">
-      <!-- Tarjeta de Identidad y Práctica Rápida -->
-      <div class="identity-and-practice">
-        <div class="player-card">
-          <div class="player-avatar">
-            <span>{gameUI.avatarValue || gameUI.nickname.slice(0, 2).toUpperCase()}</span>
-            <span class="avatar-status-dot"></span>
-          </div>
-          <div class="player-details">
-            <div class="nick-row">
-              <span class="player-nick">{gameUI.nickname}</span>
-            </div>
-            <span class="player-sub">
-              {userProfile.isGuest ? 'Sin progreso competitivo' : `${userProfile.elo} ELO · Cuenta verificada`}
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="btn-train-compact"
-          onmouseenter={() => soundFX.playUIHover()}
-          onclick={() => gameUI.enterPracticeMode()}
-          title="Sala local offline individual sin límites de tiempo ni goles"
-        >
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-          </svg>
-          <div class="train-copy">
-            <strong>MODO ENTRENAMIENTO</strong>
-            <span>OFFLINE · SOLO</span>
-          </div>
+          ✕
         </button>
       </div>
+    </div>
+  {/if}
 
-      <!-- Contenedor de Ranking Global -->
-      <section class="ranking-card">
-        <div class="ranking-header">
-          <div class="title-with-bar">
-            <div class="accent-bar gold"></div>
-            <h2 class="ranking-title">RANKING GLOBAL</h2>
-          </div>
-          <span class="season-chip">OFICIAL</span>
-        </div>
-
-        <!-- 4 Pestañas Interactivas -->
-        <div class="ranking-tabs" role="tablist" aria-label="Categorías del Ranking">
-          {#each rankingTabs as tab}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={userProfile.leaderboardCategory === tab.id}
-              class="rank-tab-btn"
-              class:active={userProfile.leaderboardCategory === tab.id}
-              onclick={() => selectRankingCategory(tab.id)}
-            >
-              {tab.label}
-            </button>
-          {/each}
-        </div>
-
-        <!-- Lista Ordenada (Nunca Invitados) -->
-        <div class="ranking-list">
-          {#if isRankingColdLoading}
-            {#each [1, 2, 3, 4, 5, 6] as sk (sk)}
-              <div class="rank-skeleton-row" aria-hidden="true">
-                <span class="sk-pos"></span>
-                <span class="sk-name"></span>
-                <span class="sk-val"></span>
+  <div class="lobby-hub-shell" class:chat-collapsed={!chatStore.isLobbyDockOpen}>
+    <main class="hub-main">
+      {#if gameUI.activeLobbyTab === 'play'}
+        <div class="fifa-play-grid">
+          <!-- HERO TILE: Explorador de Salas -->
+          <section class="hero-rooms-tile" aria-label="Explorador de salas">
+            <header class="rooms-toolbar">
+              <div class="rooms-heading">
+                <span class="hero-kicker">MULTIJUGADOR EN TIEMPO REAL</span>
+                <h1 class="hero-title">EXPLORADOR DE SALAS</h1>
               </div>
-            {/each}
-          {:else if activeRankingEntries.length === 0}
-            <div class="ranking-empty">
-              Aún no hay partidas Ranked registradas en esta categoría.
+
+              <div class="rooms-controls">
+                <input
+                  type="search"
+                  class="room-search-input"
+                  placeholder="Buscar sala..."
+                  value={searchDraft}
+                  oninput={handleSearchInput}
+                />
+                <button type="button" class="toolbar-btn" onclick={handleRefreshRooms}>
+                  Actualizar
+                </button>
+                <button
+                  type="button"
+                  class="toolbar-btn create-room-btn"
+                  onclick={() => {
+                    soundFX.playUIClick();
+                    gameUI.navigateTo('ROOM_CREATOR');
+                  }}
+                >
+                  + Crear Sala
+                </button>
+              </div>
+            </header>
+
+            <div class="rooms-list custom-scrollbar">
+              {#if gameUI.filteredRooms.length === 0}
+                <div class="rooms-empty">
+                  <p>No hay salas activas con ese filtro ahora mismo.</p>
+                  <button
+                    type="button"
+                    class="toolbar-btn create-room-btn"
+                    onclick={() => {
+                      soundFX.playUIClick();
+                      gameUI.navigateTo('ROOM_CREATOR');
+                    }}
+                  >
+                    Crear la primera sala
+                  </button>
+                </div>
+              {:else}
+                {#each gameUI.filteredRooms as room (room.id)}
+                  {@const tier = getPingTier(room.ping)}
+                  <button
+                    type="button"
+                    class="room-row-card"
+                    class:is-ranked={room.roomType === 'ranked'}
+                    onmouseenter={() => handleRoomHover(room.id)}
+                    onfocus={() => handleRoomHover(room.id)}
+                    onclick={() => handleJoinRoom(room)}
+                  >
+                    <div class="room-main-col">
+                      <CountryFlagSvg code={room.countryCode || 'UN'} size={20} />
+                      <div class="room-name-wrap">
+                        <span class="room-name">{room.name}</span>
+                        <div class="room-badges">
+                          {#if room.roomType === 'ranked'}
+                            <span class="mode-tag ranked">RANKED</span>
+                          {:else}
+                            <span class="mode-tag casual">CASUAL</span>
+                          {/if}
+                          {#if room.isPrivate}
+                            <span class="mode-tag locked">PRIVADA</span>
+                          {/if}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="room-meta-col">
+                      <span class="room-players">{room.playersCount}/{room.maxPlayers}</span>
+                      <span class="ping-pill ping-{tier}">
+                        {room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'}
+                      </span>
+                    </div>
+                  </button>
+                {/each}
+              {/if}
             </div>
-          {:else}
-            {#each activeRankingEntries as entry (entry.playerId)}
-              <div
-                class="rank-row"
-                class:top-1={entry.position === 1}
-                class:top-2={entry.position === 2}
-                class:top-3={entry.position === 3}
-                class:is-me={userProfile.id !== null && entry.playerId === userProfile.id}
+          </section>
+
+          <!-- SECONDARY ASYMMETRIC COLUMN -->
+          <div class="secondary-tiles-col">
+            <LobbyDailyMissionsTile onGoCreateAccount={goCreateAccount} />
+
+            <!-- Modos Solo Quick Tile -->
+            <section class="fifa-side-card" aria-label="Accesos rápidos de juego solo">
+              <div class="side-card-head">
+                <span class="side-kicker">MODOS EN SOLITARIO</span>
+                <button
+                  type="button"
+                  class="link-btn"
+                  onclick={() => {
+                    soundFX.playUIClick();
+                    gameUI.activeLobbyTab = 'solo';
+                  }}
+                >
+                  Ver todos →
+                </button>
+              </div>
+              <div class="solo-mini-grid">
+                <button
+                  type="button"
+                  class="solo-mini-tile is-ready"
+                  onclick={() => {
+                    soundFX.playUIClick();
+                    gameUI.enterPracticeMode();
+                  }}
+                >
+                  <strong>Entrenamiento</strong>
+                  <span>Cancha libre 60 Hz</span>
+                </button>
+                <div class="solo-mini-tile is-soon">
+                  <strong>Modo Historia</strong>
+                  <span class="soon-pill">Próximamente</span>
+                </div>
+                <div class="solo-mini-tile is-soon">
+                  <strong>Modo Carrera</strong>
+                  <span class="soon-pill">Próximamente</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Destacado de Tienda + Top Ranking -->
+            <div class="bottom-tiles-split">
+              <button
+                type="button"
+                class="featured-shop-tile"
+                style:border-color={featuredItem.accent}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  gameUI.activeLobbyTab = 'shop';
+                }}
               >
-                <div class="rank-pos">
-                  {#if entry.position === 1}
-                    <svg class="medal-svg gold" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                      <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
-                    </svg>
-                  {:else if entry.position === 2}
-                    <svg class="medal-svg silver" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                      <path d="M12 2l2.9 6.1L22 9.2l-5 4.8 1.2 6.9L12 17.7 5.8 20.9 7 14 2 9.2l7.1-1.1L12 2z" />
-                    </svg>
-                  {:else if entry.position === 3}
-                    <svg class="medal-svg bronze" viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                      <path d="M12 2l2.9 6.1L22 9.2l-5 4.8 1.2 6.9L12 17.7 5.8 20.9 7 14 2 9.2l7.1-1.1L12 2z" />
-                    </svg>
-                  {:else}
-                    <span class="pos-num">#{entry.position}</span>
-                  {/if}
+                <span class="feat-kicker" style:color={featuredRarity.color}>
+                  DESTACADO · {featuredItem.category}
+                </span>
+                <strong class="feat-title">{featuredItem.title}</strong>
+                <span class="feat-sub">{featuredItem.subtitle}</span>
+                <span class="feat-cta">Ir a TIENDA →</span>
+              </button>
+
+              <section class="mini-ranking-tile" aria-label="Resumen Ranking">
+                <div class="mini-rank-head">
+                  <strong>TOP RANKING</strong>
+                  <div class="mini-rank-tabs">
+                    <button
+                      type="button"
+                      class:is-active={userProfile.leaderboardCategory === 'elo'}
+                      onclick={() => selectRankingCategory('elo')}
+                    >
+                      ELO
+                    </button>
+                    <button
+                      type="button"
+                      class:is-active={userProfile.leaderboardCategory === 'goals'}
+                      onclick={() => selectRankingCategory('goals')}
+                    >
+                      GOL
+                    </button>
+                  </div>
                 </div>
 
-                <span class="rank-username">{entry.username}</span>
-
-                <span class="rank-metric">
-                  {entry.metricValue} <small>{activeRankingUnit}</small>
-                </span>
-              </div>
-            {/each}
-          {/if}
-        </div>
-
-        <!-- Sticky Footer: Posición personal o CTA de crear cuenta -->
-        <footer class="ranking-sticky-footer">
-          {#if !userProfile.isGuest && userProfile.isAuthenticated}
-            <div class="personal-rank-bar">
-              <span class="personal-pos">
-                #{(userProfile.personalRankByCategory[userProfile.leaderboardCategory] ?? userProfile.personalRank)?.position ?? '-'}
-              </span>
-              <span class="personal-name">{userProfile.username}</span>
-              <span class="personal-val">{personalMetricText()}</span>
+                {#if isRankingPreviewLoading}
+                  <div class="rank-skeleton-row"></div>
+                  <div class="rank-skeleton-row"></div>
+                {:else if rankingPreviewList.length === 0}
+                  <span class="mini-rank-empty">Sin partidas Ranked aún.</span>
+                {:else}
+                  {#each rankingPreviewList as row (row.playerId)}
+                    <div class="mini-rank-row">
+                      <span>#{row.position} {row.username}</span>
+                      <strong>{row.metricValue}</strong>
+                    </div>
+                  {/each}
+                {/if}
+              </section>
             </div>
-          {:else}
-            <button type="button" class="cta-create-account-btn" onclick={goCreateAccount}>
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                <circle cx="8.5" cy="7" r="4"></circle>
-                <line x1="20" y1="8" x2="20" y2="14"></line>
-                <line x1="23" y1="11" x2="17" y2="11"></line>
-              </svg>
-              <span>Crea tu cuenta para aparecer en el ranking</span>
-            </button>
-          {/if}
-        </footer>
-      </section>
+          </div>
+        </div>
+      {:else if gameUI.activeLobbyTab === 'solo'}
+        <LobbySoloModesView />
+      {:else if gameUI.activeLobbyTab === 'ranking'}
+        <LobbyRankingView onGoCreateAccount={goCreateAccount} />
+      {:else if gameUI.activeLobbyTab === 'replays'}
+        <LobbyReplaysView />
+      {:else if gameUI.activeLobbyTab === 'shop'}
+        <ShopView />
+      {:else if gameUI.activeLobbyTab === 'club'}
+        <ClubView />
+      {/if}
+    </main>
+
+    <!-- DOCK LATERAL DE CHAT -->
+    <aside class="lobby-chat-dock" class:is-collapsed={!chatStore.isLobbyDockOpen} aria-label="Panel de chat">
+      <div class="dock-toggle-bar">
+        <button
+          type="button"
+          class="dock-collapse-btn"
+          onclick={() => {
+            soundFX.playUIClick();
+            chatStore.toggleLobbyDock();
+          }}
+          title={chatStore.isLobbyDockOpen ? 'Contraer chat' : 'Expandir chat'}
+        >
+          {chatStore.isLobbyDockOpen ? 'Chat ▸' : '◂ Chat'}
+        </button>
+      </div>
+      {#if chatStore.isLobbyDockOpen}
+        <div class="dock-chat-inner">
+          <UnifiedChat />
+        </div>
+      {/if}
     </aside>
   </div>
+
+  <SocialDrawer />
+
+  <!-- MOBILE CHAT DRAWER -->
+  {#if chatStore.isMobileLobbyDrawerOpen}
+    <div
+      class="mobile-chat-backdrop"
+      role="presentation"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) chatStore.toggleMobileDrawer(false);
+      }}
+    >
+      <div class="mobile-chat-drawer">
+        <div class="drawer-head">
+          <strong>CHAT LEGACYX</strong>
+          <button type="button" onclick={() => chatStore.toggleMobileDrawer(false)}>✕</button>
+        </div>
+        <div class="drawer-body">
+          <UnifiedChat />
+        </div>
+      </div>
+    </div>
+  {/if}
 
   <TutorialModal isOpen={showTutorial} onClose={dismissTutorial} />
 
@@ -816,33 +633,6 @@
         aria-describedby="disconnect-modal-message"
       >
         <div class="disconnect-top-bar" aria-hidden="true"></div>
-
-        <div class="disconnect-icon-badge" aria-hidden="true">
-          {#if variant === 'ban'}
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"></path>
-              <circle cx="12" cy="12" r="4"></circle>
-              <line x1="9.2" y1="9.2" x2="14.8" y2="14.8"></line>
-            </svg>
-          {:else if variant === 'kick'}
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-          {:else}
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
-              <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
-              <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
-              <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
-              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-              <line x1="12" y1="20" x2="12.01" y2="20"></line>
-              <line x1="2" y1="2" x2="22" y2="22"></line>
-            </svg>
-          {/if}
-        </div>
-
         <span class="disconnect-kind-chip">{getDisconnectBadgeLabel(notice.kind)}</span>
 
         {#if notice.roomName}
@@ -855,11 +645,7 @@
         <h3 id="disconnect-modal-title" class="disconnect-title">{notice.title}</h3>
         <p id="disconnect-modal-message" class="disconnect-message">{notice.message}</p>
 
-        <button
-          type="button"
-          class="disconnect-confirm-btn"
-          onclick={dismissRoomDisconnectNotice}
-        >
+        <button type="button" class="disconnect-confirm-btn" onclick={dismissRoomDisconnectNotice}>
           ENTENDIDO
         </button>
       </div>
@@ -880,151 +666,10 @@
     background: radial-gradient(circle at 50% 18%, #111a2e 0%, #070b14 100%);
     pointer-events: auto;
     user-select: none;
-    overflow-y: hidden;
-    overflow-x: hidden;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-
-  .header-right-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .tutorial-pill-btn {
-    border-color: rgba(56, 189, 248, 0.45);
-    color: #67e8f9;
-  }
-
-  .lobby-workspace {
-    flex: 1;
-    min-height: 0;
-    min-width: 0;
-    width: 100%;
-    max-width: 1320px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.95fr);
-    gap: 16px;
-  }
-
-  @media (max-width: 960px) {
-    .lobby-root {
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
-    .lobby-workspace {
-      flex: none;
-      height: auto;
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* Contenedor de Salas estirado a altura completa */
-  .rooms-card {
-    height: 100%;
-    min-height: 0;
-    background: #080e18;
-    border: 1px solid rgba(0, 229, 255, 0.35);
-    border-radius: 8px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    box-sizing: border-box;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-
-  .header-left-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .nav-pill-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    background: #0d1626;
-    border: 1px solid rgba(0, 229, 255, 0.32);
-    border-radius: 6px;
-    color: #67e8f9;
-    font-family: 'Chivo', sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .nav-pill-btn:hover {
-    border-color: #00e5ff;
-    color: #ffffff;
-  }
-
-  .back-arrow-svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .title-with-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .accent-bar {
-    width: 4px;
-    height: 18px;
-    background: #00e5ff;
-    border-radius: 2px;
-  }
-
-  .accent-bar.gold {
-    background: #ffd700;
-  }
-
-  .card-title,
-  .ranking-title {
-    margin: 0;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    color: #ffffff;
-  }
-
-  .online-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 4px 10px;
-    background: #101928;
-    border: 1px solid rgba(46, 204, 113, 0.3);
-    border-radius: 999px;
-  }
-
-  .pulse-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #2ecc71;
-  }
-
-  .online-text {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: #c3f5ff;
   }
 
   .lobby-error-banner {
@@ -1033,801 +678,561 @@
     justify-content: space-between;
     gap: 10px;
     padding: 8px 12px;
-    background: #2b1118;
-    border: 1px solid #ff4757;
-    border-radius: 6px;
-    color: #ff9ca6;
-    font-size: 12px;
-    flex-shrink: 0;
-  }
-
-  .err-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    border-radius: 10px;
+    background: rgba(127, 29, 29, 0.85);
+    border: 1px solid rgba(248, 113, 113, 0.6);
+    color: #fee2e2;
+    font-size: 0.8rem;
   }
 
   .err-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
 
   .err-login-btn {
-    padding: 4px 8px;
-    border-radius: 4px;
-    border: 1px solid #00e5ff;
-    background: #0b2430;
-    color: #00e5ff;
-    font-size: 11px;
-    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid #ffd700;
+    background: rgba(250, 204, 21, 0.16);
+    color: #fef08a;
+    font-size: 0.74rem;
+    font-weight: 800;
     cursor: pointer;
   }
 
   .err-dismiss-btn {
-    background: transparent;
+    background: none;
     border: none;
-    color: #ff9ca6;
-    font-size: 16px;
+    color: #fecaca;
     cursor: pointer;
+    font-size: 0.9rem;
   }
 
-  .filter-row {
-    display: flex;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .search-input-wrapper {
-    position: relative;
-    flex: 1;
-  }
-
-  .search-icon-svg {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 14px;
-    height: 14px;
-    color: #00e5ff;
-    opacity: 0.75;
-    pointer-events: none;
-  }
-
-  .search-input {
-    width: 100%;
-    height: 36px;
-    padding: 0 12px 0 34px;
-    background: #101827;
-    border: 1px solid rgba(0, 229, 255, 0.25);
-    border-radius: 6px;
-    color: #ffffff;
-    font-family: 'Chivo', sans-serif;
-    font-size: 12.5px;
-    outline: none;
-    box-sizing: border-box;
-  }
-
-  .search-input:focus {
-    border-color: #00e5ff;
-  }
-
-  .refresh-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 6px;
-    background: #101827;
-    border: 1px solid rgba(0, 229, 255, 0.25);
-    color: #00e5ff;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .refresh-icon {
-    width: 16px;
-    height: 16px;
-    transition: transform 0.35s ease;
-  }
-
-  .refresh-btn.spinning .refresh-icon {
-    transform: rotate(360deg);
-  }
-
-  /* Listado interno estirable: flex-1 min-h-0 overflow-y-auto */
-  .room-list {
+  .lobby-hub-shell {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
-    background: #060a12;
-    border: 1px solid rgba(0, 229, 255, 0.16);
-    border-radius: 6px;
-    padding: 4px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(0, 229, 255, 0.35) #060a12;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 12px;
   }
 
-  /* Filas compactas horizontales: py-1.5 px-3 min-h-[42px] */
-  .room-row {
+  .lobby-hub-shell.chat-collapsed {
+    grid-template-columns: minmax(0, 1fr) 74px;
+  }
+
+  .hub-main {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fifa-play-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .hero-rooms-tile {
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .rooms-toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: 42px;
-    padding: 6px 12px;
-    border-radius: 5px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-    transition: background 120ms ease, border-color 120ms ease;
+    flex-wrap: wrap;
   }
 
-  .room-row:hover,
-  .room-row:focus-within {
-    background: #0d1728;
-    outline: none;
-  }
-
-  .room-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .lock-svg {
-    color: #ffd700;
-    flex-shrink: 0;
-  }
-
-  .mode-tag {
-    padding: 2px 6px;
-    border-radius: 3px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px;
+  .hero-kicker {
+    display: block;
+    font-size: 0.65rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
-    flex-shrink: 0;
-  }
-
-  .mode-tag.ranked {
-    background: rgba(255, 215, 0, 0.15);
-    border: 1px solid rgba(255, 215, 0, 0.5);
-    color: #ffd700;
-  }
-
-  .mode-tag.casual {
-    background: rgba(0, 229, 255, 0.1);
-    border: 1px solid rgba(0, 229, 255, 0.28);
-    color: #7dd3fc;
-  }
-
-  .room-name {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 13.5px;
-    font-weight: 700;
-    color: #f1f5f9;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .stadium-mini-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    color: #64748b;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .room-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .hover-ping-pill {
-    padding: 3px 8px;
-    border-radius: 4px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10.5px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .hover-ping-pill.ping-optimal {
-    background: rgba(46, 204, 113, 0.14);
-    border: 1px solid rgba(46, 204, 113, 0.5);
-    color: #2ecc71;
-  }
-
-  .hover-ping-pill.ping-good {
-    background: rgba(255, 193, 7, 0.14);
-    border: 1px solid rgba(255, 193, 7, 0.5);
-    color: #ffd166;
-  }
-
-  .hover-ping-pill.ping-high {
-    background: rgba(255, 71, 87, 0.16);
-    border: 1px solid rgba(255, 71, 87, 0.55);
-    color: #ff6b7a;
-  }
-
-  .hover-ping-pill.ping-pending {
-    background: rgba(148, 163, 184, 0.14);
-    border: 1px solid rgba(148, 163, 184, 0.4);
-    color: #cbd5e1;
-  }
-
-  .capacity-badge {
-    min-width: 54px;
-    text-align: center;
-    padding: 3px 7px;
-    border-radius: 4px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .capacity-badge.occ-free {
-    background: rgba(46, 204, 113, 0.12);
-    color: #4ade80;
-    border: 1px solid rgba(46, 204, 113, 0.3);
-  }
-
-  .capacity-badge.occ-warn {
-    background: rgba(255, 215, 0, 0.12);
-    color: #ffd700;
-    border: 1px solid rgba(255, 215, 0, 0.35);
-  }
-
-  .capacity-badge.occ-full {
-    background: rgba(255, 71, 87, 0.14);
-    color: #ff6b7a;
-    border: 1px solid rgba(255, 71, 87, 0.35);
-  }
-
-  .join-room-btn {
-    height: 28px;
-    padding: 0 11px;
-    border-radius: 4px;
-    border: 1px solid #00e5ff;
-    background: rgba(0, 229, 255, 0.14);
+    letter-spacing: 0.08em;
     color: #00e5ff;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    display: inline-flex;
+  }
+
+  .hero-title {
+    margin: 2px 0 0;
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #f8fafc;
+  }
+
+  .rooms-controls {
+    display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .room-search-input {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 0.78rem;
+    width: 150px;
+  }
+
+  .toolbar-btn {
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(15, 23, 42, 0.9);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 800;
     cursor: pointer;
   }
 
-  .join-room-btn:hover {
-    background: #00e5ff;
-    color: #050811;
+  .create-room-btn {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.16);
+    color: #e0f2fe;
   }
 
-  .join-room-btn.private {
-    border-color: #ffd700;
-    color: #ffd700;
-    background: rgba(255, 215, 0, 0.1);
+  .rooms-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
   }
 
-  .join-room-btn.private:hover {
-    background: #ffd700;
-    color: #050811;
-  }
-
-  .empty-rooms {
+  .rooms-empty {
     margin: auto;
     text-align: center;
-    padding: 2rem 1rem;
-    color: #8fa3bf;
+    color: #94a3b8;
+    font-size: 0.82rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-  }
-
-  .empty-title {
-    margin: 4px 0 0;
-    font-weight: 700;
-    color: #e2e8f0;
-    font-size: 13.5px;
-  }
-
-  .empty-subtitle {
-    margin: 0;
-    font-size: 12px;
-  }
-
-  .card-footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .btn-create-room {
-    flex: 1;
-    height: 40px;
-    background: #00e5ff;
-    border: none;
-    border-radius: 6px;
-    color: #050811;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    cursor: pointer;
-  }
-
-  .btn-create-room:hover {
-    filter: brightness(1.1);
-  }
-
-  .btn-secondary-hud {
-    height: 40px;
-    padding: 0 13px;
-    background: #101929;
-    border: 1px solid rgba(0, 229, 255, 0.3);
-    border-radius: 6px;
-    color: #cde8f6;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11.5px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-  }
-
-  .btn-secondary-hud:hover {
-    border-color: #00e5ff;
-    color: #ffffff;
-  }
-
-  /* Columna Derecha */
-  .right-column {
-    height: 100%;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .identity-and-practice {
-    display: grid;
-    grid-template-columns: 1.25fr 1fr;
     gap: 10px;
-    flex-shrink: 0;
   }
 
-  .player-card {
-    background: #080e18;
-    border: 1px solid rgba(0, 229, 255, 0.28);
-    border-radius: 8px;
+  .room-row-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     padding: 10px 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .player-avatar {
-    position: relative;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: #142033;
-    border: 2px solid #00e5ff;
-    color: #00e5ff;
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 800;
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .avatar-status-dot {
-    position: absolute;
-    bottom: -1px;
-    right: -1px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: #2ecc71;
-    border: 2px solid #080e18;
-  }
-
-  .player-details {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .nick-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .player-nick {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 13px;
-    font-weight: 800;
-    color: #ffffff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .player-sub {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    color: #8fa3bf;
-  }
-
-  .btn-train-compact {
-    background: #0b1824;
-    border: 1px solid #2ecc71;
-    border-radius: 8px;
-    padding: 8px 10px;
-    color: #2ecc71;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: rgba(15, 23, 42, 0.85);
+    color: #f8fafc;
     cursor: pointer;
     text-align: left;
   }
 
-  .btn-train-compact:hover {
-    background: #2ecc71;
-    color: #050811;
+  .room-row-card:hover {
+    border-color: rgba(0, 229, 255, 0.55);
+    background: rgba(20, 30, 52, 0.95);
   }
 
-  .train-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+  .room-row-card.is-ranked {
+    border-color: rgba(255, 215, 0, 0.35);
   }
 
-  .train-copy strong {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11px;
-    letter-spacing: 0.03em;
-  }
-
-  .train-copy span {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px;
-    opacity: 0.85;
-  }
-
-  /* Contenedor Ranking Global */
-  .ranking-card {
-    flex: 1;
-    min-height: 0;
-    background: #080e18;
-    border: 1px solid rgba(255, 215, 0, 0.32);
-    border-radius: 8px;
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-
-  .ranking-header {
+  .room-main-col {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
+    gap: 10px;
+    min-width: 0;
   }
 
-  .season-chip {
-    padding: 2px 7px;
-    border-radius: 4px;
-    background: rgba(255, 215, 0, 0.12);
-    border: 1px solid rgba(255, 215, 0, 0.4);
-    color: #ffd700;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    font-weight: 700;
-  }
-
-  .ranking-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-    background: #050911;
-    padding: 3px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    flex-shrink: 0;
-  }
-
-  .rank-tab-btn {
-    height: 29px;
-    border: none;
-    border-radius: 4px;
-    background: transparent;
-    color: #8fa3bf;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 0 4px;
-  }
-
-  .rank-tab-btn.active {
-    background: #ffd700;
-    color: #050811;
-  }
-
-  .ranking-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
+  .room-name-wrap {
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding-right: 2px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 215, 0, 0.35) #050911;
+    min-width: 0;
   }
 
-  .ranking-empty {
-    margin: auto;
-    text-align: center;
-    font-size: 12px;
-    color: #7d92b0;
-    padding: 1.5rem 0.75rem;
+  .room-name {
+    font-size: 0.86rem;
+    font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .rank-skeleton-row {
+  .room-badges {
+    display: flex;
+    gap: 5px;
+  }
+
+  .mode-tag {
+    font-size: 0.64rem;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .mode-tag.ranked {
+    background: rgba(255, 215, 0, 0.16);
+    color: #fde047;
+    border: 1px solid rgba(255, 215, 0, 0.45);
+  }
+
+  .mode-tag.casual {
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+  }
+
+  .mode-tag.locked {
+    background: rgba(244, 63, 94, 0.16);
+    color: #fda4af;
+  }
+
+  .room-meta-col {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 34px;
-    padding: 4px 10px;
-    border-radius: 5px;
-    background: #0c1422;
-    border: 1px solid rgba(255, 255, 255, 0.04);
-  }
-
-  .sk-pos,
-  .sk-name,
-  .sk-val {
-    height: 11px;
-    border-radius: 4px;
-    background: linear-gradient(
-      90deg,
-      rgba(148, 163, 184, 0.12) 25%,
-      rgba(0, 229, 255, 0.18) 50%,
-      rgba(148, 163, 184, 0.12) 75%
-    );
-    background-size: 200% 100%;
-    animation: rankShimmer 1.2s ease-in-out infinite;
-  }
-
-  .sk-pos {
-    width: 24px;
-  }
-
-  .sk-name {
-    flex: 1;
-  }
-
-  .sk-val {
-    width: 48px;
-  }
-
-  @keyframes rankShimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-  }
-
-  .rank-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 34px;
-    padding: 4px 10px;
-    border-radius: 5px;
-    background: #0c1422;
-    border: 1px solid rgba(255, 255, 255, 0.04);
-  }
-
-  .rank-row.top-1 {
-    background: linear-gradient(90deg, rgba(255, 215, 0, 0.16) 0%, #0c1422 80%);
-    border-color: rgba(255, 215, 0, 0.45);
-  }
-
-  .rank-row.top-2 {
-    background: linear-gradient(90deg, rgba(203, 213, 225, 0.14) 0%, #0c1422 80%);
-    border-color: rgba(203, 213, 225, 0.35);
-  }
-
-  .rank-row.top-3 {
-    background: linear-gradient(90deg, rgba(217, 119, 6, 0.16) 0%, #0c1422 80%);
-    border-color: rgba(217, 119, 6, 0.4);
-  }
-
-  .rank-row.is-me {
-    border-color: #00e5ff;
-  }
-
-  .rank-pos {
-    width: 26px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     flex-shrink: 0;
   }
 
-  .medal-svg.gold {
-    color: #ffd700;
-  }
-
-  .medal-svg.silver {
+  .room-players {
+    font-size: 0.78rem;
+    font-weight: 800;
     color: #cbd5e1;
   }
 
-  .medal-svg.bronze {
-    color: #d97706;
-  }
-
-  .pos-num {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    color: #8fa3bf;
-  }
-
-  .rank-username {
-    flex: 1;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: #f1f5f9;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .rank-metric {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+  .ping-pill {
+    font-size: 0.72rem;
     font-weight: 800;
-    color: #00e5ff;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.9);
   }
 
-  .rank-metric small {
-    font-size: 9.5px;
-    color: #8fa3bf;
-    font-weight: 600;
+  .ping-optimal {
+    color: #4ade80;
   }
 
-  .ranking-sticky-footer {
-    flex-shrink: 0;
-    padding-top: 8px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  .ping-good {
+    color: #facc15;
   }
 
-  .personal-rank-bar {
+  .ping-high {
+    color: #f87171;
+  }
+
+  .ping-pending {
+    color: #94a3b8;
+  }
+
+  .secondary-tiles-col {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .fifa-side-card {
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .side-card-head {
+    display: flex;
     justify-content: space-between;
-    padding: 7px 10px;
-    border-radius: 6px;
-    background: #091d28;
-    border: 1px solid #00e5ff;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11.5px;
-    color: #e2f8ff;
-  }
-
-  .personal-pos {
-    color: #ffd700;
-    font-weight: 800;
-  }
-
-  .personal-name {
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-  }
-
-  .personal-val {
-    color: #00e5ff;
-    font-weight: 800;
-  }
-
-  .cta-create-account-btn {
-    width: 100%;
-    height: 36px;
-    border-radius: 6px;
-    border: 1px solid #ffd700;
-    background: #1d1808;
-    color: #ffd700;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11.5px;
-    font-weight: 700;
-    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 7px;
+  }
+
+  .side-kicker {
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: #38bdf8;
+    letter-spacing: 0.06em;
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 700;
     cursor: pointer;
   }
 
-  .cta-create-account-btn:hover {
-    background: #ffd700;
-    color: #050811;
+  .solo-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
 
-  /* Password Modal */
+  .solo-mini-tile {
+    padding: 8px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    text-align: left;
+    color: #e2e8f0;
+  }
+
+  .solo-mini-tile.is-ready {
+    border-color: rgba(0, 229, 255, 0.45);
+    cursor: pointer;
+  }
+
+  .solo-mini-tile strong {
+    font-size: 0.76rem;
+  }
+
+  .solo-mini-tile span {
+    font-size: 0.68rem;
+    color: #94a3b8;
+  }
+
+  .soon-pill {
+    color: #fde047 !important;
+    font-weight: 800;
+  }
+
+  .bottom-tiles-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .featured-shop-tile,
+  .mini-ranking-tile {
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    text-align: left;
+    color: #f8fafc;
+  }
+
+  .featured-shop-tile {
+    cursor: pointer;
+  }
+
+  .feat-kicker {
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+  }
+
+  .feat-title {
+    font-size: 0.84rem;
+  }
+
+  .feat-sub {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    flex: 1;
+  }
+
+  .feat-cta {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #00e5ff;
+  }
+
+  .mini-rank-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+  }
+
+  .mini-rank-tabs {
+    display: flex;
+    gap: 4px;
+  }
+
+  .mini-rank-tabs button {
+    padding: 2px 6px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+  }
+
+  .mini-rank-tabs button.is-active {
+    border-color: #00e5ff;
+    color: #00e5ff;
+  }
+
+  .rank-skeleton-row {
+    height: 18px;
+    border-radius: 4px;
+    background: rgba(30, 41, 59, 0.7);
+  }
+
+  .mini-rank-empty {
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+
+  .mini-rank-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: #cbd5e1;
+  }
+
+  .mini-rank-row strong {
+    color: #00e5ff;
+  }
+
+  .lobby-chat-dock {
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .dock-toggle-bar {
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .dock-collapse-btn {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.9);
+    color: #94a3b8;
+    font-size: 0.7rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .dock-chat-inner {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mobile-chat-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(3, 7, 15, 0.85);
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .mobile-chat-drawer {
+    width: min(360px, 92vw);
+    height: 100%;
+    background: #0a101a;
+    border-left: 1px solid rgba(0, 229, 255, 0.35);
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #f8fafc;
+    font-size: 0.84rem;
+  }
+
+  .drawer-head button {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  .drawer-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 60;
-    background: rgba(5, 8, 17, 0.88);
+    z-index: 90;
+    background: rgba(3, 7, 15, 0.86);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1rem;
+    padding: 16px;
   }
 
-  .password-modal-card {
-    width: min(380px, 92vw);
-    background: #0c1422;
-    border: 1px solid #00e5ff;
-    border-radius: 8px;
-    padding: 20px;
+  .password-modal-card,
+  .disconnect-modal-card {
+    width: min(400px, 92vw);
+    background: #0d1524;
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 12px;
+    padding: 18px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+    color: #f8fafc;
   }
 
   .modal-title {
     margin: 0;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 16px;
-    color: #ffffff;
+    font-size: 1rem;
+    color: #00e5ff;
   }
 
   .modal-sub {
     margin: 0;
-    font-size: 12.5px;
-    color: #9cb0ca;
+    font-size: 0.82rem;
+    color: #cbd5e1;
   }
 
   .modal-password-input {
-    height: 40px;
-    padding: 0 12px;
-    background: #070b13;
-    border: 1px solid rgba(0, 229, 255, 0.35);
-    border-radius: 6px;
-    color: #ffffff;
-    outline: none;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: #09101c;
+    color: #f8fafc;
   }
 
   .error-msg {
     margin: 0;
-    font-size: 12px;
-    color: #ff6b7a;
+    font-size: 0.78rem;
+    color: #fca5a5;
   }
 
   .modal-actions {
@@ -1836,428 +1241,73 @@
     gap: 8px;
   }
 
-  .modal-cancel-btn {
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 5px;
-    border: 1px solid #2b3c54;
-    background: #121c2c;
-    color: #b8cae0;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .modal-submit-btn {
-    height: 36px;
-    padding: 0 16px;
-    border-radius: 5px;
-    border: none;
-    background: #00e5ff;
-    color: #050811;
+  .modal-cancel-btn,
+  .modal-submit-btn,
+  .disconnect-confirm-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.78rem;
     font-weight: 800;
     cursor: pointer;
   }
 
-  /* Room Disconnect / Kick / Ban / Closed Modal */
-  .disconnect-backdrop {
-    z-index: 75;
-    background: rgba(4, 7, 14, 0.92);
+  .modal-cancel-btn {
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: transparent;
+    color: #cbd5e1;
   }
 
-  .disconnect-modal-card {
-    --disc-accent: #38bdf8;
-    --disc-soft: #7dd3fc;
-    --disc-glow: rgba(56, 189, 248, 0.34);
-    --disc-surface: rgba(56, 189, 248, 0.14);
-    position: relative;
-    overflow: hidden;
-    width: min(430px, 92vw);
-    background: linear-gradient(180deg, #0d1627 0%, #070c16 100%);
-    border: 1px solid var(--disc-accent);
-    border-radius: 10px;
-    padding: 24px 22px 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 11px;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78), 0 0 28px var(--disc-glow);
-    box-sizing: border-box;
-  }
-
-  .disconnect-modal-card.variant-ban {
-    --disc-accent: #ff4757;
-    --disc-soft: #fda4af;
-    --disc-glow: rgba(255, 71, 87, 0.38);
-    --disc-surface: rgba(255, 71, 87, 0.14);
-  }
-
-  .disconnect-modal-card.variant-kick {
-    --disc-accent: #f59e0b;
-    --disc-soft: #fcd34d;
-    --disc-glow: rgba(245, 158, 11, 0.36);
-    --disc-surface: rgba(245, 158, 11, 0.14);
-  }
-
-  .disconnect-modal-card.variant-closed {
-    --disc-accent: #38bdf8;
-    --disc-soft: #94a3b8;
-    --disc-glow: rgba(56, 189, 248, 0.32);
-    --disc-surface: rgba(56, 189, 248, 0.13);
+  .modal-submit-btn,
+  .disconnect-confirm-btn {
+    border: 1px solid #00e5ff;
+    background: rgba(0, 229, 255, 0.2);
+    color: #e0f2fe;
   }
 
   .disconnect-top-bar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
     height: 3px;
-    background: linear-gradient(90deg, transparent 0%, var(--disc-accent) 50%, transparent 100%);
-  }
-
-  .disconnect-icon-badge {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--disc-surface);
-    border: 1.5px solid var(--disc-accent);
-    color: var(--disc-soft);
-    box-shadow: 0 0 22px var(--disc-glow), inset 0 0 12px var(--disc-surface);
-    margin-bottom: 2px;
+    border-radius: 2px;
+    background: #00e5ff;
   }
 
   .disconnect-kind-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
+    align-self: flex-start;
+    font-size: 0.68rem;
+    font-weight: 900;
+    padding: 3px 8px;
     border-radius: 999px;
-    background: var(--disc-surface);
-    border: 1px solid var(--disc-accent);
-    color: var(--disc-soft);
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
   }
 
   .disconnect-room-pill {
     display: inline-flex;
-    align-items: center;
     gap: 6px;
-    max-width: 100%;
-    padding: 4px 10px;
-    border-radius: 6px;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 11.5px;
-    color: #cbd5e1;
-  }
-
-  .room-pill-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px;
-    font-weight: 800;
-    color: #64748b;
-    letter-spacing: 0.06em;
-  }
-
-  .room-pill-name {
-    color: #f8fafc;
-    font-family: 'Space Grotesk', sans-serif;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0.76rem;
+    color: #94a3b8;
   }
 
   .disconnect-title {
-    margin: 2px 0 0;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 18px;
-    font-weight: 800;
-    color: #ffffff;
-    line-height: 1.25;
+    margin: 0;
+    font-size: 1rem;
   }
 
   .disconnect-message {
     margin: 0;
-    font-size: 13px;
-    color: #b6c4d8;
-    line-height: 1.5;
+    font-size: 0.82rem;
+    color: #cbd5e1;
   }
 
-  .disconnect-confirm-btn {
-    margin-top: 6px;
-    width: 100%;
-    height: 42px;
-    border-radius: 7px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: var(--disc-accent);
-    color: #050811;
-    font-family: 'Chakra Petch', 'Space Grotesk', sans-serif;
-    font-size: 13.5px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px var(--disc-glow);
-    transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
-  }
-
-  .disconnect-confirm-btn:hover {
-    transform: translateY(-1.5px);
-    filter: brightness(1.08);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 22px var(--disc-glow);
-  }
-
-  .disconnect-confirm-btn:active {
-    transform: translateY(0) scale(0.98);
-  }
-
-  /* ===== Mobile / Landscape táctil ===== */
-  @media (max-height: 520px), (max-width: 960px) {
-    .lobby-root {
-      padding: max(6px, env(safe-area-inset-top, 6px)) max(6px, env(safe-area-inset-right, 6px))
-        max(6px, env(safe-area-inset-bottom, 6px)) max(6px, env(safe-area-inset-left, 6px));
+  @media (max-width: 1080px) {
+    .lobby-hub-shell {
+      grid-template-columns: 1fr;
+    }
+    .lobby-chat-dock {
+      display: none;
+    }
+    .fifa-play-grid {
+      grid-template-columns: 1fr;
       overflow-y: auto;
-      touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-    }
-
-    .room-list,
-    .ranking-list {
-      touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-    }
-
-    .rooms-card {
-      padding: 8px 10px;
-      gap: 6px;
-    }
-
-    .ranking-card {
-      padding: 8px 10px;
-      gap: 6px;
-    }
-
-    .card-header {
-      gap: 8px;
-    }
-
-    .header-left-group {
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .nav-pill-btn {
-      min-height: 36px;
-      padding: 4px 10px;
-    }
-
-    .online-pill {
-      flex-shrink: 0;
-    }
-
-    .search-input {
-      min-height: 36px;
-    }
-
-    .refresh-btn {
-      min-width: 38px;
-      min-height: 36px;
-    }
-
-    .room-row {
-      min-height: 44px;
-      padding: 4px 8px;
-      gap: 6px;
-    }
-
-    .stadium-mini-label {
-      display: none;
-    }
-
-    .room-meta {
-      gap: 5px;
-    }
-
-    .capacity-badge {
-      min-width: 44px;
-    }
-
-    .join-room-btn {
-      height: 36px;
-      padding: 0 12px;
-    }
-
-    .btn-create-room,
-    .btn-secondary-hud {
-      height: 40px;
-    }
-
-    .btn-secondary-hud {
-      padding: 0 10px;
-    }
-
-    .right-column {
-      gap: 6px;
-    }
-
-    .identity-and-practice {
-      gap: 6px;
-    }
-
-    .player-card {
-      padding: 6px 8px;
-    }
-
-    .player-avatar {
-      width: 32px;
-      height: 32px;
-    }
-
-    .btn-train-compact {
-      padding: 6px 8px;
-      min-height: 44px;
-    }
-
-    .rank-tab-btn {
-      height: 34px;
-    }
-
-    .rank-row {
-      min-height: 32px;
-    }
-
-    .cta-create-account-btn {
-      min-height: 40px;
-    }
-
-    .modal-cancel-btn,
-    .modal-submit-btn {
-      min-height: 42px;
-    }
-
-    .password-modal-card,
-    .disconnect-modal-card {
-      max-height: calc(100dvh - 16px);
-      overflow-y: auto;
-      touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
-    }
-  }
-
-  /* Landscape de teléfono: mantener 2 columnas con scroll interno */
-  @media (max-height: 520px) and (orientation: landscape) and (min-width: 560px) {
-    .lobby-root {
-      overflow: hidden;
-      padding: 6px 10px;
-      gap: 6px;
-    }
-
-    .lobby-workspace {
-      flex: 1;
-      min-height: 0;
-      grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.9fr);
-      gap: 8px;
-    }
-
-    .card-title,
-    .ranking-title {
-      font-size: 13px;
-    }
-
-    .card-footer {
-      gap: 6px;
-    }
-
-    .btn-create-room,
-    .btn-secondary-hud {
-      height: 38px;
-      font-size: 11px;
-    }
-
-    .btn-secondary-hud span {
-      display: none;
-    }
-
-    .identity-and-practice {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .player-sub,
-    .train-copy span {
-      display: none;
-    }
-  }
-
-  .lobby-bottom-bar {
-    width: 100%;
-    max-width: 1320px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 6px 12px;
-    border-radius: 8px;
-    background: rgba(8, 14, 24, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    box-sizing: border-box;
-    flex-shrink: 0;
-  }
-
-  .lobby-legal-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 2px 4px;
-  }
-
-  .lobby-legal-link {
-    background: none;
-    border: none;
-    padding: 2px 4px;
-    color: #94a3b8;
-    font-size: 11px;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-  }
-
-  .lobby-legal-link:hover {
-    color: #67e8f9;
-    text-decoration: underline;
-  }
-
-  .legal-dot {
-    color: #475569;
-    font-size: 11px;
-  }
-
-  @media (max-width: 960px) and (min-height: 521px) {
-    .rooms-card {
-      height: auto;
-      min-height: 290px;
-      max-height: 54dvh;
-    }
-    .ranking-card {
-      height: auto;
-      min-height: 330px;
-      max-height: 58dvh;
-    }
-    .card-header {
-      flex-wrap: wrap;
     }
   }
 </style>

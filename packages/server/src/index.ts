@@ -288,6 +288,153 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
           return sendJson(res, 200, { success: true, ...data });
         }
 
+        const playerCardMatch = parsedUrl.pathname.match(/^\/api\/players\/([^/]+)\/card$/);
+        if (playerCardMatch && req.method === 'GET') {
+          const accountId = decodeURIComponent(playerCardMatch[1] || '');
+          const card = await authService.getPlayerCard(accountId);
+          if (!card) {
+            return sendJson(res, 404, { success: false, error: 'Jugador no encontrado.' });
+          }
+          return sendJson(res, 200, { success: true, card });
+        }
+
+        if (parsedUrl.pathname === '/api/reports' && req.method === 'POST') {
+          const authHeader = req.headers.authorization || '';
+          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+          const body = await readJsonBody(req);
+          const result = await authService.submitPlayerReport(token, {
+            reportedId: body.reportedId ?? null,
+            reportedNickname: body.reportedNickname ?? null,
+            roomId: body.roomId ?? null,
+            reason: String(body.reason || 'other'),
+            details: body.details ?? null
+          });
+          return sendJson(res, result.success ? 200 : 400, result);
+        }
+
+        const bearer = (req.headers.authorization || '').startsWith('Bearer ')
+          ? (req.headers.authorization || '').slice(7).trim()
+          : '';
+
+        if (parsedUrl.pathname === '/api/shop/purchase' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.purchaseCosmetic(bearer, String(body.cosmeticId || ''));
+          return sendJson(res, result.success ? 200 : 400, result);
+        }
+
+        if (parsedUrl.pathname === '/api/social/state' && req.method === 'GET') {
+          const state = await authService.fetchSocialState(bearer);
+          return sendJson(res, state.success ? 200 : 401, state);
+        }
+
+        if (parsedUrl.pathname === '/api/social/friends/request' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.sendFriendRequest(bearer, String(body.targetUserId || ''));
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/social/friends/respond' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.respondFriendRequest(
+            bearer,
+            String(body.friendshipId || ''),
+            body.action === 'accept' ? 'accept' : 'reject'
+          );
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/social/friends/remove' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.removeFriend(bearer, String(body.targetUserId || ''));
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/social/block' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.blockUser(bearer, String(body.targetUserId || ''));
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/social/unblock' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.unblockUser(bearer, String(body.targetUserId || ''));
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs' && req.method === 'GET') {
+          const q = parsedUrl.searchParams.get('q') || '';
+          const clubs = await authService.fetchClubsDirectory(q);
+          return sendJson(res, 200, { success: true, clubs });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/me' && req.method === 'GET') {
+          const state = await authService.fetchMyClubState(bearer);
+          return sendJson(res, state.success ? 200 : 401, state);
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/leaderboard' && req.method === 'GET') {
+          const limit = Number(parsedUrl.searchParams.get('limit') || 50);
+          const clubs = await authService.getClubLeaderboard(limit);
+          return sendJson(res, 200, { success: true, clubs });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/create' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.createClub(bearer, body);
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/invite' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.inviteToClub(bearer, String(body.targetUserId || ''));
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/invite/respond' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.respondClubInvite(
+            bearer,
+            String(body.inviteId || ''),
+            Boolean(body.accept)
+          );
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/identity' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.updateClubIdentity(bearer, body);
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/promote' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.promoteClubMember(
+            bearer,
+            String(body.targetUserId || ''),
+            body.role === 'captain' ? 'captain' : 'member'
+          );
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/member/remove' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.leaveOrKickClubMember(
+            bearer,
+            body.targetUserId ? String(body.targetUserId) : null
+          );
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/clubs/announcements' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await authService.postClubAnnouncement(
+            bearer,
+            String(body.title || ''),
+            String(body.content || '')
+          );
+          return sendJson(res, result.success ? 200 : 400, result);
+        }
+
         if (parsedUrl.pathname === '/api/media/list' && req.method === 'GET') {
           const introDir = resolveMediaDir(distPath, 'video intro');
           const musicDir = resolveMediaDir(distPath, 'musica');
@@ -413,6 +560,27 @@ export {
   type RankedMatchValidationResult
 } from './auth/AuthService.js';
 export { MAX_ROOM_PLAYERS } from './rooms/RoomRegistry.js';
+export {
+  GlobalChatService,
+  mapCountryToRegion,
+  normalizeGlobalChatRegion,
+  GLOBAL_CHAT_REGIONS,
+  GLOBAL_CHAT_SLOW_MODE_MS,
+  GLOBAL_CHAT_MIN_LEVEL,
+  type GlobalChatRegion,
+  type GlobalChatMessage,
+  type GlobalChatSender,
+  type GlobalChatPublishResult
+} from './chat/GlobalChatService.js';
+export {
+  PresenceAndSocialService,
+  CLUB_CHAT_HISTORY_LIMIT,
+  MAX_SOCIAL_MESSAGE_LENGTH,
+  type UserPresenceStatus,
+  type UserPresenceRecord,
+  type ClubChatMessageRecord,
+  type DirectMessageRecord
+} from './social/PresenceAndSocialService.js';
 export {
   getMeteredIceServers,
   resetCachedIceServers,

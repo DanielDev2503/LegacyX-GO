@@ -43,7 +43,27 @@ export type ControlMessageType =
   | 'SCORE_EVENT'
   | 'MATCH_END_STATS'
   | 'GAME_FX_EVENT'
-  | 'MATCH_BANNER_EVENT';
+  | 'MATCH_BANNER_EVENT'
+  | 'PLAYER_LOADOUT_UPDATE'
+  | 'GOAL_EXPLOSION';
+
+export type GoalExplosionPhysicsType = 'radial_push' | 'black_hole' | 'seismic_pulse';
+
+export interface PlayerCosmeticLoadout {
+  accountId?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
+  avatarPresetId?: string | undefined;
+  frameId?: string | undefined;
+  tagId?: string | null | undefined;
+  level?: number | undefined;
+  prestige?: number | undefined;
+  countryCode?: string | undefined;
+  turboSkinId?: string | undefined;
+  magnusSkinId?: string | undefined;
+  goalExplosionId?: string | undefined;
+  goalExplosionPhysics?: GoalExplosionPhysicsType | undefined;
+  ballSkinId?: string | undefined;
+}
 
 export interface RoomConfig {
   name: string;
@@ -136,6 +156,7 @@ export interface ClientHelloMessage {
   avatar?: string | undefined;
   userId?: string | undefined;
   isGuest?: boolean | undefined;
+  cosmetics?: PlayerCosmeticLoadout | undefined;
 }
 
 export interface ClientReadyMessage {
@@ -175,11 +196,18 @@ export interface InitialStateMessage {
     isHost: boolean;
     isAdmin: boolean;
     discId?: number | null;
+    cosmetics?: PlayerCosmeticLoadout | undefined;
   }>;
   config: RoomConfig;
   gameplayConfig?: GameplayConfig;
   matchState: MatchStatePayload;
   stadiumId?: string | undefined;
+}
+
+export interface PlayerLoadoutUpdateMessage {
+  type: 'PLAYER_LOADOUT_UPDATE';
+  playerId: string;
+  cosmetics: PlayerCosmeticLoadout;
 }
 
 export interface GameConfigSyncMessage {
@@ -319,4 +347,14 @@ export type MatchBannerPayload =
 export interface MatchBannerEventMessage {
   type: 'MATCH_BANNER_EVENT';
   banner: MatchBannerPayload;
+}
+
+export interface GoalExplosionMessage {
+  type: 'GOAL_EXPLOSION';
+  goalX: number;
+  goalY: number;
+  explosionId: string;
+  physicsType: GoalExplosionPhysicsType;
+  scorerPlayerId: number | null;
+  isOwnGoal: boolean;
 }

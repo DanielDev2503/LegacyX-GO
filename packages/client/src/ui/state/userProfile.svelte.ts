@@ -4,10 +4,24 @@
  * Roles (superadmin, representante, jugador), Sesión JWT y Rankings Globales en Supabase.
  */
 
-import { gameUI } from './gameUI.svelte.js';
+import { gameUI, type BallSkinType } from './gameUI.svelte.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
 import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRecorder.svelte.js';
+import {
+  AVATAR_MAX_BYTES,
+  canUploadCustomAvatar,
+  computeLevelProgress,
+  evaluateNewUnlocks,
+  type LevelProgressInfo
+} from '../utils/progression.js';
+import {
+  ALL_COSMETIC_CATALOG,
+  FRAME_CATALOG,
+  TAG_CATALOG,
+  getDailyMissionsForDate,
+  type DailyMissionTemplate
+} from '../config/cosmeticsCatalog.js';
 
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
 export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
@@ -50,6 +64,26 @@ export interface LeaderboardEntry {
   username: string;
   metricValue: number;
   elo: number;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  equippedFrameId?: string;
+  equippedTagId?: string | null;
+  level?: number;
+  prestige?: number;
+}
+
+export interface DailyMissionState extends DailyMissionTemplate {
+  progress: number;
+  claimed: boolean;
+}
+
+export interface UserNotification {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: number;
+  read: boolean;
+  kind?: 'level_up' | 'unlock' | 'mission' | 'system';
 }
 
 export interface PersonalRankSummary {
@@ -142,6 +176,30 @@ class UserProfileStore {
   public isVerified = $state<boolean>(false);
   public nameChanged = $state<boolean>(false);
   public elo = $state<number>(1000);
+  public avatarUrl = $state<string | null>(null);
+  public avatarPresetId = $state<string>('preset_cyber_01');
+  public avatarUpdatedAt = $state<string | null>(null);
+  public xp = $state<number>(0);
+  public level = $state<number>(1);
+  public prestige = $state<number>(0);
+  public coins = $state<number>(0);
+  public equippedFrameId = $state<string>('frame_default');
+  public equippedTagId = $state<string | null>(null);
+  public equippedTurboId = $state<string>('turbo_classic');
+  public equippedMagnusId = $state<string>('magnus_cyan');
+  public equippedExplosionId = $state<string>('explosion_cyber_wave');
+  public equippedBallId = $state<string>('classic');
+  public allowDmFrom = $state<'all' | 'friends' | 'none'>('friends');
+  public inventoryIds = $state<string[]>([]);
+  public dailyMissions = $state<DailyMissionState[]>(
+    getDailyMissionsForDate(new Date().toISOString().slice(0, 10)).map((m) => ({
+      ...m,
+      progress: 0,
+      claimed: false
+    }))
+  );
+  public achievements = $state<string[]>([]);
+  public notifications = $state<UserNotification[]>([]);
   public userReplays = $state<UserReplayRow[]>([]);
   public isLoadingReplays = $state<boolean>(false);
   public stats = $state<PlayerRankingStats>({
@@ -200,6 +258,24 @@ class UserProfileStore {
   public readonly canJoinRanked = $derived(
     !this.isGuest && this.isAuthenticated && this.isVerified
   );
+
+  public readonly levelProgress = $derived<LevelProgressInfo>(computeLevelProgress(this.xp));
+
+  public readonly unreadNotificationCount = $derived(
+    this.notifications.filter((n) => !n.read).length
+  );
+
+  public readonly unlockedCosmeticSet = $derived.by(() => {
+    const set = new Set<string>(this.inventoryIds);
+    for (const item of ALL_COSMETIC_CATALOG) {
+      if (item.unlockSource === 'free') set.add(item.id);
+    }
+    if (this.isAuthenticated && !this.isGuest && this.isVerified) {
+      const autoUnlocked = evaluateNewUnlocks(this.stats, this.level, this.prestige, set);
+      for (const id of autoUnlocked) set.add(id);
+    }
+    return set;
+  });
 
   private readonly supabaseUrl = getEnvVar('VITE_SUPABASE_URL', DEFAULT_SUPABASE_URL);
   private readonly supabaseKey = getEnvVar(
@@ -375,6 +451,11 @@ class UserProfileStore {
     };
   }
 
+  public setCoinsBalance(nextCoins: number): void {
+    this.coins = Math.max(0, Math.floor(Number.isFinite(nextCoins) ? nextCoins : this.coins));
+    this.persistSession();
+  }
+
   private persistSession(): void {
     if (typeof localStorage === 'undefined') return;
     try {
@@ -392,7 +473,21 @@ class UserProfileStore {
             isVerified: this.isVerified,
             nameChanged: this.nameChanged,
             elo: this.elo,
-            stats: this.stats
+            stats: this.stats,
+            avatarUrl: this.avatarUrl,
+            avatarPresetId: this.avatarPresetId,
+            avatarUpdatedAt: this.avatarUpdatedAt,
+            xp: this.xp,
+            level: this.level,
+            prestige: this.prestige,
+            coins: this.coins,
+            equippedFrameId: this.equippedFrameId,
+            equippedTagId: this.equippedTagId,
+            equippedTurboId: this.equippedTurboId,
+            equippedMagnusId: this.equippedMagnusId,
+            equippedExplosionId: this.equippedExplosionId,
+            equippedBallId: this.equippedBallId,
+            allowDmFrom: this.allowDmFrom
           })
         );
         localStorage.setItem(GUEST_MODE_STORAGE_KEY, 'false');
@@ -503,6 +598,21 @@ class UserProfileStore {
         this.isVerified = Boolean(parsed.isVerified);
         this.nameChanged = Boolean(parsed.nameChanged ?? false);
         this.elo = Number(parsed.elo ?? 1000);
+        this.avatarUrl = parsed.avatarUrl ?? null;
+        this.avatarPresetId = parsed.avatarPresetId || 'preset_cyber_01';
+        this.avatarUpdatedAt = parsed.avatarUpdatedAt ?? null;
+        this.xp = Math.max(0, Number(parsed.xp ?? 0));
+        this.level = Math.max(1, Number(parsed.level ?? 1));
+        this.prestige = Math.max(0, Number(parsed.prestige ?? 0));
+        this.coins = Math.max(0, Number(parsed.coins ?? 0));
+        this.equippedFrameId = parsed.equippedFrameId || 'frame_default';
+        this.equippedTagId = parsed.equippedTagId ?? null;
+        this.equippedTurboId = parsed.equippedTurboId || 'turbo_classic';
+        this.equippedMagnusId = parsed.equippedMagnusId || 'magnus_cyan';
+        this.equippedExplosionId = parsed.equippedExplosionId || 'explosion_cyber_wave';
+        this.equippedBallId = parsed.equippedBallId || 'classic';
+        this.allowDmFrom =
+          parsed.allowDmFrom === 'all' || parsed.allowDmFrom === 'none' ? parsed.allowDmFrom : 'friends';
         if (parsed.stats) {
           this.stats = { ...this.stats, ...parsed.stats };
         }
@@ -539,11 +649,21 @@ class UserProfileStore {
         return true;
       }
 
-      const fetchProfileRow = async (bearerToken: string) =>
-        fetch(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=id,username,display_name,email,role,is_verified,name_changed`,
+      const fetchProfileRow = async (bearerToken: string) => {
+        const ext =
+          'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,allow_dm_from';
+        const res = await fetch(
+          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=${ext}`,
           { headers: this.supabaseHeaders(bearerToken) }
         );
+        if (res.status === 400) {
+          return fetch(
+            `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=id,username,display_name,email,role,is_verified,name_changed`,
+            { headers: this.supabaseHeaders(bearerToken) }
+          );
+        }
+        return res;
+      };
 
       let pRes = await fetchProfileRow(token);
       if (pRes.status === 401) {
@@ -598,6 +718,28 @@ class UserProfileStore {
     this.role = 'jugador';
     this.isVerified = false;
     this.elo = 1000;
+    this.avatarUrl = null;
+    this.avatarPresetId = 'preset_cyber_01';
+    this.avatarUpdatedAt = null;
+    this.xp = 0;
+    this.level = 1;
+    this.prestige = 0;
+    this.coins = 0;
+    this.equippedFrameId = 'frame_default';
+    this.equippedTagId = null;
+    this.equippedTurboId = 'turbo_classic';
+    this.equippedMagnusId = 'magnus_cyan';
+    this.equippedExplosionId = 'explosion_cyber_wave';
+    this.equippedBallId = 'classic';
+    this.allowDmFrom = 'friends';
+    this.inventoryIds = [];
+    this.achievements = [];
+    this.notifications = [];
+    this.dailyMissions = getDailyMissionsForDate(new Date().toISOString().slice(0, 10)).map((m) => ({
+      ...m,
+      progress: 0,
+      claimed: false
+    }));
     this.personalRank = null;
     this.authError = null;
     this.authNotice = null;
@@ -683,6 +825,49 @@ class UserProfileStore {
     this.email = profile.email ?? this.email;
     this.role = (profile.role as UserRole) ?? 'jugador';
     this.isVerified = Boolean(profile.is_verified ?? profile.isVerified ?? true);
+    if (profile.avatar_url !== undefined || profile.avatarUrl !== undefined) {
+      this.avatarUrl = profile.avatar_url ?? profile.avatarUrl ?? null;
+    }
+    if (profile.avatar_preset_id || profile.avatarPresetId) {
+      this.avatarPresetId = String(profile.avatar_preset_id ?? profile.avatarPresetId);
+    }
+    if (profile.avatar_updated_at !== undefined || profile.avatarUpdatedAt !== undefined) {
+      this.avatarUpdatedAt = profile.avatar_updated_at ?? profile.avatarUpdatedAt ?? null;
+    }
+    if (profile.xp !== undefined) {
+      this.xp = Math.max(0, Number(profile.xp ?? 0));
+      const computed = computeLevelProgress(this.xp);
+      this.level = Math.max(1, Number(profile.level ?? computed.level));
+      this.prestige = Math.max(0, Number(profile.prestige ?? computed.prestige));
+    } else {
+      if (profile.level !== undefined) this.level = Math.max(1, Number(profile.level ?? 1));
+      if (profile.prestige !== undefined) this.prestige = Math.max(0, Number(profile.prestige ?? 0));
+    }
+    if (profile.coins !== undefined) {
+      this.coins = Math.max(0, Number(profile.coins ?? 0));
+    }
+    if (profile.equipped_frame_id || profile.equippedFrameId) {
+      this.equippedFrameId = String(profile.equipped_frame_id ?? profile.equippedFrameId);
+    }
+    if (profile.equipped_tag_id !== undefined || profile.equippedTagId !== undefined) {
+      this.equippedTagId = profile.equipped_tag_id ?? profile.equippedTagId ?? null;
+    }
+    if (profile.equipped_turbo_id || profile.equippedTurboId) {
+      this.equippedTurboId = String(profile.equipped_turbo_id ?? profile.equippedTurboId);
+    }
+    if (profile.equipped_magnus_id || profile.equippedMagnusId) {
+      this.equippedMagnusId = String(profile.equipped_magnus_id ?? profile.equippedMagnusId);
+    }
+    if (profile.equipped_explosion_id || profile.equippedExplosionId) {
+      this.equippedExplosionId = String(profile.equipped_explosion_id ?? profile.equippedExplosionId);
+    }
+    if (profile.equipped_ball_id || profile.equippedBallId) {
+      this.equippedBallId = String(profile.equipped_ball_id ?? profile.equippedBallId);
+    }
+    if (profile.allow_dm_from || profile.allowDmFrom) {
+      const dm = profile.allow_dm_from ?? profile.allowDmFrom;
+      if (dm === 'all' || dm === 'friends' || dm === 'none') this.allowDmFrom = dm;
+    }
     if (hasRanking || profile.elo !== undefined) {
       this.elo = Number(ranking.elo ?? profile.elo ?? this.elo ?? 1000);
     }
@@ -1208,7 +1393,13 @@ class UserProfileStore {
                 playerId: String(r.player_id ?? r.playerId),
                 username: String(r.username),
                 metricValue: Number(r.metric_value ?? r.metricValue ?? 0),
-                elo: Number(r.elo ?? 1000)
+                elo: Number(r.elo ?? 1000),
+                avatarUrl: r.avatar_url ?? r.avatarUrl ?? null,
+                avatarPresetId: r.avatar_preset_id ?? r.avatarPresetId ?? 'preset_cyber_01',
+                equippedFrameId: r.equipped_frame_id ?? r.equippedFrameId ?? 'frame_default',
+                equippedTagId: r.equipped_tag_id ?? r.equippedTagId ?? null,
+                level: r.level !== undefined ? Math.max(1, Number(r.level)) : 1,
+                prestige: r.prestige !== undefined ? Math.max(0, Number(r.prestige)) : 0
               }));
 
             this.leaderboardByCategory[category] = mapped;
@@ -1260,7 +1451,13 @@ class UserProfileStore {
               playerId: String(r.player_id),
               username: String(r.username),
               metricValue: Number(r.metric_value ?? 0),
-              elo: Number(r.elo ?? 1000)
+              elo: Number(r.elo ?? 1000),
+              avatarUrl: r.avatar_url ?? null,
+              avatarPresetId: r.avatar_preset_id ?? 'preset_cyber_01',
+              equippedFrameId: r.equipped_frame_id ?? 'frame_default',
+              equippedTagId: r.equipped_tag_id ?? null,
+              level: r.level !== undefined ? Math.max(1, Number(r.level)) : 1,
+              prestige: r.prestige !== undefined ? Math.max(0, Number(r.prestige)) : 0
             }));
           this.leaderboardByCategory[category] = mapped;
           this.leaderboardLoadedByCategory[category] = true;
@@ -1723,6 +1920,383 @@ class UserProfileStore {
       this.authError = msg;
       return { ok: false, error: msg };
     }
+  }
+
+  public pushNotification(title: string, body: string, kind: UserNotification['kind'] = 'system'): void {
+    const note: UserNotification = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title,
+      body,
+      createdAt: Date.now(),
+      read: false,
+      kind
+    };
+    this.notifications = [note, ...this.notifications].slice(0, 20);
+  }
+
+  public markNotificationsRead(): void {
+    this.notifications = this.notifications.map((n) => ({ ...n, read: true }));
+  }
+
+  public async loadProgressionAndInventory(): Promise<void> {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const baseMissions = getDailyMissionsForDate(todayUtc);
+
+    if (!this.isAuthenticated || this.isGuest || !this.id || typeof fetch !== 'function') {
+      this.dailyMissions = baseMissions.map((m) => ({ ...m, progress: 0, claimed: false }));
+      return;
+    }
+
+    const token = await this.ensureValidAccessToken();
+    if (!token) return;
+
+    try {
+      const [invRes, progRes, achRes] = await Promise.all([
+        fetch(
+          `${this.supabaseUrl}/rest/v1/user_inventory?user_id=eq.${encodeURIComponent(this.id)}&select=cosmetic_id`,
+          { headers: this.supabaseHeaders(token) }
+        ).catch(() => null),
+        fetch(
+          `${this.supabaseUrl}/rest/v1/user_daily_missions?user_id=eq.${encodeURIComponent(this.id)}&mission_date=eq.${todayUtc}&select=mission_id,progress,claimed`,
+          { headers: this.supabaseHeaders(token) }
+        ).catch(() => null),
+        fetch(
+          `${this.supabaseUrl}/rest/v1/user_achievements?user_id=eq.${encodeURIComponent(this.id)}&select=achievement_id`,
+          { headers: this.supabaseHeaders(token) }
+        ).catch(() => null)
+      ]);
+
+      if (invRes?.ok) {
+        const rows = (await invRes.json().catch(() => [])) as Array<{ cosmetic_id?: string }>;
+        if (Array.isArray(rows)) {
+          this.inventoryIds = rows.map((r) => String(r.cosmetic_id || '')).filter(Boolean);
+        }
+      }
+
+      if (achRes?.ok) {
+        const rows = (await achRes.json().catch(() => [])) as Array<{ achievement_id?: string }>;
+        if (Array.isArray(rows)) {
+          this.achievements = rows.map((r) => String(r.achievement_id || '')).filter(Boolean);
+        }
+      }
+
+      if (progRes?.ok) {
+        const rows = (await progRes.json().catch(() => [])) as Array<{
+          mission_id: string;
+          progress: number;
+          claimed: boolean;
+        }>;
+        const map = new Map(rows.map((r) => [r.mission_id, r]));
+        this.dailyMissions = baseMissions.map((m) => {
+          const hit = map.get(m.id);
+          return {
+            ...m,
+            progress: Math.min(m.targetValue, Math.max(0, Number(hit?.progress ?? 0))),
+            claimed: Boolean(hit?.claimed)
+          };
+        });
+      } else {
+        this.dailyMissions = baseMissions.map((m) => ({ ...m, progress: 0, claimed: false }));
+      }
+    } catch {
+      // Keep current mission/inventory state when offline
+    }
+  }
+
+  public async equipCosmetic(cosmeticId: string): Promise<{ ok: boolean; error?: string }> {
+    const cleanId = String(cosmeticId || '').trim();
+    if (!cleanId) return { ok: false, error: 'Cosmético inválido.' };
+
+    // Invitados: solo presets de avatar gratuitos en sesión local
+    if (this.isGuest || !this.isAuthenticated) {
+      if (cleanId.startsWith('preset_')) {
+        this.avatarPresetId = cleanId;
+        this.avatarUrl = null;
+        gameUI.onProfileUpdated?.();
+        return { ok: true };
+      }
+      return {
+        ok: false,
+        error: 'Inicia sesión con una cuenta verificada para equipar marcos y títulos.'
+      };
+    }
+
+    if (cleanId !== 'tag_none' && !this.unlockedCosmeticSet.has(cleanId)) {
+      return { ok: false, error: 'Aún no has desbloqueado este cosmético.' };
+    }
+
+    const token = await this.ensureValidAccessToken();
+    if (!token) return { ok: false, error: 'Sesión expirada. Vuelve a iniciar sesión.' };
+
+    try {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/rpc/equip_cosmetic`, {
+        method: 'POST',
+        headers: this.supabaseHeaders(token),
+        body: JSON.stringify({ p_cosmetic_id: cleanId })
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const result = Array.isArray(data) ? data[0] : data;
+        if (result && result.success === false) {
+          return { ok: false, error: String(result.error || 'No se pudo equipar.') };
+        }
+      }
+    } catch {
+      // Optimistic local fallback if RPC unreachable in offline tests
+    }
+
+    if (cleanId === 'tag_none') {
+      this.equippedTagId = null;
+    } else if (cleanId.startsWith('preset_')) {
+      this.avatarPresetId = cleanId;
+      this.avatarUrl = null;
+    } else if (cleanId.startsWith('frame_')) {
+      this.equippedFrameId = cleanId;
+    } else if (cleanId.startsWith('tag_')) {
+      this.equippedTagId = cleanId;
+    } else if (cleanId.startsWith('turbo_')) {
+      this.equippedTurboId = cleanId;
+    } else if (cleanId.startsWith('magnus_')) {
+      this.equippedMagnusId = cleanId;
+    } else if (cleanId.startsWith('explosion_')) {
+      this.equippedExplosionId = cleanId;
+    } else if (cleanId.startsWith('ball_')) {
+      const skin = cleanId.replace(/^ball_/, '');
+      this.equippedBallId = skin;
+      gameUI.settings.ballSkin = skin as BallSkinType;
+      gameUI.saveSettings();
+    }
+
+    this.persistSession();
+    gameUI.onProfileUpdated?.();
+    return { ok: true };
+  }
+
+  public async purchaseCosmetic(
+    cosmeticId: string
+  ): Promise<{ ok: boolean; coins?: number; error?: string }> {
+    const cleanId = String(cosmeticId || '').trim();
+    if (!cleanId) return { ok: false, error: 'Artículo inválido.' };
+    if (this.isGuest || !this.isAuthenticated || !this.isVerified) {
+      return { ok: false, error: 'Solo cuentas verificadas pueden comprar en la Tienda.' };
+    }
+    if (this.unlockedCosmeticSet.has(cleanId)) {
+      return { ok: false, error: 'Ya posees este cosmético.' };
+    }
+    const item = ALL_COSMETIC_CATALOG.find((c) => c.id === cleanId);
+    if (!item || item.unlockSource !== 'shop') {
+      return { ok: false, error: 'Este artículo no está disponible en Tienda.' };
+    }
+    if (this.coins < item.priceCoins) {
+      return { ok: false, error: 'Créditos Legacy insuficientes.' };
+    }
+
+    const token = await this.ensureValidAccessToken();
+    if (!token) return { ok: false, error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
+
+    try {
+      let data: any = null;
+      const apiRes = await fetch('/api/shop/purchase', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ cosmeticId: cleanId })
+      }).catch(() => null);
+
+      const ct = apiRes?.headers.get('content-type') || '';
+      if (apiRes && ct.includes('application/json')) {
+        data = await apiRes.json().catch(() => null);
+      } else {
+        const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/purchase_cosmetic`, {
+          method: 'POST',
+          headers: this.supabaseHeaders(token),
+          body: JSON.stringify({ p_cosmetic_id: cleanId })
+        });
+        data = await rpcRes.json().catch(() => null);
+      }
+
+      const result = Array.isArray(data) ? data[0] : data;
+      if (!result || result.success === false) {
+        return { ok: false, error: String(result?.error || 'No se pudo completar la compra.') };
+      }
+
+      if (typeof result.coins === 'number') {
+        this.coins = result.coins;
+      } else {
+        this.coins = Math.max(0, this.coins - item.priceCoins);
+      }
+      if (!this.inventoryIds.includes(cleanId)) {
+        this.inventoryIds = [...this.inventoryIds, cleanId];
+      }
+      this.pushNotification('Compra completada', `Adquiriste "${item.name}".`, 'unlock');
+      this.persistSession();
+      return { ok: true, coins: this.coins };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Error de conexión realizando compra.' };
+    }
+  }
+
+  public async uploadCustomAvatar(webpBlob: Blob): Promise<{ ok: boolean; avatarUrl?: string; error?: string }> {
+    const gate = canUploadCustomAvatar({
+      isGuest: this.isGuest,
+      isVerified: this.isVerified,
+      level: this.level,
+      prestige: this.prestige,
+      avatarUpdatedAt: this.avatarUpdatedAt
+    });
+    if (!gate.allowed) {
+      return { ok: false, error: gate.reason };
+    }
+    if (!this.id) {
+      return { ok: false, error: 'Cuenta no identificada.' };
+    }
+    if (webpBlob.type !== 'image/webp') {
+      return { ok: false, error: 'La imagen debe estar en formato WebP.' };
+    }
+    if (webpBlob.size > AVATAR_MAX_BYTES) {
+      return { ok: false, error: 'La imagen WebP supera el límite de 150 KB.' };
+    }
+
+    const token = await this.ensureValidAccessToken();
+    if (!token) return { ok: false, error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
+
+    const storagePath = `${this.id}/avatar.webp`;
+    try {
+      const uploadRes = await fetch(`${this.supabaseUrl}/storage/v1/object/avatars/${storagePath}`, {
+        method: 'POST',
+        headers: {
+          apikey: this.supabaseKey,
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'image/webp',
+          'x-upsert': 'true'
+        },
+        body: webpBlob
+      });
+
+      if (!uploadRes.ok) {
+        const err = await uploadRes.json().catch(() => ({}));
+        return { ok: false, error: String(err?.message || 'Error al subir la imagen a Storage.') };
+      }
+
+      const publicUrl = `${this.supabaseUrl}/storage/v1/object/public/avatars/${storagePath}?v=${Date.now()}`;
+      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/update_avatar_metadata`, {
+        method: 'POST',
+        headers: this.supabaseHeaders(token),
+        body: JSON.stringify({ p_avatar_url: publicUrl })
+      });
+
+      if (rpcRes.ok) {
+        const raw = await rpcRes.json().catch(() => null);
+        const result = Array.isArray(raw) ? raw[0] : raw;
+        if (result && result.success === false) {
+          return { ok: false, error: String(result.error || 'No se pudo actualizar el avatar.') };
+        }
+      }
+
+      this.avatarUrl = publicUrl;
+      this.avatarUpdatedAt = new Date().toISOString();
+      this.persistSession();
+      gameUI.onProfileUpdated?.();
+      return { ok: true, avatarUrl: publicUrl };
+    } catch (err: unknown) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Error de red subiendo avatar.' };
+    }
+  }
+
+  public async claimDailyMission(missionId: string): Promise<{ ok: boolean; error?: string; xpGained?: number; coinsGained?: number }> {
+    if (this.isGuest || !this.isAuthenticated) {
+      return { ok: false, error: 'Inicia sesión para reclamar misiones diarias.' };
+    }
+    const mission = this.dailyMissions.find((m) => m.id === missionId);
+    if (!mission) return { ok: false, error: 'Misión no encontrada.' };
+    if (mission.claimed) return { ok: false, error: 'Misión ya reclamada.' };
+    if (mission.progress < mission.targetValue) {
+      return { ok: false, error: 'Aún no completas el objetivo.' };
+    }
+
+    const token = await this.ensureValidAccessToken();
+    if (!token) return { ok: false, error: 'Sesión expirada.' };
+
+    try {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/rpc/claim_daily_mission`, {
+        method: 'POST',
+        headers: this.supabaseHeaders(token),
+        body: JSON.stringify({ p_mission_id: missionId })
+      });
+      if (!res.ok) {
+        return { ok: false, error: 'No se pudo reclamar la misión en el servidor.' };
+      }
+      const raw = await res.json().catch(() => null);
+      const result = Array.isArray(raw) ? raw[0] : raw;
+      if (!result || result.success !== true) {
+        return { ok: false, error: String(result?.error || 'No se pudo reclamar la misión.') };
+      }
+
+      const prevLevel = this.level;
+      const prevPrestige = this.prestige;
+      this.xp = Number(result.xp ?? this.xp + mission.rewardXp);
+      this.level = Math.max(1, Number(result.level ?? this.level));
+      this.prestige = Math.max(0, Number(result.prestige ?? this.prestige));
+      this.coins = Math.max(0, Number(result.coins ?? this.coins + mission.rewardCoins));
+      this.dailyMissions = this.dailyMissions.map((m) =>
+        m.id === missionId ? { ...m, claimed: true } : m
+      );
+      if (Array.isArray(result.unlocked_cosmetics)) {
+        const merged = new Set(this.inventoryIds);
+        for (const id of result.unlocked_cosmetics) merged.add(String(id));
+        this.inventoryIds = Array.from(merged);
+      }
+      if (this.level > prevLevel || this.prestige > prevPrestige) {
+        this.pushNotification('¡Subiste de Nivel!', `Alcanzaste Nivel ${this.level}`, 'level_up');
+      }
+      this.pushNotification(
+        'Misión completada',
+        `+${mission.rewardXp} XP y +${mission.rewardCoins} Créditos Legacy.`,
+        'mission'
+      );
+      this.persistSession();
+      gameUI.onProfileUpdated?.();
+      return { ok: true, xpGained: mission.rewardXp, coinsGained: mission.rewardCoins };
+    } catch {
+      return { ok: false, error: 'Error de red reclamando misión.' };
+    }
+  }
+
+  public applyMatchProgressionResult(payload: { players?: Array<any> }): void {
+    if (!this.id || !Array.isArray(payload?.players)) return;
+    const mine = payload.players.find((p) => String(p?.player_id) === this.id);
+    if (!mine) return;
+
+    const prevLevel = this.level;
+    const prevPrestige = this.prestige;
+    this.xp = Math.max(0, Number(mine.total_xp ?? this.xp));
+    this.level = Math.max(1, Number(mine.level ?? this.level));
+    this.prestige = Math.max(0, Number(mine.prestige ?? this.prestige));
+    this.coins = Math.max(0, Number(mine.coins ?? this.coins));
+
+    const xpGained = Number(mine.xp_gained ?? 0);
+    const coinsGained = Number(mine.coins_gained ?? 0);
+    if (xpGained > 0 || coinsGained > 0) {
+      this.pushNotification('Recompensa de Partido', `+${xpGained} XP · +${coinsGained} Créditos Legacy`, 'system');
+    }
+    if (this.level > prevLevel || this.prestige > prevPrestige) {
+      this.pushNotification('¡Nuevo Nivel!', `Ahora eres Nivel ${this.level}`, 'level_up');
+    }
+    if (Array.isArray(mine.unlocked_cosmetics) && mine.unlocked_cosmetics.length > 0) {
+      const merged = new Set(this.inventoryIds);
+      for (const cid of mine.unlocked_cosmetics) merged.add(String(cid));
+      this.inventoryIds = Array.from(merged);
+      this.pushNotification(
+        'Cosmético desbloqueado',
+        `Has desbloqueado ${mine.unlocked_cosmetics.length} nuevo(s) artículo(s) de perfil.`,
+        'unlock'
+      );
+    }
+    this.persistSession();
+    void this.loadProgressionAndInventory();
+    gameUI.onProfileUpdated?.();
   }
 }
 

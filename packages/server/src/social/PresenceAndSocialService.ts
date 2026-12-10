@@ -1,0 +1,182 @@
+import { randomUUID } from 'node:crypto';
+
+export type UserPresenceStatus = 'lobby' | 'in_room' | 'training';
+
+export interface UserPresenceRecord {
+  userId: string;
+  username: string;
+  status: UserPresenceStatus;
+  roomId?: string;
+  roomName?: string;
+  isLocked?: boolean;
+  isFull?: boolean;
+  updatedAt: number;
+}
+
+export interface ClubChatMessageRecord {
+  id: string;
+  clubId: string;
+  senderId: string;
+  senderUsername: string;
+  senderRole?: string;
+  senderAvatarUrl?: string | null;
+  senderAvatarPresetId?: string;
+  senderFrameId?: string;
+  senderTagId?: string | null;
+  content: string;
+  createdAt: number;
+}
+
+export interface DirectMessageRecord {
+  id: string;
+  senderId: string;
+  senderUsername: string;
+  receiverId: string;
+  receiverUsername?: string;
+  content: string;
+  createdAt: number;
+}
+
+export const CLUB_CHAT_HISTORY_LIMIT = 150;
+export const MAX_SOCIAL_MESSAGE_LENGTH = 400;
+
+export class PresenceAndSocialService {
+  private readonly presenceByUserId = new Map<string, UserPresenceRecord>();
+  private readonly clubHistoryByClubId = new Map<string, ClubChatMessageRecord[]>();
+  private readonly blockedByUserId = new Map<string, Set<string>>();
+
+  public updatePresence(record: Omit<UserPresenceRecord, 'updatedAt'>, nowMs: number = Date.now()): UserPresenceRecord {
+    const clean: UserPresenceRecord = {
+      userId: record.userId,
+      username: record.username,
+      status: record.status,
+      ...(record.roomId ? { roomId: record.roomId } : {}),
+      ...(record.roomName ? { roomName: record.roomName } : {}),
+      ...(typeof record.isLocked === 'boolean' ? { isLocked: record.isLocked } : {}),
+      ...(typeof record.isFull === 'boolean' ? { isFull: record.isFull } : {}),
+      updatedAt: nowMs
+    };
+    this.presenceByUserId.set(record.userId, clean);
+    return clean;
+  }
+
+  public removePresence(userId: string): boolean {
+    return this.presenceByUserId.delete(userId);
+  }
+
+  public getPresence(userId: string): UserPresenceRecord | null {
+    return this.presenceByUserId.get(userId) ?? null;
+  }
+
+  public listOnlinePresences(userIds?: string[]): UserPresenceRecord[] {
+    if (!userIds || userIds.length === 0) {
+      return Array.from(this.presenceByUserId.values());
+    }
+    const out: UserPresenceRecord[] = [];
+    for (const id of userIds) {
+      const rec = this.presenceByUserId.get(id);
+      if (rec) out.push(rec);
+    }
+    return out;
+  }
+
+  public setUserBlocks(userId: string, blockedIds: string[]): void {
+    this.blockedByUserId.set(userId, new Set(blockedIds));
+  }
+
+  public addBlock(userId: string, targetId: string): void {
+    let set = this.blockedByUserId.get(userId);
+    if (!set) {
+      set = new Set();
+      this.blockedByUserId.set(userId, set);
+    }
+    set.add(targetId);
+  }
+
+  public removeBlock(userId: string, targetId: string): void {
+    this.blockedByUserId.get(userId)?.delete(targetId);
+  }
+
+  public isBlockedEitherWay(userA: string, userB: string): boolean {
+    if (this.blockedByUserId.get(userA)?.has(userB)) return true;
+    if (this.blockedByUserId.get(userB)?.has(userA)) return true;
+    return false;
+  }
+
+  public canSendDirectMessage(opts: {
+    senderId: string;
+    receiverId: string;
+    receiverAllowDmFrom: 'all' | 'friends' | 'none';
+    areFriends: boolean;
+    content: string;
+  }): { ok: boolean; error?: string; cleanContent?: string } {
+    if (!opts.senderId || !opts.receiverId || opts.senderId === opts.receiverId) {
+      return { ok: false, error: 'Destinatario inválido.' };
+    }
+    if (this.isBlockedEitherWay(opts.senderId, opts.receiverId)) {
+      return { ok: false, error: 'No puedes enviar mensajes privados a este usuario.' };
+    }
+    if (opts.receiverAllowDmFrom === 'none') {
+      return { ok: false, error: 'Este jugador no acepta mensajes privados.' };
+    }
+    if (opts.receiverAllowDmFrom === 'friends' && !opts.areFriends) {
+      return { ok: false, error: 'Este jugador solo recibe mensajes privados de amigos.' };
+    }
+    const clean = String(opts.content ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+    if (!clean || clean.length > MAX_SOCIAL_MESSAGE_LENGTH) {
+      return { ok: false, error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.` };
+    }
+    return { ok: true, cleanContent: clean };
+  }
+
+  public seedClubHistory(clubId: string, messages: ClubChatMessageRecord[]): void {
+    this.clubHistoryByClubId.set(clubId, messages.slice(-CLUB_CHAT_HISTORY_LIMIT));
+  }
+
+  public getClubHistory(clubId: string): ClubChatMessageRecord[] {
+    return [...(this.clubHistoryByClubId.get(clubId) ?? [])];
+  }
+
+  public publishClubMessage(
+    clubId: string,
+    sender: {
+      userId: string;
+      username: string;
+      role?: string;
+      avatarUrl?: string | null;
+      avatarPresetId?: string;
+      frameId?: string;
+      tagId?: string | null;
+    },
+    rawContent: string,
+    nowMs: number = Date.now()
+  ): { ok: true; message: ClubChatMessageRecord } | { ok: false; error: string } {
+    if (!clubId || !sender.userId) {
+      return { ok: false, error: 'Debes pertenecer a un club para usar el chat de club.' };
+    }
+    const clean = String(rawContent ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+    if (!clean || clean.length > MAX_SOCIAL_MESSAGE_LENGTH) {
+      return { ok: false, error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.` };
+    }
+    const msg: ClubChatMessageRecord = {
+      id: randomUUID(),
+      clubId,
+      senderId: sender.userId,
+      senderUsername: sender.username,
+      senderRole: sender.role,
+      senderAvatarUrl: sender.avatarUrl ?? null,
+      senderAvatarPresetId: sender.avatarPresetId ?? 'preset_cyber_01',
+      senderFrameId: sender.frameId ?? 'frame_default',
+      senderTagId: sender.tagId ?? null,
+      content: clean,
+      createdAt: nowMs
+    };
+    const arr = this.clubHistoryByClubId.get(clubId) ?? [];
+    arr.push(msg);
+    if (arr.length > CLUB_CHAT_HISTORY_LIMIT) {
+      arr.splice(0, arr.length - CLUB_CHAT_HISTORY_LIMIT);
+    }
+    this.clubHistoryByClubId.set(clubId, arr);
+    return { ok: true, message: msg };
+  }
+}

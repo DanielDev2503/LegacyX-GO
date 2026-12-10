@@ -1,7 +1,35 @@
 <script lang="ts">
   import { gameUI, type TeamSlot, type MatchStatsSnapshot } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
+  import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
+  import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
+
+  function findRosterMeta(nickname: string) {
+    return (
+      gameUI.players.find(
+        (p) => (p.name || p.nickname) === nickname
+      ) ?? null
+    );
+  }
+
+  function openPostMatchPlayerCard(e: MouseEvent, nickname: string) {
+    e.stopPropagation();
+    soundFX.playUIClick();
+    const meta = findRosterMeta(nickname);
+    if (meta) {
+      void playerCardStore.openFromRosterPlayer(meta, { x: e.clientX, y: e.clientY });
+      return;
+    }
+    void playerCardStore.open(
+      {
+        nickname,
+        isGuest: /^inv_/i.test(nickname)
+      },
+      { x: e.clientX, y: e.clientY }
+    );
+  }
 
   let currentSlide = $state<0 | 1>(0);
   let expandedPlayers = $state<Set<string>>(new Set());
@@ -213,11 +241,31 @@
                 <!-- Zona Centro: Placa Dorada Destacada MVP con Glow Neón (#ffd700) -->
             <div class="stats-center-zone">
               {#if gameUI.mvp}
+                {@const mvpMeta = findRosterMeta(gameUI.mvp.nickname)}
                 <div class="mvp-golden-plaque">
+                  <AvatarWithFrame
+                    avatarUrl={mvpMeta && !mvpMeta.isGuest ? mvpMeta.avatarUrl : null}
+                    avatarPresetId={mvpMeta?.avatarPresetId ?? 'preset_cyber_01'}
+                    fallbackText={mvpMeta?.avatar || gameUI.mvp.nickname}
+                    frameId={mvpMeta && !mvpMeta.isGuest ? (mvpMeta.frameId ?? 'frame_default') : 'frame_default'}
+                    level={mvpMeta?.level ?? 1}
+                    prestige={mvpMeta?.prestige ?? 0}
+                    size="xs"
+                    showLevelBadge={false}
+                  />
                   <svg class="crown-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
                   </svg>
-                  <span class="mvp-title">MVP: {gameUI.mvp.nickname}</span>
+                  <button
+                    type="button"
+                    class="mvp-name-btn"
+                    onclick={(e) => openPostMatchPlayerCard(e, gameUI.mvp!.nickname)}
+                  >
+                    <span class="mvp-title">MVP: {gameUI.mvp.nickname}</span>
+                  </button>
+                  {#if mvpMeta && !mvpMeta.isGuest && mvpMeta.tagId}
+                    <PlayerTagBadge tagId={mvpMeta.tagId} compact={true} />
+                  {/if}
                   <span class="mvp-points-chip">({gameUI.mvp.points} pts)</span>
                 </div>
               {/if}
@@ -267,6 +315,7 @@
               <div class="table-scroll-body custom-scrollbar">
                 {#each gameUI.redTeamStats as player}
                   {@const isExpanded = expandedPlayers.has(player.nickname)}
+                  {@const rMeta = findRosterMeta(player.nickname)}
                   <div class="player-stat-row" class:row-expanded={isExpanded}>
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -280,7 +329,25 @@
                         {#if player.isCaptain}
                           <span class="badge-cap red">C</span>
                         {/if}
-                        {player.nickname}
+                        {#if rMeta && !rMeta.isBot}
+                          <AvatarWithFrame
+                            avatarUrl={rMeta.isGuest ? null : rMeta.avatarUrl}
+                            avatarPresetId={rMeta.avatarPresetId ?? 'preset_cyber_01'}
+                            fallbackText={rMeta.avatar || player.nickname}
+                            frameId={rMeta.isGuest ? 'frame_default' : (rMeta.frameId ?? 'frame_default')}
+                            level={rMeta.level ?? 1}
+                            prestige={rMeta.prestige ?? 0}
+                            size="xs"
+                            showLevelBadge={false}
+                          />
+                        {/if}
+                        <button
+                          type="button"
+                          class="player-card-name-btn"
+                          onclick={(e) => openPostMatchPlayerCard(e, player.nickname)}
+                        >
+                          {player.nickname}
+                        </button>
                       </span>
                       <span class="col-pts red-txt">{player.points}</span>
                       <span class="col-stat">{player.goals}</span>
@@ -389,6 +456,7 @@
               <div class="table-scroll-body custom-scrollbar">
                 {#each gameUI.blueTeamStats as player}
                   {@const isExpanded = expandedPlayers.has(player.nickname)}
+                  {@const bMeta = findRosterMeta(player.nickname)}
                   <div
                     class="player-stat-row"
                     class:is-mvp={player.isMvp}
@@ -410,7 +478,25 @@
                         {:else if player.isCaptain}
                           <span class="badge-cap blue">C</span>
                         {/if}
-                        {player.nickname}
+                        {#if bMeta && !bMeta.isBot}
+                          <AvatarWithFrame
+                            avatarUrl={bMeta.isGuest ? null : bMeta.avatarUrl}
+                            avatarPresetId={bMeta.avatarPresetId ?? 'preset_cyber_01'}
+                            fallbackText={bMeta.avatar || player.nickname}
+                            frameId={bMeta.isGuest ? 'frame_default' : (bMeta.frameId ?? 'frame_default')}
+                            level={bMeta.level ?? 1}
+                            prestige={bMeta.prestige ?? 0}
+                            size="xs"
+                            showLevelBadge={false}
+                          />
+                        {/if}
+                        <button
+                          type="button"
+                          class="player-card-name-btn"
+                          onclick={(e) => openPostMatchPlayerCard(e, player.nickname)}
+                        >
+                          {player.nickname}
+                        </button>
                         {#if player.isHost}
                           <span class="host-tag">(Host)</span>
                         {/if}
@@ -1836,5 +1922,21 @@
   .custom-scrollbar::-webkit-scrollbar-thumb {
     background: rgba(0, 229, 255, 0.4);
     border-radius: 4px;
+  }
+
+  .mvp-name-btn,
+  .player-card-name-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .player-card-name-btn:hover {
+    text-decoration: underline;
+    color: #00e5ff;
   }
 </style>

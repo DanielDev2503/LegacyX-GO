@@ -155,7 +155,19 @@ import {
 } from './protocol/BinaryProtocol';
 import { InputPacket, InputData } from './protocol/InputPacket';
 import { SnapshotPacket, ActiveRadiusConfig } from './protocol/SnapshotPacket';
-import { ScoreEventCategory } from './protocol/ControlMessages';
+import {
+  ScoreEventCategory,
+  GoalExplosionPhysicsType,
+  PlayerCosmeticLoadout
+} from './protocol/ControlMessages';
+import {
+  DEFAULT_GOAL_EXPLOSION_DURATION_TICKS,
+  GoalExplosionState,
+  createInitialGoalExplosionState,
+  resetGoalExplosionState,
+  triggerGoalExplosionState,
+  stepGoalExplosionImpulse
+} from './physics/GoalExplosionPhysics';
 import {
   PhysicsModifiers,
   DEFAULT_PHYSICS_MODIFIERS,
@@ -230,6 +242,10 @@ export interface GoalBannerDetails {
   speedKmh: number;
   isPower: boolean;
   isCurve: boolean;
+  goalX?: number;
+  goalY?: number;
+  goalExplosionId?: string;
+  goalExplosionPhysics?: GoalExplosionPhysicsType;
 }
 
 interface EngineDashState {
@@ -261,6 +277,8 @@ export class EngineInstance {
   public playerNames: Map<number, string> = new Map();
   public playerPositions: Map<number, PlayerPosition> = new Map();
   public botConfigs: Map<number, BotConfig> = new Map();
+  public playerLoadouts: Map<number, PlayerCosmeticLoadout> = new Map();
+  public goalExplosion: GoalExplosionState = createInitialGoalExplosionState();
   public matchStats: Map<number, PlayerMatchStats> = new Map();
   private playerRuntime: Map<number, EngineDashState> = new Map();
   private readonly seenPlayerIds: Set<number> = new Set();
@@ -411,7 +429,11 @@ export class EngineInstance {
         isOwnGoal: details?.isOwnGoal ?? false,
         speedKmh: details?.speedKmh ?? 1,
         isPower: details?.isPower ?? false,
-        isCurve: details?.isCurve ?? false
+        isCurve: details?.isCurve ?? false,
+        goalX: details?.goalX ?? this.ball.pos.x,
+        goalY: details?.goalY ?? this.ball.pos.y,
+        goalExplosionId: details?.goalExplosionId ?? 'explosion_cyber_wave',
+        goalExplosionPhysics: details?.goalExplosionPhysics ?? 'radial_push'
       });
     };
 
@@ -766,6 +788,38 @@ export class EngineInstance {
       this.playerRuntime.delete(id);
     }
     this.botConfigs.delete(id);
+    this.playerLoadouts.delete(id);
+  }
+
+  public setPlayerLoadout(id: number, loadout: PlayerCosmeticLoadout): void {
+    this.playerLoadouts.set(id, { ...loadout });
+  }
+
+  public getPlayerLoadout(id: number): PlayerCosmeticLoadout | undefined {
+    return this.playerLoadouts.get(id);
+  }
+
+  public triggerGoalExplosion(
+    originX: number,
+    originY: number,
+    physicsType: GoalExplosionPhysicsType = 'radial_push',
+    explosionId: string = 'explosion_cyber_wave',
+    scorerPlayerId: number | null = null,
+    durationTicks: number = DEFAULT_GOAL_EXPLOSION_DURATION_TICKS
+  ): void {
+    triggerGoalExplosionState(
+      this.goalExplosion,
+      originX,
+      originY,
+      physicsType,
+      explosionId,
+      scorerPlayerId,
+      durationTicks
+    );
+  }
+
+  public getActiveGoalExplosion(): Readonly<GoalExplosionState> {
+    return this.goalExplosion;
   }
 
   public setPlayerTeam(id: number, team: 'red' | 'blue' | 'spec' | 'spectator'): void {
@@ -841,6 +895,7 @@ export class EngineInstance {
   }
 
   public resetPositions(): void {
+    resetGoalExplosionState(this.goalExplosion);
     this.ball.pos.set(0, 0);
     this.ball.prevPos.set(0, 0);
     this.ball.vel.set(0, 0);
@@ -1310,6 +1365,10 @@ export class EngineInstance {
         this.preNetIsCurve = preStepIsCurve;
       }
 
+      if (isCelebration && this.goalExplosion.active) {
+        stepGoalExplosionImpulse(this.goalExplosion, this.players.values());
+      }
+
       this.world.step(CORE_DT, isReplay);
 
       if (this.ball.lastKickerDiscId !== -1) {
@@ -1719,6 +1778,13 @@ export class EngineInstance {
       }
     }
 
+    const goalX = this.ball.pos.x;
+    const goalY = this.ball.pos.y;
+    const scorerLoadout = scorerId !== null && !isOwnGoal ? this.playerLoadouts.get(scorerId) : undefined;
+    const goalExplosionId = !isOwnGoal && scorerLoadout?.goalExplosionId ? scorerLoadout.goalExplosionId : 'explosion_cyber_wave';
+    const goalExplosionPhysics: GoalExplosionPhysicsType =
+      !isOwnGoal && scorerLoadout?.goalExplosionPhysics ? scorerLoadout.goalExplosionPhysics : 'radial_push';
+
     this.lastGoalScorerId = scorerId;
     this.lastGoalDetails = {
       scoringTeam,
@@ -1727,7 +1793,11 @@ export class EngineInstance {
       isOwnGoal,
       speedKmh,
       isPower: isPowerGoal,
-      isCurve: isCurveGoal
+      isCurve: isCurveGoal,
+      goalX,
+      goalY,
+      goalExplosionId,
+      goalExplosionPhysics
     };
 
     this.touchHistory = [];
@@ -1741,6 +1811,13 @@ export class EngineInstance {
     this.isNeutralKickoff = false;
     this.kickoffPossessingTeam = scoringTeam === 'red' ? 'blue' : 'red';
     this.fsm.registerGoal(scoringTeam);
+    if (this.fsm.state === MatchPhase.GOAL || this.fsm.state === MatchPhase.CELEBRATION) {
+      const durTicks =
+        this.fsm.state === MatchPhase.CELEBRATION
+          ? this.fsm.victoryCelebrationDurationTicks
+          : Math.max(DEFAULT_GOAL_EXPLOSION_DURATION_TICKS, this.fsm.celebrationDurationTicks);
+      this.triggerGoalExplosion(goalX, goalY, goalExplosionPhysics, goalExplosionId, scorerId, durTicks);
+    }
     if (this.fsm.state === MatchPhase.GOAL) {
       this.goalReplayClip = this.preGoalRingBuffer.slice(-180);
       this.goalReplayPostTicksRemaining = 60;
@@ -2231,7 +2308,12 @@ export {
   defaultStadium,
   PLAYER_POSITIONS,
   stepPlayerKinematics,
-  computeBotInput
+  computeBotInput,
+  DEFAULT_GOAL_EXPLOSION_DURATION_TICKS,
+  createInitialGoalExplosionState,
+  resetGoalExplosionState,
+  triggerGoalExplosionState,
+  stepGoalExplosionImpulse
 };
 
 export type {
@@ -2280,5 +2362,6 @@ export type {
   BotConfig,
   BotDifficulty,
   BotWorldPlayer,
-  BotDecisionContext
+  BotDecisionContext,
+  GoalExplosionState
 };

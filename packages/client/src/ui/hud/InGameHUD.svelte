@@ -6,7 +6,12 @@
   import { matchRecorder } from '../../recorder/MatchRecorder.svelte.js';
   import MatchScoreboard, { type ScoreboardDesign } from '../components/MatchScoreboard.svelte';
   import KitPatternBadge from '../components/KitPatternBadge.svelte';
+  import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
+  import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
   import MobileControlsOverlay from './MobileControlsOverlay.svelte';
+  import { chatStore } from '../state/ChatStore.svelte.js';
+  import { playerCardStore } from '../state/playerCardStore.svelte.js';
+  import { clubStore } from '../state/ClubStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
   import {
     applyMentionCandidate,
@@ -101,6 +106,56 @@
   // Equipación activa del capitán (RED → kit Local, BLUE → kit Visitante)
   let redActiveKit = $derived(gameUI.redCaptainKit);
   let blueActiveKit = $derived(gameUI.blueCaptainKit);
+
+  let redBannerCaptain = $derived(
+    gameUI.players.find((p) => p.team === 'red' && !p.isBot) ?? null
+  );
+  let blueBannerCaptain = $derived(
+    gameUI.players.find((p) => p.team === 'blue' && !p.isBot) ?? null
+  );
+
+  let visibleRoomChatMessages = $derived(
+    gameUI.chatMessages.filter((msg) => !chatStore.isSenderMuted(null, msg.sender))
+  );
+
+  function openChatSenderCard(
+    e: MouseEvent,
+    senderName: string,
+    extra?: {
+      accountId?: string | null;
+      avatarUrl?: string | null;
+      avatarPresetId?: string;
+      frameId?: string;
+      tagId?: string | null;
+      level?: number;
+      prestige?: number;
+    }
+  ) {
+    const clean = (senderName || '').trim();
+    if (!clean) return;
+    soundFX.playUIClick();
+    const rosterMatch = gameUI.players.find(
+      (p) => (p.name || p.nickname) === clean || (extra?.accountId && p.accountId === extra.accountId)
+    );
+    if (rosterMatch) {
+      void playerCardStore.openFromRosterPlayer(rosterMatch, { x: e.clientX, y: e.clientY });
+      return;
+    }
+    void playerCardStore.open(
+      {
+        accountId: extra?.accountId ?? null,
+        nickname: clean,
+        isGuest: !extra?.accountId || /^inv_/i.test(clean),
+        avatarUrl: extra?.avatarUrl ?? null,
+        avatarPresetId: extra?.avatarPresetId ?? 'preset_cyber_01',
+        frameId: extra?.frameId ?? 'frame_default',
+        tagId: extra?.tagId ?? null,
+        level: extra?.level ?? 1,
+        prestige: extra?.prestige ?? 0
+      },
+      { x: e.clientX, y: e.clientY }
+    );
+  }
 
   let redKitPrimary = $derived(
     redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c'
@@ -380,6 +435,32 @@
     }
   });
 
+  let isHudDmPickerOpen = $state(false);
+  let hudDmSearch = $state('');
+  let lastHandledFocusNonce = 0;
+
+  let filteredHudDmContacts = $derived.by(() => {
+    const q = hudDmSearch.trim().toLowerCase();
+    if (!q) return chatStore.dmContacts;
+    return chatStore.dmContacts.filter((c) => c.username.toLowerCase().includes(q));
+  });
+
+  $effect(() => {
+    const nonce = chatStore.focusInputNonce;
+    if (nonce > lastHandledFocusNonce) {
+      lastHandledFocusNonce = nonce;
+      if (gameUI.isMobileLayout) {
+        isMobileChatOpen = true;
+      }
+      isChatInputActive = true;
+      gameUI.isChatFocused = true;
+      queueMicrotask(() => {
+        chatInputEl?.focus();
+        syncChatCursor();
+      });
+    }
+  });
+
   function openMobileChat(event?: Event) {
     blurHudControl(event);
     soundFX.playUIClick();
@@ -410,6 +491,25 @@
     gameUI.togglePause();
   }
 
+  function dispatchRoomChat(roomText: string): boolean {
+    if (!roomText) return false;
+    // Local slash commands (/var, /extrapolation, /netdebug, /simlag) bypass chat spam cooldown
+    if (gameUI.handleChatCommand(roomText)) {
+      soundFX.playUIClick();
+      return true;
+    }
+    if (!gameUI.canSendChatNow()) {
+      gameUI.triggerChatCooldownNotice();
+      return false;
+    }
+    soundFX.playUIClick();
+    gameUI.markChatSent();
+    if (gameUI.onChatSent) {
+      gameUI.onChatSent(roomText);
+    }
+    return true;
+  }
+
   function handleSendChat(event?: Event) {
     const triggerEl = event?.currentTarget as HTMLElement | null;
     if (triggerEl && triggerEl !== chatInputEl) {
@@ -417,34 +517,36 @@
     }
 
     const text = chatMessage.trim();
+    let keepMessage = false;
     if (text) {
-      // Local slash commands (/var, /extrapolation, /netdebug, /simlag) bypass chat spam cooldown
-      if (gameUI.handleChatCommand(text)) {
-        soundFX.playUIClick();
-        chatMessage = '';
-        chatCursor = 0;
-        isChatInputActive = false;
-        gameUI.isChatFocused = false;
-        chatInputEl?.blur();
-        return;
-      }
-      if (!gameUI.canSendChatNow()) {
-        gameUI.triggerChatCooldownNotice();
-        if (gameUI.isMobileLayout) {
-          isChatInputActive = false;
-          gameUI.isChatFocused = false;
-          chatInputEl?.blur();
+      const hasSlashSwitch = /^\/(s|c|g|w|r)\s+/i.test(text);
+      if (hasSlashSwitch || chatStore.activeInGameChannel !== 'room') {
+        let roomDispatched = true;
+        const res = chatStore.dispatchMultichannelInput(text, chatStore.activeInGameChannel, (rText) => {
+          roomDispatched = dispatchRoomChat(rText);
+        });
+        if (res.ok && roomDispatched) {
+          soundFX.playUIClick();
+        } else if (!res.ok) {
+          keepMessage = false;
         }
-        return;
-      }
-      soundFX.playUIClick();
-      gameUI.markChatSent();
-      if (gameUI.onChatSent) {
-        gameUI.onChatSent(text);
+      } else {
+        const sent = dispatchRoomChat(text);
+        if (!sent) {
+          if (gameUI.isMobileLayout) {
+            isChatInputActive = false;
+            gameUI.isChatFocused = false;
+            chatInputEl?.blur();
+          }
+          return;
+        }
       }
     }
-    chatMessage = '';
-    chatCursor = 0;
+    if (!keepMessage) {
+      chatMessage = '';
+      chatCursor = 0;
+    }
+    isHudDmPickerOpen = false;
     isChatInputActive = false;
     gameUI.isChatFocused = false;
     chatInputEl?.blur();
@@ -475,6 +577,14 @@
       }
     }
 
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      e.stopPropagation();
+      isHudDmPickerOpen = false;
+      chatStore.cycleInGameChannel();
+      return;
+    }
+
     if (e.key === 'Enter' || e.code === 'NumpadEnter') {
       e.preventDefault();
       e.stopPropagation();
@@ -484,6 +594,7 @@
       e.stopPropagation();
       chatMessage = '';
       chatCursor = 0;
+      isHudDmPickerOpen = false;
       isChatInputActive = false;
       gameUI.isChatFocused = false;
       if (gameUI.isMobileLayout) {
@@ -942,6 +1053,23 @@
               {redHasOutline ? '-webkit-text-stroke: 2.5px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}
             "
           >{redTeamTag}</span>
+          {#if redBannerCaptain}
+            <div class="vs-captain-badge">
+              <AvatarWithFrame
+                avatarUrl={redBannerCaptain.isGuest ? null : redBannerCaptain.avatarUrl}
+                avatarPresetId={redBannerCaptain.avatarPresetId ?? 'preset_cyber_01'}
+                fallbackText={redBannerCaptain.avatar || redBannerCaptain.name || 'R'}
+                frameId={redBannerCaptain.isGuest ? 'frame_default' : (redBannerCaptain.frameId ?? 'frame_default')}
+                level={redBannerCaptain.level ?? 1}
+                prestige={redBannerCaptain.prestige ?? 0}
+                size="xs"
+                showLevelBadge={false}
+              />
+              {#if !redBannerCaptain.isGuest && redBannerCaptain.tagId}
+                <PlayerTagBadge tagId={redBannerCaptain.tagId} compact={true} />
+              {/if}
+            </div>
+          {/if}
           <span class="vs-team-name">{redTeamName}</span>
         </div>
 
@@ -959,6 +1087,23 @@
           "
         >
           <span class="vs-team-name">{blueTeamName}</span>
+          {#if blueBannerCaptain}
+            <div class="vs-captain-badge">
+              {#if !blueBannerCaptain.isGuest && blueBannerCaptain.tagId}
+                <PlayerTagBadge tagId={blueBannerCaptain.tagId} compact={true} />
+              {/if}
+              <AvatarWithFrame
+                avatarUrl={blueBannerCaptain.isGuest ? null : blueBannerCaptain.avatarUrl}
+                avatarPresetId={blueBannerCaptain.avatarPresetId ?? 'preset_cyber_01'}
+                fallbackText={blueBannerCaptain.avatar || blueBannerCaptain.name || 'B'}
+                frameId={blueBannerCaptain.isGuest ? 'frame_default' : (blueBannerCaptain.frameId ?? 'frame_default')}
+                level={blueBannerCaptain.level ?? 1}
+                prestige={blueBannerCaptain.prestige ?? 0}
+                size="xs"
+                showLevelBadge={false}
+              />
+            </div>
+          {/if}
           <span
             class="vs-team-tag"
             style="
@@ -1300,13 +1445,226 @@
         </div>
       {/if}
 
+        <div class="chat-channel-tabs" role="tablist" aria-label="Canales de chat en partido">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chatStore.activeInGameChannel === 'room'}
+            class="chat-ch-tab"
+            class:is-active={chatStore.activeInGameChannel === 'room'}
+            onclick={() => {
+              isHudDmPickerOpen = false;
+              chatStore.selectInGameChannel('room');
+            }}
+          >
+            Sala
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chatStore.activeInGameChannel === 'club'}
+            class="chat-ch-tab"
+            class:is-active={chatStore.activeInGameChannel === 'club'}
+            onclick={() => {
+              isHudDmPickerOpen = false;
+              chatStore.selectInGameChannel('club');
+            }}
+          >
+            Club
+            {#if chatStore.unreadByChannel.club > 0}
+              <span class="chat-ch-badge">{chatStore.unreadByChannel.club}</span>
+            {/if}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chatStore.activeInGameChannel === 'dm'}
+            class="chat-ch-tab"
+            class:is-active={chatStore.activeInGameChannel === 'dm'}
+            onclick={() => {
+              if (chatStore.activeInGameChannel === 'dm') {
+                isHudDmPickerOpen = !isHudDmPickerOpen;
+              } else {
+                chatStore.selectInGameChannel('dm');
+                if (!chatStore.activeDmPeerId) isHudDmPickerOpen = true;
+              }
+            }}
+          >
+            Privado ▾
+            {#if chatStore.unreadByChannel.dm > 0}
+              <span class="chat-ch-badge">{chatStore.unreadByChannel.dm}</span>
+            {/if}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={chatStore.activeInGameChannel === 'global'}
+            class="chat-ch-tab"
+            class:is-active={chatStore.activeInGameChannel === 'global'}
+            onclick={() => {
+              isHudDmPickerOpen = false;
+              chatStore.selectInGameChannel('global');
+            }}
+          >
+            Global
+            {#if !chatStore.shouldSuppressGlobalNotifications() && chatStore.unreadByChannel.global > 0}
+              <span class="chat-ch-badge">{chatStore.unreadByChannel.global}</span>
+            {/if}
+          </button>
+        </div>
+
+      {#if chatStore.activeInGameChannel === 'dm'}
+        <div class="chat-dm-bar">
+          <button
+            type="button"
+            class="chat-dm-pill"
+            onclick={() => (isHudDmPickerOpen = !isHudDmPickerOpen)}
+          >
+            <span>Para:</span>
+            {#if chatStore.activeDmPeerId}
+              <strong>{chatStore.activeDmPeerName || 'Jugador'}</strong>
+            {:else}
+              <span class="is-muted">Elegir jugador...</span>
+            {/if}
+            <span>▾</span>
+          </button>
+          {#if isHudDmPickerOpen}
+            <div class="chat-dm-dropdown">
+              <input
+                type="text"
+                class="chat-dm-search"
+                bind:value={hudDmSearch}
+                placeholder="Buscar amigo o contacto..."
+              />
+              <div class="chat-dm-list custom-scrollbar">
+                {#if filteredHudDmContacts.length === 0}
+                  <div class="chat-dm-empty">Sin contactos recientes.</div>
+                {:else}
+                  {#each filteredHudDmContacts as c (c.userId)}
+                    <button
+                      type="button"
+                      class="chat-dm-item"
+                      onclick={() => {
+                        chatStore.selectDmRecipient(c.userId, c.username);
+                        isHudDmPickerOpen = false;
+                        hudDmSearch = '';
+                      }}
+                    >
+                      <span class="dm-dot" class:online={c.online}></span>
+                      <span class="dm-name">{c.username}</span>
+                      {#if c.unread > 0}
+                        <span class="chat-ch-badge">{c.unread}</span>
+                      {/if}
+                    </button>
+                  {/each}
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
+
       <div class="chat-messages-scroll custom-scrollbar" bind:this={chatScrollEl}>
-        {#if gameUI.chatMessages.length === 0}
+        {#if chatStore.activeInGameChannel === 'club'}
+          {#if chatStore.lastClubError}
+            <div class="chat-line chat-line-system">
+              <span class="chat-system-notice">{chatStore.lastClubError}</span>
+            </div>
+          {/if}
+          {#if !clubStore.myClub}
+            <div class="chat-empty-state">
+              <span class="chat-empty-hint">No perteneces a ningún Club. Únete o funda uno desde la pestaña CLUB.</span>
+            </div>
+          {:else if chatStore.currentClubMessages.length === 0}
+            <div class="chat-empty-state">
+              <span class="chat-empty-hint">Chat del club [{clubStore.myClub.acronym}]. Presiona Enter para escribir (/c).</span>
+            </div>
+          {:else}
+            {#each chatStore.currentClubMessages as cmsg (cmsg.id)}
+              <div class="chat-line">
+                <button
+                  type="button"
+                  class="chat-sender club-sender font-bold"
+                  onclick={(e) =>
+                    openChatSenderCard(e, cmsg.senderUsername, {
+                      accountId: cmsg.senderId,
+                      avatarUrl: cmsg.senderAvatarUrl,
+                      avatarPresetId: cmsg.senderAvatarPresetId,
+                      frameId: cmsg.senderFrameId,
+                      tagId: cmsg.senderTagId
+                    })}
+                >
+                  {cmsg.senderUsername}:
+                </button>
+                <span class="chat-msg-text">{cmsg.content}</span>
+              </div>
+            {/each}
+          {/if}
+        {:else if chatStore.activeInGameChannel === 'dm'}
+          {#if chatStore.lastDmError}
+            <div class="chat-line chat-line-system">
+              <span class="chat-system-notice">{chatStore.lastDmError}</span>
+            </div>
+          {/if}
+          {#if !chatStore.activeDmPeerId}
+            <div class="chat-empty-state">
+              <span class="chat-empty-hint">Selecciona un contacto arriba o usa /w &lt;nick&gt; &lt;mensaje&gt;.</span>
+            </div>
+          {:else if chatStore.activeDmMessages.length === 0}
+            <div class="chat-empty-state">
+              <span class="chat-empty-hint">Conversación privada con {chatStore.activeDmPeerName || 'Jugador'}.</span>
+            </div>
+          {:else}
+            {#each chatStore.activeDmMessages as dmsg (dmsg.id)}
+              <div class="chat-line">
+                <span class="chat-sender dm-sender font-bold">
+                  {dmsg.senderUsername || chatStore.dmUsernamesById[dmsg.senderId] || 'Jugador'}:
+                </span>
+                <span class="chat-msg-text">{dmsg.content}</span>
+              </div>
+            {/each}
+          {/if}
+        {:else if chatStore.activeInGameChannel === 'global'}
+          {#if chatStore.lastGlobalError}
+            <div class="chat-line chat-line-system">
+              <span class="chat-system-notice">{chatStore.lastGlobalError}</span>
+            </div>
+          {/if}
+          {#if chatStore.currentGlobalMessages.length === 0}
+            <div class="chat-empty-state">
+              <span class="chat-empty-hint">
+                Chat Global ({chatStore.globalRegion}). {#if !chatStore.canWriteGlobal}Solo lectura (requiere cuenta verificada Nv. 3).{/if}
+              </span>
+            </div>
+          {:else}
+            {#each chatStore.currentGlobalMessages as gmsg (gmsg.id)}
+              <div class="chat-line">
+                <button
+                  type="button"
+                  class="chat-sender global-sender font-bold"
+                  onclick={(e) =>
+                    openChatSenderCard(e, gmsg.senderUsername, {
+                      accountId: gmsg.senderId,
+                      avatarUrl: gmsg.senderAvatarUrl,
+                      avatarPresetId: gmsg.senderAvatarPresetId,
+                      frameId: gmsg.senderFrameId,
+                      tagId: gmsg.senderTagId,
+                      level: gmsg.senderLevel,
+                      prestige: gmsg.senderPrestige
+                    })}
+                >
+                  {gmsg.senderUsername}:
+                </button>
+                <span class="chat-msg-text">{gmsg.content}</span>
+              </div>
+            {/each}
+          {/if}
+        {:else if visibleRoomChatMessages.length === 0}
           <div class="chat-empty-state">
             <span class="chat-empty-hint">Sala iniciada. Presiona Enter para escribir (@all / @usuario)...</span>
           </div>
         {:else}
-          {#each gameUI.chatMessages as msg (msg.id)}
+          {#each visibleRoomChatMessages as msg (msg.id)}
             {#if msg.isSystem || msg.team === 'SYSTEM' || msg.senderTeam === 'system'}
               <div class="chat-line chat-line-system">
                 <span class="chat-system-notice">
@@ -1315,9 +1673,13 @@
               </div>
             {:else}
               <div class="chat-line">
-                <span class="chat-sender {msg.team.toLowerCase()} font-bold">
+                <button
+                  type="button"
+                  class="chat-sender {msg.team.toLowerCase()} font-bold"
+                  onclick={(e) => openChatSenderCard(e, msg.sender)}
+                >
                   {msg.sender}:
-                </span>
+                </button>
                 <span class="chat-text">
                   {#each segmentChatMentions(msg.text, gameUI.nickname, knownRosterNames, msg.sender) as seg}
                     {#if seg.kind === 'mention'}
@@ -1359,9 +1721,19 @@
           bind:this={chatInputEl}
           type="text"
           class="chat-text-input"
-          placeholder={gameUI.isMobileLayout
-            ? 'Escribe un mensaje (@usuario, @all)...'
-            : 'Presiona Enter para escribir (@usuario, @all, /netdebug, /extrapolation)...'}
+          placeholder={chatStore.activeInGameChannel === 'global'
+            ? (chatStore.canWriteGlobal
+              ? `Chat Global (${chatStore.globalRegion}) · Tab cambia canal...`
+              : 'Solo lectura en Global (Nivel 3 + cuenta verificada)')
+            : chatStore.activeInGameChannel === 'club'
+              ? 'Chat de Club (/c) · Tab cambia canal...'
+              : chatStore.activeInGameChannel === 'dm'
+                ? (chatStore.activeDmPeerName
+                  ? `Privado para ${chatStore.activeDmPeerName} (/r responde)...`
+                  : 'Usa /w <nick> <msg> o elige contacto...')
+                : gameUI.isMobileLayout
+                  ? 'Escribe un mensaje (@usuario, @all)...'
+                  : 'Enter para escribir (@usuario, /s /c /g /w /r, Tab)...'}
           bind:value={chatMessage}
           oninput={syncChatCursor}
           onclick={syncChatCursor}
@@ -3208,5 +3580,179 @@
     touch-action: pan-y;
     padding: 0.4rem 0.6rem;
     font-size: 0.72rem;
+  }
+
+  .chat-channel-tabs {
+    height: 26px;
+    min-height: 26px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+    background: rgba(8, 13, 24, 0.94);
+    flex-shrink: 0;
+  }
+
+  .chat-ch-tab {
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .chat-ch-tab:hover {
+    color: #e2e8f0;
+  }
+
+  .chat-ch-tab.is-active {
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    border-color: rgba(0, 229, 255, 0.42);
+  }
+
+  .chat-dm-bar {
+    position: relative;
+    padding: 4px 8px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+    background: rgba(8, 13, 24, 0.96);
+    flex-shrink: 0;
+  }
+
+  .chat-dm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    background: rgba(15, 23, 42, 0.92);
+    color: #e2e8f0;
+    font-size: 0.68rem;
+    cursor: pointer;
+  }
+
+  .chat-dm-pill .is-muted {
+    color: #94a3b8;
+  }
+
+  .chat-dm-dropdown {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: calc(100% + 2px);
+    background: rgba(10, 16, 26, 0.98);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px;
+    padding: 6px;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .chat-dm-search {
+    padding: 4px 7px;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(6, 11, 22, 0.96);
+    color: #f8fafc;
+    font-size: 0.7rem;
+  }
+
+  .chat-dm-list {
+    max-height: 120px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .chat-dm-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: #e2e8f0;
+    font-size: 0.7rem;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .chat-dm-item:hover {
+    background: rgba(0, 229, 255, 0.14);
+  }
+
+  .chat-dm-empty {
+    font-size: 0.68rem;
+    color: #64748b;
+    padding: 4px 6px;
+  }
+
+  .dm-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+
+  .dm-dot.online {
+    background: #22c55e;
+  }
+
+  .dm-name {
+    flex: 1;
+  }
+
+  .chat-ch-badge {
+    min-width: 14px;
+    height: 14px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.62rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  button.chat-sender {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  button.chat-sender.global-sender {
+    color: #38bdf8;
+  }
+
+  button.chat-sender.club-sender {
+    color: #2ecc71;
+  }
+
+  .chat-sender.dm-sender {
+    color: #f472b6;
+  }
+
+  .vs-captain-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
 </style>

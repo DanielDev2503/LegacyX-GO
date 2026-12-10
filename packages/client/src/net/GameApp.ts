@@ -3,6 +3,10 @@ import { NetworkHost, type PlayerInfo } from './NetworkHost.js';
 import { NetworkClient } from './NetworkClient.js';
 import { gameUI, type RosterPlayer, type ChatEntry } from '../ui/state/gameUI.svelte.js';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
+import { playerCardStore } from '../ui/state/playerCardStore.svelte.js';
+import { chatStore } from '../ui/state/ChatStore.svelte.js';
+import { presenceStore } from '../ui/state/PresenceStore.svelte.js';
+import { getExplosionPhysicsById } from '../ui/config/cosmeticsCatalog.js';
 import { soundFX } from '../audio/SoundFX.js';
 import { triggerPitchEmote } from '../renderer/DiscRenderer.js';
 import {
@@ -75,11 +79,23 @@ export function mapPlayersToRoster(players: PlayerInfo[]): RosterPlayer[] {
     return {
       id: p.id,
       peerId: p.peerId,
+      accountId: p.userId ?? null,
       nickname: nick,
       name: p.name || nick,
       number: p.number ?? p.id,
       avatar: p.avatar || nick.slice(0, 2).toUpperCase(),
       avatarType: p.avatarType || 'letters',
+      avatarUrl: p.avatarUrl ?? null,
+      avatarPresetId: p.avatarPresetId ?? 'preset_cyber_01',
+      frameId: p.frameId ?? 'frame_default',
+      tagId: p.tagId ?? null,
+      level: p.level ?? 1,
+      prestige: p.prestige ?? 0,
+      countryCode: p.countryCode,
+      turboSkinId: p.turboSkinId ?? 'turbo_classic',
+      magnusSkinId: p.magnusSkinId ?? 'magnus_cyan',
+      goalExplosionId: p.goalExplosionId ?? 'explosion_cyber_wave',
+      goalExplosionPhysics: p.goalExplosionPhysics ?? 'radial_push',
       team: p.team,
       position: p.position,
       teamOrder: p.teamOrder,
@@ -113,6 +129,16 @@ export class GameApp {
   public lastJoinError: string | null = null;
   public lastJoinErrorCode: string | null = null;
   public onScoreEventReceived: ((payload: Record<string, unknown>) => void) | null = null;
+  public onGoalExplosionReceived:
+    | ((
+        goalX: number,
+        goalY: number,
+        explosionId: string,
+        physicsType: 'radial_push' | 'black_hole' | 'seismic_pulse',
+        scorerPlayerId: number | null,
+        isOwnGoal: boolean
+      ) => void)
+    | null = null;
   public onRoomClosed?: (
     reason?: 'kicked' | 'banned' | 'closed',
     message?: string,
@@ -182,6 +208,16 @@ export class GameApp {
         this.activeMatchToken = msg.matchToken;
       }
     });
+    this.signaling.on('MATCH_TOKEN', (msg: any) => {
+      if (typeof msg?.matchToken === 'string' && msg.matchToken) {
+        this.activeMatchToken = msg.matchToken;
+      }
+    });
+    this.signaling.on('MATCH_PROGRESSION_RESULT', (msg: any) => {
+      if (msg?.success) {
+        userProfile.applyMatchProgressionResult(msg);
+      }
+    });
     this.signaling.on('RANKED_MATCH_RESULT', (msg: any) => {
       if (msg?.success || msg?.ok) {
         void userProfile.fetchLeaderboard(userProfile.leaderboardCategory);
@@ -216,6 +252,16 @@ export class GameApp {
       nickname,
       avatar,
       avatarType: gameUI.avatarMode || 'letters',
+      avatarUrl: userProfile.isGuest ? null : userProfile.avatarUrl,
+      avatarPresetId: userProfile.avatarPresetId || 'preset_cyber_01',
+      frameId: userProfile.isGuest ? 'frame_default' : (userProfile.equippedFrameId || 'frame_default'),
+      tagId: userProfile.isGuest ? null : (userProfile.equippedTagId ?? null),
+      level: userProfile.isGuest ? 1 : userProfile.level,
+      prestige: userProfile.isGuest ? 0 : userProfile.prestige,
+      turboSkinId: userProfile.equippedTurboId || 'turbo_classic',
+      magnusSkinId: userProfile.equippedMagnusId || 'magnus_cyan',
+      goalExplosionId: userProfile.equippedExplosionId || 'explosion_cyber_wave',
+      goalExplosionPhysics: getExplosionPhysicsById(userProfile.equippedExplosionId),
       kit: { ...gameUI.settings.localKit },
       localKit: { ...gameUI.settings.localKit },
       visitorKit: { ...gameUI.settings.visitorKit }
@@ -262,6 +308,9 @@ export class GameApp {
           (p.name || '').trim().toLowerCase() === cleanSender.toLowerCase()
       );
     const playerTeam = team || player?.team;
+    if (playerCardStore.isMuted(player?.accountId ?? null, cleanSender)) {
+      return;
+    }
     const isSpectator = playerTeam === 'spectator' || playerTeam === 'spectators' || playerTeam === 'spec' || playerTeam === 'SPEC';
     const isGuestSender = Boolean(player?.isGuest) || /^inv_/i.test(cleanSender);
     const emoteEmoji = isSpectator || isGuestSender ? null : gameUI.matchEmoteTrigger(text);
@@ -287,6 +336,12 @@ export class GameApp {
       team: isSpectator ? 'SPEC' : toChatTeam(team),
       senderTeam: isSpectator ? 'spectator' : (toChatTeam(team).toLowerCase() as any),
       sender,
+      senderAccountId: player?.accountId ?? null,
+      senderAvatarUrl: player?.avatarUrl ?? null,
+      senderAvatarPresetId: player?.avatarPresetId ?? 'preset_cyber_01',
+      senderFrameId: player?.frameId ?? 'frame_default',
+      senderTagId: player?.tagId ?? null,
+      senderLevel: player?.level ?? 1,
       isHost: Boolean(isHost),
       isSystem: false,
       text
@@ -310,6 +365,10 @@ export class GameApp {
   }
 
   private dispatchEmoteWithRecord(playerId: number, emoji: string): void {
+    const sender = gameUI.rosterPlayers.find((p) => p.id === playerId);
+    if (sender && playerCardStore.isMuted(sender.accountId ?? null, sender.nickname)) {
+      return;
+    }
     if (this.consumeRecentLocalEmote(playerId, emoji)) {
       return;
     }
@@ -405,6 +464,16 @@ export class GameApp {
         elo: userProfile.elo,
         avatar: profile.avatar,
         avatarType: profile.avatarType,
+        avatarUrl: profile.avatarUrl,
+        avatarPresetId: profile.avatarPresetId,
+        frameId: profile.frameId,
+        tagId: profile.tagId,
+        level: profile.level,
+        prestige: profile.prestige,
+        turboSkinId: profile.turboSkinId,
+        magnusSkinId: profile.magnusSkinId,
+        goalExplosionId: profile.goalExplosionId,
+        goalExplosionPhysics: profile.goalExplosionPhysics,
         kit: profile.localKit,
         localKit: profile.localKit,
         visitorKit: profile.visitorKit
@@ -738,6 +807,16 @@ export class GameApp {
       team: 'spectator',
       avatar: profile.avatar,
       avatarType: profile.avatarType,
+      avatarUrl: profile.avatarUrl,
+      avatarPresetId: profile.avatarPresetId,
+      frameId: profile.frameId,
+      tagId: profile.tagId,
+      level: profile.level,
+      prestige: profile.prestige,
+      turboSkinId: profile.turboSkinId,
+      magnusSkinId: profile.magnusSkinId,
+      goalExplosionId: profile.goalExplosionId,
+      goalExplosionPhysics: profile.goalExplosionPhysics,
       kit: profile.kit,
       localKit: profile.localKit,
       visitorKit: profile.visitorKit
@@ -796,6 +875,13 @@ export class GameApp {
     };
     gameUI.selectStadium(stadium as any);
     gameUI.rosterPlayers = mapPlayersToRoster(host.getPlayers());
+    chatStore.enterRoom();
+    presenceStore.broadcastPresence('in_room', {
+      roomId,
+      roomName: name,
+      isLocked: !isPublic,
+      isFull: false
+    });
 
     host.onPlayersUpdated = (players) => {
       gameUI.rosterPlayers = mapPlayersToRoster(players);
@@ -862,6 +948,74 @@ export class GameApp {
         if (typeof payload.teamsLocked === 'boolean') gameUI.teamsLocked = payload.teamsLocked;
       }
     };
+  }
+
+  public startCasualMatchTokenSession(): void {
+    if (gameUI.isPracticeMode || gameUI.roomType === 'ranked') return;
+    if (!this.isHost || !this.currentRoomId || !this.networkHost) return;
+    this.activeMatchToken = null;
+    const participantUserIds = this.networkHost
+      .getPlayers()
+      .filter((p) => (p.team === 'red' || p.team === 'blue') && p.userId && !p.isGuest && !(p as any).isBot)
+      .map((p) => p.userId as string);
+    if (participantUserIds.length < 1) return;
+    this.signaling.send({
+      type: 'START_MATCH_TOKEN',
+      roomId: this.currentRoomId,
+      accessToken: userProfile.jwt ?? undefined,
+      participantUserIds
+    });
+  }
+
+  public reportCasualProgressionIfEligible(summary: {
+    durationSeconds: number;
+    winner: 'red' | 'blue' | 'draw';
+    stats: Array<{
+      playerId: string | number;
+      team: string;
+      goals: number;
+      assists: number;
+      saves: number;
+    }>;
+    mvpPlayerId?: string | number | null;
+  }): void {
+    if (gameUI.isPracticeMode || gameUI.roomType === 'ranked') return;
+    if (!this.isHost || !this.currentRoomId || !this.activeMatchToken || !this.networkHost) return;
+    if (!Number.isFinite(summary.durationSeconds) || summary.durationSeconds < 60) return;
+
+    const hostPlayers = this.networkHost.getPlayers();
+    const participants = summary.stats
+      .map((s) => {
+        const pidNum = Number(s.playerId);
+        const pInfo = hostPlayers.find((p) => p.id === pidNum);
+        if (!pInfo || (pInfo as any).isBot || pInfo.isGuest || !pInfo.userId) return null;
+        if (s.team !== 'red' && s.team !== 'blue') return null;
+        const isDraw = summary.winner === 'draw';
+        return {
+          playerId: pInfo.userId,
+          won: !isDraw && s.team === summary.winner,
+          draw: isDraw,
+          goals: Number(s.goals || 0),
+          assists: Number(s.assists || 0),
+          saves: Number(s.saves || 0),
+          isMvp:
+            summary.mvpPlayerId !== undefined &&
+            summary.mvpPlayerId !== null &&
+            String(summary.mvpPlayerId) === String(s.playerId)
+        };
+      })
+      .filter(Boolean);
+
+    if (participants.length < 2) return;
+    this.signaling.send({
+      type: 'REPORT_MATCH_PROGRESSION',
+      roomId: this.currentRoomId,
+      matchToken: this.activeMatchToken,
+      isPracticeMode: false,
+      durationSeconds: Math.round(summary.durationSeconds),
+      participants
+    });
+    this.activeMatchToken = null;
   }
 
   public startRankedMatchSession(): void {
@@ -1100,6 +1254,16 @@ export class GameApp {
       elo: userProfile.elo,
       avatar: profile.avatar,
       avatarType: profile.avatarType,
+      avatarUrl: profile.avatarUrl,
+      avatarPresetId: profile.avatarPresetId,
+      frameId: profile.frameId,
+      tagId: profile.tagId,
+      level: profile.level,
+      prestige: profile.prestige,
+      turboSkinId: profile.turboSkinId,
+      magnusSkinId: profile.magnusSkinId,
+      goalExplosionId: profile.goalExplosionId,
+      goalExplosionPhysics: profile.goalExplosionPhysics,
       kit: profile.kit,
       localKit: profile.localKit,
       visitorKit: profile.visitorKit
@@ -1139,6 +1303,13 @@ export class GameApp {
     // Perfil provisional hasta recibir ROOM_STATE_SYNC del Host
     gameUI.localPlayerId = 0;
     gameUI.rosterPlayers = [];
+    chatStore.enterRoom();
+    presenceStore.broadcastPresence('in_room', {
+      roomId,
+      roomName: String(msg.roomName || msg.name || 'Sala'),
+      isLocked: false,
+      isFull: false
+    });
 
     client.onRoomStateSync = (state: Record<string, any>) => {
       const assigned = Number(state.assignedPlayerId ?? state.playerId ?? 0);
@@ -1178,6 +1349,17 @@ export class GameApp {
 
     client.onGameFx = (fx, intensity, countdownValue) => {
       this.playAndApplyGameFx(fx, intensity, countdownValue);
+    };
+
+    client.onGoalExplosion = (goalX, goalY, explosionId, physicsType, scorerPlayerId, isOwnGoal) => {
+      this.onGoalExplosionReceived?.(
+        goalX,
+        goalY,
+        explosionId,
+        physicsType,
+        scorerPlayerId,
+        isOwnGoal
+      );
     };
 
     client.onMatchBanner = (banner) => {
@@ -1262,6 +1444,7 @@ export class GameApp {
     this.currentRoomConfig = null;
     gameUI.isPracticeMode = false;
     gameUI.resetRoomSession();
+    chatStore.leaveRoom();
   }
 
   public setupPracticeMode(): void {
@@ -1269,6 +1452,7 @@ export class GameApp {
     this.isHost = true;
     gameUI.resetRoomSession();
     gameUI.isPracticeMode = true;
+    presenceStore.broadcastPresence('training');
     const profile = this.getLocalProfile();
     gameUI.localPlayerId = 1;
     gameUI.isHost = true;
@@ -1311,6 +1495,7 @@ export class GameApp {
     gameUI.matchTimeFormatted = '00:00';
     if (shouldRefreshRooms) {
       gameUI.refreshRooms();
+      presenceStore.broadcastPresence('lobby');
     }
   }
 

@@ -1,0 +1,245 @@
+import { randomUUID } from 'node:crypto';
+import type { UserRole } from '../auth/AuthService.js';
+
+export type GlobalChatRegion = 'LATAM' | 'NA' | 'EU';
+
+export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = ['LATAM', 'NA', 'EU'] as const;
+export const GLOBAL_CHAT_SLOW_MODE_MS = 4000;
+export const GLOBAL_CHAT_MAX_LENGTH = 240;
+export const GLOBAL_CHAT_HISTORY_LIMIT = 50;
+export const GLOBAL_CHAT_MIN_LEVEL = 3;
+
+const LATAM_COUNTRIES = new Set([
+  'AR', 'BO', 'BR', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'SV', 'GT', 'HN',
+  'MX', 'NI', 'PA', 'PY', 'PE', 'PR', 'UY', 'VE'
+]);
+
+const EU_COUNTRIES = new Set([
+  'ES', 'PT', 'FR', 'DE', 'IT', 'NL', 'GB', 'IE', 'BE', 'CH', 'AT', 'PL',
+  'SE', 'NO', 'DK', 'FI', 'GR', 'TR', 'CZ', 'RO', 'HU', 'UA'
+]);
+
+export function normalizeGlobalChatRegion(raw?: string | null): GlobalChatRegion {
+  const upper = String(raw || '').trim().toUpperCase();
+  if (upper === 'NA' || upper === 'EU' || upper === 'LATAM') {
+    return upper;
+  }
+  return 'LATAM';
+}
+
+export function mapCountryToRegion(countryCode?: string | null): GlobalChatRegion {
+  const cc = String(countryCode || '').trim().toUpperCase();
+  if (EU_COUNTRIES.has(cc)) return 'EU';
+  if (cc === 'US' || cc === 'CA') return 'NA';
+  if (LATAM_COUNTRIES.has(cc)) return 'LATAM';
+  return 'LATAM';
+}
+
+export interface GlobalChatSender {
+  userId?: string | null;
+  username: string;
+  role?: UserRole;
+  isGuest: boolean;
+  isVerified: boolean;
+  level: number;
+  prestige?: number;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  frameId?: string;
+  tagId?: string | null;
+}
+
+export interface GlobalChatMessage {
+  id: string;
+  region: GlobalChatRegion;
+  senderId: string;
+  senderUsername: string;
+  senderLevel: number;
+  senderPrestige: number;
+  senderRole: UserRole;
+  senderAvatarUrl: string | null;
+  senderAvatarPresetId: string;
+  senderFrameId: string;
+  senderTagId: string | null;
+  content: string;
+  createdAt: number;
+}
+
+export interface MuteRecord {
+  userId: string;
+  expiresAt: number;
+  reason?: string;
+  mutedBy?: string;
+}
+
+export type GlobalChatPublishResult =
+  | { ok: true; message: GlobalChatMessage }
+  | {
+      ok: false;
+      code: 'GUEST_READ_ONLY' | 'LEVEL_REQUIRED' | 'MUTED' | 'SLOW_MODE' | 'INVALID_MESSAGE' | 'SPAM_DUPLICATE';
+      error: string;
+      retryAfterMs?: number;
+    };
+
+export class GlobalChatService {
+  private readonly historyByRegion: Record<GlobalChatRegion, GlobalChatMessage[]> = {
+    LATAM: [],
+    NA: [],
+    EU: []
+  };
+  private readonly lastSentAtByUser = new Map<string, number>();
+  private readonly lastTextByUser = new Map<string, { text: string; at: number }>();
+  private readonly mutesByUserId = new Map<string, MuteRecord>();
+
+  public getHistory(region: GlobalChatRegion): GlobalChatMessage[] {
+    return [...(this.historyByRegion[region] ?? [])];
+  }
+
+  public getActiveMute(userId: string, nowMs: number = Date.now()): MuteRecord | null {
+    const rec = this.mutesByUserId.get(userId);
+    if (!rec) return null;
+    if (rec.expiresAt <= nowMs) {
+      this.mutesByUserId.delete(userId);
+      return null;
+    }
+    return rec;
+  }
+
+  public setMuteFromRecord(userId: string, expiresAtMs: number, reason?: string, mutedBy?: string): void {
+    if (!userId || expiresAtMs <= Date.now()) return;
+    this.mutesByUserId.set(userId, { userId, expiresAt: expiresAtMs, reason, mutedBy });
+  }
+
+  public muteUser(
+    actorRole: UserRole | string | undefined,
+    targetUserId: string,
+    durationMs: number = 30 * 60 * 1000,
+    reason?: string,
+    nowMs: number = Date.now(),
+    mutedBy?: string
+  ): { ok: boolean; error?: string; mute?: MuteRecord } {
+    if (actorRole !== 'superadmin' && actorRole !== 'representante') {
+      return {
+        ok: false,
+        error: 'Solo Superadmin o Representante pueden silenciar usuarios en Chat Global.'
+      };
+    }
+    const cleanTarget = String(targetUserId || '').trim();
+    if (!cleanTarget) {
+      return { ok: false, error: 'Usuario objetivo inválido.' };
+    }
+    const clampedMs = Math.max(60_000, Math.min(7 * 24 * 60 * 60 * 1000, Math.round(durationMs)));
+    const mute: MuteRecord = {
+      userId: cleanTarget,
+      expiresAt: nowMs + clampedMs,
+      reason: reason?.trim() || undefined,
+      mutedBy
+    };
+    this.mutesByUserId.set(cleanTarget, mute);
+    return { ok: true, mute };
+  }
+
+  public unmuteUser(actorRole: UserRole | string | undefined, targetUserId: string): boolean {
+    if (actorRole !== 'superadmin' && actorRole !== 'representante') return false;
+    return this.mutesByUserId.delete(targetUserId);
+  }
+
+  public validateAndPublish(
+    sender: GlobalChatSender,
+    rawRegion: string | undefined,
+    rawText: string,
+    nowMs: number = Date.now()
+  ): GlobalChatPublishResult {
+    if (sender.isGuest || !sender.isVerified || !sender.userId || /^inv_/i.test(sender.username)) {
+      return {
+        ok: false,
+        code: 'GUEST_READ_ONLY',
+        error: 'El Chat Global es de solo lectura para invitados o cuentas sin verificar.'
+      };
+    }
+
+    const level = Math.max(1, Math.floor(sender.level || 1));
+    const prestige = Math.max(0, Math.floor(sender.prestige || 0));
+    if (prestige === 0 && level < GLOBAL_CHAT_MIN_LEVEL) {
+      return {
+        ok: false,
+        code: 'LEVEL_REQUIRED',
+        error: `Necesitas alcanzar Nivel ${GLOBAL_CHAT_MIN_LEVEL} para escribir en el Chat Global.`
+      };
+    }
+
+    const activeMute = this.getActiveMute(sender.userId, nowMs);
+    if (activeMute) {
+      const remainingMs = Math.max(1000, activeMute.expiresAt - nowMs);
+      const mins = Math.ceil(remainingMs / 60_000);
+      return {
+        ok: false,
+        code: 'MUTED',
+        error: `Estás silenciado en el Chat Global (${mins} min restantes)${activeMute.reason ? `: ${activeMute.reason}` : '.'}`,
+        retryAfterMs: remainingMs
+      };
+    }
+
+    const cleaned = String(rawText ?? '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+    if (!cleaned || cleaned.length > GLOBAL_CHAT_MAX_LENGTH) {
+      return {
+        ok: false,
+        code: 'INVALID_MESSAGE',
+        error: `El mensaje debe tener entre 1 y ${GLOBAL_CHAT_MAX_LENGTH} caracteres.`
+      };
+    }
+
+    const lastSentAt = this.lastSentAtByUser.get(sender.userId) ?? 0;
+    const elapsed = nowMs - lastSentAt;
+    if (lastSentAt > 0 && elapsed < GLOBAL_CHAT_SLOW_MODE_MS) {
+      const retryAfterMs = GLOBAL_CHAT_SLOW_MODE_MS - elapsed;
+      return {
+        ok: false,
+        code: 'SLOW_MODE',
+        error: `Modo lento activo. Espera ${Math.ceil(retryAfterMs / 1000)}s antes de enviar otro mensaje.`,
+        retryAfterMs
+      };
+    }
+
+    const prevText = this.lastTextByUser.get(sender.userId);
+    if (prevText && prevText.text === cleaned.toLowerCase() && nowMs - prevText.at < 15_000) {
+      return {
+        ok: false,
+        code: 'SPAM_DUPLICATE',
+        error: 'Evita repetir exactamente el mismo mensaje en Chat Global.'
+      };
+    }
+
+    const region = normalizeGlobalChatRegion(rawRegion);
+    const message: GlobalChatMessage = {
+      id: randomUUID(),
+      region,
+      senderId: sender.userId,
+      senderUsername: sender.username,
+      senderLevel: level,
+      senderPrestige: prestige,
+      senderRole: sender.role ?? 'jugador',
+      senderAvatarUrl: sender.avatarUrl ?? null,
+      senderAvatarPresetId: sender.avatarPresetId || 'preset_cyber_01',
+      senderFrameId: sender.frameId || 'frame_default',
+      senderTagId: sender.tagId ?? null,
+      content: cleaned,
+      createdAt: nowMs
+    };
+
+    const bucket = this.historyByRegion[region];
+    bucket.push(message);
+    if (bucket.length > GLOBAL_CHAT_HISTORY_LIMIT) {
+      bucket.splice(0, bucket.length - GLOBAL_CHAT_HISTORY_LIMIT);
+    }
+
+    this.lastSentAtByUser.set(sender.userId, nowMs);
+    this.lastTextByUser.set(sender.userId, { text: cleaned.toLowerCase(), at: nowMs });
+
+    return { ok: true, message };
+  }
+}

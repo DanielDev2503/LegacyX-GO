@@ -50,6 +50,17 @@ export interface PlayerInfo {
   isHost?: boolean;
   avatar?: string;
   avatarType?: 'letters' | 'emoji' | string;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  frameId?: string;
+  tagId?: string | null;
+  level?: number;
+  prestige?: number;
+  countryCode?: string;
+  turboSkinId?: string;
+  magnusSkinId?: string;
+  goalExplosionId?: string;
+  goalExplosionPhysics?: 'radial_push' | 'black_hole' | 'seismic_pulse';
   isBot?: boolean;
   botDifficulty?: 'easy' | 'medium' | 'hard';
   ping?: number;
@@ -149,6 +160,17 @@ export class NetworkHost {
       ping: 0,
       avatar: hostProfile?.avatar ?? '1',
       avatarType: hostProfile?.avatarType ?? 'letters',
+      avatarUrl: hostProfile?.avatarUrl ?? null,
+      avatarPresetId: hostProfile?.avatarPresetId ?? 'preset_cyber_01',
+      frameId: hostProfile?.frameId ?? 'frame_default',
+      tagId: hostProfile?.tagId ?? null,
+      level: hostProfile?.level ?? 1,
+      prestige: hostProfile?.prestige ?? 0,
+      countryCode: hostProfile?.countryCode,
+      turboSkinId: hostProfile?.turboSkinId ?? 'turbo_classic',
+      magnusSkinId: hostProfile?.magnusSkinId ?? 'magnus_cyan',
+      goalExplosionId: hostProfile?.goalExplosionId ?? 'explosion_cyber_wave',
+      goalExplosionPhysics: hostProfile?.goalExplosionPhysics ?? 'radial_push',
       kit: hostProfile?.kit,
       localKit: hostProfile?.localKit,
       visitorKit: hostProfile?.visitorKit
@@ -176,6 +198,17 @@ export class NetworkHost {
     if (patch.userId !== undefined) host.userId = patch.userId;
     if (patch.isGuest !== undefined) host.isGuest = patch.isGuest;
     if (patch.elo !== undefined) host.elo = patch.elo;
+    if (patch.avatarUrl !== undefined) host.avatarUrl = patch.avatarUrl;
+    if (patch.avatarPresetId !== undefined) host.avatarPresetId = patch.avatarPresetId;
+    if (patch.frameId !== undefined) host.frameId = patch.frameId;
+    if (patch.tagId !== undefined) host.tagId = patch.tagId;
+    if (patch.level !== undefined) host.level = patch.level;
+    if (patch.prestige !== undefined) host.prestige = patch.prestige;
+    if (patch.countryCode !== undefined) host.countryCode = patch.countryCode;
+    if (patch.turboSkinId !== undefined) host.turboSkinId = patch.turboSkinId;
+    if (patch.magnusSkinId !== undefined) host.magnusSkinId = patch.magnusSkinId;
+    if (patch.goalExplosionId !== undefined) host.goalExplosionId = patch.goalExplosionId;
+    if (patch.goalExplosionPhysics !== undefined) host.goalExplosionPhysics = patch.goalExplosionPhysics;
     this.onPlayersUpdated?.(this.getPlayers());
     this.broadcastRoomStateSync();
   }
@@ -540,6 +573,19 @@ export class NetworkHost {
       if (msg.visitorKit && typeof msg.visitorKit === 'object') {
         player.visitorKit = msg.visitorKit;
       }
+      if (msg.avatarUrl !== undefined) player.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
+      if (typeof msg.avatarPresetId === 'string') player.avatarPresetId = msg.avatarPresetId;
+      if (typeof msg.frameId === 'string') player.frameId = msg.frameId;
+      if (msg.tagId !== undefined) player.tagId = typeof msg.tagId === 'string' ? msg.tagId : null;
+      if (typeof msg.level === 'number' && Number.isFinite(msg.level)) player.level = msg.level;
+      if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige)) player.prestige = msg.prestige;
+      if (typeof msg.countryCode === 'string') player.countryCode = msg.countryCode;
+      if (typeof msg.turboSkinId === 'string') player.turboSkinId = msg.turboSkinId;
+      if (typeof msg.magnusSkinId === 'string') player.magnusSkinId = msg.magnusSkinId;
+      if (typeof msg.goalExplosionId === 'string') player.goalExplosionId = msg.goalExplosionId;
+      if (typeof msg.goalExplosionPhysics === 'string') {
+        player.goalExplosionPhysics = msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
+      }
 
       this.onPlayersUpdated?.(this.getPlayers());
       if (isHello) {
@@ -593,6 +639,19 @@ export class NetworkHost {
         if (msg.localKit && typeof msg.localKit === 'object') target.localKit = msg.localKit;
         if (msg.visitorKit && typeof msg.visitorKit === 'object') target.visitorKit = msg.visitorKit;
         if (msg.kit && typeof msg.kit === 'object') target.kit = msg.kit;
+        if (msg.avatarUrl !== undefined) target.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
+        if (typeof msg.avatarPresetId === 'string') target.avatarPresetId = msg.avatarPresetId;
+        if (typeof msg.frameId === 'string') target.frameId = msg.frameId;
+        if (msg.tagId !== undefined) target.tagId = typeof msg.tagId === 'string' ? msg.tagId : null;
+        if (typeof msg.level === 'number' && Number.isFinite(msg.level)) target.level = msg.level;
+        if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige)) target.prestige = msg.prestige;
+        if (typeof msg.countryCode === 'string') target.countryCode = msg.countryCode;
+        if (typeof msg.turboSkinId === 'string') target.turboSkinId = msg.turboSkinId;
+        if (typeof msg.magnusSkinId === 'string') target.magnusSkinId = msg.magnusSkinId;
+        if (typeof msg.goalExplosionId === 'string') target.goalExplosionId = msg.goalExplosionId;
+        if (typeof msg.goalExplosionPhysics === 'string') {
+          target.goalExplosionPhysics = msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
+        }
         this.onPlayersUpdated?.(this.getPlayers());
         this.broadcastRoomStateSync();
       }
@@ -1291,6 +1350,20 @@ export class NetworkHost {
       fx,
       intensity,
       countdownValue
+    });
+  }
+
+  public broadcastGoalExplosion(payload: {
+    goalX: number;
+    goalY: number;
+    explosionId: string;
+    physicsType: 'radial_push' | 'black_hole' | 'seismic_pulse';
+    scorerPlayerId: number | null;
+    isOwnGoal: boolean;
+  }): void {
+    this.broadcastReliable({
+      type: 'GOAL_EXPLOSION',
+      ...payload
     });
   }
 

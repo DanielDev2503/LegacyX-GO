@@ -10,6 +10,9 @@
   import { soundFX } from '../../audio/SoundFX';
   import { gameApp } from '../../net/GameApp';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
+  import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
+  import { playerCardStore } from '../state/playerCardStore.svelte.js';
+  import { clubStore } from '../state/ClubStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
 
   let {
@@ -356,6 +359,43 @@
     gameApp.setKitVariant('blue', variant);
   }
 
+  function loadClubIdentityForTeam(team: 'red' | 'blue') {
+    const club = clubStore.myClub;
+    if (!club) return;
+    soundFX.playUIClick();
+    const home = {
+      name: club.name.slice(0, 14),
+      tag: club.acronym.slice(0, 4).toUpperCase(),
+      pattern: (club.kit_home?.pattern || 'solid') as any,
+      primaryColor: club.kit_home?.primaryColor || club.primary_color,
+      secondaryColor: club.kit_home?.secondaryColor || club.secondary_color,
+      tertiaryColor: club.kit_home?.tertiaryColor || '#ffffff',
+      hasOutline: club.kit_home?.hasOutline !== false,
+      outlineColor: club.kit_home?.hasOutline === false ? 'none' : '#000000'
+    };
+    const away = {
+      name: club.name.slice(0, 14),
+      tag: club.acronym.slice(0, 4).toUpperCase(),
+      pattern: (club.kit_away?.pattern || 'solid') as any,
+      primaryColor: club.kit_away?.primaryColor || club.accent_color,
+      secondaryColor: club.kit_away?.secondaryColor || club.secondary_color,
+      tertiaryColor: club.kit_away?.tertiaryColor || '#ffffff',
+      hasOutline: club.kit_away?.hasOutline !== false,
+      outlineColor: club.kit_away?.hasOutline === false ? 'none' : '#000000'
+    };
+    gameUI.settings.localKit = { ...gameUI.settings.localKit, ...home };
+    gameUI.settings.visitorKit = { ...gameUI.settings.visitorKit, ...away };
+    gameUI.saveSettings();
+    gameUI.onProfileUpdated?.();
+    if (team === 'red') {
+      gameUI.setRedKitVariant('home');
+      gameApp.setKitVariant('red', 'home');
+    } else {
+      gameUI.setBlueKitVariant('away');
+      gameApp.setKitVariant('blue', 'away');
+    }
+  }
+
   let isMatchStopped = $derived(
     gameUI.fsmPhase === 'STOPPED' ||
     gameUI.matchPhase === 0 ||
@@ -484,6 +524,7 @@
       draggedPlayerId = player.id;
       wasDragged = true;
       dragStartTime = Date.now();
+      playerCardStore.close();
       (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
     }
 
@@ -536,6 +577,7 @@
       e.preventDefault();
       return;
     }
+    playerCardStore.close();
     draggedPlayerId = player.id;
     wasDragged = true;
     dragStartTime = Date.now();
@@ -638,31 +680,43 @@
 
   function handlePlayerCardClick(e: MouseEvent, player: RosterPlayer) {
     if (wasDragged || Date.now() - dragStartTime < 200) return;
-    if (!canOpenContextMenuFor(player)) return;
-
     e.stopPropagation();
-    soundFX.playUIClick();
 
-    const menuWidth = 210;
-    const menuHeight = 290;
-    let x = e.clientX;
-    let y = e.clientY;
-
-    if (typeof window !== 'undefined') {
-      if (x + menuWidth > window.innerWidth - 12) {
-        x = Math.max(8, window.innerWidth - menuWidth - 12);
+    if (player.isBot && canOpenContextMenuFor(player)) {
+      soundFX.playUIClick();
+      const menuWidth = 210;
+      const menuHeight = 290;
+      let x = e.clientX;
+      let y = e.clientY;
+      if (typeof window !== 'undefined') {
+        if (x + menuWidth > window.innerWidth - 12) {
+          x = Math.max(8, window.innerWidth - menuWidth - 12);
+        }
+        if (y + menuHeight > window.innerHeight - 12) {
+          y = Math.max(8, window.innerHeight - menuHeight - 12);
+        }
       }
-      if (y + menuHeight > window.innerHeight - 12) {
-        y = Math.max(8, window.innerHeight - menuHeight - 12);
-      }
+      contextMenu = {
+        visible: true,
+        x,
+        y,
+        player
+      };
+      return;
     }
 
-    contextMenu = {
-      visible: true,
-      x,
-      y,
-      player
-    };
+    if (player.isBot) return;
+
+    closeContextMenu();
+    soundFX.playUIClick();
+    const isPlayerCap =
+      (player.team === 'red' && redCaptain?.id === player.id) ||
+      (player.team === 'blue' && blueCaptain?.id === player.id);
+    void playerCardStore.openFromRosterPlayer(
+      player,
+      { x: e.clientX, y: e.clientY },
+      isPlayerCap
+    );
   }
 
   function closeContextMenu() {
@@ -1149,7 +1203,20 @@
             title={canOpenContextMenuFor(p) ? 'Haz clic o arrastra para organizar posición' : (p.name || p.nickname)}
           >
             <div class="token-avatar-wrap">
-              <div class="slot-avatar {team}" style="color: {tertiary};">{p.avatar || p.number || '1'}</div>
+              {#if !p.isBot && (p.avatarUrl || p.avatarPresetId)}
+                <AvatarWithFrame
+                  avatarUrl={p.isGuest ? null : p.avatarUrl}
+                  avatarPresetId={p.avatarPresetId ?? 'preset_cyber_01'}
+                  fallbackText={String(p.avatar || p.number || '1')}
+                  frameId={p.isGuest ? 'frame_default' : (p.frameId ?? 'frame_default')}
+                  level={p.level ?? 1}
+                  prestige={p.prestige ?? 0}
+                  size="xs"
+                  showLevelBadge={false}
+                />
+              {:else}
+                <div class="slot-avatar {team}" style="color: {tertiary};">{p.avatar || p.number || '1'}</div>
+              {/if}
               {#if p.isAdmin || p.isHost}
                 <span class="token-crown" title={p.isHost ? 'Anfitrión de la sala' : 'Administrador'}>👑</span>
               {/if}
@@ -1323,6 +1390,16 @@
                   </button>
                 {/if}
                 <div class="formation-badge red-formation">{redFormation}</div>
+                {#if clubStore.myClub && (isLocalCaptainOf('red') || (gameUI.isHost && localTeam === 'red'))}
+                  <button
+                    type="button"
+                    class="formation-action-btn"
+                    title="Aplicar nombre, acrónimo y equipaciones del Club"
+                    onclick={() => loadClubIdentityForTeam('red')}
+                  >
+                    Cargar Identidad del Club
+                  </button>
+                {/if}
                 {#if canClearTeams}
                   <button
                     type="button"
@@ -1440,7 +1517,20 @@
                           <span class="chair-num">{seatIdx + 1}</span>
                           <div class="seat-backrest" aria-hidden="true"></div>
                           <div class="seat-avatar-wrap">
-                            <div class="slot-avatar spec">{chairPlayer.avatar || chairPlayer.number || 'S'}</div>
+                            {#if !chairPlayer.isBot && (chairPlayer.avatarUrl || chairPlayer.avatarPresetId)}
+                              <AvatarWithFrame
+                                avatarUrl={chairPlayer.isGuest ? null : chairPlayer.avatarUrl}
+                                avatarPresetId={chairPlayer.avatarPresetId ?? 'preset_cyber_01'}
+                                fallbackText={String(chairPlayer.avatar || chairPlayer.number || 'S')}
+                                frameId={chairPlayer.isGuest ? 'frame_default' : (chairPlayer.frameId ?? 'frame_default')}
+                                level={chairPlayer.level ?? 1}
+                                prestige={chairPlayer.prestige ?? 0}
+                                size="xs"
+                                showLevelBadge={false}
+                              />
+                            {:else}
+                              <div class="slot-avatar spec">{chairPlayer.avatar || chairPlayer.number || 'S'}</div>
+                            {/if}
                             {#if chairPlayer.isAdmin || chairPlayer.isHost}
                               <span class="seat-crown" title={chairPlayer.isHost ? 'Anfitrión' : 'Admin'}>👑</span>
                             {/if}
@@ -1557,6 +1647,16 @@
                     onclick={() => handleAddBotTo('blue')}
                   >
                     <span>+ Bot</span>
+                  </button>
+                {/if}
+                {#if clubStore.myClub && (isLocalCaptainOf('blue') || (gameUI.isHost && localTeam === 'blue'))}
+                  <button
+                    type="button"
+                    class="formation-action-btn"
+                    title="Aplicar nombre, acrónimo y equipaciones del Club"
+                    onclick={() => loadClubIdentityForTeam('blue')}
+                  >
+                    Cargar Identidad del Club
                   </button>
                 {/if}
                 <div class="formation-badge blue-formation">{blueFormation}</div>

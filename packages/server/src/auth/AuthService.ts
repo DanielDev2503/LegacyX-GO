@@ -27,6 +27,59 @@ export interface UserProfileRecord {
   assists: number;
   saves: number;
   mvpCount: number;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  avatarUpdatedAt?: string | null;
+  xp?: number;
+  level?: number;
+  prestige?: number;
+  coins?: number;
+  equippedFrameId?: string;
+  equippedTagId?: string | null;
+  equippedTurboId?: string;
+  equippedMagnusId?: string;
+  equippedExplosionId?: string;
+  equippedBallId?: string;
+  allowDmFrom?: 'all' | 'friends' | 'none';
+}
+
+export interface PlayerCardRecord {
+  found: boolean;
+  id: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  isVerified: boolean;
+  avatarUrl: string | null;
+  avatarPresetId: string;
+  xp: number;
+  level: number;
+  prestige: number;
+  equippedFrameId: string;
+  equippedTagId: string | null;
+  allowDmFrom: 'all' | 'friends' | 'none';
+  club: null;
+  elo: number;
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  goals: number;
+  assists: number;
+  saves: number;
+  mvpCount: number;
+  achievements: string[];
+  createdAt?: string | null;
+}
+
+export interface MatchProgressionParticipant {
+  playerId: string;
+  won: boolean;
+  draw: boolean;
+  goals: number;
+  assists: number;
+  saves: number;
+  isMvp: boolean;
 }
 
 export interface RankedMatchReportInput {
@@ -199,6 +252,12 @@ export interface LeaderboardEntry {
   username: string;
   metric_value: number;
   elo: number;
+  avatar_url?: string | null;
+  avatar_preset_id?: string;
+  equipped_frame_id?: string;
+  equipped_tag_id?: string | null;
+  level?: number;
+  prestige?: number;
 }
 
 export interface SignedMatchTokenPayload {
@@ -409,10 +468,20 @@ export class AuthService {
   }
 
   public async fetchFullProfile(userId: string, bearerToken?: string): Promise<UserProfileRecord | null> {
-    const profileRes = await fetch(
-      `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,username,display_name,email,role,is_verified,name_changed`,
+    const extendedSelect =
+      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,allow_dm_from';
+    const baseSelect = 'id,username,display_name,email,role,is_verified,name_changed';
+
+    let profileRes = await fetch(
+      `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${extendedSelect}`,
       { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) }
     );
+    if (!profileRes.ok && profileRes.status === 400) {
+      profileRes = await fetch(
+        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${baseSelect}`,
+        { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) }
+      );
+    }
     if (!profileRes.ok) return null;
     const profiles = (await profileRes.json()) as any[];
     const p = profiles[0];
@@ -443,7 +512,21 @@ export class AuthService {
       goals: Number(r.goals ?? 0),
       assists: Number(r.assists ?? 0),
       saves: Number(r.saves ?? 0),
-      mvpCount: Number(r.mvp_count ?? 0)
+      mvpCount: Number(r.mvp_count ?? 0),
+      avatarUrl: p.avatar_url ?? null,
+      avatarPresetId: p.avatar_preset_id || 'preset_cyber_01',
+      avatarUpdatedAt: p.avatar_updated_at ?? null,
+      xp: Number(p.xp ?? 0),
+      level: Math.max(1, Number(p.level ?? 1)),
+      prestige: Math.max(0, Number(p.prestige ?? 0)),
+      coins: Math.max(0, Number(p.coins ?? 0)),
+      equippedFrameId: p.equipped_frame_id || 'frame_default',
+      equippedTagId: p.equipped_tag_id ?? null,
+      equippedTurboId: p.equipped_turbo_id || 'turbo_classic',
+      equippedMagnusId: p.equipped_magnus_id || 'magnus_cyan',
+      equippedExplosionId: p.equipped_explosion_id || 'explosion_cyber_wave',
+      equippedBallId: p.equipped_ball_id || 'classic',
+      allowDmFrom: p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends'
     };
   }
 
@@ -985,6 +1068,712 @@ export class AuthService {
       return { success: false, error: rpcRes?.error || 'No se pudo completar la eliminación de la cuenta.' };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Error interno al eliminar la cuenta.' };
+    }
+  }
+
+  public async getPlayerCard(targetUserId: string): Promise<PlayerCardRecord | null> {
+    const cleanId = String(targetUserId || '').trim();
+    if (!cleanId) return null;
+
+    try {
+      const rpc = await this.callRpc<any>('get_player_card', { p_target_user_id: cleanId });
+      if (rpc && rpc.found) {
+        return {
+          found: true,
+          id: rpc.id,
+          username: rpc.username,
+          displayName: rpc.display_name || rpc.username,
+          role: (rpc.role as UserRole) || 'jugador',
+          isVerified: Boolean(rpc.is_verified),
+          avatarUrl: rpc.avatar_url ?? null,
+          avatarPresetId: rpc.avatar_preset_id || 'preset_cyber_01',
+          xp: Number(rpc.xp ?? 0),
+          level: Math.max(1, Number(rpc.level ?? 1)),
+          prestige: Math.max(0, Number(rpc.prestige ?? 0)),
+          equippedFrameId: rpc.equipped_frame_id || 'frame_default',
+          equippedTagId: rpc.equipped_tag_id ?? null,
+          allowDmFrom: rpc.allow_dm_from === 'all' || rpc.allow_dm_from === 'none' ? rpc.allow_dm_from : 'friends',
+          club: rpc.club ?? null,
+          elo: Number(rpc.elo ?? 1000),
+          matchesPlayed: Number(rpc.matches_played ?? 0),
+          wins: Number(rpc.wins ?? 0),
+          losses: Number(rpc.losses ?? 0),
+          draws: Number(rpc.draws ?? 0),
+          goals: Number(rpc.goals ?? 0),
+          assists: Number(rpc.assists ?? 0),
+          saves: Number(rpc.saves ?? 0),
+          mvpCount: Number(rpc.mvp_count ?? 0),
+          achievements: Array.isArray(rpc.achievements) ? rpc.achievements : [],
+          createdAt: rpc.created_at ?? null
+        };
+      }
+      if (rpc && rpc.found === false) {
+        return null;
+      }
+    } catch {
+      // Fallback to direct safe public projection if Phase 1 migration is not yet applied
+    }
+
+    const full = await this.fetchFullProfile(cleanId);
+    if (!full) return null;
+    return {
+      found: true,
+      id: full.id,
+      username: full.username,
+      displayName: full.displayName,
+      role: full.role,
+      isVerified: full.isVerified,
+      avatarUrl: full.avatarUrl ?? null,
+      avatarPresetId: full.avatarPresetId ?? 'preset_cyber_01',
+      xp: full.xp ?? 0,
+      level: full.level ?? 1,
+      prestige: full.prestige ?? 0,
+      equippedFrameId: full.equippedFrameId ?? 'frame_default',
+      equippedTagId: full.equippedTagId ?? null,
+      allowDmFrom: full.allowDmFrom ?? 'friends',
+      club: null,
+      elo: full.elo,
+      matchesPlayed: full.matchesPlayed,
+      wins: full.wins,
+      losses: full.losses,
+      draws: full.draws,
+      goals: full.goals,
+      assists: full.assists,
+      saves: full.saves,
+      mvpCount: full.mvpCount,
+      achievements: [],
+      createdAt: null
+    };
+  }
+
+  public async submitPlayerReport(
+    accessToken: string | null | undefined,
+    payload: {
+      reportedId?: string | null;
+      reportedNickname?: string | null;
+      roomId?: string | null;
+      reason: string;
+      details?: string | null;
+    }
+  ): Promise<{ success: boolean; error?: string }> {
+    const profile = await this.verifySession(accessToken);
+    if (!profile) {
+      return { success: false, error: 'Debes iniciar sesión con una cuenta verificada para enviar reportes.' };
+    }
+    const validReasons = new Set(['toxic_chat', 'offensive_avatar', 'cheating', 'griefing_afk', 'other']);
+    if (!validReasons.has(payload.reason)) {
+      return { success: false, error: 'Motivo de reporte inválido.' };
+    }
+    if (payload.reportedId && payload.reportedId === profile.id) {
+      return { success: false, error: 'No puedes reportarte a ti mismo.' };
+    }
+    try {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/player_reports`, {
+        method: 'POST',
+        headers: {
+          ...this.buildHeaders(accessToken || undefined, Boolean(this.serviceRoleKey)),
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          reporter_id: profile.id,
+          reported_id: payload.reportedId || null,
+          reported_nickname: payload.reportedNickname ? String(payload.reportedNickname).slice(0, 30) : null,
+          room_id: payload.roomId ? String(payload.roomId).slice(0, 32) : null,
+          reason: payload.reason,
+          details: payload.details ? String(payload.details).trim().slice(0, 500) : null
+        })
+      });
+      if (!res.ok) {
+        return { success: false, error: 'No se pudo registrar el reporte.' };
+      }
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error de red al enviar el reporte.' };
+    }
+  }
+
+  public async grantMatchProgression(params: {
+    matchToken: string;
+    mode: 'casual' | 'ranked';
+    durationSeconds: number;
+    participants: MatchProgressionParticipant[];
+  }): Promise<{ success: boolean; players?: any[]; error?: string }> {
+    if (!params.matchToken || !this.verifyMatchToken(params.matchToken)) {
+      return { success: false, error: 'MatchToken inválido para progresión.' };
+    }
+    if (!Number.isFinite(params.durationSeconds) || params.durationSeconds < 60) {
+      return { success: false, error: 'La partida debe durar al menos 60 segundos.' };
+    }
+    if (!Array.isArray(params.participants) || params.participants.length < 2) {
+      return { success: false, error: 'Se requieren al menos 2 participantes activos.' };
+    }
+    if (!this.serviceRoleKey) {
+      return { success: false, error: 'SUPABASE_SERVICE_ROLE_KEY no configurada en el servidor.' };
+    }
+    try {
+      const updates = params.participants
+        .filter((p) => Boolean(p.playerId))
+        .map((p) => ({
+          player_id: p.playerId,
+          won: Boolean(p.won),
+          draw: Boolean(p.draw),
+          goals: Math.max(0, Math.floor(p.goals || 0)),
+          assists: Math.max(0, Math.floor(p.assists || 0)),
+          saves: Math.max(0, Math.floor(p.saves || 0)),
+          is_mvp: Boolean(p.isMvp)
+        }));
+      const res = await this.callRpc<{ success: boolean; players?: any[]; error?: string }>(
+        'grant_match_progression',
+        {
+          p_match_token: params.matchToken,
+          p_mode: params.mode,
+          p_duration_seconds: Math.round(params.durationSeconds),
+          p_player_updates: updates
+        },
+        undefined,
+        true
+      );
+      return res;
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error otorgando progresión.' };
+    }
+  }
+
+  public async resolveUserIdByUsername(username: string): Promise<string | null> {
+    const clean = String(username || '').trim();
+    if (!clean) return null;
+    try {
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/profiles?username=ilike.${encodeURIComponent(clean)}&select=id&limit=1`,
+        { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) return null;
+      const rows = (await res.json()) as Array<{ id?: string }>;
+      return rows[0]?.id ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  public async checkGlobalMute(userId: string): Promise<{ muted: boolean; expiresAtMs?: number; reason?: string }> {
+    if (!userId) return { muted: false };
+    try {
+      const nowIso = new Date().toISOString();
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/user_mutes?user_id=eq.${encodeURIComponent(userId)}&expires_at=gt.${encodeURIComponent(nowIso)}&select=expires_at,reason&order=expires_at.desc&limit=1`,
+        { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) return { muted: false };
+      const rows = (await res.json()) as Array<{ expires_at?: string; reason?: string }>;
+      const row = rows[0];
+      if (!row?.expires_at) return { muted: false };
+      return {
+        muted: true,
+        expiresAtMs: Date.parse(row.expires_at),
+        reason: row.reason || undefined
+      };
+    } catch {
+      return { muted: false };
+    }
+  }
+
+  public async muteUserGlobal(params: {
+    accessToken?: string;
+    targetUsername: string;
+    minutes?: number;
+    reason?: string;
+  }): Promise<{ success: boolean; userId?: string; expiresAt?: string; error?: string }> {
+    try {
+      const res = await this.callRpc<any>(
+        'mute_user_global',
+        {
+          p_target_username: params.targetUsername,
+          p_minutes: params.minutes ?? 30,
+          p_reason: params.reason ?? ''
+        },
+        params.accessToken,
+        Boolean(this.serviceRoleKey && !params.accessToken)
+      );
+      return {
+        success: Boolean(res?.success),
+        userId: res?.user_id,
+        expiresAt: res?.expires_at,
+        error: res?.error
+      };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error al aplicar mute global.' };
+    }
+  }
+
+  public async persistGlobalChatMessage(msg: {
+    region: string;
+    senderId: string;
+    senderUsername: string;
+    senderLevel: number;
+    senderFrameId: string;
+    senderTagId: string | null;
+    senderAvatarUrl: string | null;
+    senderAvatarPresetId: string;
+    content: string;
+  }): Promise<void> {
+    if (!this.serviceRoleKey) return;
+    try {
+      await fetch(`${this.supabaseUrl}/rest/v1/global_chat_messages`, {
+        method: 'POST',
+        headers: {
+          ...this.buildHeaders(undefined, true),
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          region: msg.region,
+          sender_id: msg.senderId,
+          sender_username: msg.senderUsername,
+          sender_level: msg.senderLevel,
+          sender_frame_id: msg.senderFrameId,
+          sender_tag_id: msg.senderTagId,
+          sender_avatar_url: msg.senderAvatarUrl,
+          sender_avatar_preset_id: msg.senderAvatarPresetId,
+          content: msg.content
+        })
+      });
+    } catch {
+      // Persistence failure never blocks realtime delivery
+    }
+  }
+
+  public async purchaseCosmetic(
+    accessToken: string | null | undefined,
+    cosmeticId: string
+  ): Promise<{ success: boolean; cosmetic_id?: string; coins?: number; error?: string }> {
+    const cleanToken = String(accessToken || '').trim();
+    if (!cleanToken) return { success: false, error: 'Sesión requerida para comprar.' };
+    try {
+      const res = await this.callRpc<{ success: boolean; cosmetic_id?: string; coins?: number; error?: string }>(
+        'purchase_cosmetic',
+        { p_cosmetic_id: String(cosmeticId || '').trim() },
+        cleanToken,
+        false
+      );
+      return res ?? { success: false, error: 'No se pudo completar la compra.' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error procesando la compra.' };
+    }
+  }
+
+  public async fetchSocialState(accessToken: string | null | undefined): Promise<{
+    success: boolean;
+    friends: Array<{
+      friendshipId: string;
+      userId: string;
+      username: string;
+      avatarUrl: string | null;
+      avatarPresetId: string;
+      equippedFrameId: string;
+      equippedTagId: string | null;
+      level: number;
+      prestige: number;
+    }>;
+    incomingRequests: Array<{ friendshipId: string; userId: string; username: string; avatarPresetId: string; level: number }>;
+    outgoingRequests: Array<{ friendshipId: string; userId: string; username: string }>;
+    blockedUsers: Array<{ userId: string; username: string }>;
+    error?: string;
+  }> {
+    const profile = await this.verifySession(accessToken);
+    if (!profile) {
+      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No autenticado.' };
+    }
+    const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey && !accessToken));
+    const uid = encodeURIComponent(profile.id);
+    try {
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/friendships?or=(requester_id.eq.${uid},addressee_id.eq.${uid})&select=id,requester_id,addressee_id,status,created_at`,
+        { headers }
+      );
+      if (!res.ok) {
+        return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No disponible.' };
+      }
+      const rows = (await res.json()) as Array<{ id: string; requester_id: string; addressee_id: string; status: string }>;
+      const otherIds = Array.from(
+        new Set(rows.map((r) => (r.requester_id === profile.id ? r.addressee_id : r.requester_id)))
+      );
+      const profileMap = new Map<string, any>();
+      if (otherIds.length > 0) {
+        const inClause = otherIds.map((id) => encodeURIComponent(id)).join(',');
+        const pRes = await fetch(
+          `${this.supabaseUrl}/rest/v1/profiles?id=in.(${inClause})&select=id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige`,
+          { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
+        );
+        if (pRes.ok) {
+          const pRows = (await pRes.json()) as any[];
+          for (const pr of pRows) profileMap.set(pr.id, pr);
+        }
+      }
+
+      const friends: any[] = [];
+      const incomingRequests: any[] = [];
+      const outgoingRequests: any[] = [];
+      const blockedUsers: any[] = [];
+
+      for (const r of rows) {
+        const otherId = r.requester_id === profile.id ? r.addressee_id : r.requester_id;
+        const p = profileMap.get(otherId);
+        const username = p?.username || 'Jugador';
+        if (r.status === 'accepted') {
+          friends.push({
+            friendshipId: r.id,
+            userId: otherId,
+            username,
+            avatarUrl: p?.avatar_url ?? null,
+            avatarPresetId: p?.avatar_preset_id ?? 'preset_cyber_01',
+            equippedFrameId: p?.equipped_frame_id ?? 'frame_default',
+            equippedTagId: p?.equipped_tag_id ?? null,
+            level: Number(p?.level ?? 1),
+            prestige: Number(p?.prestige ?? 0)
+          });
+        } else if (r.status === 'pending') {
+          if (r.addressee_id === profile.id) {
+            incomingRequests.push({
+              friendshipId: r.id,
+              userId: otherId,
+              username,
+              avatarPresetId: p?.avatar_preset_id ?? 'preset_cyber_01',
+              level: Number(p?.level ?? 1)
+            });
+          } else {
+            outgoingRequests.push({ friendshipId: r.id, userId: otherId, username });
+          }
+        } else if (r.status === 'blocked' && r.requester_id === profile.id) {
+          blockedUsers.push({ userId: otherId, username });
+        }
+      }
+
+      return { success: true, friends, incomingRequests, outgoingRequests, blockedUsers };
+    } catch (err: any) {
+      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: err?.message };
+    }
+  }
+
+  public async sendFriendRequest(accessToken: string | null | undefined, targetUserId: string) {
+    return this.callRpc<any>('send_friend_request', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+  }
+
+  public async respondFriendRequest(
+    accessToken: string | null | undefined,
+    friendshipId: string,
+    action: 'accept' | 'reject'
+  ) {
+    return this.callRpc<any>(
+      'respond_friend_request',
+      { p_friendship_id: friendshipId, p_action: action },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async removeFriend(accessToken: string | null | undefined, targetUserId: string) {
+    return this.callRpc<any>('remove_friend', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+  }
+
+  public async blockUser(accessToken: string | null | undefined, targetUserId: string) {
+    return this.callRpc<any>('block_user', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+  }
+
+  public async unblockUser(accessToken: string | null | undefined, targetUserId: string) {
+    return this.callRpc<any>('unblock_user', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+  }
+
+  public async getClubLeaderboard(limit: number = 50): Promise<any[]> {
+    try {
+      const res = await this.callRpc<any[]>('get_club_leaderboard', { p_limit: limit });
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public async fetchClubsDirectory(query?: string): Promise<any[]> {
+    try {
+      const headers = this.buildHeaders(undefined, Boolean(this.serviceRoleKey));
+      let url = `${this.supabaseUrl}/rest/v1/clubs?select=id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins&order=club_elo.desc&limit=50`;
+      if (query && query.trim()) {
+        const clean = encodeURIComponent(`%${query.trim()}%`);
+        url += `&or=(name.ilike.${clean},acronym.ilike.${clean})`;
+      }
+      const res = await fetch(url, { headers });
+      if (!res.ok) return [];
+      const rows = await res.json();
+      return Array.isArray(rows) ? rows : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public async fetchMyClubState(accessToken: string | null | undefined): Promise<{
+    success: boolean;
+    club: any | null;
+    myRole: string | null;
+    members: any[];
+    announcements: any[];
+    invites: any[];
+  }> {
+    const profile = await this.verifySession(accessToken);
+    if (!profile) {
+      return { success: false, club: null, myRole: null, members: [], announcements: [], invites: [] };
+    }
+    const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+    const uid = encodeURIComponent(profile.id);
+    try {
+      const invRes = await fetch(
+        `${this.supabaseUrl}/rest/v1/club_invites?invitee_id=eq.${uid}&status=eq.pending&select=id,club_id,created_at`,
+        { headers }
+      );
+      const rawInvites = invRes.ok ? ((await invRes.json()) as any[]) : [];
+      const invites: any[] = [];
+      for (const inv of rawInvites) {
+        const cRes = await fetch(
+          `${this.supabaseUrl}/rest/v1/clubs?id=eq.${encodeURIComponent(inv.club_id)}&select=id,name,acronym,crest_id,primary_color,accent_color&limit=1`,
+          { headers }
+        );
+        const cRows = cRes.ok ? ((await cRes.json()) as any[]) : [];
+        invites.push({ ...inv, club: cRows[0] ?? null });
+      }
+
+      const memRes = await fetch(
+        `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${uid}&select=club_id,role&limit=1`,
+        { headers }
+      );
+      const myMemRows = memRes.ok ? ((await memRes.json()) as any[]) : [];
+      if (!myMemRows[0]) {
+        return { success: true, club: null, myRole: null, members: [], announcements: [], invites };
+      }
+
+      const clubId = myMemRows[0].club_id;
+      const myRole = myMemRows[0].role;
+
+      const [clubRes, membersRes, annRes] = await Promise.all([
+        fetch(`${this.supabaseUrl}/rest/v1/clubs?id=eq.${encodeURIComponent(clubId)}&select=*&limit=1`, { headers }),
+        fetch(`${this.supabaseUrl}/rest/v1/club_members?club_id=eq.${encodeURIComponent(clubId)}&select=user_id,role,joined_at`, { headers }),
+        fetch(`${this.supabaseUrl}/rest/v1/club_announcements?club_id=eq.${encodeURIComponent(clubId)}&order=created_at.desc&limit=10`, { headers })
+      ]);
+
+      const clubRows = clubRes.ok ? ((await clubRes.json()) as any[]) : [];
+      const memList = membersRes.ok ? ((await membersRes.json()) as any[]) : [];
+      const announcements = annRes.ok ? ((await annRes.json()) as any[]) : [];
+
+      const memberIds = memList.map((m) => m.user_id);
+      const profMap = new Map<string, any>();
+      if (memberIds.length > 0) {
+        const pRes = await fetch(
+          `${this.supabaseUrl}/rest/v1/profiles?id=in.(${memberIds.map(encodeURIComponent).join(',')})&select=id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige`,
+          { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
+        );
+        if (pRes.ok) {
+          for (const pr of (await pRes.json()) as any[]) profMap.set(pr.id, pr);
+        }
+      }
+
+      const members = memList.map((m) => {
+        const pr = profMap.get(m.user_id);
+        return {
+          userId: m.user_id,
+          role: m.role,
+          joinedAt: m.joined_at,
+          username: pr?.username || 'Miembro',
+          avatarUrl: pr?.avatar_url ?? null,
+          avatarPresetId: pr?.avatar_preset_id ?? 'preset_cyber_01',
+          equippedFrameId: pr?.equipped_frame_id ?? 'frame_default',
+          equippedTagId: pr?.equipped_tag_id ?? null,
+          level: Number(pr?.level ?? 1),
+          prestige: Number(pr?.prestige ?? 0)
+        };
+      });
+
+      return { success: true, club: clubRows[0] ?? null, myRole, members, announcements, invites };
+    } catch {
+      return { success: false, club: null, myRole: null, members: [], announcements: [], invites: [] };
+    }
+  }
+
+  public async createClub(
+    accessToken: string | null | undefined,
+    payload: {
+      name: string;
+      acronym: string;
+      crestId?: string;
+      primaryColor?: string;
+      secondaryColor?: string;
+      accentColor?: string;
+      description?: string;
+    }
+  ) {
+    return this.callRpc<any>(
+      'create_club',
+      {
+        p_name: payload.name,
+        p_acronym: payload.acronym,
+        p_crest_id: payload.crestId ?? 'crest_cyber',
+        p_primary_color: payload.primaryColor ?? '#00e5ff',
+        p_secondary_color: payload.secondaryColor ?? '#0f172a',
+        p_accent_color: payload.accentColor ?? '#ffd700',
+        p_description: payload.description ?? ''
+      },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async inviteToClub(accessToken: string | null | undefined, targetUserId: string) {
+    return this.callRpc<any>('invite_to_club', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+  }
+
+  public async respondClubInvite(accessToken: string | null | undefined, inviteId: string, accept: boolean) {
+    return this.callRpc<any>(
+      'respond_club_invite',
+      { p_invite_id: inviteId, p_accept: accept },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async updateClubIdentity(
+    accessToken: string | null | undefined,
+    payload: {
+      description?: string | null;
+      crestId?: string | null;
+      primaryColor?: string | null;
+      secondaryColor?: string | null;
+      accentColor?: string | null;
+      outlineColor?: string | null;
+      kitHome?: Record<string, unknown> | null;
+      kitAway?: Record<string, unknown> | null;
+    }
+  ) {
+    return this.callRpc<any>(
+      'update_club_identity',
+      {
+        p_description: payload.description ?? null,
+        p_crest_id: payload.crestId ?? null,
+        p_primary_color: payload.primaryColor ?? null,
+        p_secondary_color: payload.secondaryColor ?? null,
+        p_accent_color: payload.accentColor ?? null,
+        p_outline_color: payload.outlineColor ?? null,
+        p_kit_home: payload.kitHome ?? null,
+        p_kit_away: payload.kitAway ?? null
+      },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async promoteClubMember(
+    accessToken: string | null | undefined,
+    targetUserId: string,
+    role: 'captain' | 'member'
+  ) {
+    return this.callRpc<any>(
+      'promote_club_member',
+      { p_target_user_id: targetUserId, p_role: role },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async leaveOrKickClubMember(
+    accessToken: string | null | undefined,
+    targetUserId?: string | null
+  ) {
+    return this.callRpc<any>(
+      'leave_or_kick_club_member',
+      { p_target_user_id: targetUserId ?? null },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async postClubAnnouncement(
+    accessToken: string | null | undefined,
+    title: string,
+    content: string
+  ): Promise<{ success: boolean; error?: string }> {
+    const profile = await this.verifySession(accessToken);
+    if (!profile) return { success: false, error: 'No autenticado.' };
+    const clubState = await this.fetchMyClubState(accessToken);
+    if (!clubState.club || (clubState.myRole !== 'president' && clubState.myRole !== 'captain')) {
+      return { success: false, error: 'Solo Presidente o Capitanes pueden fijar anuncios.' };
+    }
+    try {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/club_announcements`, {
+        method: 'POST',
+        headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)),
+        body: JSON.stringify({
+          club_id: clubState.club.id,
+          author_id: profile.id,
+          title: String(title || '').trim().slice(0, 80),
+          content: String(content || '').trim().slice(0, 400),
+          pinned: true
+        })
+      });
+      return res.ok ? { success: true } : { success: false, error: 'No se pudo publicar el anuncio.' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error publicando anuncio.' };
+    }
+  }
+
+  public async persistClubMessage(clubId: string, senderId: string, content: string): Promise<void> {
+    if (!this.serviceRoleKey) return;
+    try {
+      await fetch(`${this.supabaseUrl}/rest/v1/club_messages`, {
+        method: 'POST',
+        headers: { ...this.buildHeaders(undefined, true), Prefer: 'return=minimal' },
+        body: JSON.stringify({ club_id: clubId, sender_id: senderId, content })
+      });
+    } catch {
+      // Realtime delivery does not block on DB persistence
+    }
+  }
+
+  public async fetchClubMessages(accessToken: string | null | undefined, clubId: string): Promise<any[]> {
+    try {
+      const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/club_messages?club_id=eq.${encodeURIComponent(clubId)}&order=created_at.desc&limit=150`,
+        { headers }
+      );
+      if (!res.ok) return [];
+      const rows = ((await res.json()) as any[]).reverse();
+      return rows;
+    } catch {
+      return [];
+    }
+  }
+
+  public async sendDirectMessage(
+    accessToken: string | null | undefined,
+    receiverId: string,
+    content: string
+  ) {
+    return this.callRpc<any>(
+      'send_direct_message',
+      { p_receiver_id: receiverId, p_content: content },
+      accessToken ?? undefined,
+      false
+    );
+  }
+
+  public async fetchDirectMessages(accessToken: string | null | undefined, peerUserId: string): Promise<any[]> {
+    const profile = await this.verifySession(accessToken);
+    if (!profile) return [];
+    try {
+      const a = encodeURIComponent(profile.id);
+      const b = encodeURIComponent(peerUserId);
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/direct_messages?or=(and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a}))&order=created_at.desc&limit=80`,
+        { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) return [];
+      return ((await res.json()) as any[]).reverse();
+    } catch {
+      return [];
     }
   }
 }

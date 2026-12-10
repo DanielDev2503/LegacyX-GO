@@ -41,6 +41,9 @@ export interface PlayerVisualInfo {
   kit?: any;
   position?: PlayerPosition;
   activeEmote?: { emoji: string; timer: number };
+  turboSkinId?: string;
+  magnusSkinId?: string;
+  goalExplosionId?: string;
 }
 
 const TURBO_TRAIL_CAPACITY = 16;

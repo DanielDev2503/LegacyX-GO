@@ -20,6 +20,7 @@ import { StadiumRenderer } from './StadiumRenderer';
 import { NetRenderer } from './NetRenderer';
 import { DiscRenderer, type PlayerVisualInfo } from './DiscRenderer';
 import { VFXManager } from './VFXManager';
+import { VFXRegistry, type VfxCosmeticMode } from './VFXRegistry';
 import { MinimapRenderer, type MinimapSettings } from './MinimapRenderer';
 import {
   OffscreenIndicatorRenderer,
@@ -54,6 +55,8 @@ export class GameRenderer {
   public readonly netRenderer: NetRenderer;
   public readonly discRenderer: DiscRenderer;
   public readonly vfx: VFXManager;
+  public readonly vfxRegistry: VFXRegistry;
+  public lastMagnusOwnerId: number | null = null;
   public readonly minimapRenderer: MinimapRenderer;
   public readonly offscreenRenderer: OffscreenIndicatorRenderer;
 
@@ -180,6 +183,7 @@ export class GameRenderer {
     this.discRenderer.theme = this.theme;
     this.discRenderer.setStadiumBounds({ ...this.stadium.bounds, runOff: this.stadium.runOff });
     this.vfx = new VFXManager();
+    this.vfxRegistry = new VFXRegistry();
     this.minimapRenderer = new MinimapRenderer(this.stadium);
     this.offscreenRenderer = new OffscreenIndicatorRenderer();
 
@@ -650,6 +654,15 @@ export class GameRenderer {
         avatar: ''
       });
     }
+    const isFrozenPhase =
+      s1.phase === MatchPhase.PAUSE ||
+      s1.phase === MatchPhase.RESUME_COUNTDOWN ||
+      s1.phase === MatchPhase.PRE_MATCH_VS ||
+      s1.phase === MatchPhase.START_COUNTDOWN ||
+      s1.phase === MatchPhase.STOP ||
+      s1.phase === MatchPhase.STATS;
+    this.discRenderer.isPaused = isFrozenPhase;
+
     this.scratchDiscSnapshots.length = s1.discs.length;
 
     for (let i = 0; i < s1.discs.length; i++) {
@@ -702,6 +715,37 @@ export class GameRenderer {
       snapDisc.isTyping = (flags & 32) !== 0;
       snapDisc.stamina = d1.stamina ?? 100;
       snapDisc.spin = d1.spin ?? 0;
+
+      if (!isFrozenPhase) {
+        if (d1.team !== 0 && snapDisc.isTurbo) {
+          this.vfxRegistry.emitTurbo(
+            ix,
+            iy,
+            ivx,
+            ivy,
+            info?.turboSkinId || 'turbo_classic',
+            d1.id,
+            localPlayerId
+          );
+        }
+        if (d1.team !== 0 && snapDisc.kicking) {
+          this.lastMagnusOwnerId = d1.id;
+        }
+        if (d1.team === 0 && snapDisc.isSpinActive) {
+          const ownerInfo =
+            this.lastMagnusOwnerId != null ? this.playerInfos.get(this.lastMagnusOwnerId) : undefined;
+          this.vfxRegistry.emitMagnus(
+            ix,
+            iy,
+            ivx,
+            ivy,
+            snapDisc.spin ?? 0,
+            ownerInfo?.magnusSkinId || 'magnus_cyan',
+            this.lastMagnusOwnerId,
+            localPlayerId
+          );
+        }
+      }
     }
 
     // Hold-to-focus ball override or dual-target camera with 180px leash
@@ -723,15 +767,6 @@ export class GameRenderer {
     const hExt = this.stadium.height + this.stadium.runOff * 2;
     const effectiveSafeBottom = this.getEffectiveSafeAreaBottom();
     this.camera.clamp(wExt, hExt, vWidth, vHeight, effectiveSafeBottom);
-
-    const isFrozenPhase =
-      s1.phase === MatchPhase.PAUSE ||
-      s1.phase === MatchPhase.RESUME_COUNTDOWN ||
-      s1.phase === MatchPhase.PRE_MATCH_VS ||
-      s1.phase === MatchPhase.START_COUNTDOWN ||
-      s1.phase === MatchPhase.STOP ||
-      s1.phase === MatchPhase.STATS;
-    this.discRenderer.isPaused = isFrozenPhase;
 
     if (this.screenShakeEnabled && this.goalShakeEnabled) {
       this.camera.updateShake(dt);
@@ -807,6 +842,7 @@ export class GameRenderer {
     }
 
     this.vfx.update(dt);
+    this.vfxRegistry.update(dt);
 
     const ctx = this.ctx;
     ctx.save();
@@ -848,6 +884,7 @@ export class GameRenderer {
 
     // 8. VFX & Floating scores
     this.vfx.render(ctx);
+    this.vfxRegistry.render(ctx);
     this.renderFloatingScores(ctx, dt);
 
     ctx.restore();
@@ -993,6 +1030,8 @@ export class GameRenderer {
       this.discRenderer.draw(ctx, snapshot.discs, localDiscId);
     }
     this.stadiumRenderer.renderPosts(ctx, this.stadium);
+    this.vfxRegistry.update(1 / 60);
+    this.vfxRegistry.render(ctx);
     this.renderFloatingScores(ctx, 1 / 60);
     ctx.restore();
 
@@ -1279,6 +1318,21 @@ export class GameRenderer {
   public destroy(): void {
     this.isDestroyed = true;
     this.vfx.clear();
+    this.vfxRegistry.reset();
+  }
+
+  public setVfxCosmeticMode(mode: VfxCosmeticMode): void {
+    this.vfxRegistry.setCosmeticMode(mode);
+  }
+
+  public triggerGoalExplosion(
+    x: number,
+    y: number,
+    explosionId: string = 'explosion_cyber_wave',
+    scorerPlayerId: number | null = null,
+    localPlayerId: number | null = null
+  ): void {
+    this.vfxRegistry.emitGoalExplosion(x, y, explosionId, scorerPlayerId, localPlayerId);
   }
 }
 

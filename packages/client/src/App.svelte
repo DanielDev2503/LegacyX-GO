@@ -69,6 +69,10 @@
   import NotFoundPage from './ui/screens/NotFoundPage.svelte';
   import IntroVideoOverlay from './ui/components/IntroVideoOverlay.svelte';
   import GlobalTooltip from './ui/components/GlobalTooltip.svelte';
+  import PlayerCardPopover from './ui/components/PlayerCardPopover.svelte';
+  import ProfileEditorModal from './ui/modals/ProfileEditorModal.svelte';
+  import { playerCardStore } from './ui/state/playerCardStore.svelte.js';
+  import { chatStore } from './ui/state/ChatStore.svelte.js';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import {
     resolveAppRoute,
@@ -519,6 +523,12 @@
             anyPositionChanged = true;
           }
           engine.playerNames.set(p.id, p.nickname || p.name || `Player ${p.id}`);
+          engine.setPlayerLoadout(p.id, {
+            turboSkinId: p.turboSkinId,
+            magnusSkinId: p.magnusSkinId,
+            goalExplosionId: p.goalExplosionId,
+            goalExplosionPhysics: p.goalExplosionPhysics
+          });
           engine.setBot(
             p.id,
             p.isBot
@@ -707,6 +717,7 @@
       gameUI.mvp = null;
       gameUI.activeModal = 'NONE';
       gameUI.clearModalStack();
+      playerCardStore.close();
       if (typeof document !== 'undefined') {
         (document.activeElement as HTMLElement)?.blur();
       }
@@ -716,6 +727,9 @@
         engine.resetMatchStats();
         engine.startMatchWithIntro();
         gameApp.startRankedMatchSession();
+        if (!gameUI.isPracticeMode && gameUI.roomType !== 'ranked') {
+          gameApp.startCasualMatchTokenSession();
+        }
         setAndBroadcastBanner({ kind: 'VS', durationMs: 1800 });
         gameUI.handleMatchPhaseTransition(engine.fsm.state);
         gameApp.syncMatchPhase(engine.fsm.state);
@@ -968,6 +982,13 @@
       dispatchScoreEvent(ev);
     };
 
+    gameApp.onGoalExplosionReceived = (gx, gy, expId, phys, scorerId) => {
+      sharedSimSync?.simWorld?.triggerGoalExplosion(gx, gy, phys, expId, scorerId);
+      rendererInstance?.triggerGoalExplosion(gx, gy, expId, scorerId, gameUI.localPlayerId);
+      soundFX.playGoalExplosion(expId);
+      musicPlayer.duckForGoal(2200);
+    };
+
     // Conectar eventos del motor al sintetizador procedural Web Audio API, Screen Shake y Red P2P
     function wireHostEngineEvents(hostEngine: EngineInstance): void {
       hostEngine.on('score_event', (ev: any) => {
@@ -982,6 +1003,22 @@
 
       hostEngine.on('goal', (payload: any) => {
         soundFX.playGoalCelebration();
+        const expId = String(payload?.goalExplosionId || 'explosion_cyber_wave');
+        const phys =
+          payload?.goalExplosionPhysics === 'black_hole' || payload?.goalExplosionPhysics === 'seismic_pulse'
+            ? payload.goalExplosionPhysics
+            : 'radial_push';
+        const gx = Number(payload?.goalX ?? hostEngine.ball.pos.x ?? 0);
+        const gy = Number(payload?.goalY ?? hostEngine.ball.pos.y ?? 0);
+        const scorerForFx =
+          typeof payload?.scorerPlayerId === 'number'
+            ? payload.scorerPlayerId
+            : typeof hostEngine.lastGoalScorerId === 'number'
+              ? hostEngine.lastGoalScorerId
+              : null;
+        rendererInstance?.triggerGoalExplosion(gx, gy, expId, scorerForFx, gameUI.localPlayerId);
+        soundFX.playGoalExplosion(expId);
+        musicPlayer.duckForGoal(2200);
         if (gameUI.screenShake) {
           rendererInstance?.triggerShake(15, 500);
         }
@@ -989,6 +1026,14 @@
           void mobileHaptics.impactHeavy();
         }
         gameApp.networkHost?.broadcastGameFx('goal');
+        gameApp.networkHost?.broadcastGoalExplosion({
+          goalX: gx,
+          goalY: gy,
+          explosionId: expId,
+          physicsType: phys,
+          scorerPlayerId: scorerForFx,
+          isOwnGoal: Boolean(payload?.isOwnGoal)
+        });
 
         if (typeof payload?.redScore === 'number') gameUI.redScore = payload.redScore;
         if (typeof payload?.blueScore === 'number') gameUI.blueScore = payload.blueScore;
@@ -1148,6 +1193,12 @@
           durationSeconds: Math.max(1, Number(frozen.snapshot.matchDuration || 1)),
           redScore: frozen.snapshot.redScore,
           blueScore: frozen.snapshot.blueScore,
+          winner: frozen.snapshot.winner,
+          stats: frozen.allStats,
+          mvpPlayerId: frozen.theMVP?.playerId ?? null
+        });
+        gameApp.reportCasualProgressionIfEligible({
+          durationSeconds: Math.max(1, Number(frozen.snapshot.matchDuration || 1)),
           winner: frozen.snapshot.winner,
           stats: frozen.allStats,
           mvpPlayerId: frozen.theMVP?.playerId ?? null
@@ -1416,7 +1467,8 @@
         if (mobileTouchController.hasActiveInput() || mobileTouchController.isEmoteMenuOpen) {
           mobileTouchController.resetAll();
         }
-        scratchLocalInput.inputMask = isTyping ? INPUT_FLAG_TYPING : 0;
+        scratchLocalInput.inputMask =
+          isTyping && chatStore.activeInGameChannel === 'room' ? INPUT_FLAG_TYPING : 0;
         scratchLocalInput.aimAngle = null;
         scratchLocalInput.aimThrottle = 0;
         return scratchLocalInput;
@@ -2114,6 +2166,7 @@
       renderer.vfx.magnusTrailEnabled = gameUI.settings.magnusTrailEnabled !== false;
       renderer.vfx.fireTrailEnabled = gameUI.settings.fireShotEnabled !== false;
       renderer.vfx.floatingPointsEnabled = gameUI.settings.floatingPointsEnabled !== false;
+      renderer.setVfxCosmeticMode(gameUI.settings.vfxCosmeticMode || 'all');
 
       // Sincronizar telemetría visual de TODOS los jugadores del roster en el Canvas sin asignaciones GC por frame
       scratchActivePlayerIds.clear();
@@ -2131,7 +2184,10 @@
             hasOutline: activeKit?.outlineColor !== 'none' && activeKit?.outlineColor !== '',
             tertiaryColor: activeKit?.tertiaryColor || '#ffffff',
             kit: activeKit,
-            position: p.position
+            position: p.position,
+            turboSkinId: p.turboSkinId,
+            magnusSkinId: p.magnusSkinId,
+            goalExplosionId: p.goalExplosionId
           };
           renderer.playerInfos.set(p.id, newVisual);
         } else {
@@ -2143,6 +2199,9 @@
           visual.tertiaryColor = activeKit?.tertiaryColor || '#ffffff';
           visual.kit = activeKit;
           visual.position = p.position;
+          visual.turboSkinId = p.turboSkinId;
+          visual.magnusSkinId = p.magnusSkinId;
+          visual.goalExplosionId = p.goalExplosionId;
         }
       }
       scratchStalePlayerIds.length = 0;
@@ -2459,6 +2518,7 @@
       lastGuestSyncScoreLimit = -1;
       lastGuestSyncTimeLimitMinutes = -1;
       gameApp.onScoreEventReceived = null;
+      gameApp.onGoalExplosionReceived = null;
       gameUI.onTriggerShake = null;
       gameUI.onSkipGoalReplay = null;
       gameUI.onChatAdded = undefined;
@@ -2544,6 +2604,12 @@
 
       <!-- Tooltip Global Singleton (Portal) -->
       <GlobalTooltip />
+
+      <!-- Popover de Tarjeta de Jugador v1 y Editor de Perfil -->
+      <PlayerCardPopover />
+      {#if gameUI.isProfileEditorOpen}
+        <ProfileEditorModal />
+      {/if}
     </div>
 
     {#if gameUI.isMobileLayout && gameUI.isPortraitOnMobile}
