@@ -20,18 +20,17 @@
   <div class="solo-grid">
     <!-- Modo Entrenamiento (Funcional) -->
     <article class="solo-card is-active">
-      <div class="card-badge live">DISPONIBLE</div>
+      <div class="card-badge live">Disponible</div>
       <h3>Modo Entrenamiento</h3>
       <p>
-        Cancha libre con control inmediato del balón, prueba de tiros curvos (Magnus), sprint táctico y
-        práctica de reflejos antes de entrar a Ranked.
+        Cancha libre para practicar toques, tiros curvos (Magnus), sprint táctico y reflejos antes de Ranked.
       </p>
       <ul class="solo-bullets">
         <li>Física idéntica 60 Hz al modo multijugador</li>
         <li>Sin límite de tiempo ni coste de créditos</li>
       </ul>
       <button type="button" class="solo-play-btn" onclick={startTraining}>
-        ENTRAR A CANCHA DE PRÁCTICA
+        Entrar a Práctica Libre
       </button>
     </article>
 
@@ -40,8 +39,7 @@
       <div class="card-badge soon">Próximamente</div>
       <h3>Modo Historia · Camino al Estrellato</h3>
       <p>
-        Campaña narrativa por temporadas al estilo New Star Soccer: entrena, firma contratos, gestiona energía
-        y supera desafíos clave dentro del campo.
+        Campaña narrativa por temporadas: entrena, firma contratos, gestiona energía y supera desafíos en cancha.
       </p>
       <ul class="solo-bullets">
         <li>Desbloqueos cosméticos exclusivos de historia</li>
@@ -55,8 +53,7 @@
       <div class="card-badge soon">Próximamente</div>
       <h3>Modo Carrera · Mánager de Club</h3>
       <p>
-        Dirige tu franquicia de club estilo Dream League Soccer: asciende divisiones contra rivales IA, mejora
-        plantilla y conquista copas de temporada.
+        Dirige tu club: asciende divisiones contra rivales IA, mejora la plantilla y conquista copas de temporada.
       </p>
       <ul class="solo-bullets">
         <li>Ligas, ascensos y copa internacional</li>
@@ -74,6 +71,7 @@
     gap: 14px;
     height: 100%;
     overflow-y: auto;
+    touch-action: pan-y;
     padding-right: 4px;
   }
 
@@ -190,11 +188,104 @@
     margin-top: 6px;
     padding: 9px 14px;
     border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: rgba(15, 23, 42, 0.8);
+    border: 1px dashed rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.45);
     color: #64748b;
     font-size: 0.78rem;
     font-weight: 800;
-    cursor: not-allowed;
+    cursor: default;
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .solo-modes-view {
+      gap: 6px;
+      padding-right: 0;
+      overflow-y: auto;
+    }
+    .solo-header {
+      padding: 7px 11px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .solo-header > div {
+      flex-shrink: 0;
+    }
+    .solo-kicker {
+      font-size: 0.6rem;
+    }
+    .solo-title {
+      margin: 0;
+      font-size: 0.92rem;
+    }
+    .solo-sub {
+      min-width: 0;
+      flex: 1;
+      text-align: right;
+      font-size: 0.72rem;
+      color: #b6c5d8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .solo-grid {
+      flex: 1;
+      min-height: 0;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+    .solo-card {
+      padding: 8px 10px;
+      gap: 5px;
+      border-radius: 10px;
+      min-height: 0;
+    }
+    .solo-card.is-active {
+      grid-row: 1 / 3;
+      padding: 10px 12px;
+      gap: 7px;
+    }
+    .solo-card h3 {
+      font-size: 0.84rem;
+      line-height: 1.2;
+    }
+    .solo-card p {
+      font-size: 0.72rem;
+      line-height: 1.3;
+      color: #b6c5d8;
+    }
+    .solo-card.is-upcoming .solo-bullets,
+    .solo-card.is-upcoming .solo-soon-btn {
+      display: none;
+    }
+    .solo-bullets {
+      font-size: 0.7rem;
+      padding-left: 16px;
+      gap: 3px;
+    }
+    .solo-play-btn {
+      margin-top: auto;
+      min-height: 38px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      line-height: 1.15;
+      touch-action: manipulation;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .solo-grid {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+    }
+    .solo-card.is-active {
+      grid-row: auto;
+    }
   }
 </style>

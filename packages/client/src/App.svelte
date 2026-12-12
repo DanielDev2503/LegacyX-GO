@@ -2657,6 +2657,7 @@
     position: absolute;
     inset: 0;
     z-index: 0;
+    touch-action: none;
   }
 
   canvas {
@@ -2664,6 +2665,7 @@
     width: 100%;
     height: 100%;
     background-color: #050811;
+    touch-action: none;
   }
 
   .ui-layer {

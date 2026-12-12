@@ -5,6 +5,7 @@
   import { soundFX } from '../../audio/SoundFX.js';
 
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
+  const isOfficialUser = $derived(!isGuest);
 
   onMount(() => {
     if (!isGuest) {
@@ -44,9 +45,11 @@
           Actualizar nube
         </button>
       {/if}
-      <button type="button" class="rep-btn primary" onclick={openReplayViewer}>
-        Abrir Visor de Replays
-      </button>
+      {#if isOfficialUser && userProfile.userReplays.length > 0}
+        <button type="button" class="rep-btn primary" onclick={openReplayViewer}>
+          Abrir Visor de Replays
+        </button>
+      {/if}
     </div>
   </header>
 
@@ -67,7 +70,7 @@
   {:else if userProfile.userReplays.length === 0}
     <div class="rep-empty-card">
       <h3>Sin repeticiones en la nube todavía</h3>
-      <p>Graba un partido desde el HUD y súbelo desde el Visor para conservar tus mejores jugadas.</p>
+      <p>Graba un encuentro mientras juegas y súbelo desde el Visor para conservar tus mejores jugadas.</p>
       <button type="button" class="rep-btn primary" onclick={openReplayViewer}>
         Abrir Visor de Replays
       </button>
@@ -183,6 +186,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 10px;
@@ -219,5 +223,73 @@
     flex-wrap: wrap;
     font-size: 0.72rem;
     color: #94a3b8;
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .replays-view {
+      gap: 6px;
+    }
+    .rep-header {
+      padding: 6px 10px;
+      border-radius: 10px;
+      gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .rep-header > div:first-child {
+      min-width: 0;
+      flex: 1;
+    }
+    .rep-kicker {
+      display: none;
+    }
+    .rep-title {
+      margin: 0;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rep-actions {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .rep-btn {
+      min-height: 34px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .rep-empty-card {
+      flex: 1;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 14px 18px;
+      gap: 8px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      color: #b6c5d8;
+    }
+    .rep-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .rep-card {
+      padding: 9px 10px;
+      gap: 5px;
+    }
+    .rep-main {
+      font-size: 0.78rem;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .rep-list {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

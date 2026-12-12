@@ -244,7 +244,7 @@
         maxlength="240"
         bind:value={draft}
         disabled={!chatStore.canWriteGlobal}
-        placeholder={chatStore.canWriteGlobal ? `Mensaje en ${chatStore.globalRegion} (/c, /w, /r)...` : 'Solo lectura'}
+        placeholder={chatStore.canWriteGlobal ? `Mensaje en ${chatStore.globalRegion}...` : 'Solo lectura'}
       />
       <button type="submit" disabled={!chatStore.canWriteGlobal || slowCooldownSec > 0}>
         {slowCooldownSec > 0 ? `${slowCooldownSec}s` : 'Enviar'}
@@ -408,6 +408,7 @@
 
   .uc-tabs {
     display: flex;
+    flex-shrink: 0;
     background: #080e18;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
@@ -445,6 +446,7 @@
 
   .uc-region-bar {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     padding: 6px 10px;
@@ -483,6 +485,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
     padding: 8px 10px;
     display: flex;
     flex-direction: column;
@@ -562,6 +565,7 @@
 
   .uc-dm-bar {
     position: relative;
+    flex-shrink: 0;
     padding: 6px 8px;
     background: #0c1424;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
@@ -607,6 +611,7 @@
   .uc-dm-list {
     max-height: 150px;
     overflow-y: auto;
+    touch-action: pan-y;
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -668,10 +673,52 @@
 
   .uc-form {
     display: flex;
+    flex-shrink: 0;
     gap: 6px;
     padding: 8px;
     background: #080e18;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .uc-tab {
+      min-height: 34px;
+      padding: 6px 4px;
+      font-size: 0.72rem;
+      touch-action: manipulation;
+    }
+    .uc-reg-btn {
+      min-height: 28px;
+      padding: 3px 9px;
+      touch-action: manipulation;
+    }
+    .uc-region-bar,
+    .uc-dm-bar {
+      padding: 4px 8px;
+    }
+    .uc-messages {
+      padding: 6px 8px;
+      gap: 5px;
+    }
+    .uc-form {
+      padding: 5px 8px;
+    }
+    .uc-form button {
+      min-height: 34px;
+      touch-action: manipulation;
+    }
+  }
+
+  @media (max-height: 260px) {
+    .uc-region-bar,
+    .uc-dm-bar {
+      padding: 2px 6px;
+    }
+    .uc-dm-list {
+      max-height: 88px;
+    }
   }
 
   .uc-form input {

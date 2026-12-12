@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { COMPACT_LOBBY_MEDIA_QUERY } from '../state/gameUI.svelte.js';
   import { userProfile, type LeaderboardCategory, type LeaderboardEntry } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -10,6 +11,26 @@
   }
 
   let { onGoCreateAccount }: Props = $props();
+
+  let isCompactRanking = $state(false);
+  let isNarrowRanking = $state(false);
+
+  $effect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(COMPACT_LOBBY_MEDIA_QUERY);
+    const mqNarrow = window.matchMedia('(max-width: 560px)');
+    const sync = () => {
+      isCompactRanking = mq.matches;
+      isNarrowRanking = mqNarrow.matches;
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    mqNarrow.addEventListener('change', sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      mqNarrow.removeEventListener('change', sync);
+    };
+  });
 
   const rankingTabs: ReadonlyArray<{ id: LeaderboardCategory; label: string; unit: string }> = [
     { id: 'elo', label: 'Mayor ELO', unit: 'ELO' },
@@ -25,6 +46,11 @@
     userProfile.isLeaderboardLoading && !userProfile.leaderboardLoadedByCategory[activeCategory]
   );
   const podiumEntries = $derived(activeEntries.slice(0, 3));
+  const isSelfVisibleInTop = $derived(
+    !userProfile.isGuest &&
+      userProfile.isAuthenticated &&
+      activeEntries.slice(0, 5).some((e) => e.playerId === userProfile.id)
+  );
 
   function selectCategory(cat: LeaderboardCategory) {
     soundFX.playUIClick();
@@ -122,6 +148,9 @@
           type="button"
           class="rank-row"
           class:is-me={userProfile.id !== null && entry.playerId === userProfile.id}
+          class:pos-top-1={entry.position === 1}
+          class:pos-top-2={entry.position === 2}
+          class:pos-top-3={entry.position === 3}
           onclick={(e) => inspectPlayer(entry, e)}
         >
           <span class="r-pos">#{entry.position}</span>
@@ -137,7 +166,7 @@
           />
           <div class="r-user">
             <span class="r-name">{entry.username}</span>
-            {#if entry.equippedTagId}
+            {#if entry.equippedTagId && !isNarrowRanking}
               <PlayerTagBadge tagId={entry.equippedTagId} compact={true} />
             {/if}
           </div>
@@ -148,21 +177,27 @@
     {/if}
   </div>
 
-  <footer class="rank-sticky-footer">
-    {#if !userProfile.isGuest && userProfile.isAuthenticated}
-      <div class="personal-row">
-        <span class="personal-pos">
-          #{(userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank)?.position ?? '-'}
-        </span>
-        <span class="personal-name">{userProfile.username}</span>
-        <span class="personal-val">{personalMetricText()}</span>
-      </div>
-    {:else}
-      <button type="button" class="cta-account-btn" onclick={onGoCreateAccount}>
-        Crea tu cuenta para aparecer en el ranking
-      </button>
-    {/if}
-  </footer>
+  {#if !isSelfVisibleInTop}
+    <footer class="rank-sticky-footer">
+      {#if !userProfile.isGuest && userProfile.isAuthenticated}
+        {@const p = userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank}
+        <div class="personal-row">
+          <span class="personal-pos">#{p?.position ?? '-'}</span>
+          <span class="personal-name">
+            {userProfile.username}
+            {#if !isNarrowRanking}
+              <small class="personal-lv">Nv.{userProfile.level}</small>
+            {/if}
+          </span>
+          <span class="personal-val">{personalMetricText()}</span>
+        </div>
+      {:else}
+        <button type="button" class="cta-account-btn" onclick={onGoCreateAccount}>
+          Crea tu cuenta para aparecer en el ranking
+        </button>
+      {/if}
+    </footer>
+  {/if}
 </section>
 
 <style>
@@ -279,6 +314,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(56, 189, 248, 0.2);
     border-radius: 12px;
@@ -321,8 +357,20 @@
   }
 
   .rank-row.is-me {
-    border-color: rgba(255, 215, 0, 0.5);
-    background: rgba(250, 204, 21, 0.08);
+    border-color: rgba(0, 229, 255, 0.7);
+    background: rgba(0, 229, 255, 0.1);
+  }
+
+  .rank-row.pos-top-1 .r-pos {
+    color: #ffd700;
+  }
+
+  .rank-row.pos-top-2 .r-pos {
+    color: #e2e8f0;
+  }
+
+  .rank-row.pos-top-3 .r-pos {
+    color: #f59e0b;
   }
 
   .r-pos {
@@ -378,6 +426,18 @@
     color: #ffd700;
   }
 
+  .personal-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .personal-lv {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+
   .personal-val {
     color: #00e5ff;
   }
@@ -392,5 +452,89 @@
     font-size: 0.78rem;
     font-weight: 800;
     cursor: pointer;
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .ranking-view {
+      gap: 6px;
+    }
+    .rank-header {
+      padding: 6px 10px;
+      border-radius: 10px;
+      flex-wrap: nowrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .rank-kicker {
+      display: none;
+    }
+    .rank-title {
+      margin: 0;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+    .rank-tabs {
+      flex-wrap: nowrap;
+      gap: 4px;
+      min-width: 0;
+      flex: 0 1 auto;
+      overflow-x: auto;
+      touch-action: pan-x;
+    }
+    .rank-tab {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .podium-grid {
+      display: none;
+    }
+    .rank-table-wrap {
+      padding: 6px;
+      gap: 4px;
+      border-radius: 10px;
+    }
+    .rank-row {
+      grid-template-columns: 34px auto minmax(0, 1fr) auto auto;
+      min-height: 35px;
+      padding: 5px 8px;
+      gap: 8px;
+    }
+    .rank-row.pos-top-1 {
+      border-color: rgba(255, 215, 0, 0.45);
+      background: rgba(255, 215, 0, 0.06);
+    }
+    .rank-row.pos-top-2 {
+      border-color: rgba(203, 213, 225, 0.35);
+    }
+    .rank-row.pos-top-3 {
+      border-color: rgba(217, 119, 6, 0.35);
+    }
+    .r-name {
+      font-size: 0.78rem;
+    }
+    .r-val {
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+    .rank-sticky-footer {
+      padding: 6px 10px;
+      border-radius: 9px;
+      flex-shrink: 0;
+    }
+    .personal-row {
+      font-size: 0.76rem;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .rank-row {
+      grid-template-columns: 34px auto minmax(0, 1fr) auto auto;
+    }
   }
 </style>

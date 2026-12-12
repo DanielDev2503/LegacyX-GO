@@ -50,10 +50,12 @@
       </button>
     </div>
   {:else}
-    <div class="missions-list">
+    <div class="missions-list custom-scrollbar">
       {#each userProfile.dailyMissions as mission (mission.id)}
-        {@const ratio = Math.min(100, Math.round((mission.progress / Math.max(1, mission.targetValue)) * 100))}
-        {@const ready = mission.progress >= mission.targetValue && !mission.claimed}
+        {@const safeProgress = Number.isFinite(Number(mission.progress)) ? Number(mission.progress) : 0}
+        {@const safeTarget = Math.max(1, Number.isFinite(Number(mission.targetValue)) ? Number(mission.targetValue) : 1)}
+        {@const ratio = Math.min(100, Math.round((safeProgress / safeTarget) * 100))}
+        {@const ready = safeProgress >= safeTarget && !mission.claimed}
         <div class="mission-row" class:is-claimed={mission.claimed}>
           <div class="mission-top">
             <div class="mission-text">
@@ -71,21 +73,22 @@
               <div class="prog-bar">
                 <div class="prog-fill" style:width="{ratio}%"></div>
               </div>
-              <span class="prog-num">{Math.min(mission.progress, mission.targetValue)}/{mission.targetValue}</span>
+              <span class="prog-num">{Math.min(safeProgress, safeTarget)}/{safeTarget}</span>
             </div>
 
             {#if mission.claimed}
               <span class="claimed-chip">Reclamada ✓</span>
-            {:else}
+            {:else if ready}
               <button
                 type="button"
-                class="claim-btn"
-                class:is-ready={ready}
-                disabled={!ready || claimingId === mission.id}
+                class="claim-btn is-ready"
+                disabled={claimingId === mission.id}
                 onclick={() => handleClaim(mission.id)}
               >
                 {claimingId === mission.id ? '...' : 'Reclamar'}
               </button>
+            {:else}
+              <span class="mission-pending-lbl">En curso</span>
             {/if}
           </div>
         </div>
@@ -132,6 +135,10 @@
     font-size: 0.72rem;
     color: #4ade80;
     font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .missions-list {
@@ -257,6 +264,13 @@
     color: #4ade80;
   }
 
+  .mission-pending-lbl {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+
   .guest-missions-box {
     background: rgba(15, 23, 42, 0.85);
     border: 1px dashed rgba(56, 189, 248, 0.3);
@@ -284,5 +298,81 @@
     font-size: 0.75rem;
     font-weight: 800;
     cursor: pointer;
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .missions-tile {
+      flex: 1;
+      height: 100%;
+      min-height: 0;
+      padding: 6px 8px;
+      gap: 4px;
+      box-sizing: border-box;
+      border-radius: 10px;
+    }
+    .tile-header:not(:has(.mission-feedback)) {
+      display: none;
+    }
+    .tile-kicker,
+    .tile-title {
+      display: none;
+    }
+    .missions-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      touch-action: pan-y;
+      gap: 4px;
+      padding-right: 2px;
+    }
+    .mission-row {
+      padding: 4px 7px;
+      gap: 2px;
+    }
+    .mission-text {
+      min-width: 0;
+    }
+    .mission-text strong {
+      font-size: 0.7rem;
+    }
+    .mission-text span {
+      display: block;
+      font-size: 0.64rem;
+      line-height: 1.22;
+      color: #b6c5d8;
+      white-space: normal;
+    }
+    .rew-xp,
+    .rew-coin {
+      font-size: 0.62rem;
+      padding: 1px 5px;
+    }
+    .mission-bottom {
+      gap: 6px;
+    }
+    .claim-btn {
+      padding: 4px 10px;
+      min-height: 30px;
+      font-size: 0.7rem;
+      touch-action: manipulation;
+    }
+    .guest-missions-box {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+    .guest-missions-box p {
+      font-size: 0.72rem;
+      line-height: 1.3;
+    }
+  }
+
+  @media (max-width: 740px) {
+    .missions-list {
+      padding-bottom: 10px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+    }
   }
 </style>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { COMPACT_LOBBY_MEDIA_QUERY } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { AVATAR_PRESETS } from '../config/avatarPresets.js';
   import {
@@ -26,6 +27,18 @@
   let isPurchasing = $state(false);
   let feedback = $state<{ ok: boolean; msg: string } | null>(null);
   let previewCanvas = $state<HTMLCanvasElement | null>(null);
+  let isCompactShop = $state(false);
+
+  $effect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(COMPACT_LOBBY_MEDIA_QUERY);
+    const sync = () => {
+      isCompactShop = mq.matches;
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  });
 
   const previewVfx = new VFXRegistry();
   let rafId = 0;
@@ -36,8 +49,8 @@
     { id: 'avatar_preset', label: 'Avatares' },
     { id: 'ball', label: 'Balones' },
     { id: 'turbo', label: 'Turbo' },
-    { id: 'magnus', label: 'Magnus' },
-    { id: 'goal_explosion', label: 'Explosiones de Gol' }
+    { id: 'magnus', label: 'Curva / Magnus' },
+    { id: 'goal_explosion', label: 'Explosiones' }
   ];
 
   const AVATAR_SHOP_ITEMS: CosmeticItemDef[] = AVATAR_PRESETS.map((p) => ({
@@ -71,17 +84,18 @@
     Boolean(selectedItem && (selectedItem.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(selectedItem.id)))
   );
 
-  const isEquipped = $derived.by(() => {
-    if (!selectedItem) return false;
-    if (selectedItem.category === 'frame') return userProfile.equippedFrameId === selectedItem.id;
-    if (selectedItem.category === 'tag') return userProfile.equippedTagId === selectedItem.id;
-    if (selectedItem.category === 'avatar_preset') return userProfile.avatarPresetId === selectedItem.id && !userProfile.avatarUrl;
-    if (selectedItem.category === 'turbo') return userProfile.equippedTurboId === selectedItem.id;
-    if (selectedItem.category === 'magnus') return userProfile.equippedMagnusId === selectedItem.id;
-    if (selectedItem.category === 'goal_explosion') return userProfile.equippedExplosionId === selectedItem.id;
-    if (selectedItem.category === 'ball') return userProfile.equippedBallId === selectedItem.id.replace(/^ball_/, '');
+  function isItemEquipped(item: CosmeticItemDef): boolean {
+    if (item.category === 'frame') return userProfile.equippedFrameId === item.id;
+    if (item.category === 'tag') return userProfile.equippedTagId === item.id;
+    if (item.category === 'avatar_preset') return userProfile.avatarPresetId === item.id && !userProfile.avatarUrl;
+    if (item.category === 'turbo') return userProfile.equippedTurboId === item.id;
+    if (item.category === 'magnus') return userProfile.equippedMagnusId === item.id;
+    if (item.category === 'goal_explosion') return userProfile.equippedExplosionId === item.id;
+    if (item.category === 'ball') return userProfile.equippedBallId === item.id.replace(/^ball_/, '');
     return false;
-  });
+  }
+
+  const isEquipped = $derived(Boolean(selectedItem && isItemEquipped(selectedItem)));
 
   function selectCategory(cat: CosmeticCategory) {
     soundFX.playUIClick();
@@ -245,6 +259,7 @@
     <div class="shop-grid custom-scrollbar">
       {#each categoryItems as item (item.id)}
         {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+        {@const itemEq = isItemEquipped(item)}
         {@const rm = getRarityMeta(item.rarity)}
         <button
           type="button"
@@ -259,7 +274,9 @@
         >
           <div class="item-top">
             <span class="rarity-dot" style:color={rm.color}>{rm.label}</span>
-            {#if owned}
+            {#if itemEq}
+              <span class="owned-chip">Equipado ✓</span>
+            {:else if owned}
               <span class="owned-chip">En propiedad</span>
             {:else if item.unlockSource === 'shop'}
               <span class="price-chip">◈ {item.priceCoins}</span>
@@ -292,7 +309,7 @@
                 frameId={selectedItem.category === 'frame' ? selectedItem.id : userProfile.equippedFrameId}
                 level={userProfile.level}
                 prestige={userProfile.prestige}
-                size="xl"
+                size={isCompactShop ? 'md' : 'xl'}
                 showLevelBadge={true}
               />
               <strong>{userProfile.username || 'Jugador'}</strong>
@@ -644,8 +661,145 @@
     color: #94a3b8;
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .shop-view {
+      gap: 5px;
+      min-height: 0;
+    }
+    .shop-header {
+      display: none;
+    }
+    .shop-cats {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      touch-action: pan-x;
+      scrollbar-width: none;
+      gap: 5px;
+      flex-shrink: 0;
+      padding-bottom: 1px;
+    }
+    .shop-cats::-webkit-scrollbar {
+      display: none;
+    }
+    .shop-cat-btn {
+      min-height: 34px;
+      padding: 5px 11px;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
     .shop-split {
+      grid-template-columns: minmax(0, 1.35fr) minmax(195px, 232px);
+      gap: 8px;
+      min-height: 0;
+    }
+    .shop-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      touch-action: pan-y;
+      padding-bottom: 16px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+    }
+    .shop-item-card {
+      padding: 6px 8px;
+      gap: 2px;
+      border-radius: 8px;
+    }
+    .item-name {
+      font-size: 0.76rem;
+    }
+    .item-desc {
+      font-size: 0.68rem;
+      line-height: 1.25;
+      color: #b6c5d8;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .shop-preview-panel {
+      padding: 8px 10px;
+      gap: 6px;
+      min-height: 0;
+      overflow-y: auto;
+      touch-action: pan-y;
+      border-radius: 10px;
+    }
+    .preview-head h3 {
+      margin: 1px 0 0;
+      font-size: 0.84rem;
+    }
+    .preview-head p {
+      display: none;
+    }
+    .preview-stage {
+      flex: 1 1 auto;
+      min-height: 68px;
+      max-height: 122px;
+      padding: 5px;
+    }
+    .identity-preview-card {
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .canvas-preview-wrap {
+      position: relative;
+      height: 100%;
+      justify-content: center;
+    }
+    .preview-canvas {
+      width: auto;
+      height: 100%;
+      max-width: 100%;
+      max-height: 102px;
+      aspect-ratio: 280 / 180;
+      object-fit: contain;
+    }
+    .test-fx-btn {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      min-height: 30px;
+      padding: 4px 9px;
+      font-size: 0.68rem;
+      touch-action: manipulation;
+    }
+    .shop-feedback {
+      padding: 4px 7px;
+      font-size: 0.68rem;
+    }
+    .preview-actions {
+      flex-shrink: 0;
+      gap: 4px;
+    }
+    .shop-btn {
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      touch-action: manipulation;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .shop-cats {
+      gap: 4px;
+    }
+    .shop-cat-btn {
+      padding: 4px 7px;
+      font-size: 0.66rem;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .shop-split {
+      grid-template-columns: 1fr;
+    }
+    .shop-grid {
       grid-template-columns: 1fr;
     }
   }

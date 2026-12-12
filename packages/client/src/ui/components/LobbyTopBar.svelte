@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { gameUI, type LobbyTabType } from '../state/gameUI.svelte.js';
+  import {
+    gameUI,
+    LOBBY_TABS,
+    COMPACT_LOBBY_MEDIA_QUERY,
+    type LobbyTabType
+  } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
@@ -23,15 +28,35 @@
   }: Props = $props();
 
   let showNotifications = $state(false);
+  let isCompactTopBar = $state(false);
+  let confirmingMobileLogout = $state(false);
+  let logoutConfirmTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const tabs: ReadonlyArray<{ id: LobbyTabType; label: string }> = [
-    { id: 'play', label: 'JUGAR' },
-    { id: 'solo', label: 'MODOS SOLO' },
-    { id: 'club', label: 'CLUB' },
-    { id: 'shop', label: 'TIENDA' },
-    { id: 'ranking', label: 'RANKING' },
-    { id: 'replays', label: 'REPLAYS' }
-  ];
+  function handleLogoutClick() {
+    soundFX.playUIClick();
+    if (isCompactTopBar && !confirmingMobileLogout) {
+      confirmingMobileLogout = true;
+      if (logoutConfirmTimer) clearTimeout(logoutConfirmTimer);
+      logoutConfirmTimer = setTimeout(() => {
+        confirmingMobileLogout = false;
+      }, 3000);
+      return;
+    }
+    if (logoutConfirmTimer) clearTimeout(logoutConfirmTimer);
+    confirmingMobileLogout = false;
+    userProfile.logout();
+  }
+
+  $effect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(COMPACT_LOBBY_MEDIA_QUERY);
+    const sync = () => {
+      isCompactTopBar = mq.matches;
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  });
 
   const isOfficialUser = $derived(!userProfile.isGuest && userProfile.isAuthenticated);
   const unreadCount = $derived(userProfile.unreadNotificationCount);
@@ -82,7 +107,7 @@
     </div>
 
     <div class="topbar-tabs" role="tablist" aria-label="Navegación principal del Lobby">
-      {#each tabs as tab (tab.id)}
+      {#each LOBBY_TABS as tab (tab.id)}
         <button
           type="button"
           role="tab"
@@ -95,6 +120,47 @@
         </button>
       {/each}
     </div>
+
+    <!-- Mini-Tarjeta de Cuenta -->
+    <button
+      type="button"
+      class="account-mini-card"
+      onclick={openProfileEditor}
+      title={isOfficialUser ? 'Editar perfil, foto y cosméticos' : 'Personalizar avatar en cancha'}
+    >
+      <AvatarWithFrame
+        avatarUrl={isOfficialUser ? userProfile.avatarUrl : null}
+        avatarPresetId={userProfile.avatarPresetId}
+        fallbackText={gameUI.avatarValue || gameUI.nickname}
+        frameId={isOfficialUser ? userProfile.equippedFrameId : 'frame_default'}
+        level={userProfile.level}
+        prestige={userProfile.prestige}
+        size={isCompactTopBar ? 'xs' : 'sm'}
+        showLevelBadge={false}
+      />
+      <div class="acc-meta">
+        <div class="acc-name-row">
+          <span class="acc-nick">{userProfile.username || gameUI.nickname}</span>
+          {#if isOfficialUser}
+            <span class="acc-lvl-inline">
+              {#if userProfile.prestige > 0}P{userProfile.prestige}·{/if}Nv.{userProfile.level}
+            </span>
+          {/if}
+          {#if isOfficialUser && userProfile.equippedTagId && !isCompactTopBar}
+            <span class="acc-tag-wrap">
+              <PlayerTagBadge tagId={userProfile.equippedTagId} compact={true} />
+            </span>
+          {/if}
+        </div>
+        {#if isOfficialUser}
+          <div class="acc-xp-bar" title={`Nv. ${userProfile.level} · ${userProfile.levelProgress.xpInLevel}/${userProfile.levelProgress.xpForNextLevel} XP`}>
+            <div class="acc-xp-fill" style:width="{userProfile.levelProgress.progressPct}%"></div>
+          </div>
+        {:else}
+          <span class="acc-guest-hint">Invitado</span>
+        {/if}
+      </div>
+    </button>
   </div>
 
   <div class="topbar-right">
@@ -178,40 +244,6 @@
       {/if}
     </div>
 
-    <!-- Mini-Tarjeta de Cuenta -->
-    <button
-      type="button"
-      class="account-mini-card"
-      onclick={openProfileEditor}
-      title={isOfficialUser ? 'Editar perfil, foto y cosméticos' : 'Personalizar avatar en cancha'}
-    >
-      <AvatarWithFrame
-        avatarUrl={isOfficialUser ? userProfile.avatarUrl : null}
-        avatarPresetId={userProfile.avatarPresetId}
-        fallbackText={gameUI.avatarValue || gameUI.nickname}
-        frameId={isOfficialUser ? userProfile.equippedFrameId : 'frame_default'}
-        level={userProfile.level}
-        prestige={userProfile.prestige}
-        size="sm"
-        showLevelBadge={isOfficialUser}
-      />
-      <div class="acc-meta">
-        <div class="acc-name-row">
-          <span class="acc-nick">{userProfile.username || gameUI.nickname}</span>
-          {#if isOfficialUser && userProfile.equippedTagId}
-            <PlayerTagBadge tagId={userProfile.equippedTagId} compact={true} />
-          {/if}
-        </div>
-        {#if isOfficialUser}
-          <div class="acc-xp-bar" title={`Nv. ${userProfile.level} · ${userProfile.levelProgress.xpInLevel}/${userProfile.levelProgress.xpForNextLevel} XP`}>
-            <div class="acc-xp-fill" style:width="{userProfile.levelProgress.progressPct}%"></div>
-          </div>
-        {:else}
-          <span class="acc-guest-hint">Invitado</span>
-        {/if}
-      </div>
-    </button>
-
     <!-- Toggle Chat Móvil -->
     {#if onToggleMobileChat}
       <button
@@ -238,13 +270,14 @@
       type="button"
       class="nav-pill-btn tutorial-pill-btn"
       data-testid="btn-open-tutorial"
+      aria-label="Ver tutorial de controles y modos"
       title="Ver tutorial de controles y modos"
       onclick={() => {
         soundFX.playUIClick();
         onOpenTutorial();
       }}
     >
-      <span>? Tutorial</span>
+      <span>?{#if !isCompactTopBar}<span class="tutorial-lbl"> Tutorial</span>{/if}</span>
     </button>
 
     <!-- Ajustes -->
@@ -266,12 +299,10 @@
       <button
         type="button"
         class="nav-pill-btn logout-btn"
-        onclick={() => {
-          soundFX.playUIClick();
-          userProfile.logout();
-        }}
+        class:is-confirming={confirmingMobileLogout}
+        onclick={handleLogoutClick}
       >
-        Cerrar sesión
+        {isCompactTopBar ? (confirmingMobileLogout ? '¿Salir?' : 'Salir') : 'Cerrar sesión'}
       </button>
     {:else}
       <button
@@ -282,7 +313,7 @@
           onGoCreateAccount();
         }}
       >
-        <span>Inicio</span>
+        <span>{isCompactTopBar ? 'Entrar' : 'Inicio'}</span>
       </button>
     {/if}
   </div>
@@ -293,20 +324,30 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 8px 14px;
+    gap: 10px;
+    padding: 7px 12px;
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(56, 189, 248, 0.2);
     border-radius: 12px;
     flex-shrink: 0;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  @media (max-width: 1140px) {
+    .fifa-topbar {
+      flex-wrap: wrap;
+    }
+    .topbar-right {
+      flex-wrap: wrap;
+    }
   }
 
   .topbar-left {
     display: flex;
     align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
+    gap: 10px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .brand-isotipo {
@@ -334,21 +375,21 @@
   .topbar-tabs {
     display: flex;
     align-items: center;
-    gap: 4px;
-    flex-wrap: wrap;
+    gap: 3px;
+    flex-wrap: nowrap;
   }
 
   .top-tab {
     background: transparent;
     border: 1px solid transparent;
     color: #94a3b8;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 800;
-    letter-spacing: 0.05em;
-    padding: 7px 11px;
+    letter-spacing: 0.04em;
+    padding: 6px 9px;
     border-radius: 8px;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
   }
 
   .top-tab:hover {
@@ -366,7 +407,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 
   .coins-pill,
@@ -488,6 +530,17 @@
     gap: 6px;
     max-height: 240px;
     overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .acc-lvl-inline {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.12);
+    padding: 1px 4px;
+    border-radius: 4px;
+    flex-shrink: 0;
   }
 
   .notif-item {
@@ -531,20 +584,24 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    min-width: 84px;
+    min-width: 72px;
   }
 
   .acc-name-row {
     display: flex;
     align-items: center;
     gap: 5px;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .acc-nick {
     color: #f8fafc;
     font-size: 0.78rem;
     font-weight: 800;
-    max-width: 110px;
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -581,8 +638,8 @@
   }
 
   .tutorial-pill-btn {
-    border-color: rgba(56, 189, 248, 0.45);
-    color: #67e8f9;
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
   }
 
   .login-btn {
@@ -590,8 +647,16 @@
     color: #00e5ff;
   }
 
-  .logout-btn:hover {
-    border-color: rgba(239, 68, 68, 0.65);
+  .logout-btn {
+    border-color: rgba(248, 113, 113, 0.42);
+    color: #fca5a5;
+    margin-left: 4px;
+  }
+
+  .logout-btn:hover,
+  .logout-btn.is-confirming {
+    border-color: rgba(239, 68, 68, 0.75);
+    background: rgba(239, 68, 68, 0.16);
     color: #fca5a5;
   }
 
@@ -599,12 +664,200 @@
     display: none;
   }
 
-  @media (max-width: 1080px) {
+  @media (min-width: 961px) and (max-width: 1380px) {
+    .fifa-topbar {
+      gap: 8px;
+      padding: 6px 10px;
+    }
+    .topbar-left {
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .topbar-right {
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .brand-isotipo {
+      padding: 4px 6px;
+      flex-shrink: 0;
+    }
+    .iso-lx {
+      font-size: 0.9rem;
+    }
+    .iso-sub {
+      font-size: 0.65rem;
+    }
+    .topbar-tabs {
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .top-tab {
+      font-size: 0.66rem;
+      padding: 5px 6px;
+      letter-spacing: 0.02em;
+    }
+    .coins-pill,
+    .region-ping-pill {
+      padding: 4px 7px;
+      font-size: 0.7rem;
+      gap: 4px;
+    }
+    .nav-pill-btn {
+      padding: 5px 8px;
+      font-size: 0.7rem;
+      white-space: nowrap;
+    }
+    .tutorial-lbl {
+      display: none;
+    }
+    .icon-pill-btn {
+      width: 30px;
+      height: 30px;
+    }
+    .account-mini-card {
+      gap: 6px;
+      padding: 3px 8px 3px 5px;
+      max-width: 245px;
+      min-width: 0;
+      overflow: hidden;
+      flex-shrink: 1;
+    }
+    .acc-tag-wrap {
+      display: none;
+    }
+    .acc-meta {
+      min-width: 0;
+    }
+    .acc-nick {
+      max-width: 140px;
+      font-size: 0.75rem;
+    }
+    .acc-lvl-inline {
+      font-size: 0.62rem;
+      padding: 1px 4px;
+    }
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .fifa-topbar {
+      padding: 4px 8px;
+      gap: 6px;
+      flex-wrap: nowrap;
+      min-height: 44px;
+      border-radius: 10px;
+    }
+    .topbar-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .topbar-right {
+      flex-shrink: 0;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .topbar-tabs {
+      display: none;
+    }
+    .region-ping-pill {
+      padding: 4px 8px;
+      font-size: 0.68rem;
+      white-space: nowrap;
+    }
+    .brand-isotipo {
+      padding: 4px 7px;
+      flex-shrink: 0;
+    }
+    .iso-lx {
+      font-size: 0.86rem;
+    }
+    .iso-sub {
+      font-size: 0.64rem;
+    }
+    .account-mini-card {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 196px;
+      padding: 3px 8px 3px 5px;
+      gap: 6px;
+    }
+    .acc-meta {
+      min-width: 0;
+      gap: 2px;
+    }
+    .acc-nick {
+      max-width: 112px;
+      font-size: 0.72rem;
+    }
+    .coins-pill {
+      padding: 4px 8px;
+      min-height: 36px;
+      box-sizing: border-box;
+      font-size: 0.72rem;
+      gap: 4px;
+    }
+    .icon-pill-btn {
+      width: 36px;
+      height: 36px;
+      touch-action: manipulation;
+    }
+    .notif-badge {
+      top: 1px;
+      right: 1px;
+      min-width: 15px;
+      height: 15px;
+      font-size: 0.6rem;
+    }
+    .tutorial-pill-btn {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-pill-btn {
+      min-height: 36px;
+      padding: 0 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
     .mobile-chat-toggle {
       display: inline-flex;
     }
+    .notif-dropdown {
+      position: fixed;
+      top: max(50px, calc(var(--sat, 0px) + 50px));
+      right: max(8px, var(--sar, 0px));
+      width: min(280px, calc(100vw - 16px));
+      max-height: calc(100dvh - max(56px, calc(var(--sat, 0px) + 54px)) - max(8px, var(--sab, 0px)));
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+  }
+
+  @media (max-width: 780px) {
     .region-ping-pill {
       display: none;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .fifa-topbar {
+      flex-wrap: wrap;
+    }
+    .topbar-right {
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
   }
 </style>

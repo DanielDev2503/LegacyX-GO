@@ -23,6 +23,18 @@ export const PENDING_INVITE_STORAGE_KEY = 'legacyx_pending_invite_room';
 
 export type ScreenType = 'GATEKEEPER' | 'LOBBY' | 'ROOM_CREATOR' | 'IN_GAME';
 export type LobbyTabType = 'play' | 'solo' | 'club' | 'shop' | 'ranking' | 'replays';
+
+export const LOBBY_TABS: ReadonlyArray<{ id: LobbyTabType; label: string; shortLabel: string }> = [
+  { id: 'play', label: 'JUGAR', shortLabel: 'Jugar' },
+  { id: 'solo', label: 'MODOS SOLO', shortLabel: 'Solo' },
+  { id: 'club', label: 'CLUB', shortLabel: 'Club' },
+  { id: 'shop', label: 'TIENDA', shortLabel: 'Tienda' },
+  { id: 'ranking', label: 'RANKING', shortLabel: 'Rank' },
+  { id: 'replays', label: 'REPLAYS', shortLabel: 'Replays' }
+];
+
+export const COMPACT_LOBBY_MEDIA_QUERY =
+  '(max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse)';
 export type ModalType =
   | 'NONE'
   | 'SETTINGS'

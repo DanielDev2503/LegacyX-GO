@@ -22,6 +22,24 @@
   }>>([]);
   let isSearching = $state(false);
   let searchStatus = $state<string | null>(null);
+  let expandedFriendId = $state<string | null>(null);
+  let confirmRemoveId = $state<string | null>(null);
+  let removeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function handleRemoveFriendClick(userId: string) {
+    soundFX.playUIClick();
+    if (confirmRemoveId !== userId) {
+      confirmRemoveId = userId;
+      if (removeTimer) clearTimeout(removeTimer);
+      removeTimer = setTimeout(() => {
+        confirmRemoveId = null;
+      }, 3200);
+      return;
+    }
+    if (removeTimer) clearTimeout(removeTimer);
+    confirmRemoveId = null;
+    void presenceStore.removeFriend(userId);
+  }
 
   async function handlePlayerSearch(e: SubmitEvent) {
     e.preventDefault();
@@ -100,7 +118,7 @@
           <span class="sd-kicker">SISTEMA SOCIAL</span>
           <h3>AMIGOS Y PRESENCIA</h3>
         </div>
-        <button type="button" class="sd-close" onclick={() => presenceStore.openDrawer(false)}>✕</button>
+        <button type="button" class="sd-close" aria-label="Cerrar panel social" onclick={() => presenceStore.openDrawer(false)}>✕</button>
       </header>
 
       <div class="sd-body custom-scrollbar">
@@ -170,30 +188,6 @@
           {/if}
         </section>
 
-        <section class="sd-sec">
-          <h4>Privacidad de Privados (DM)</h4>
-          <div class="sd-privacy-row">
-            <button
-              type="button"
-              class="sd-btn"
-              class:ok={userProfile.allowDmFrom === 'all'}
-              onclick={() => handlePrivacyChange('all')}
-            >Todos</button>
-            <button
-              type="button"
-              class="sd-btn"
-              class:ok={userProfile.allowDmFrom === 'friends'}
-              onclick={() => handlePrivacyChange('friends')}
-            >Solo amigos</button>
-            <button
-              type="button"
-              class="sd-btn"
-              class:ok={userProfile.allowDmFrom === 'none'}
-              onclick={() => handlePrivacyChange('none')}
-            >Nadie</button>
-          </div>
-        </section>
-
         {#if clubStore.pendingInvites.length > 0}
           <section class="sd-sec">
             <h4>Invitaciones de Club ({clubStore.pendingInvites.length})</h4>
@@ -254,56 +248,80 @@
             {#each presenceStore.friends as f (f.userId)}
               {@const pres = presenceStore.getPresence(f.userId)}
               {@const joinable = Boolean(pres && pres.status === 'in_room' && pres.roomId && !pres.isFull)}
-              <div class="sd-row">
-                <AvatarWithFrame
-                  avatarUrl={f.avatarUrl}
-                  avatarPresetId={f.avatarPresetId}
-                  fallbackText={f.username}
-                  frameId={f.equippedFrameId}
-                  level={f.level}
-                  prestige={f.prestige}
-                  size="xs"
-                  showLevelBadge={false}
-                />
-                <div class="sd-info">
-                  <strong>
-                    <span class="pres-dot" class:is-online={Boolean(pres)}></span>
-                    {f.username}
-                  </strong>
-                  <span>
-                    {#if !pres}
-                      Desconectado
-                    {:else if pres.status === 'in_room'}
-                      En Sala: {pres.roomName || pres.roomId}
-                    {:else if pres.status === 'training'}
-                      Entrenando
-                    {:else}
-                      En Lobby
-                    {/if}
-                  </span>
-                </div>
-                <div class="sd-acts">
-                  <button
-                    type="button"
-                    class="sd-btn ok"
-                    title="Enviar mensaje privado"
-                    onclick={() => {
-                      soundFX.playUIClick();
-                      chatStore.openDmWith(f.userId, f.username);
-                      presenceStore.openDrawer(false);
-                    }}
-                  >
-                    💬
-                  </button>
-                  {#if joinable && pres?.roomId}
-                    <button type="button" class="sd-btn join" onclick={() => joinFriendRoom(pres.roomId!)}>
-                      Unirse a sala
+              <div class="sd-friend-wrap">
+                <div class="sd-row">
+                  <AvatarWithFrame
+                    avatarUrl={f.avatarUrl}
+                    avatarPresetId={f.avatarPresetId}
+                    fallbackText={f.username}
+                    frameId={f.equippedFrameId}
+                    level={f.level}
+                    prestige={f.prestige}
+                    size="xs"
+                    showLevelBadge={false}
+                  />
+                  <div class="sd-info">
+                    <strong>
+                      <span class="pres-dot" class:is-online={Boolean(pres)}></span>
+                      {f.username}
+                    </strong>
+                    <span>
+                      {#if !pres}
+                        Desconectado
+                      {:else if pres.status === 'in_room'}
+                        En Sala: {pres.roomName || pres.roomId}
+                      {:else if pres.status === 'training'}
+                        Entrenando
+                      {:else}
+                        En Lobby
+                      {/if}
+                    </span>
+                  </div>
+                  <div class="sd-acts">
+                    <button
+                      type="button"
+                      class="sd-btn ok"
+                      title="Enviar mensaje privado"
+                      onclick={() => {
+                        soundFX.playUIClick();
+                        chatStore.openDmWith(f.userId, f.username);
+                        presenceStore.openDrawer(false);
+                      }}
+                    >
+                      💬
                     </button>
-                  {/if}
-                  <button type="button" class="sd-btn warn" onclick={() => presenceStore.removeFriend(f.userId)}>
-                    Quitar
-                  </button>
+                    {#if joinable && pres?.roomId}
+                      <button type="button" class="sd-btn join" onclick={() => joinFriendRoom(pres.roomId!)}>
+                        Unirse
+                      </button>
+                    {/if}
+                    <button
+                      type="button"
+                      class="sd-btn more"
+                      class:is-open={expandedFriendId === f.userId}
+                      aria-label="Gestionar amigo"
+                      onclick={() => {
+                        soundFX.playUIClick();
+                        expandedFriendId = expandedFriendId === f.userId ? null : f.userId;
+                        confirmRemoveId = null;
+                      }}
+                    >
+                      ⋯
+                    </button>
+                  </div>
                 </div>
+                {#if expandedFriendId === f.userId}
+                  <div class="sd-friend-more">
+                    <button
+                      type="button"
+                      class="sd-btn warn"
+                      class:is-confirming={confirmRemoveId === f.userId}
+                      onclick={() => handleRemoveFriendClick(f.userId)}
+                    >
+                      {confirmRemoveId === f.userId ? '¿Confirmar quitar amigo?' : 'Quitar amigo'}
+                    </button>
+                  </div>
+                {/if}
               </div>
             {/each}
           {/if}
@@ -341,6 +359,30 @@
             {/each}
           </section>
         {/if}
+
+        <section class="sd-sec sd-sec-privacy">
+          <h4>Privacidad de Privados (DM)</h4>
+          <div class="sd-privacy-row">
+            <button
+              type="button"
+              class="sd-btn"
+              class:ok={userProfile.allowDmFrom === 'all'}
+              onclick={() => handlePrivacyChange('all')}
+            >Todos</button>
+            <button
+              type="button"
+              class="sd-btn"
+              class:ok={userProfile.allowDmFrom === 'friends'}
+              onclick={() => handlePrivacyChange('friends')}
+            >Solo amigos</button>
+            <button
+              type="button"
+              class="sd-btn"
+              class:ok={userProfile.allowDmFrom === 'none'}
+              onclick={() => handlePrivacyChange('none')}
+            >Nadie</button>
+          </div>
+        </section>
       </div>
     </aside>
   </div>
@@ -359,12 +401,15 @@
   .social-drawer {
     width: min(380px, 94vw);
     height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    box-sizing: border-box;
     background: #0a101a;
     border-left: 1px solid rgba(0, 229, 255, 0.35);
     display: flex;
     flex-direction: column;
-    padding: 14px;
-    gap: 12px;
+    padding: max(8px, var(--sat, 0px)) max(12px, var(--sar, 0px)) max(8px, var(--sab, 0px)) 12px;
+    gap: 6px;
     color: #f8fafc;
   }
 
@@ -387,26 +432,32 @@
   }
 
   .sd-close {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 7px;
     border: 1px solid rgba(148, 163, 184, 0.3);
-    background: transparent;
+    background: rgba(15, 23, 42, 0.85);
     color: #cbd5e1;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
   }
 
   .sd-body {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 7px;
   }
 
   .sd-sec h4 {
-    margin: 0 0 6px;
-    font-size: 0.74rem;
+    margin: 0 0 4px;
+    font-size: 0.68rem;
     color: #94a3b8;
     text-transform: uppercase;
   }
@@ -417,15 +468,35 @@
     color: #64748b;
   }
 
+  .sd-friend-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .sd-friend-wrap .sd-row {
+    margin-bottom: 0;
+  }
+
+  .sd-friend-more {
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+  }
+
   .sd-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px;
+    padding: 6px 8px;
     border-radius: 8px;
     background: rgba(15, 23, 42, 0.85);
     border: 1px solid rgba(148, 163, 184, 0.16);
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
 
   .sd-info {
@@ -446,6 +517,9 @@
   .sd-info span {
     font-size: 0.7rem;
     color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .pres-dot {
@@ -461,18 +535,36 @@
 
   .sd-acts {
     display: flex;
-    gap: 5px;
+    gap: 8px;
+    align-items: center;
   }
 
   .sd-btn {
-    padding: 4px 8px;
+    min-height: 30px;
+    padding: 4px 9px;
     border-radius: 6px;
     border: 1px solid rgba(148, 163, 184, 0.3);
     background: rgba(30, 41, 59, 0.8);
     color: #cbd5e1;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 800;
     cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .sd-btn.more {
+    min-width: 30px;
+    padding: 4px 6px;
+  }
+
+  .sd-btn.more.is-open {
+    border-color: #00e5ff;
+    color: #00e5ff;
+  }
+
+  .sd-sec-privacy {
+    padding-top: 5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   .sd-btn.ok,
@@ -482,9 +574,16 @@
     color: #e0f2fe;
   }
 
-  .sd-btn.warn:hover {
-    border-color: #ef4444;
+  .sd-btn.warn {
+    border-color: rgba(239, 68, 68, 0.32);
     color: #fca5a5;
+  }
+
+  .sd-btn.warn:hover,
+  .sd-btn.warn.is-confirming {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.22);
+    color: #ffffff;
   }
 
   .sd-search-form {

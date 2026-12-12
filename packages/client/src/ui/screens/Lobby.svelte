@@ -12,6 +12,7 @@
   import CountryFlagSvg from '../components/CountryFlagSvg.svelte';
   import TutorialModal from '../modals/TutorialModal.svelte';
   import LobbyTopBar from '../components/LobbyTopBar.svelte';
+  import LobbyMobileRail from '../components/LobbyMobileRail.svelte';
   import LobbyDailyMissionsTile from '../components/LobbyDailyMissionsTile.svelte';
   import LobbySoloModesView from '../components/LobbySoloModesView.svelte';
   import LobbyRankingView from '../components/LobbyRankingView.svelte';
@@ -30,7 +31,37 @@
   let isAutoJoiningInvite = $state(false);
   let pendingRankedInviteRoomId = $state<string | null>(null);
   let searchDraft = $state(gameUI.roomFilterQuery || '');
+  let roomFilterChip = $state<'all' | 'ranked' | 'open'>('all');
   let featuredIdx = $state(0);
+  let mobileRightPanel = $state<'missions' | 'summary'>('missions');
+
+  const visibleLobbyRooms = $derived.by(() => {
+    const base = gameUI.filteredRooms;
+    if (roomFilterChip === 'ranked') return base.filter((r) => r.roomType === 'ranked');
+    if (roomFilterChip === 'open') return base.filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers);
+    return base;
+  });
+
+  function handleQuickPlay() {
+    soundFX.playUIClick();
+    const candidates = visibleLobbyRooms
+      .filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers && (r.roomType !== 'ranked' || userProfile.canJoinRanked))
+      .sort((a, b) => {
+        const pa = a.ping > 0 ? a.ping : 9999;
+        const pb = b.ping > 0 ? b.ping : 9999;
+        return pa - pb;
+      });
+    const best = candidates[0];
+    if (best) {
+      void handleJoinRoom(best);
+    } else {
+      gameUI.enterPracticeMode();
+    }
+  }
+
+  const claimableMissionsCount = $derived(
+    userProfile.dailyMissions.filter((m) => !m.claimed && m.progress >= m.targetValue).length
+  );
 
   function dismissTutorial() {
     showTutorial = false;
@@ -337,6 +368,7 @@
   {/if}
 
   <div class="lobby-hub-shell" class:chat-collapsed={!chatStore.isLobbyDockOpen}>
+    <LobbyMobileRail />
     <main class="hub-main">
       {#if gameUI.activeLobbyTab === 'play'}
         <div class="fifa-play-grid">
@@ -356,8 +388,17 @@
                   value={searchDraft}
                   oninput={handleSearchInput}
                 />
-                <button type="button" class="toolbar-btn" onclick={handleRefreshRooms}>
-                  Actualizar
+                <button
+                  type="button"
+                  class="toolbar-btn quick-play-btn"
+                  title="Unirse a la mejor sala disponible"
+                  onclick={handleQuickPlay}
+                >
+                  ⚡ Rápida
+                </button>
+                <button type="button" class="toolbar-btn refresh-btn" aria-label="Actualizar salas" onclick={handleRefreshRooms}>
+                  <span class="refresh-ico" aria-hidden="true">↻</span>
+                  <span class="refresh-lbl">Actualizar</span>
                 </button>
                 <button
                   type="button"
@@ -367,13 +408,49 @@
                     gameUI.navigateTo('ROOM_CREATOR');
                   }}
                 >
-                  + Crear Sala
+                  + Crear
                 </button>
               </div>
             </header>
 
+            <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roomFilterChip === 'all'}
+                class="rf-chip"
+                class:is-active={roomFilterChip === 'all'}
+                onclick={() => (roomFilterChip = 'all')}
+              >
+                Todas ({gameUI.filteredRooms.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roomFilterChip === 'ranked'}
+                class="rf-chip"
+                class:is-active={roomFilterChip === 'ranked'}
+                onclick={() => (roomFilterChip = 'ranked')}
+              >
+                Ranked
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roomFilterChip === 'open'}
+                class="rf-chip"
+                class:is-active={roomFilterChip === 'open'}
+                onclick={() => (roomFilterChip = 'open')}
+              >
+                Abiertas
+              </button>
+              <span class="rf-region-pill" title="Región y ping actual">
+                {chatStore.globalRegion} · {averageLobbyPing && averageLobbyPing > 0 ? `${averageLobbyPing}ms` : `${gameUI.onlineUsersCount} en línea`}
+              </span>
+            </div>
+
             <div class="rooms-list custom-scrollbar">
-              {#if gameUI.filteredRooms.length === 0}
+              {#if visibleLobbyRooms.length === 0}
                 <div class="rooms-empty">
                   <p>No hay salas activas con ese filtro ahora mismo.</p>
                   <button
@@ -388,7 +465,7 @@
                   </button>
                 </div>
               {:else}
-                {#each gameUI.filteredRooms as room (room.id)}
+                {#each visibleLobbyRooms as room (room.id)}
                   {@const tier = getPingTier(room.ping)}
                   <button
                     type="button"
@@ -398,28 +475,30 @@
                     onfocus={() => handleRoomHover(room.id)}
                     onclick={() => handleJoinRoom(room)}
                   >
-                    <div class="room-main-col">
+                    <span class="room-flag-cell">
                       <CountryFlagSvg code={room.countryCode || 'UN'} size={20} />
-                      <div class="room-name-wrap">
-                        <span class="room-name">{room.name}</span>
-                        <div class="room-badges">
-                          {#if room.roomType === 'ranked'}
-                            <span class="mode-tag ranked">RANKED</span>
-                          {:else}
-                            <span class="mode-tag casual">CASUAL</span>
-                          {/if}
-                          {#if room.isPrivate}
-                            <span class="mode-tag locked">PRIVADA</span>
-                          {/if}
-                        </div>
-                      </div>
+                    </span>
+                    <span class="room-name">{room.name}</span>
+                    <div class="room-badges">
+                      {#if room.roomType === 'ranked'}
+                        <span class="mode-tag ranked">RANKED</span>
+                      {:else}
+                        <span class="mode-tag casual">CASUAL</span>
+                      {/if}
+                      {#if room.isPrivate}
+                        <span class="mode-tag locked">PRIVADA</span>
+                      {/if}
+                      {#if room.stadium}
+                        <span class="mode-tag stadium">{room.stadium}</span>
+                      {/if}
                     </div>
 
                     <div class="room-meta-col">
-                      <span class="room-players">{room.playersCount}/{room.maxPlayers}</span>
+                      <span class="room-players">{room.playersCount ?? 0}/{room.maxPlayers ?? 0}</span>
                       <span class="ping-pill ping-{tier}">
                         {room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'}
                       </span>
+                      <span class="join-cue" aria-hidden="true">Unirse ›</span>
                     </div>
                   </button>
                 {/each}
@@ -428,8 +507,39 @@
           </section>
 
           <!-- SECONDARY ASYMMETRIC COLUMN -->
-          <div class="secondary-tiles-col">
-            <LobbyDailyMissionsTile onGoCreateAccount={goCreateAccount} />
+          <div class="secondary-tiles-col custom-scrollbar" data-mobile-panel={mobileRightPanel}>
+            <div class="mobile-right-switch" role="tablist" aria-label="Panel secundario móvil">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileRightPanel === 'missions'}
+                class="mrs-btn"
+                class:is-active={mobileRightPanel === 'missions'}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  mobileRightPanel = 'missions';
+                }}
+              >
+                Misiones{#if claimableMissionsCount > 0}<span class="mrs-dot">{claimableMissionsCount}</span>{/if}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileRightPanel === 'summary'}
+                class="mrs-btn"
+                class:is-active={mobileRightPanel === 'summary'}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  mobileRightPanel = 'summary';
+                }}
+              >
+                Resumen · Top
+              </button>
+            </div>
+
+            <div class="sec-missions-wrap">
+              <LobbyDailyMissionsTile onGoCreateAccount={goCreateAccount} />
+            </div>
 
             <!-- Modos Solo Quick Tile -->
             <section class="fifa-side-card" aria-label="Accesos rápidos de juego solo">
@@ -456,7 +566,7 @@
                   }}
                 >
                   <strong>Entrenamiento</strong>
-                  <span>Cancha libre 60 Hz</span>
+                  <span>Cancha libre</span>
                 </button>
                 <div class="solo-mini-tile is-soon">
                   <strong>Modo Historia</strong>
@@ -473,7 +583,7 @@
             <div class="bottom-tiles-split">
               <button
                 type="button"
-                class="featured-shop-tile"
+                class="featured-shop-tile custom-scrollbar"
                 style:border-color={featuredItem.accent}
                 onclick={() => {
                   soundFX.playUIClick();
@@ -488,7 +598,7 @@
                 <span class="feat-cta">Ir a TIENDA →</span>
               </button>
 
-              <section class="mini-ranking-tile" aria-label="Resumen Ranking">
+              <section class="mini-ranking-tile custom-scrollbar" aria-label="Resumen Ranking">
                 <div class="mini-rank-head">
                   <strong>TOP RANKING</strong>
                   <div class="mini-rank-tabs">
@@ -504,7 +614,7 @@
                       class:is-active={userProfile.leaderboardCategory === 'goals'}
                       onclick={() => selectRankingCategory('goals')}
                     >
-                      GOL
+                      Goles
                     </button>
                   </div>
                 </div>
@@ -523,6 +633,20 @@
                   {/each}
                 {/if}
               </section>
+            </div>
+
+            <!-- Mobile 1-tap quick training CTA pinned bottom -->
+            <div class="mobile-solo-strip">
+              <button
+                type="button"
+                class="mss-train-btn"
+                onclick={() => {
+                  soundFX.playUIClick();
+                  gameUI.enterPracticeMode();
+                }}
+              >
+                ⚽ Práctica libre
+              </button>
             </div>
           </div>
         </div>
@@ -576,7 +700,7 @@
       <div class="mobile-chat-drawer">
         <div class="drawer-head">
           <strong>CHAT LEGACYX</strong>
-          <button type="button" onclick={() => chatStore.toggleMobileDrawer(false)}>✕</button>
+          <button type="button" aria-label="Cerrar chat" onclick={() => chatStore.toggleMobileDrawer(false)}>✕</button>
         </div>
         <div class="drawer-body">
           <UnifiedChat />
@@ -707,6 +831,8 @@
     font-size: 0.74rem;
     font-weight: 800;
     cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .err-dismiss-btn {
@@ -812,13 +938,69 @@
     color: #e0f2fe;
   }
 
+  .quick-play-btn {
+    border-color: rgba(34, 197, 94, 0.6);
+    background: rgba(34, 197, 94, 0.16);
+    color: #86efac;
+  }
+
+  .room-filter-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .rf-region-pill {
+    display: none;
+  }
+
+  .rf-chip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(15, 23, 42, 0.85);
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+
+  .rf-chip.is-active {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    color: #00e5ff;
+  }
+
   .rooms-list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
     display: flex;
     flex-direction: column;
     gap: 7px;
+  }
+
+  .refresh-ico {
+    display: none;
+  }
+
+  .join-cue {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #38bdf8;
+    white-space: nowrap;
+    padding: 4px 8px;
+    min-height: 28px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.32);
   }
 
   .rooms-empty {
@@ -833,10 +1015,12 @@
   }
 
   .room-row-card {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    column-gap: 10px;
+    row-gap: 3px;
     padding: 10px 12px;
     border-radius: 10px;
     border: 1px solid rgba(148, 163, 184, 0.18);
@@ -844,6 +1028,7 @@
     color: #f8fafc;
     cursor: pointer;
     text-align: left;
+    flex-shrink: 0;
   }
 
   .room-row-card:hover {
@@ -855,21 +1040,17 @@
     border-color: rgba(255, 215, 0, 0.35);
   }
 
-  .room-main-col {
-    display: flex;
+  .room-flag-cell {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .room-name-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
   }
 
   .room-name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
     font-size: 0.86rem;
     font-weight: 800;
     overflow: hidden;
@@ -878,8 +1059,23 @@
   }
 
   .room-badges {
+    grid-column: 2;
+    grid-row: 2;
     display: flex;
+    align-items: center;
     gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .room-meta-col {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
   .mode-tag {
@@ -887,6 +1083,8 @@
     font-weight: 900;
     padding: 2px 6px;
     border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .mode-tag.ranked {
@@ -903,6 +1101,16 @@
   .mode-tag.locked {
     background: rgba(244, 63, 94, 0.16);
     color: #fda4af;
+  }
+
+  .mode-tag.stadium {
+    background: rgba(148, 163, 184, 0.14);
+    color: #b6c5d8;
+    text-transform: uppercase;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .room-meta-col {
@@ -945,19 +1153,30 @@
   .secondary-tiles-col {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .mobile-right-switch,
+  .mobile-solo-strip {
+    display: none;
+  }
+
+  .sec-missions-wrap {
+    display: flex;
+    flex-direction: column;
   }
 
   .fifa-side-card {
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(56, 189, 248, 0.22);
     border-radius: 12px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .side-card-head {
@@ -998,6 +1217,8 @@
     gap: 3px;
     text-align: left;
     color: #e2e8f0;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .solo-mini-tile.is-ready {
@@ -1022,7 +1243,7 @@
   .bottom-tiles-split {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
 
   .featured-shop-tile,
@@ -1030,10 +1251,10 @@
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 12px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
     text-align: left;
     color: #f8fafc;
   }
@@ -1059,6 +1280,14 @@
   }
 
   .feat-cta {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: rgba(0, 229, 255, 0.12);
     font-size: 0.72rem;
     font-weight: 800;
     color: #00e5ff;
@@ -1161,12 +1390,15 @@
   .mobile-chat-drawer {
     width: min(360px, 92vw);
     height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    box-sizing: border-box;
     background: #0a101a;
     border-left: 1px solid rgba(0, 229, 255, 0.35);
     display: flex;
     flex-direction: column;
-    padding: 10px;
-    gap: 8px;
+    padding: max(8px, var(--sat, 0px)) max(10px, var(--sar, 0px)) max(8px, var(--sab, 0px)) 10px;
+    gap: 6px;
   }
 
   .drawer-head {
@@ -1178,11 +1410,18 @@
   }
 
   .drawer-head button {
-    background: none;
-    border: none;
-    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 7px;
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #cbd5e1;
     font-size: 1rem;
     cursor: pointer;
+    touch-action: manipulation;
   }
 
   .drawer-body {
@@ -1206,6 +1445,10 @@
   .password-modal-card,
   .disconnect-modal-card {
     width: min(400px, 92vw);
+    max-height: 92dvh;
+    overflow-y: auto;
+    touch-action: pan-y;
+    box-sizing: border-box;
     background: #0d1524;
     border: 1px solid rgba(0, 229, 255, 0.4);
     border-radius: 12px;
@@ -1305,16 +1548,321 @@
     color: #cbd5e1;
   }
 
-  @media (max-width: 1080px) {
-    .lobby-hub-shell {
-      grid-template-columns: 1fr;
+  @supports not selector(::-webkit-scrollbar) {
+    :global(.custom-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 229, 255, 0.35) transparent;
+    }
+  }
+
+  :global(.custom-scrollbar::-webkit-scrollbar) {
+    width: 4px;
+    height: 4px;
+  }
+
+  :global(.custom-scrollbar::-webkit-scrollbar-thumb) {
+    background: rgba(0, 229, 255, 0.35);
+    border-radius: 999px;
+  }
+
+  :global(.custom-scrollbar::-webkit-scrollbar-button) {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
+    .lobby-root {
+      padding: max(4px, var(--sat, 0px)) max(6px, var(--sar, 0px)) max(4px, var(--sab, 0px)) max(6px, var(--sal, 0px));
+      gap: 6px;
+    }
+    .lobby-error-banner {
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      flex-wrap: wrap;
+    }
+    .lobby-hub-shell,
+    .lobby-hub-shell.chat-collapsed {
+      grid-template-columns: 56px minmax(0, 1fr);
+      gap: 6px;
     }
     .lobby-chat-dock {
       display: none;
     }
     .fifa-play-grid {
+      grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
+      gap: 8px;
+      overflow: hidden;
+    }
+    .hero-rooms-tile {
+      padding: 8px 10px;
+      gap: 5px;
+      border-radius: 10px;
+    }
+    .rooms-toolbar {
+      flex-wrap: nowrap;
+      gap: 5px;
+    }
+    .rooms-heading {
+      display: none;
+    }
+    .rooms-controls {
+      flex: 1 1 auto;
+      min-width: 0;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+    .room-search-input {
+      flex: 1 1 auto;
+      min-width: 110px;
+      max-width: 240px;
+      width: auto;
+      min-height: 32px;
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      box-sizing: border-box;
+    }
+    .toolbar-btn {
+      min-height: 32px;
+      padding: 4px 8px;
+      font-size: 0.7rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .refresh-btn {
+      min-width: 34px;
+      min-height: 34px;
+      padding: 4px 7px;
+    }
+    .refresh-ico {
+      display: inline;
+      font-size: 0.88rem;
+    }
+    .refresh-lbl {
+      display: none;
+    }
+    .rf-chip {
+      min-height: 30px;
+      padding: 3px 10px;
+      font-size: 0.68rem;
+    }
+    .rooms-list {
+      gap: 5px;
+      padding-bottom: 10px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 90%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 90%, transparent 100%);
+    }
+    .room-row-card {
+      padding: 6px 9px;
+      min-height: 44px;
+      gap: 8px;
+      border-radius: 8px;
+    }
+    .room-name {
+      font-size: 0.78rem;
+    }
+    .mode-tag {
+      font-size: 0.58rem;
+      padding: 1px 5px;
+    }
+    .room-players,
+    .ping-pill,
+    .join-cue {
+      font-size: 0.68rem;
+    }
+    .secondary-tiles-col {
+      overflow: hidden;
+      gap: 6px;
+    }
+    .mobile-right-switch {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .mrs-btn {
+      flex: 1;
+      min-width: 0;
+      min-height: 32px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.85);
+      color: #b6c5d8;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .mrs-btn.is-active {
+      border-color: #00e5ff;
+      background: rgba(0, 229, 255, 0.14);
+      color: #00e5ff;
+    }
+    .mrs-dot {
+      min-width: 15px;
+      height: 15px;
+      padding: 0 3px;
+      border-radius: 999px;
+      background: #ffd700;
+      color: #09101c;
+      font-size: 0.62rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fifa-side-card {
+      display: none;
+    }
+    .secondary-tiles-col[data-mobile-panel='missions'] .sec-missions-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .secondary-tiles-col[data-mobile-panel='missions'] .bottom-tiles-split {
+      display: none;
+    }
+    .secondary-tiles-col[data-mobile-panel='summary'] .sec-missions-wrap {
+      display: none;
+    }
+    .secondary-tiles-col[data-mobile-panel='summary'] .bottom-tiles-split {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 6px;
+      overflow: hidden;
+    }
+    .featured-shop-tile,
+    .mini-ranking-tile {
+      min-height: 0;
+      overflow-y: auto;
+      touch-action: pan-y;
+      padding: 8px 10px;
+    }
+    .mobile-solo-strip {
+      display: flex;
+      flex-shrink: 0;
+    }
+    .mss-train-btn {
+      flex: 1;
+      min-height: 36px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid rgba(0, 229, 255, 0.55);
+      background: rgba(0, 229, 255, 0.16);
+      color: #e0f2fe;
+      text-align: center;
+      touch-action: manipulation;
+    }
+  }
+
+  @media (max-width: 780px) {
+    .rf-region-pill {
+      display: inline-flex;
+      align-items: center;
+      margin-left: auto;
+      min-height: 28px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 0.66rem;
+      font-weight: 800;
+      color: #38bdf8;
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+  }
+
+  @media (max-width: 740px) {
+    .room-filter-row {
+      gap: 4px;
+      flex-wrap: nowrap;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .rf-chip {
+      padding: 3px 7px;
+      font-size: 0.65rem;
+      min-height: 30px;
+    }
+    .rf-region-pill {
+      padding: 3px 7px;
+      font-size: 0.62rem;
+      flex-shrink: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-search-input {
+      max-width: none;
+    }
+    .room-row-card {
+      padding: 5px 8px;
+      column-gap: 6px;
+      row-gap: 3px;
+      min-height: 0;
+    }
+    .room-flag-cell {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .room-name {
+      grid-column: 2 / 4;
+      grid-row: 1;
+      font-size: 0.74rem;
+    }
+    .room-badges {
+      grid-column: 1 / 3;
+      grid-row: 2;
+    }
+    .room-meta-col {
+      grid-column: 3;
+      grid-row: 2;
+      gap: 5px;
+    }
+    .mode-tag.stadium {
+      max-width: 96px;
+    }
+    .join-cue {
+      font-size: 0.66rem;
+      padding: 3px 8px;
+      min-height: 30px;
+    }
+  }
+
+  @media (max-height: 260px) {
+    .drawer-head {
+      padding: 2px 0;
+      font-size: 0.74rem;
+    }
+    .drawer-head button {
+      min-width: 28px;
+      min-height: 28px;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .fifa-play-grid {
       grid-template-columns: 1fr;
       overflow-y: auto;
+      touch-action: pan-y;
     }
   }
 </style>
