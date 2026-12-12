@@ -500,6 +500,18 @@ class UserProfileStore {
     }
   }
 
+  public async resolveFreshToken(): Promise<string | null> {
+    if (!this.jwt) return null;
+    if (this.refreshToken) {
+      return await this.ensureValidAccessToken();
+    }
+    const expMs = decodeJwtExpirationMs(this.jwt);
+    if (expMs !== null && expMs <= Date.now()) {
+      return await this.ensureValidAccessToken();
+    }
+    return this.jwt;
+  }
+
   public async ensureValidAccessToken(forceRefresh: boolean = false): Promise<string | null> {
     if (!this.jwt && !this.refreshToken) return null;
 
@@ -1430,11 +1442,19 @@ class UserProfileStore {
         }
 
         // Fallback paralelo directo contra Supabase RPC (leaderboard + personal rank simultáneos)
-        const leaderboardPromise = fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard`, {
+        const leaderboardPromise = fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard_v2`, {
           method: 'POST',
           headers: this.supabaseHeaders(this.jwt),
           body: JSON.stringify({ category, limit_count: 50 })
-        }).then(async (res) => (res.ok ? res.json() : null));
+        }).then(async (res) => {
+          if (res.ok) return res.json();
+          const legacyRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard`, {
+            method: 'POST',
+            headers: this.supabaseHeaders(this.jwt),
+            body: JSON.stringify({ category, limit_count: 50 })
+          });
+          return legacyRes.ok ? legacyRes.json() : null;
+        });
 
         const personalPromise =
           this.isAuthenticated && this.id

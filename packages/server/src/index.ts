@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { setupSignalingServer, registry } from './signalingServer.js';
+import { setupSignalingServer, registry, notifyUserSocket } from './signalingServer.js';
 import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -288,6 +288,12 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
           return sendJson(res, 200, { success: true, ...data });
         }
 
+        if (parsedUrl.pathname === '/api/players/search' && req.method === 'GET') {
+          const q = parsedUrl.searchParams.get('q') || '';
+          const players = await authService.searchPlayers(q, 15);
+          return sendJson(res, 200, { success: true, players });
+        }
+
         const playerCardMatch = parsedUrl.pathname.match(/^\/api\/players\/([^/]+)\/card$/);
         if (playerCardMatch && req.method === 'GET') {
           const accountId = decodeURIComponent(playerCardMatch[1] || '');
@@ -324,12 +330,29 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
 
         if (parsedUrl.pathname === '/api/social/state' && req.method === 'GET') {
           const state = await authService.fetchSocialState(bearer);
-          return sendJson(res, state.success ? 200 : 401, state);
+          const status = state.success ? 200 : state.error === 'No autenticado.' || !bearer ? 401 : 500;
+          return sendJson(res, status, state);
+        }
+
+        if (parsedUrl.pathname === '/api/social/dm-privacy' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const mode = body.allowDmFrom === 'all' || body.allowDmFrom === 'none' ? body.allowDmFrom : 'friends';
+          const result = await authService.updateDmPrivacy(bearer, mode);
+          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+        }
+
+        if (parsedUrl.pathname === '/api/social/dm/conversations' && req.method === 'GET') {
+          const conv = await authService.fetchDirectMessageConversations(bearer);
+          return sendJson(res, conv.success ? 200 : 401, conv);
         }
 
         if (parsedUrl.pathname === '/api/social/friends/request' && req.method === 'POST') {
           const body = await readJsonBody(req);
-          const result = await authService.sendFriendRequest(bearer, String(body.targetUserId || ''));
+          const targetId = String(body.targetUserId || '');
+          const result = await authService.sendFriendRequest(bearer, targetId);
+          if (result?.success && targetId) {
+            notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_request' });
+          }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
@@ -340,24 +363,36 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
             String(body.friendshipId || ''),
             body.action === 'accept' ? 'accept' : 'reject'
           );
+          if (result?.success && body.targetUserId) {
+            notifyUserSocket(String(body.targetUserId), { type: 'SOCIAL_UPDATED', reason: 'friend_response' });
+          }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/social/friends/remove' && req.method === 'POST') {
           const body = await readJsonBody(req);
-          const result = await authService.removeFriend(bearer, String(body.targetUserId || ''));
+          const targetId = String(body.targetUserId || '');
+          const result = await authService.removeFriend(bearer, targetId);
+          if (result?.success && targetId) {
+            notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_removed' });
+          }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/social/block' && req.method === 'POST') {
           const body = await readJsonBody(req);
-          const result = await authService.blockUser(bearer, String(body.targetUserId || ''));
+          const targetId = String(body.targetUserId || '');
+          const result = await authService.blockUser(bearer, targetId);
+          if (result?.success && targetId) {
+            notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'blocked' });
+          }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/social/unblock' && req.method === 'POST') {
           const body = await readJsonBody(req);
-          const result = await authService.unblockUser(bearer, String(body.targetUserId || ''));
+          const targetId = String(body.targetUserId || '');
+          const result = await authService.unblockUser(bearer, targetId);
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 

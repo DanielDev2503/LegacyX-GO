@@ -67,7 +67,7 @@
     } else if (relationship === 'incoming') {
       const req = presenceStore.incomingRequests.find((r) => r.userId === target.accountId);
       if (req) {
-        const res = await presenceStore.respondFriendRequest(req.friendshipId, 'accept');
+        const res = await presenceStore.respondFriendRequest(req.friendshipId, 'accept', req.userId);
         socialStatus = res.ok ? 'Ahora son amigos' : (res.error || 'Error');
       }
     }

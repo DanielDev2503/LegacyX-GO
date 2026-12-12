@@ -94,6 +94,17 @@ class PresenceStore {
       delete copy[uid];
       this.presenceByUserId = copy;
     });
+
+    sharedSignaling.on('SOCIAL_UPDATED', () => {
+      if (!userProfile.isGuest && userProfile.isAuthenticated) {
+        void this.loadSocialState();
+      }
+    });
+  }
+
+  private async getToken(): Promise<string | null> {
+    const t = await userProfile.resolveFreshToken().catch(() => null);
+    return t || userProfile.jwt || null;
   }
 
   public broadcastPresence(
@@ -101,10 +112,11 @@ class PresenceStore {
     room?: { roomId?: string; roomName?: string; isLocked?: boolean; isFull?: boolean }
   ): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
-    void sharedSignaling.ensureConnected().then(() => {
+    void Promise.all([this.getToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
+      if (!token) return;
       sharedSignaling.send({
         type: 'PRESENCE_UPDATE',
-        accessToken: userProfile.jwt ?? undefined,
+        accessToken: token,
         username: userProfile.username,
         status,
         ...(room?.roomId ? { roomId: room.roomId } : {}),
@@ -156,10 +168,12 @@ class PresenceStore {
   public async loadSocialState(): Promise<void> {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
     if (typeof fetch !== 'function') return;
+    const token = await this.getToken();
+    if (!token) return;
     this.isLoading = true;
     try {
       const res = await fetch('/api/social/state', {
-        headers: { Authorization: `Bearer ${userProfile.jwt}` }
+        headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -177,7 +191,8 @@ class PresenceStore {
   }
 
   public async sendFriendRequest(targetUserId: string, targetUsername?: string): Promise<{ ok: boolean; error?: string }> {
-    if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) {
+    const token = await this.getToken();
+    if (userProfile.isGuest || !userProfile.isAuthenticated || !token) {
       return { ok: false, error: 'Inicia sesión con una cuenta verificada para añadir amigos.' };
     }
     try {
@@ -185,7 +200,7 @@ class PresenceStore {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId })
       });
@@ -210,16 +225,21 @@ class PresenceStore {
     }
   }
 
-  public async respondFriendRequest(friendshipId: string, action: 'accept' | 'reject'): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión expirada.' };
+  public async respondFriendRequest(
+    friendshipId: string,
+    action: 'accept' | 'reject',
+    targetUserId?: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión expirada.' };
     try {
       const res = await fetch('/api/social/friends/respond', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ friendshipId, action })
+        body: JSON.stringify({ friendshipId, action, ...(targetUserId ? { targetUserId } : {}) })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
@@ -233,19 +253,21 @@ class PresenceStore {
   }
 
   public async removeFriend(targetUserId: string): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión expirada.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión expirada.' };
     try {
       const res = await fetch('/api/social/friends/remove', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error.' };
       this.friends = this.friends.filter((f) => f.userId !== targetUserId);
+      this.outgoingRequests = this.outgoingRequests.filter((r) => r.userId !== targetUserId);
       return { ok: true };
     } catch {
       return { ok: false, error: 'Error de red.' };
@@ -253,7 +275,8 @@ class PresenceStore {
   }
 
   public async blockUser(targetUserId: string, username?: string): Promise<{ ok: boolean; error?: string }> {
-    if (userProfile.isGuest || !userProfile.jwt) {
+    const token = await this.getToken();
+    if (userProfile.isGuest || !token) {
       return { ok: false, error: 'Requiere cuenta verificada.' };
     }
     try {
@@ -261,7 +284,7 @@ class PresenceStore {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId })
       });
@@ -280,19 +303,64 @@ class PresenceStore {
   }
 
   public async unblockUser(targetUserId: string): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión expirada.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión expirada.' };
     try {
       const res = await fetch('/api/social/unblock', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error.' };
       this.blockedUsers = this.blockedUsers.filter((b) => b.userId !== targetUserId);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async searchPlayers(query: string): Promise<Array<{
+    id: string;
+    username: string;
+    avatar_url: string | null;
+    avatar_preset_id: string;
+    equipped_frame_id: string;
+    equipped_tag_id: string | null;
+    level: number;
+    prestige: number;
+    elo: number;
+  }>> {
+    const clean = query.trim();
+    if (clean.length < 2 || typeof fetch !== 'function') return [];
+    try {
+      const res = await fetch(`/api/players/search?q=${encodeURIComponent(clean)}`);
+      if (!res.ok) return [];
+      const data = await res.json().catch(() => null);
+      return Array.isArray(data?.players) ? data.players : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public async updateDmPrivacy(mode: 'all' | 'friends' | 'none'): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (userProfile.isGuest || !token) return { ok: false, error: 'Requiere cuenta verificada.' };
+    try {
+      const res = await fetch('/api/social/dm-privacy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ allowDmFrom: mode })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo guardar.' };
+      userProfile.allowDmFrom = mode;
       return { ok: true };
     } catch {
       return { ok: false, error: 'Error de red.' };

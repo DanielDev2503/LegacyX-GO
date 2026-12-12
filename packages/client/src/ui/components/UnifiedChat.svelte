@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { chatStore, type GlobalChatRegion } from '../state/ChatStore.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
+  import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
@@ -36,6 +38,14 @@
       queueMicrotask(() => inputEl?.focus());
     }
   });
+
+  onMount(() => {
+    chatStore.joinGlobalChat();
+  });
+
+  const canSubmitDm = $derived(
+    Boolean(chatStore.activeDmPeerId) || /^\/(w|r|g|c)\s+/i.test(draft.trim())
+  );
 
   $effect(() => {
     if (chatStore.slowModeUntilMs <= Date.now()) return;
@@ -311,6 +321,16 @@
           <div class="uc-dm-list custom-scrollbar">
             {#if filteredDmContacts.length === 0}
               <span class="uc-empty-sm">Sin contactos disponibles.</span>
+              <button
+                type="button"
+                class="uc-open-friends-btn"
+                onclick={() => {
+                  dmPickerOpen = false;
+                  presenceStore.openDrawer(true);
+                }}
+              >
+                Abrir Amigos para buscar jugadores
+              </button>
             {:else}
               {#each filteredDmContacts as contact (contact.userId)}
                 <button
@@ -363,7 +383,10 @@
         disabled={userProfile.isGuest || !userProfile.isAuthenticated}
         placeholder={userProfile.isGuest ? 'Cuenta verificada requerida' : `Mensaje privado... (/r)`}
       />
-      <button type="submit" disabled={userProfile.isGuest || !userProfile.isAuthenticated || !chatStore.activeDmPeerId}>
+      <button
+        type="submit"
+        disabled={userProfile.isGuest || !userProfile.isAuthenticated || !canSubmitDm}
+      >
         Enviar
       </button>
     </form>
@@ -472,6 +495,18 @@
     font-size: 0.74rem;
     color: #64748b;
     padding: 8px;
+  }
+
+  .uc-open-friends-btn {
+    margin: 2px 6px 6px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    background: rgba(0, 229, 255, 0.12);
+    color: #00e5ff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
   }
 
   .uc-empty-box {

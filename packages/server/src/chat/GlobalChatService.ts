@@ -95,6 +95,21 @@ export class GlobalChatService {
     return [...(this.historyByRegion[region] ?? [])];
   }
 
+  public seedHistory(region: GlobalChatRegion, messages: GlobalChatMessage[]): void {
+    const normalized = normalizeGlobalChatRegion(region);
+    const bucket = this.historyByRegion[normalized];
+    const seen = new Set(bucket.map((m) => m.id));
+    for (const msg of messages) {
+      if (!msg?.id || seen.has(msg.id)) continue;
+      seen.add(msg.id);
+      bucket.push({ ...msg, region: normalized });
+    }
+    bucket.sort((a, b) => a.createdAt - b.createdAt);
+    if (bucket.length > GLOBAL_CHAT_HISTORY_LIMIT) {
+      bucket.splice(0, bucket.length - GLOBAL_CHAT_HISTORY_LIMIT);
+    }
+  }
+
   public getActiveMute(userId: string, nowMs: number = Date.now()): MuteRecord | null {
     const rec = this.mutesByUserId.get(userId);
     if (!rec) return null;
@@ -160,7 +175,8 @@ export class GlobalChatService {
 
     const level = Math.max(1, Math.floor(sender.level || 1));
     const prestige = Math.max(0, Math.floor(sender.prestige || 0));
-    if (prestige === 0 && level < GLOBAL_CHAT_MIN_LEVEL) {
+    const isPrivilegedStaff = sender.role === 'superadmin' || sender.role === 'representante';
+    if (!isPrivilegedStaff && prestige === 0 && level < GLOBAL_CHAT_MIN_LEVEL) {
       return {
         ok: false,
         code: 'LEVEL_REQUIRED',

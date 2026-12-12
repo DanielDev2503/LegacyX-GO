@@ -267,6 +267,22 @@ export const getRuntimeIceServers = getMeteredIceServers;
 
 export const registry = new RoomRegistry();
 
+let activeSocketMapRef: Map<string, WebSocket> | null = null;
+
+export function notifyUserSocket(userId: string, payload: Record<string, unknown>): boolean {
+  if (!userId || !activeSocketMapRef) return false;
+  const sock = activeSocketMapRef.get(userId);
+  if (sock && sock.readyState === WebSocket.OPEN) {
+    try {
+      sock.send(JSON.stringify(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export interface SignalingServerOptions {
   pingProbeTimeoutMs?: number;
   hostGraceMs?: number;
@@ -279,6 +295,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const socketToPeerId = new Map<WebSocket, string>();
   const socketIdentity = new Map<WebSocket, { userId?: string; clientSessionId?: string }>();
   const activeUserSockets = new Map<string, WebSocket>();
+  activeSocketMapRef = activeUserSockets;
   const socketClubId = new WeakMap<WebSocket, string>();
   const globalChat = options?.globalChatService ?? new GlobalChatService();
   const socialService = new PresenceAndSocialService();
@@ -1054,6 +1071,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'GLOBAL_CHAT_JOIN': {
             const region = normalizeGlobalChatRegion(msg.region ?? ws.globalRegion);
             ws.globalRegion = region;
+            if (globalChat.getHistory(region).length === 0) {
+              const dbHistory = await authService.fetchGlobalChatHistory(region, 50);
+              if (dbHistory.length > 0) {
+                globalChat.seedHistory(region, dbHistory);
+              }
+            }
             send(socket, {
               type: 'GLOBAL_CHAT_HISTORY',
               region,
@@ -1148,8 +1171,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                   role: profile.role,
                   isGuest: false,
                   isVerified: profile.isVerified,
-                  level: Math.max(1, Number(msg.level ?? profile.level ?? 1)),
-                  prestige: Math.max(0, Number(msg.prestige ?? profile.prestige ?? 0)),
+                  level: Math.max(1, Number(profile.level ?? msg.level ?? 1)),
+                  prestige: Math.max(0, Number(profile.prestige ?? msg.prestige ?? 0)),
                   avatarUrl: profile.avatarUrl ?? null,
                   avatarPresetId: profile.avatarPresetId ?? 'preset_cyber_01',
                   frameId: profile.equippedFrameId ?? 'frame_default',
@@ -1175,7 +1198,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               break;
             }
 
-            void authService.persistGlobalChatMessage(publishRes.message);
+            void authService.persistGlobalChatMessage(
+              publishRes.message,
+              typeof msg.accessToken === 'string' ? msg.accessToken : undefined
+            );
             for (const client of wss.clients) {
               const cWs = client as AliveWebSocket;
               if (cWs.readyState === WebSocket.OPEN && (cWs.globalRegion ?? 'LATAM') === region) {
@@ -1832,7 +1858,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'PRESENCE_UPDATE': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
             const ident = socketIdentity.get(socket);
-            const prof = accessToken ? await authService.verifySession(accessToken) : null;
+            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
+            if (prof?.id) {
+              ws.cachedProfile = prof;
+              updateSocketIdentity(socket, msg, prof.id, false);
+            }
             const userId = prof?.id || ident?.userId;
             if (!userId) break;
             const status =
@@ -1867,6 +1897,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'CLUB_CHAT_JOIN': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
+            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
+            if (prof?.id) {
+              ws.cachedProfile = prof;
+              updateSocketIdentity(socket, msg, prof.id, false);
+            }
             const clubState = await authService.fetchMyClubState(accessToken);
             if (!clubState.success || !clubState.club?.id) break;
             const clubId = String(clubState.club.id);
@@ -1906,11 +1941,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'CLUB_CHAT_SEND': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const prof = await authService.verifySession(accessToken);
+            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
             if (!prof) {
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'Sesión requerida.' });
               break;
             }
+            ws.cachedProfile = prof;
+            updateSocketIdentity(socket, msg, prof.id, false);
             const clubState = await authService.fetchMyClubState(accessToken);
             if (!clubState.club?.id) {
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'No perteneces a ningún Club.' });
@@ -1918,7 +1955,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
             const clubId = String(clubState.club.id);
             socketClubId.set(socket, clubId);
-            const full = await authService.fetchFullProfile(prof.id);
+            const full = await authService.fetchFullProfile(prof.id, accessToken);
             const pub = socialService.publishClubMessage(
               clubId,
               {
@@ -1936,7 +1973,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               send(socket, { type: 'CLUB_CHAT_ERROR', error: pub.error });
               break;
             }
-            void authService.persistClubMessage(clubId, prof.id, pub.message.content);
+            void authService.persistClubMessage(clubId, prof.id, pub.message.content, accessToken);
             const pkt = JSON.stringify({ type: 'CLUB_CHAT_MSG', message: pub.message });
             for (const client of wss.clients) {
               if (client.readyState === WebSocket.OPEN && socketClubId.get(client) === clubId) {
@@ -1950,30 +1987,39 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'DM_SEND': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const prof = await authService.verifySession(accessToken);
+            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
             const targetId = String(msg.receiverId || '').trim();
             const content = String(msg.text || '').trim();
             if (!prof || !targetId || !content) {
-              send(socket, { type: 'DM_ERROR', error: 'Datos de mensaje privado inválidos.' });
+              send(socket, { type: 'DM_ERROR', error: 'Sesión o destinatario inválido para mensaje privado.' });
               break;
             }
-            const rpcRes = await authService.sendDirectMessage(accessToken, targetId, content);
-            if (!rpcRes?.success) {
-              send(socket, { type: 'DM_ERROR', error: rpcRes?.error || 'No se pudo enviar el mensaje privado.' });
-              break;
-            }
-            const dmMsg = {
-              id: String(rpcRes.id || randomUUID()),
-              senderId: prof.id,
-              senderUsername: prof.username,
-              receiverId: targetId,
-              content,
-              createdAt: Date.now()
-            };
-            send(socket, { type: 'DM_MSG', message: dmMsg });
-            const targetSock = activeUserSockets.get(targetId);
-            if (targetSock && targetSock.readyState === WebSocket.OPEN && targetSock !== socket) {
-              send(targetSock, { type: 'DM_MSG', message: dmMsg });
+            ws.cachedProfile = prof;
+            updateSocketIdentity(socket, msg, prof.id, false);
+            try {
+              const rpcRes = await authService.sendDirectMessage(accessToken, targetId, content);
+              if (!rpcRes?.success) {
+                send(socket, { type: 'DM_ERROR', error: rpcRes?.error || 'No se pudo enviar el mensaje privado.' });
+                break;
+              }
+              const dmMsg = {
+                id: String(rpcRes.id || randomUUID()),
+                senderId: prof.id,
+                senderUsername: prof.username,
+                receiverId: targetId,
+                content,
+                createdAt: Date.now()
+              };
+              send(socket, { type: 'DM_MSG', message: dmMsg });
+              const targetSock = activeUserSockets.get(targetId);
+              if (targetSock && targetSock.readyState === WebSocket.OPEN && targetSock !== socket) {
+                send(targetSock, { type: 'DM_MSG', message: dmMsg });
+              }
+            } catch (dmErr: any) {
+              send(socket, {
+                type: 'DM_ERROR',
+                error: dmErr?.message || 'El servidor de mensajería privada no pudo entregar el mensaje.'
+              });
             }
             break;
           }
@@ -1982,6 +2028,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
             const peerUserId = String(msg.peerUserId || '').trim();
             if (!accessToken || !peerUserId) break;
+            const prof = await authService.verifySession(accessToken);
+            if (prof?.id) {
+              ws.cachedProfile = prof;
+              updateSocketIdentity(socket, msg, prof.id, false);
+            }
             const rows = await authService.fetchDirectMessages(accessToken, peerUserId);
             send(socket, {
               type: 'DM_HISTORY',
@@ -1989,11 +2040,31 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               messages: rows.map((r: any) => ({
                 id: String(r.id),
                 senderId: String(r.sender_id),
+                senderUsername: r.senderUsername ? String(r.senderUsername) : undefined,
                 receiverId: String(r.receiver_id),
                 content: String(r.content || ''),
                 createdAt: Date.parse(r.created_at) || Date.now()
               }))
             });
+            break;
+          }
+
+          case 'DM_CONVERSATIONS_REQ': {
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
+            if (!accessToken) break;
+            const prof = await authService.verifySession(accessToken);
+            if (prof?.id) {
+              ws.cachedProfile = prof;
+              updateSocketIdentity(socket, msg, prof.id, false);
+            }
+            const conv = await authService.fetchDirectMessageConversations(accessToken);
+            if (conv.success) {
+              send(socket, {
+                type: 'DM_CONVERSATIONS',
+                threadsByPeerId: conv.threadsByPeerId,
+                usernamesById: conv.usernamesById
+              });
+            }
             break;
           }
 

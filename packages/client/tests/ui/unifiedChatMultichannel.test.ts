@@ -119,7 +119,7 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     expect(rR).toEqual({ ok: true, routedChannel: 'dm' });
     expect(chatStore.activeDmPeerId).toBe('user-rival');
 
-    await Promise.resolve();
+    await new Promise((resolveTick) => setTimeout(resolveTick, 0));
     expect(sharedSignaling.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'CLUB_CHAT_SEND', text: 'vamos equipo' })
     );
@@ -211,5 +211,36 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     expect(chatBoxSrc).toContain('chatStore.cycleInGameChannel()');
     expect(chatBoxSrc).toContain('inputRef?.blur()');
     expect(chatBoxSrc).toContain('dispatchMultichannelInput');
+
+    const socialDrawerSrc = readClientFile('ui/components/SocialDrawer.svelte');
+    expect(socialDrawerSrc).not.toContain('backdrop-filter: blur');
+    expect(socialDrawerSrc).toContain('presenceStore.searchPlayers');
+    expect(socialDrawerSrc).toContain('chatStore.openDmWith');
+    const sdCompiled = compile(socialDrawerSrc, {
+      filename: 'ui/components/SocialDrawer.svelte',
+      generate: 'client'
+    });
+    expect(sdCompiled.warnings.filter((w) => w.code === 'css_unused_selector')).toEqual([]);
+  }, 15_000);
+
+  it('allows superadmin and representante accounts at level 1 to write in Global Chat and calls GLOBAL_CHAT_JOIN via joinGlobalChat', async () => {
+    userProfile.role = 'superadmin';
+    userProfile.level = 1;
+    userProfile.prestige = 0;
+    expect(chatStore.canWriteGlobal).toBe(true);
+
+    const sendRes = chatStore.sendGlobalMessage('Aviso staff global');
+    expect(sendRes.ok).toBe(true);
+
+    userProfile.role = 'representante';
+    expect(chatStore.canWriteGlobal).toBe(true);
+
+    chatStore.setGlobalRegion('NA');
+    chatStore.joinGlobalChat();
+    await Promise.resolve();
+    expect(sharedSignaling.send).toHaveBeenCalledWith({
+      type: 'GLOBAL_CHAT_JOIN',
+      region: 'NA'
+    });
   });
 });

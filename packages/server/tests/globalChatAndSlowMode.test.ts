@@ -98,4 +98,65 @@ describe('Phase 1 GlobalChatService Region Partitioning, Slow Mode & Moderation'
     expect(blockedMsg.ok).toBe(false);
     if (!blockedMsg.ok) expect(blockedMsg.code).toBe('MUTED');
   });
+
+  it('allows superadmin/representante accounts to write regardless of level and deduplicates seeded DB history', () => {
+    const svc = new GlobalChatService();
+
+    const adminRes = svc.validateAndPublish(
+      {
+        userId: 'staff-1',
+        username: 'Yami',
+        role: 'superadmin',
+        isGuest: false,
+        isVerified: true,
+        level: 1,
+        prestige: 0
+      },
+      'LATAM',
+      'Bienvenidos a LegacyX-GO',
+      20_000
+    );
+    expect(adminRes.ok).toBe(true);
+
+    svc.seedHistory('LATAM', [
+      {
+        id: 'db-old-1',
+        region: 'LATAM',
+        senderId: 'user-2',
+        senderUsername: 'OldMsg',
+        senderLevel: 4,
+        senderPrestige: 0,
+        senderRole: 'jugador',
+        senderAvatarUrl: null,
+        senderAvatarPresetId: 'preset_cyber_01',
+        senderFrameId: 'frame_default',
+        senderTagId: null,
+        content: 'Mensaje persistido',
+        createdAt: 5_000
+      }
+    ]);
+    // Duplicate seed is ignored and sorted oldest -> newest
+    svc.seedHistory('LATAM', [
+      {
+        id: 'db-old-1',
+        region: 'LATAM',
+        senderId: 'user-2',
+        senderUsername: 'OldMsg',
+        senderLevel: 4,
+        senderPrestige: 0,
+        senderRole: 'jugador',
+        senderAvatarUrl: null,
+        senderAvatarPresetId: 'preset_cyber_01',
+        senderFrameId: 'frame_default',
+        senderTagId: null,
+        content: 'Mensaje persistido',
+        createdAt: 5_000
+      }
+    ]);
+
+    const hist = svc.getHistory('LATAM');
+    expect(hist).toHaveLength(2);
+    expect(hist[0]!.id).toBe('db-old-1');
+    expect(hist[1]!.senderUsername).toBe('Yami');
+  });
 });

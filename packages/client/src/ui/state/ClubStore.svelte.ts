@@ -101,6 +101,11 @@ class ClubStore {
       userProfile.coins >= CLUB_CREATION_COST_COINS
   );
 
+  private async getToken(): Promise<string | null> {
+    const t = await userProfile.resolveFreshToken().catch(() => null);
+    return t || userProfile.jwt || null;
+  }
+
   public async loadClubState(searchQuery: string = ''): Promise<void> {
     if (typeof fetch !== 'function') return;
     this.isLoading = true;
@@ -119,8 +124,10 @@ class ClubStore {
       }
 
       if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.jwt) {
+        const token = await this.getToken();
+        if (!token) return;
         const meRes = await fetch('/api/clubs/me', {
-          headers: { Authorization: `Bearer ${userProfile.jwt}` }
+          headers: { Authorization: `Bearer ${token}` }
         });
         if (meRes.ok) {
           const me = await meRes.json().catch(() => null);
@@ -150,7 +157,8 @@ class ClubStore {
     description?: string;
   }): Promise<{ ok: boolean; error?: string }> {
     this.actionError = null;
-    if (!userProfile.jwt || userProfile.isGuest) {
+    const token = await this.getToken();
+    if (!token || userProfile.isGuest) {
       return { ok: false, error: 'Requiere cuenta oficial verificada.' };
     }
     try {
@@ -158,7 +166,7 @@ class ClubStore {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify(payload)
       });
@@ -178,13 +186,14 @@ class ClubStore {
   }
 
   public async inviteToClub(targetUserId: string): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión requerida.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
       const res = await fetch('/api/clubs/invite', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId })
       });
@@ -196,13 +205,14 @@ class ClubStore {
   }
 
   public async respondClubInvite(inviteId: string, accept: boolean): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión requerida.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
       const res = await fetch('/api/clubs/invite/respond', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ inviteId, accept })
       });
@@ -225,13 +235,14 @@ class ClubStore {
     kitHome?: ClubKitSpec;
     kitAway?: ClubKitSpec;
   }): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión requerida.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
       const res = await fetch('/api/clubs/identity', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify(payload)
       });
@@ -245,13 +256,14 @@ class ClubStore {
   }
 
   public async promoteMember(targetUserId: string, role: 'captain' | 'member'): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión requerida.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
       const res = await fetch('/api/clubs/promote', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId, role })
       });
@@ -265,13 +277,14 @@ class ClubStore {
   }
 
   public async leaveOrKickMember(targetUserId?: string): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión requerida.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
       const res = await fetch('/api/clubs/member/remove', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ targetUserId: targetUserId ?? null })
       });
@@ -285,13 +298,14 @@ class ClubStore {
   }
 
   public async postAnnouncement(title: string, content: string): Promise<{ ok: boolean; error?: string }> {
-    if (!userProfile.jwt) return { ok: false, error: 'Sesión requerida.' };
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
       const res = await fetch('/api/clubs/announcements', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${userProfile.jwt}`
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({ title, content })
       });

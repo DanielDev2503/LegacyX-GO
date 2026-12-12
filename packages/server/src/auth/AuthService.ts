@@ -835,6 +835,20 @@ export class AuthService {
     }
   }
 
+  private async callSafeRpc<T = any>(
+    fnName: string,
+    args: Record<string, unknown>,
+    bearerToken?: string | null,
+    defaultError: string = 'Operación no disponible.'
+  ): Promise<T> {
+    try {
+      const res = await this.callRpc<T>(fnName, args, bearerToken ?? undefined, false);
+      return (res ?? { success: false, error: defaultError }) as T;
+    } catch (err: any) {
+      return { success: false, error: err?.message || defaultError } as T;
+    }
+  }
+
   public async getLeaderboard(
     category: LeaderboardCategory = 'elo',
     limit: number = 50,
@@ -845,10 +859,19 @@ export class AuthService {
   }> {
     const safeCategory: LeaderboardCategory =
       category === 'goals' || category === 'assists' || category === 'saves' ? category : 'elo';
-    const entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
-      category: safeCategory,
-      limit_count: Math.max(1, Math.min(100, limit))
-    });
+    const clampedLimit = Math.max(1, Math.min(100, limit));
+    let entries: LeaderboardEntry[] = [];
+    try {
+      entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard_v2', {
+        category: safeCategory,
+        limit_count: clampedLimit
+      });
+    } catch {
+      entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
+        category: safeCategory,
+        limit_count: clampedLimit
+      });
+    }
 
     let personalRank: any = null;
     if (playerId) {
@@ -1305,39 +1328,83 @@ export class AuthService {
     }
   }
 
-  public async persistGlobalChatMessage(msg: {
-    region: string;
-    senderId: string;
-    senderUsername: string;
-    senderLevel: number;
-    senderFrameId: string;
-    senderTagId: string | null;
-    senderAvatarUrl: string | null;
-    senderAvatarPresetId: string;
-    content: string;
-  }): Promise<void> {
-    if (!this.serviceRoleKey) return;
+  public async persistGlobalChatMessage(
+    msg: {
+      region: string;
+      senderId: string;
+      senderUsername: string;
+      senderLevel: number;
+      senderFrameId: string;
+      senderTagId: string | null;
+      senderAvatarUrl: string | null;
+      senderAvatarPresetId: string;
+      content: string;
+    },
+    accessToken?: string
+  ): Promise<void> {
     try {
-      await fetch(`${this.supabaseUrl}/rest/v1/global_chat_messages`, {
-        method: 'POST',
-        headers: {
-          ...this.buildHeaders(undefined, true),
-          Prefer: 'return=minimal'
-        },
-        body: JSON.stringify({
-          region: msg.region,
-          sender_id: msg.senderId,
-          sender_username: msg.senderUsername,
-          sender_level: msg.senderLevel,
-          sender_frame_id: msg.senderFrameId,
-          sender_tag_id: msg.senderTagId,
-          sender_avatar_url: msg.senderAvatarUrl,
-          sender_avatar_preset_id: msg.senderAvatarPresetId,
-          content: msg.content
-        })
-      });
+      if (this.serviceRoleKey) {
+        await fetch(`${this.supabaseUrl}/rest/v1/global_chat_messages`, {
+          method: 'POST',
+          headers: {
+            ...this.buildHeaders(undefined, true),
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify({
+            region: msg.region,
+            sender_id: msg.senderId,
+            sender_username: msg.senderUsername,
+            sender_level: msg.senderLevel,
+            sender_frame_id: msg.senderFrameId,
+            sender_tag_id: msg.senderTagId,
+            sender_avatar_url: msg.senderAvatarUrl,
+            sender_avatar_preset_id: msg.senderAvatarPresetId,
+            content: msg.content
+          })
+        });
+        return;
+      }
+      if (accessToken) {
+        await this.callRpc(
+          'post_global_chat_message',
+          { p_region: msg.region, p_content: msg.content },
+          accessToken,
+          false
+        );
+      }
     } catch {
       // Persistence failure never blocks realtime delivery
+    }
+  }
+
+  public async fetchGlobalChatHistory(region: string, limit: number = 50): Promise<any[]> {
+    const upper = String(region || 'LATAM').toUpperCase();
+    const safeRegion = upper === 'NA' || upper === 'EU' ? upper : 'LATAM';
+    const safeLimit = Math.max(1, Math.min(100, Math.floor(limit || 50)));
+    try {
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/global_chat_messages?region=eq.${safeRegion}&order=created_at.desc&limit=${safeLimit}`,
+        { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) return [];
+      const rows = ((await res.json()) as any[]).reverse();
+      return rows.map((r) => ({
+        id: String(r.id),
+        region: safeRegion,
+        senderId: String(r.sender_id),
+        senderUsername: String(r.sender_username || 'Jugador'),
+        senderLevel: Math.max(1, Number(r.sender_level ?? 1)),
+        senderPrestige: 0,
+        senderRole: 'jugador' as UserRole,
+        senderAvatarUrl: r.sender_avatar_url ?? null,
+        senderAvatarPresetId: r.sender_avatar_preset_id || 'preset_cyber_01',
+        senderFrameId: r.sender_frame_id || 'frame_default',
+        senderTagId: r.sender_tag_id ?? null,
+        content: String(r.content || ''),
+        createdAt: Date.parse(r.created_at) || Date.now()
+      }));
+    } catch {
+      return [];
     }
   }
 
@@ -1401,7 +1468,7 @@ export class AuthService {
         const inClause = otherIds.map((id) => encodeURIComponent(id)).join(',');
         const pRes = await fetch(
           `${this.supabaseUrl}/rest/v1/profiles?id=in.(${inClause})&select=id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige`,
-          { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
+          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) }
         );
         if (pRes.ok) {
           const pRows = (await pRes.json()) as any[];
@@ -1454,7 +1521,12 @@ export class AuthService {
   }
 
   public async sendFriendRequest(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callRpc<any>('send_friend_request', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+    return this.callSafeRpc<any>(
+      'send_friend_request',
+      { p_target_user_id: targetUserId },
+      accessToken,
+      'No se pudo enviar la solicitud de amistad.'
+    );
   }
 
   public async respondFriendRequest(
@@ -1462,24 +1534,104 @@ export class AuthService {
     friendshipId: string,
     action: 'accept' | 'reject'
   ) {
-    return this.callRpc<any>(
+    return this.callSafeRpc<any>(
       'respond_friend_request',
       { p_friendship_id: friendshipId, p_action: action },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'No se pudo responder la solicitud.'
     );
   }
 
   public async removeFriend(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callRpc<any>('remove_friend', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+    const rpcRes = await this.callSafeRpc<any>(
+      'remove_friend',
+      { p_target_user_id: targetUserId },
+      accessToken,
+      'REMOVE_FRIEND_RPC_FAILED'
+    );
+    if (rpcRes?.success) return rpcRes;
+    if (!accessToken || rpcRes?.error !== 'REMOVE_FRIEND_RPC_FAILED' && !String(rpcRes?.error || '').includes('Could not find the function')) {
+      return rpcRes;
+    }
+    // RLS-protected REST fallback when remove_friend RPC is absent
+    const prof = await this.verifySession(accessToken);
+    if (!prof) return { success: false, error: 'No autenticado.' };
+    try {
+      const a = encodeURIComponent(prof.id);
+      const b = encodeURIComponent(targetUserId);
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/friendships?status=in.(accepted,pending)&or=(and(requester_id.eq.${a},addressee_id.eq.${b}),and(requester_id.eq.${b},addressee_id.eq.${a}))`,
+        {
+          method: 'DELETE',
+          headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
+        }
+      );
+      return res.ok ? { success: true } : { success: false, error: 'No se pudo eliminar la amistad.' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error eliminando amistad.' };
+    }
   }
 
   public async blockUser(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callRpc<any>('block_user', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+    return this.callSafeRpc<any>(
+      'block_user',
+      { p_target_user_id: targetUserId },
+      accessToken,
+      'No se pudo bloquear al usuario.'
+    );
   }
 
   public async unblockUser(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callRpc<any>('unblock_user', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+    const rpcRes = await this.callSafeRpc<any>(
+      'unblock_user',
+      { p_target_user_id: targetUserId },
+      accessToken,
+      'UNBLOCK_RPC_FAILED'
+    );
+    if (rpcRes?.success) return rpcRes;
+    if (!accessToken || (rpcRes?.error !== 'UNBLOCK_RPC_FAILED' && !String(rpcRes?.error || '').includes('Could not find the function'))) {
+      return rpcRes;
+    }
+    const prof = await this.verifySession(accessToken);
+    if (!prof) return { success: false, error: 'No autenticado.' };
+    try {
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/friendships?requester_id=eq.${encodeURIComponent(prof.id)}&addressee_id=eq.${encodeURIComponent(targetUserId)}&status=eq.blocked`,
+        {
+          method: 'DELETE',
+          headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
+        }
+      );
+      return res.ok ? { success: true } : { success: false, error: 'No se pudo desbloquear.' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error desbloqueando usuario.' };
+    }
+  }
+
+  public async searchPlayers(query: string, limit: number = 15): Promise<any[]> {
+    const clean = String(query || '').trim();
+    if (clean.length < 2) return [];
+    try {
+      const res = await this.callRpc<any[]>('search_players_by_username', {
+        p_query: clean,
+        p_limit: Math.max(1, Math.min(25, limit))
+      });
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  }
+
+  public async updateDmPrivacy(
+    accessToken: string | null | undefined,
+    allowDmFrom: 'all' | 'friends' | 'none'
+  ) {
+    return this.callSafeRpc<any>(
+      'update_dm_privacy',
+      { p_allow_dm_from: allowDmFrom },
+      accessToken,
+      'No se pudo actualizar la privacidad de mensajes privados.'
+    );
   }
 
   public async getClubLeaderboard(limit: number = 50): Promise<any[]> {
@@ -1606,7 +1758,7 @@ export class AuthService {
       description?: string;
     }
   ) {
-    return this.callRpc<any>(
+    return this.callSafeRpc<any>(
       'create_club',
       {
         p_name: payload.name,
@@ -1617,21 +1769,21 @@ export class AuthService {
         p_accent_color: payload.accentColor ?? '#ffd700',
         p_description: payload.description ?? ''
       },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'No se pudo fundar el club.'
     );
   }
 
   public async inviteToClub(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callRpc<any>('invite_to_club', { p_target_user_id: targetUserId }, accessToken ?? undefined, false);
+    return this.callSafeRpc<any>('invite_to_club', { p_target_user_id: targetUserId }, accessToken, 'No se pudo invitar.');
   }
 
   public async respondClubInvite(accessToken: string | null | undefined, inviteId: string, accept: boolean) {
-    return this.callRpc<any>(
+    return this.callSafeRpc<any>(
       'respond_club_invite',
       { p_invite_id: inviteId, p_accept: accept },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'No se pudo responder la invitación.'
     );
   }
 
@@ -1648,7 +1800,7 @@ export class AuthService {
       kitAway?: Record<string, unknown> | null;
     }
   ) {
-    return this.callRpc<any>(
+    return this.callSafeRpc<any>(
       'update_club_identity',
       {
         p_description: payload.description ?? null,
@@ -1660,8 +1812,8 @@ export class AuthService {
         p_kit_home: payload.kitHome ?? null,
         p_kit_away: payload.kitAway ?? null
       },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'No se pudo actualizar la identidad del club.'
     );
   }
 
@@ -1670,11 +1822,11 @@ export class AuthService {
     targetUserId: string,
     role: 'captain' | 'member'
   ) {
-    return this.callRpc<any>(
+    return this.callSafeRpc<any>(
       'promote_club_member',
       { p_target_user_id: targetUserId, p_role: role },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'No se pudo actualizar el cargo.'
     );
   }
 
@@ -1682,12 +1834,31 @@ export class AuthService {
     accessToken: string | null | undefined,
     targetUserId?: string | null
   ) {
-    return this.callRpc<any>(
+    const rpcRes = await this.callSafeRpc<any>(
       'leave_or_kick_club_member',
       { p_target_user_id: targetUserId ?? null },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'LEAVE_OR_KICK_RPC_FAILED'
     );
+    if (rpcRes?.success) return rpcRes;
+    if (!accessToken || !String(rpcRes?.error || '').includes('Could not find the function')) {
+      return rpcRes;
+    }
+    const prof = await this.verifySession(accessToken);
+    if (!prof) return { success: false, error: 'No autenticado.' };
+    const uid = targetUserId || prof.id;
+    try {
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${encodeURIComponent(uid)}`,
+        {
+          method: 'DELETE',
+          headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
+        }
+      );
+      return res.ok ? { success: true } : { success: false, error: 'No se pudo completar la operación.' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error en miembro de club.' };
+    }
   }
 
   public async postClubAnnouncement(
@@ -1719,14 +1890,29 @@ export class AuthService {
     }
   }
 
-  public async persistClubMessage(clubId: string, senderId: string, content: string): Promise<void> {
-    if (!this.serviceRoleKey) return;
+  public async persistClubMessage(
+    clubId: string,
+    senderId: string,
+    content: string,
+    accessToken?: string
+  ): Promise<void> {
     try {
-      await fetch(`${this.supabaseUrl}/rest/v1/club_messages`, {
-        method: 'POST',
-        headers: { ...this.buildHeaders(undefined, true), Prefer: 'return=minimal' },
-        body: JSON.stringify({ club_id: clubId, sender_id: senderId, content })
-      });
+      if (this.serviceRoleKey) {
+        await fetch(`${this.supabaseUrl}/rest/v1/club_messages`, {
+          method: 'POST',
+          headers: { ...this.buildHeaders(undefined, true), Prefer: 'return=minimal' },
+          body: JSON.stringify({ club_id: clubId, sender_id: senderId, content })
+        });
+        return;
+      }
+      if (accessToken) {
+        await this.callRpc(
+          'post_club_chat_message',
+          { p_club_id: clubId, p_content: content },
+          accessToken,
+          false
+        );
+      }
     } catch {
       // Realtime delivery does not block on DB persistence
     }
@@ -1752,11 +1938,11 @@ export class AuthService {
     receiverId: string,
     content: string
   ) {
-    return this.callRpc<any>(
+    return this.callSafeRpc<any>(
       'send_direct_message',
       { p_receiver_id: receiverId, p_content: content },
-      accessToken ?? undefined,
-      false
+      accessToken,
+      'No se pudo enviar el mensaje privado.'
     );
   }
 
@@ -1766,14 +1952,85 @@ export class AuthService {
     try {
       const a = encodeURIComponent(profile.id);
       const b = encodeURIComponent(peerUserId);
-      const res = await fetch(
-        `${this.supabaseUrl}/rest/v1/direct_messages?or=(and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a}))&order=created_at.desc&limit=80`,
-        { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) }
-      );
-      if (!res.ok) return [];
-      return ((await res.json()) as any[]).reverse();
+      const [msgRes, peerRes] = await Promise.all([
+        fetch(
+          `${this.supabaseUrl}/rest/v1/direct_messages?or=(and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a}))&order=created_at.desc&limit=80`,
+          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) }
+        ),
+        fetch(
+          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${b}&select=id,username&limit=1`,
+          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) }
+        )
+      ]);
+      if (!msgRes.ok) return [];
+      const peerRows = peerRes.ok ? ((await peerRes.json()) as any[]) : [];
+      const peerUsername = String(peerRows[0]?.username || 'Jugador');
+      const rows = ((await msgRes.json()) as any[]).reverse();
+      return rows.map((r) => ({
+        ...r,
+        senderUsername: String(r.sender_id) === profile.id ? profile.username : peerUsername
+      }));
     } catch {
       return [];
+    }
+  }
+
+  public async fetchDirectMessageConversations(accessToken: string | null | undefined): Promise<{
+    success: boolean;
+    threadsByPeerId: Record<string, Array<{ id: string; senderId: string; senderUsername: string; receiverId: string; content: string; createdAt: number }>>;
+    usernamesById: Record<string, string>;
+  }> {
+    const profile = await this.verifySession(accessToken);
+    if (!profile) {
+      return { success: false, threadsByPeerId: {}, usernamesById: {} };
+    }
+    try {
+      const uid = encodeURIComponent(profile.id);
+      const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/direct_messages?or=(sender_id.eq.${uid},receiver_id.eq.${uid})&order=created_at.desc&limit=150`,
+        { headers }
+      );
+      if (!res.ok) {
+        return { success: false, threadsByPeerId: {}, usernamesById: {} };
+      }
+      const rows = ((await res.json()) as any[]).reverse();
+      const peerIds = Array.from(
+        new Set(rows.map((r) => (String(r.sender_id) === profile.id ? String(r.receiver_id) : String(r.sender_id))))
+      );
+      const usernamesById: Record<string, string> = {};
+      if (peerIds.length > 0) {
+        const pRes = await fetch(
+          `${this.supabaseUrl}/rest/v1/profiles?id=in.(${peerIds.map(encodeURIComponent).join(',')})&select=id,username`,
+          { headers }
+        );
+        if (pRes.ok) {
+          for (const pr of (await pRes.json()) as any[]) {
+            usernamesById[String(pr.id)] = String(pr.username || 'Jugador');
+          }
+        }
+      }
+      const threadsByPeerId: Record<
+        string,
+        Array<{ id: string; senderId: string; senderUsername: string; receiverId: string; content: string; createdAt: number }>
+      > = {};
+      for (const r of rows) {
+        const senderId = String(r.sender_id);
+        const receiverId = String(r.receiver_id);
+        const peerId = senderId === profile.id ? receiverId : senderId;
+        if (!threadsByPeerId[peerId]) threadsByPeerId[peerId] = [];
+        threadsByPeerId[peerId]!.push({
+          id: String(r.id),
+          senderId,
+          senderUsername: senderId === profile.id ? profile.username : (usernamesById[peerId] || 'Jugador'),
+          receiverId,
+          content: String(r.content || ''),
+          createdAt: Date.parse(r.created_at) || Date.now()
+        });
+      }
+      return { success: true, threadsByPeerId, usernamesById };
+    } catch {
+      return { success: false, threadsByPeerId: {}, usernamesById: {} };
     }
   }
 }

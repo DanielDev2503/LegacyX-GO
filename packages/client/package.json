@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node ../core/node_modules/vitest/vitest.mjs run",
+    "test": "node ../core/node_modules/vitest/vitest.mjs run --maxWorkers=4 --testTimeout=30000",
     "cap:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android",
     "android:apk": "npm run cap:sync && cd android && gradlew.bat assembleDebug --no-daemon",

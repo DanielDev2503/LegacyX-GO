@@ -152,7 +152,10 @@ class ChatStore {
     !userProfile.isGuest &&
       userProfile.isAuthenticated &&
       userProfile.isVerified &&
-      (userProfile.prestige > 0 || userProfile.level >= 3)
+      (userProfile.role === 'superadmin' ||
+        userProfile.role === 'representante' ||
+        userProfile.prestige > 0 ||
+        userProfile.level >= 3)
   );
 
   private listenersWired = false;
@@ -256,6 +259,48 @@ class ChatStore {
 
     sharedSignaling.on('DM_ERROR', (msg: any) => {
       this.lastDmError = String(msg?.error || 'No se pudo enviar el mensaje privado.');
+    });
+
+    sharedSignaling.on('DM_CONVERSATIONS', (msg: any) => {
+      const threads = (msg?.threadsByPeerId ?? {}) as Record<string, DirectMessageItem[]>;
+      const names = (msg?.usernamesById ?? {}) as Record<string, string>;
+      if (Object.keys(names).length > 0) {
+        this.dmUsernamesById = { ...this.dmUsernamesById, ...names };
+      }
+      const nextThreads = { ...this.dmThreadsByUserId };
+      for (const [peerId, items] of Object.entries(threads)) {
+        if (!Array.isArray(items) || items.length === 0) continue;
+        const prev = nextThreads[peerId] ?? [];
+        const byId = new Map<string, DirectMessageItem>();
+        for (const m of prev) byId.set(m.id, m);
+        for (const m of items) byId.set(m.id, m);
+        nextThreads[peerId] = Array.from(byId.values())
+          .sort((a, b) => a.createdAt - b.createdAt)
+          .slice(-80);
+      }
+      this.dmThreadsByUserId = nextThreads;
+    });
+  }
+
+  private async getFreshToken(): Promise<string | undefined> {
+    const resolved = await userProfile.resolveFreshToken().catch(() => null);
+    return resolved || userProfile.jwt || undefined;
+  }
+
+  public joinGlobalChat(): void {
+    void sharedSignaling.ensureConnected().then(() => {
+      sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
+    });
+  }
+
+  public loadRecentDmConversations(): void {
+    if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
+      if (!token) return;
+      sharedSignaling.send({
+        type: 'DM_CONVERSATIONS_REQ',
+        accessToken: token
+      });
     });
   }
 
@@ -374,10 +419,10 @@ class ChatStore {
 
   public joinClubChat(): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt || !clubStore.myClub) return;
-    void sharedSignaling.ensureConnected().then(() => {
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
       sharedSignaling.send({
         type: 'CLUB_CHAT_JOIN',
-        accessToken: userProfile.jwt ?? undefined
+        accessToken: token
       });
     });
   }
@@ -396,10 +441,11 @@ class ChatStore {
     }
     this.focusInputNonce++;
     if (userProfile.jwt) {
-      void sharedSignaling.ensureConnected().then(() => {
+      void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
+        if (!token) return;
         sharedSignaling.send({
           type: 'DM_HISTORY_REQ',
-          accessToken: userProfile.jwt ?? undefined,
+          accessToken: token,
           peerUserId: userId
         });
       });
@@ -417,10 +463,11 @@ class ChatStore {
       dm: Math.max(0, this.unreadByChannel.dm - clearedCount)
     };
     if (userProfile.jwt) {
-      void sharedSignaling.ensureConnected().then(() => {
+      void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
+        if (!token) return;
         sharedSignaling.send({
           type: 'DM_HISTORY_REQ',
-          accessToken: userProfile.jwt ?? undefined,
+          accessToken: token,
           peerUserId: userId
         });
       });
@@ -469,8 +516,12 @@ class ChatStore {
   public selectLobbyChannel(channel: LobbyChatChannel): void {
     this.activeLobbyChannel = channel;
     this.unreadByChannel = { ...this.unreadByChannel, [channel]: 0 };
-    if (channel === 'club') {
+    if (channel === 'global') {
+      this.joinGlobalChat();
+    } else if (channel === 'club') {
       this.joinClubChat();
+    } else if (channel === 'dm') {
+      this.loadRecentDmConversations();
     }
   }
 
@@ -481,7 +532,8 @@ class ChatStore {
       this.lastGlobalError = err;
       return { ok: false, error: err };
     }
-    if (userProfile.prestige === 0 && userProfile.level < 3) {
+    const isStaff = userProfile.role === 'superadmin' || userProfile.role === 'representante';
+    if (!isStaff && userProfile.prestige === 0 && userProfile.level < 3) {
       const err = 'Alcanza Nivel 3 para escribir en el Chat Global.';
       this.lastGlobalError = err;
       return { ok: false, error: err };
@@ -504,12 +556,12 @@ class ChatStore {
       this.slowModeUntilMs = nowMs + GLOBAL_SLOW_MODE_MS;
     }
 
-    void sharedSignaling.ensureConnected().then(() => {
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
       sharedSignaling.send({
         type: 'GLOBAL_CHAT_SEND',
         region: this.globalRegion,
         text: clean,
-        accessToken: userProfile.jwt ?? undefined,
+        accessToken: token,
         level: userProfile.level,
         prestige: userProfile.prestige
       });
@@ -537,10 +589,10 @@ class ChatStore {
       return { ok: false, error: err };
     }
 
-    void sharedSignaling.ensureConnected().then(() => {
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
       sharedSignaling.send({
         type: 'CLUB_CHAT_SEND',
-        accessToken: userProfile.jwt ?? undefined,
+        accessToken: token,
         text: clean
       });
     });
@@ -571,10 +623,10 @@ class ChatStore {
       return { ok: false, error: err };
     }
 
-    void sharedSignaling.ensureConnected().then(() => {
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
       sharedSignaling.send({
         type: 'DM_SEND',
-        accessToken: userProfile.jwt ?? undefined,
+        accessToken: token,
         receiverId: uid,
         text: clean
       });

@@ -48,12 +48,19 @@
   }
 
   onMount(() => {
+    chatStore.joinGlobalChat();
     if (!userProfile.isGuest && userProfile.isAuthenticated) {
+      void userProfile.resolveFreshToken().then((t) => {
+        if (userProfile.id) {
+          sharedSignaling.setUserId(userProfile.id, t);
+        }
+      });
       void userProfile.loadProgressionAndInventory();
       void presenceStore.loadSocialState();
       void clubStore.loadClubState();
       presenceStore.broadcastPresence('lobby');
       presenceStore.requestPresenceSnapshot();
+      chatStore.loadRecentDmConversations();
     } else {
       void clubStore.loadClubState();
     }
