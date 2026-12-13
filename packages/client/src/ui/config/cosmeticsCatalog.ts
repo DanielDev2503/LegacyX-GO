@@ -5,7 +5,8 @@ export type CosmeticCategory =
   | 'ball'
   | 'turbo'
   | 'magnus'
-  | 'goal_explosion';
+  | 'goal_explosion'
+  | 'pitch';
 
 export type CosmeticRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'event';
 export type CosmeticUnlockSource = 'free' | 'shop' | 'level' | 'achievement' | 'event' | 'story' | 'career';
@@ -576,13 +577,104 @@ export const BALL_SHOP_CATALOG: readonly CosmeticItemDef[] = [
   { id: 'ball_prismatic_star', category: 'ball', name: 'Estrella Prismática', description: 'Geometría holográfica edición Tienda.', rarity: 'legendary', priceCoins: 620, unlockSource: 'shop', accentColor: '#ec4899', ballSkin: 'prismatic_star' }
 ];
 
+export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
+  {
+    id: 'pitch_cyber_default',
+    category: 'pitch',
+    name: 'Cyber-Pitch Clásico',
+    description: 'Superficie táctica nocturna con cuadrícula Cyber-Aero y marcaje holográfico cian.',
+    rarity: 'common',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#00e5ff'
+  },
+  {
+    id: 'pitch_botanical_garden',
+    category: 'pitch',
+    name: 'Jardín Botánico',
+    description: 'Césped diagonal esmeralda con arbustos en flor en las esquinas, matas silvestres y redes blancas.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#4ade80',
+    secondaryColor: '#f9a8d4'
+  },
+  {
+    id: 'pitch_urban_street',
+    category: 'pitch',
+    name: 'Cancha Callejera Urbana',
+    description: 'Asfalto urbano con alcantarillas metálicas, aceras de concreto, zonas pintadas y esténcil LX.',
+    rarity: 'rare',
+    priceCoins: 280,
+    unlockSource: 'shop',
+    accentColor: '#facc15',
+    secondaryColor: '#38bdf8'
+  },
+  {
+    id: 'pitch_world_stadium',
+    category: 'pitch',
+    name: 'Estadio Mundialista Pro',
+    description: 'Césped bicromático de campeonato, pista olímpica, vallas LED, banquillos y reflectores.',
+    rarity: 'rare',
+    priceCoins: 340,
+    unlockSource: 'shop',
+    accentColor: '#22c55e',
+    secondaryColor: '#3b82f6'
+  },
+  {
+    id: 'pitch_arctic_ice',
+    category: 'pitch',
+    name: 'Palacio de Hielo Ártico',
+    description: 'Glaciar pulido con reflejos diagonales, mandala de copo central y cristales hexagonales.',
+    rarity: 'epic',
+    priceCoins: 440,
+    unlockSource: 'shop',
+    accentColor: '#7dd3fc',
+    secondaryColor: '#e0f2fe'
+  },
+  {
+    id: 'pitch_volcanic_magma',
+    category: 'pitch',
+    name: 'Arena Volcánica Magma',
+    description: 'Caldera de basalto oscuro con pozos de magma en esquinas, fisuras ardientes y trazos incandescentes.',
+    rarity: 'epic',
+    priceCoins: 480,
+    unlockSource: 'shop',
+    accentColor: '#f97316',
+    secondaryColor: '#dc2626'
+  },
+  {
+    id: 'pitch_imperial_gold',
+    category: 'pitch',
+    name: 'Coliseo Dorado Imperial',
+    description: 'Mármol esmeralda-obsidiana con filigrana Art Déco áurea, corona de laurel y joyas en esquina.',
+    rarity: 'legendary',
+    priceCoins: 640,
+    unlockSource: 'shop',
+    accentColor: '#ffd700',
+    secondaryColor: '#10b981'
+  },
+  {
+    id: 'pitch_cosmic_galaxy',
+    category: 'pitch',
+    name: 'Galaxia Nebulosa Espacial',
+    description: 'Cancha astral suspendida en el vacío con nebulosas vibrantes, estrellas, constelaciones y planetas.',
+    rarity: 'legendary',
+    priceCoins: 720,
+    unlockSource: 'shop',
+    accentColor: '#c084fc',
+    secondaryColor: '#38bdf8'
+  }
+];
+
 export const ALL_COSMETIC_CATALOG: readonly CosmeticItemDef[] = [
   ...FRAME_CATALOG,
   ...TAG_CATALOG,
   ...TURBO_CATALOG,
   ...MAGNUS_CATALOG,
   ...EXPLOSION_CATALOG,
-  ...BALL_SHOP_CATALOG
+  ...BALL_SHOP_CATALOG,
+  ...PITCH_CATALOG
 ];
 
 export interface DailyMissionTemplate {
@@ -707,6 +799,12 @@ export function getTagById(id?: string | null): CosmeticItemDef | null {
 }
 
 const EXPLOSION_MAP = new Map(EXPLOSION_CATALOG.map((e) => [e.id, e]));
+const PITCH_MAP = new Map(PITCH_CATALOG.map((p) => [p.id, p]));
+
+export function getPitchById(id?: string | null): CosmeticItemDef {
+  if (id && PITCH_MAP.has(id)) return PITCH_MAP.get(id)!;
+  return PITCH_CATALOG[0]!;
+}
 
 export function getExplosionPhysicsById(id?: string | null): 'radial_push' | 'black_hole' | 'seismic_pulse' {
   if (id && EXPLOSION_MAP.has(id)) {

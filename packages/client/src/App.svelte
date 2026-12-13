@@ -2123,6 +2123,9 @@
       if (renderer.theme !== gameUI.theme) {
         renderer.setTheme(gameUI.theme);
       }
+      if (renderer.stadiumRenderer.pitchDesign !== gameUI.effectivePitchDesign) {
+        renderer.setPitchDesign(gameUI.effectivePitchDesign);
+      }
 
       // Sincronizar ajustes reactivos del minimapa y chat en el renderer
       const sz = gameUI.settings.minimapSize;

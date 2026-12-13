@@ -1,4 +1,12 @@
 import type { Stadium } from '@legacyx/core';
+import {
+  getPitchPostStyle,
+  normalizePitchDesignId,
+  renderPitchAmbientOverlay,
+  renderPitchDesignToCanvas,
+  type PitchDesignId,
+  type PitchRenderParams
+} from './pitchDesigns';
 
 function hexToRgba(hex: string, alpha: number): string {
   if (!hex || typeof hex !== 'string') return `rgba(255, 255, 255, ${alpha})`;
@@ -32,9 +40,23 @@ export class StadiumRenderer {
   private cachedGoalSize: number = 0;
   private cachedRedColor: string | null = null;
   private cachedBlueColor: string | null = null;
+  private cachedPitchDesign: PitchDesignId | null = null;
+  private cachePadX: number = 0;
+  private cachePadY: number = 0;
+  private renderClockSec: number = 0;
   public theme: 'dark' | 'light' = 'dark';
+  public pitchDesign: PitchDesignId = 'pitch_cyber_default';
+  public ambientEnabled: boolean = true;
   public redTeamColor: string = '#FF0055';
   public blueTeamColor: string = '#00E5FF';
+
+  public setPitchDesign(design: PitchDesignId | string): void {
+    const next = normalizePitchDesignId(design);
+    if (next === this.pitchDesign) return;
+    this.pitchDesign = next;
+    this.invalidateCache();
+    this.rebuildCache();
+  }
 
   public setTeamColors(red: string, blue: string): void {
     let changed = false;
@@ -69,6 +91,7 @@ export class StadiumRenderer {
     this.cachedStadium = null;
     this.cachedRedColor = null;
     this.cachedBlueColor = null;
+    this.cachedPitchDesign = null;
   }
 
   public resize(): void {
@@ -83,14 +106,26 @@ export class StadiumRenderer {
   }
 
   private buildCachedCanvas(stadium: Stadium, width: number, height: number, isDark: boolean): void {
+    const activeDesign = normalizePitchDesignId(this.pitchDesign);
+    const padX =
+      activeDesign === 'pitch_cyber_default'
+        ? 0
+        : Math.round(Math.max(stadium.runOff || 45, stadium.goalDepth || 35) + 64);
+    const padY =
+      activeDesign === 'pitch_cyber_default'
+        ? 0
+        : Math.round((stadium.runOff || 45) + 64);
+    this.cachePadX = padX;
+    this.cachePadY = padY;
+
     if (typeof document !== 'undefined') {
       if (!this.cacheCanvas || !('style' in this.cacheCanvas)) {
         this.cacheCanvas = document.createElement('canvas');
       }
-      this.cacheCanvas.width = width;
-      this.cacheCanvas.height = height;
+      this.cacheCanvas.width = width + padX * 2;
+      this.cacheCanvas.height = height + padY * 2;
     } else if (typeof OffscreenCanvas !== 'undefined') {
-      this.cacheCanvas = new OffscreenCanvas(width, height);
+      this.cacheCanvas = new OffscreenCanvas(width + padX * 2, height + padY * 2);
     } else {
       return;
     }
@@ -105,6 +140,37 @@ export class StadiumRenderer {
     const cr = stadium.centerRadius;
     const penaltyAreaWidth = width * 0.075;
     const penaltyAreaHeight = gh * 3;
+
+    if (activeDesign !== 'pitch_cyber_default') {
+      ctx.save();
+      ctx.translate(hw + padX, hh + padY);
+      const renderParams: PitchRenderParams = {
+        design: activeDesign,
+        width,
+        height,
+        goalSize,
+        goalDepth: stadium.goalDepth || 35,
+        centerRadius: cr,
+        runOff: stadium.runOff || 45,
+        padX,
+        padY,
+        isDark,
+        redTeamColor: this.redTeamColor,
+        blueTeamColor: this.blueTeamColor
+      };
+      renderPitchDesignToCanvas(ctx, renderParams);
+      ctx.restore();
+
+      this.cachedStadium = stadium;
+      this.cachedWidth = width;
+      this.cachedHeight = height;
+      this.cachedGoalSize = goalSize;
+      this.cachedTheme = isDark ? 'dark' : 'light';
+      this.cachedRedColor = this.redTeamColor;
+      this.cachedBlueColor = this.blueTeamColor;
+      this.cachedPitchDesign = activeDesign;
+      return;
+    }
 
     ctx.save();
     ctx.translate(hw, hh);
@@ -246,13 +312,15 @@ export class StadiumRenderer {
     this.cachedTheme = isDark ? 'dark' : 'light';
     this.cachedRedColor = this.redTeamColor;
     this.cachedBlueColor = this.blueTeamColor;
+    this.cachedPitchDesign = 'pitch_cyber_default';
   }
 
-  public renderPitch(ctx: CanvasRenderingContext2D, stadium?: Stadium): void {
+  public renderPitch(ctx: CanvasRenderingContext2D, stadium?: Stadium, dtSec: number = 1 / 60): void {
     const activeStadium = stadium ?? this.stadium;
     if (!activeStadium) return;
 
     const isDark = this.theme === 'dark';
+    const activeDesign = normalizePitchDesignId(this.pitchDesign);
     const width = activeStadium.width ?? activeStadium.halfWidth * 2;
     const height = activeStadium.height ?? activeStadium.halfHeight * 2;
     const goalSize = activeStadium.goals?.[0]?.size ?? activeStadium.goalSize ?? activeStadium.goalHalfHeight * 2;
@@ -267,13 +335,41 @@ export class StadiumRenderer {
       this.cachedGoalSize !== goalSize ||
       this.cachedTheme !== this.theme ||
       this.cachedRedColor !== this.redTeamColor ||
-      this.cachedBlueColor !== this.blueTeamColor
+      this.cachedBlueColor !== this.blueTeamColor ||
+      this.cachedPitchDesign !== activeDesign
     ) {
       this.buildCachedCanvas(activeStadium, width, height, isDark);
     }
 
     if (this.cacheCanvas && typeof ctx.drawImage === 'function') {
-      ctx.drawImage(this.cacheCanvas as CanvasImageSource, -hw, -hh);
+      ctx.drawImage(this.cacheCanvas as CanvasImageSource, -hw - this.cachePadX, -hh - this.cachePadY);
+    }
+
+    if (
+      this.ambientEnabled &&
+      activeDesign !== 'pitch_cyber_default' &&
+      typeof ctx.beginPath === 'function' &&
+      typeof ctx.arc === 'function'
+    ) {
+      this.renderClockSec += dtSec > 0 ? dtSec : 1 / 60;
+      renderPitchAmbientOverlay(
+        ctx,
+        {
+          design: activeDesign,
+          width,
+          height,
+          goalSize,
+          goalDepth: activeStadium.goalDepth || 35,
+          centerRadius: activeStadium.centerRadius,
+          runOff: activeStadium.runOff || 45,
+          padX: this.cachePadX,
+          padY: this.cachePadY,
+          isDark,
+          redTeamColor: this.redTeamColor,
+          blueTeamColor: this.blueTeamColor
+        },
+        this.renderClockSec
+      );
     }
   }
 
@@ -302,9 +398,12 @@ export class StadiumRenderer {
   private renderPost(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
     ctx.save();
     const isLeft = x < 0;
-    const haloColor = isLeft
-      ? hexToRgba(this.redTeamColor, 0.4)
-      : hexToRgba(this.blueTeamColor, 0.4);
+    const postStyle = getPitchPostStyle(
+      this.pitchDesign,
+      isLeft,
+      this.redTeamColor,
+      this.blueTeamColor
+    );
 
     // Drop shadow
     ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
@@ -313,7 +412,7 @@ export class StadiumRenderer {
     ctx.fill();
 
     // Concentric halo stroke (zero shadowBlur)
-    ctx.strokeStyle = haloColor;
+    ctx.strokeStyle = postStyle.haloColor;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(x, y, r + 1, 0, Math.PI * 2);
@@ -321,20 +420,20 @@ export class StadiumRenderer {
 
     if (typeof ctx.createRadialGradient === 'function') {
       const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
-      grad.addColorStop(0, '#FFFFFF');
-      grad.addColorStop(0.45, '#E2E8F0');
-      grad.addColorStop(0.8, '#94A3B8');
-      grad.addColorStop(1, '#475569');
+      grad.addColorStop(0, postStyle.coreStops[0]);
+      grad.addColorStop(0.45, postStyle.coreStops[1]);
+      grad.addColorStop(0.8, postStyle.coreStops[2]);
+      grad.addColorStop(1, postStyle.coreStops[3]);
       ctx.fillStyle = grad;
     } else {
-      ctx.fillStyle = '#E2E8F0';
+      ctx.fillStyle = postStyle.coreStops[1];
     }
 
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = isLeft ? this.redTeamColor : this.blueTeamColor;
+    ctx.strokeStyle = postStyle.rimColor;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.restore();

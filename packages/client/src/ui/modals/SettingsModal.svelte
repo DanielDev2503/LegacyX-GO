@@ -19,6 +19,8 @@
   import { EMOJI_CATALOG } from '../utils/constants.js';
   import { tooltip } from '../actions/tooltip.js';
   import { drawBallDesign, type BallSkin } from '../../renderer/ballDesigns.js';
+  import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
+  import { PITCH_CATALOG, getRarityMeta } from '../config/cosmeticsCatalog.js';
   import MatchScoreboard from '../components/MatchScoreboard.svelte';
   import KitPatternBadge from '../components/KitPatternBadge.svelte';
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
@@ -512,6 +514,46 @@
         render();
       }
     };
+  }
+
+  let pitchNotice = $state<string | null>(null);
+
+  function pitchPreview(canvas: HTMLCanvasElement, opts: { design: PitchDesignId; theme: 'dark' | 'light' }) {
+    const render = () => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      renderPitchPreviewCanvas(ctx, canvas.width, canvas.height, opts.design, 0.4, opts.theme, '3v3');
+    };
+    render();
+    return {
+      update(nextOpts: { design: PitchDesignId; theme: 'dark' | 'light' }) {
+        opts = nextOpts;
+        render();
+      }
+    };
+  }
+
+  async function handleSelectPitch(pitchId: string) {
+    soundFX.playUIClick();
+    pitchNotice = null;
+    const item = PITCH_CATALOG.find((p) => p.id === pitchId);
+    if (!item) return;
+    const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id);
+    if (!owned) {
+      if (gameUI.currentScreen === 'IN_GAME') {
+        pitchNotice = `Adquiere "${item.name}" en la Tienda Legacy del Lobby (◈ ${item.priceCoins}).`;
+        return;
+      }
+      gameUI.pendingShopCategory = 'pitch';
+      gameUI.activeLobbyTab = 'shop';
+      handleClose();
+      return;
+    }
+    gameUI.saveSettings({ pitchDesign: item.id as PitchDesignId });
+    const res = await userProfile.equipCosmetic(item.id);
+    if (!res.ok) {
+      pitchNotice = res.error || 'No se pudo equipar la cancha en tu perfil.';
+    }
   }
 
   let newUsernameInput = $state(userProfile.username || gameUI.nickname || '');
@@ -2949,7 +2991,7 @@
             {#if !userProfile.isAuthenticated}
               {@render guestLockCard(
                 'Personalización visual',
-                'Inicia sesión o crea una cuenta para desbloquear balones Mundialistas (2006–2026), colores sólidos y estilos de marcador oficiales.'
+                'Inicia sesión o crea una cuenta para desbloquear balones Mundialistas (2006–2026), diseños de cancha exclusivos y estilos de marcador oficiales.'
               )}
             {:else}
               <div class="visual-customization-stack">
@@ -3067,6 +3109,51 @@
                         <div class="scoreboard-card-meta">
                           <strong class="ball-name">{sb.label}</strong>
                           <span class="ball-era-badge">{sb.era}</span>
+                        </div>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+
+                <!-- Personalización del Diseño de Cancha -->
+                <div class="graphics-card">
+                  <div class="card-header-flex">
+                    <h4 class="card-title">Diseño de la Cancha</h4>
+                    <span class="val-badge">
+                      {PITCH_CATALOG.find((p) => p.id === gameUI.settings.pitchDesign)?.name || 'Cyber-Pitch Clásico'}
+                    </span>
+                  </div>
+                  {#if pitchNotice}
+                    <div class="pitch-shop-hint" role="status">{pitchNotice}</div>
+                  {/if}
+                  <div class="pitch-cards-grid">
+                    {#each PITCH_CATALOG as pitch (pitch.id)}
+                      {@const owned = pitch.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(pitch.id)}
+                      {@const rm = getRarityMeta(pitch.rarity)}
+                      {@const selected = gameUI.settings.pitchDesign === pitch.id}
+                      <button
+                        type="button"
+                        class="pitch-card"
+                        class:selected={selected}
+                        class:is-locked={!owned}
+                        onclick={() => handleSelectPitch(pitch.id)}
+                      >
+                        <div class="pitch-thumb">
+                          <canvas
+                            width="168"
+                            height="100"
+                            use:pitchPreview={{ design: pitch.id as PitchDesignId, theme: gameUI.theme }}
+                          ></canvas>
+                        </div>
+                        <div class="pitch-meta-row">
+                          <strong class="ball-name">{pitch.name}</strong>
+                          {#if selected}
+                            <span class="pitch-status-pill is-equipped">Equipada ✓</span>
+                          {:else if owned}
+                            <span class="pitch-status-pill" style:color={rm.color}>{rm.label}</span>
+                          {:else}
+                            <span class="pitch-status-pill is-locked">🔒 ◈ {pitch.priceCoins}</span>
+                          {/if}
                         </div>
                       </button>
                     {/each}
@@ -4660,6 +4747,85 @@
   .ball-name {
     font-size: 0.775rem;
     color: #f1f5f9;
+  }
+
+  .pitch-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    gap: 0.65rem;
+  }
+
+  .pitch-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.5rem;
+    background: rgba(11, 17, 30, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.55rem;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .pitch-card:hover {
+    border-color: rgba(0, 229, 255, 0.48);
+    background: rgba(0, 229, 255, 0.06);
+  }
+
+  .pitch-card.selected {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.13);
+  }
+
+  .pitch-card.is-locked {
+    opacity: 0.85;
+  }
+
+  .pitch-thumb {
+    width: 100%;
+    border-radius: 0.35rem;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #070b14;
+  }
+
+  .pitch-thumb canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    aspect-ratio: 168 / 100;
+  }
+
+  .pitch-meta-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .pitch-status-pill {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #94a3b8;
+  }
+
+  .pitch-status-pill.is-equipped {
+    color: #4ade80;
+  }
+
+  .pitch-status-pill.is-locked {
+    color: #facc15;
+  }
+
+  .pitch-shop-hint {
+    margin-bottom: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.45rem;
+    background: rgba(250, 204, 21, 0.12);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    color: #fef08a;
+    font-size: 0.78rem;
+    font-weight: 700;
   }
 
   .solid-color-picker-box {

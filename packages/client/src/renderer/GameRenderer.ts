@@ -21,6 +21,7 @@ import { NetRenderer } from './NetRenderer';
 import { DiscRenderer, type PlayerVisualInfo } from './DiscRenderer';
 import { VFXManager } from './VFXManager';
 import { VFXRegistry, type VfxCosmeticMode } from './VFXRegistry';
+import { getPitchOuterBgColor, type PitchDesignId } from './pitchDesigns';
 import { MinimapRenderer, type MinimapSettings } from './MinimapRenderer';
 import {
   OffscreenIndicatorRenderer,
@@ -855,7 +856,7 @@ export class GameRenderer {
       ctx.scale(dpr, dpr);
     }
 
-    ctx.fillStyle = this.theme === 'dark' ? '#050811' : '#E0F2FE';
+    ctx.fillStyle = getPitchOuterBgColor(this.stadiumRenderer.pitchDesign, this.theme);
     ctx.fillRect(0, 0, vWidth, vHeight);
 
     const topHud = this._isMobileLayout ? (this.camera.topHudHeightPx || 0) : 0;
@@ -870,7 +871,7 @@ export class GameRenderer {
     ctx.translate(-this.camera.x, -this.camera.y);
 
     // 1. Pitch
-    this.stadiumRenderer.renderPitch(ctx, this.stadium);
+    this.stadiumRenderer.renderPitch(ctx, this.stadium, dt);
 
     // 2. GoalNets
     const activeNets = this.goalNets ?? this.localGoalNets;
@@ -1001,7 +1002,7 @@ export class GameRenderer {
     }
 
     ctx.save();
-    ctx.fillStyle = this.theme === 'dark' ? '#050811' : '#E0F2FE';
+    ctx.fillStyle = getPitchOuterBgColor(this.stadiumRenderer.pitchDesign, this.theme);
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
     ctx.scale(dpr, dpr);
@@ -1014,7 +1015,7 @@ export class GameRenderer {
 
     ctx.save();
     ctx.translate(-this.camera.x, -this.camera.y);
-    this.stadiumRenderer.renderPitch(ctx, this.stadium);
+    this.stadiumRenderer.renderPitch(ctx, this.stadium, 1 / 60);
 
     const activeNets = this.goalNets ?? this.localGoalNets;
     if (!this.goalNets && ball && this.netDeformationEnabled) {
@@ -1364,8 +1365,13 @@ export class GameRenderer {
     this.vfxRegistry.reset();
   }
 
+  public setPitchDesign(design: PitchDesignId): void {
+    this.stadiumRenderer.setPitchDesign(design);
+  }
+
   public setVfxCosmeticMode(mode: VfxCosmeticMode): void {
     this.vfxRegistry.setCosmeticMode(mode);
+    this.stadiumRenderer.ambientEnabled = mode !== 'basic';
   }
 
   public triggerGoalExplosion(

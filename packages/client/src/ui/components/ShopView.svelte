@@ -11,12 +11,15 @@
     MAGNUS_CATALOG,
     EXPLOSION_CATALOG,
     BALL_SHOP_CATALOG,
+    PITCH_CATALOG,
     getRarityMeta,
     type CosmeticCategory,
     type CosmeticItemDef
   } from '../config/cosmeticsCatalog.js';
+  import { gameUI } from '../state/gameUI.svelte.js';
   import { VFXRegistry, renderPreviewCanvasStep } from '../../renderer/VFXRegistry.js';
   import { drawBallDesign, type BallSkin } from '../../renderer/ballDesigns.js';
+  import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
@@ -27,7 +30,15 @@
   let isPurchasing = $state(false);
   let feedback = $state<{ ok: boolean; msg: string } | null>(null);
   let previewCanvas = $state<HTMLCanvasElement | null>(null);
+  let previewPitchSize = $state<'3v3' | '1v1' | '7v7' | '11v11'>('3v3');
   let isCompactShop = $state(false);
+
+  $effect(() => {
+    if (gameUI.pendingShopCategory === 'pitch') {
+      gameUI.pendingShopCategory = null;
+      selectCategory('pitch');
+    }
+  });
 
   $effect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -50,7 +61,8 @@
     { id: 'ball', label: 'Balones' },
     { id: 'turbo', label: 'Turbo' },
     { id: 'magnus', label: 'Curva / Magnus' },
-    { id: 'goal_explosion', label: 'Explosiones' }
+    { id: 'goal_explosion', label: 'Explosiones' },
+    { id: 'pitch', label: 'Canchas' }
   ];
 
   const AVATAR_SHOP_ITEMS: CosmeticItemDef[] = AVATAR_PRESETS.map((p) => ({
@@ -71,6 +83,7 @@
     if (activeCategory === 'ball') return [...BALL_SHOP_CATALOG];
     if (activeCategory === 'turbo') return [...TURBO_CATALOG];
     if (activeCategory === 'magnus') return [...MAGNUS_CATALOG];
+    if (activeCategory === 'pitch') return [...PITCH_CATALOG];
     return [...EXPLOSION_CATALOG];
   });
 
@@ -92,6 +105,9 @@
     if (item.category === 'magnus') return userProfile.equippedMagnusId === item.id;
     if (item.category === 'goal_explosion') return userProfile.equippedExplosionId === item.id;
     if (item.category === 'ball') return userProfile.equippedBallId === item.id.replace(/^ball_/, '');
+    if (item.category === 'pitch') {
+      return userProfile.equippedPitchId === item.id || gameUI.settings.pitchDesign === item.id;
+    }
     return false;
   }
 
@@ -115,7 +131,9 @@
                 ? TURBO_CATALOG[1] ?? TURBO_CATALOG[0]
                 : cat === 'magnus'
                   ? MAGNUS_CATALOG[1] ?? MAGNUS_CATALOG[0]
-                  : EXPLOSION_CATALOG[1] ?? EXPLOSION_CATALOG[0];
+                  : cat === 'pitch'
+                    ? PITCH_CATALOG[1] ?? PITCH_CATALOG[0]
+                    : EXPLOSION_CATALOG[1] ?? EXPLOSION_CATALOG[0];
     if (first) {
       selectedItemId = first.id;
       previewVfx.reset();
@@ -136,6 +154,10 @@
       previewVfx.emitMagnus(cw * 0.5, ch * 0.4, 240, -90, 1, selectedItem.id, 1, 1);
     } else if (selectedItem.category === 'turbo') {
       previewVfx.emitTurbo(cw * 0.68, ch * 0.5, 280, 0, selectedItem.id, 1, 1, 16);
+    } else if (selectedItem.category === 'pitch') {
+      const order: readonly ('3v3' | '1v1' | '7v7' | '11v11')[] = ['3v3', '1v1', '7v7', '11v11'];
+      const nextIdx = (order.indexOf(previewPitchSize) + 1) % order.length;
+      previewPitchSize = order[nextIdx]!;
     }
   }
 
@@ -177,7 +199,8 @@
       (item.category !== 'ball' &&
         item.category !== 'turbo' &&
         item.category !== 'magnus' &&
-        item.category !== 'goal_explosion')
+        item.category !== 'goal_explosion' &&
+        item.category !== 'pitch')
     ) {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
@@ -212,6 +235,16 @@
           rotX: now * 0.0018,
           rotY: now * 0.0011
         });
+      } else if (item.category === 'pitch') {
+        renderPitchPreviewCanvas(
+          ctx,
+          canvas.width,
+          canvas.height,
+          item.id as PitchDesignId,
+          now * 0.001,
+          gameUI.theme,
+          previewPitchSize
+        );
       } else {
         renderPreviewCanvasStep(
           previewVfx,
@@ -333,7 +366,9 @@
             <div class="canvas-preview-wrap">
               <canvas bind:this={previewCanvas} width="320" height="200" class="preview-canvas"></canvas>
               <button type="button" class="test-fx-btn" onclick={triggerPreviewEffect}>
-                Probar efecto
+                {selectedItem.category === 'pitch'
+                  ? `Tamaño: ${previewPitchSize.toUpperCase()}`
+                  : 'Probar efecto'}
               </button>
             </div>
           {/if}
@@ -764,22 +799,21 @@
       position: relative;
       height: 100%;
       justify-content: center;
+      gap: 4px;
     }
     .preview-canvas {
       width: auto;
-      height: 100%;
+      height: auto;
       max-width: 100%;
-      max-height: 102px;
+      max-height: 82px;
       aspect-ratio: 280 / 180;
       object-fit: contain;
     }
     .test-fx-btn {
-      position: absolute;
-      bottom: 4px;
-      right: 4px;
-      min-height: 30px;
-      padding: 4px 9px;
-      font-size: 0.68rem;
+      position: static;
+      min-height: 26px;
+      padding: 3px 10px;
+      font-size: 0.66rem;
       touch-action: manipulation;
     }
     .shop-feedback {

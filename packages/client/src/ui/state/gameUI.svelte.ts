@@ -16,6 +16,12 @@ import {
 } from '@legacyx/core';
 import { $gameConfig as gameConfigStore } from '../../controllers/stores/gameStore.js';
 import { triggerPitchEmote } from '../../renderer/DiscRenderer.js';
+import {
+  isPitchDesignId,
+  normalizePitchDesignId,
+  VALID_PITCH_DESIGN_IDS,
+  type PitchDesignId
+} from '../../renderer/pitchDesigns.js';
 import { EMOJI_CATALOG } from '../utils/constants.js';
 
 export const CHAT_COOLDOWN_MS = 1500;
@@ -74,6 +80,8 @@ export type BallSkinType =
   | 'obsidian_pro'
   | 'solar_core'
   | 'prismatic_star';
+
+export type PitchDesignType = PitchDesignId;
 
 export type ScoreboardDesignType =
   | 'original'
@@ -365,6 +373,7 @@ export interface SettingsConfig {
   ballSkin: BallSkinType | 'futsal';
   ballCustomColor: string;
   scoreboardDesign: ScoreboardDesignType;
+  pitchDesign: PitchDesignType;
 
   // Compatibility fields
   fpsCap: number;
@@ -469,6 +478,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   ballSkin: 'classic',
   ballCustomColor: '#ffffff',
   scoreboardDesign: 'original',
+  pitchDesign: 'pitch_cyber_default',
 
   fpsCap: 0,
   showTypingIndicator: true,
@@ -1183,6 +1193,7 @@ class GameUIStore {
   public currentScreen = $state<ScreenType>('GATEKEEPER');
   public activeModal = $state<ModalType>('NONE');
   public activeLobbyTab = $state<LobbyTabType>('play');
+  public pendingShopCategory = $state<string | null>(null);
   public isProfileEditorOpen = $state<boolean>(false);
 
   public openProfileEditor(): void {
@@ -1378,6 +1389,12 @@ class GameUIStore {
 
   public get effectiveScoreboardDesign(): ScoreboardDesignType {
     return this.isAuthenticatedUser ? this.settings.scoreboardDesign : DEFAULT_SETTINGS.scoreboardDesign;
+  }
+
+  public get effectivePitchDesign(): PitchDesignType {
+    return this.isAuthenticatedUser && isPitchDesignId(this.settings.pitchDesign)
+      ? this.settings.pitchDesign
+      : DEFAULT_SETTINGS.pitchDesign;
   }
 
   public get effectiveLocalKit(): TeamKitConfig {
@@ -2383,6 +2400,7 @@ class GameUIStore {
                 ? parsed.vfxCosmeticMode
                 : 'all',
             scoreboardDesign,
+            pitchDesign: normalizePitchDesignId(parsed.pitchDesign),
             fpsCap:
               typeof parsed.fpsCap === 'number' && Number.isFinite(parsed.fpsCap) && parsed.fpsCap >= 0
                 ? parsed.fpsCap
@@ -2586,6 +2604,7 @@ class GameUIStore {
     this.settings.ballMode = normalizedBall.ballMode;
     this.settings.ballSkin = normalizedBall.ballSkin;
     this.settings.ballCustomColor = normalizedBall.ballCustomColor;
+    this.settings.pitchDesign = normalizePitchDesignId(this.settings.pitchDesign);
     const normalizedMobile = normalizeMobileSettings(this.settings);
     this.settings.mobileControlsEnabled = normalizedMobile.mobileControlsEnabled;
     this.settings.mobileJoystickMode = normalizedMobile.mobileJoystickMode;
@@ -2649,6 +2668,7 @@ class GameUIStore {
       try {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
         localStorage.setItem('haxball_ball_skin', this.settings.ballSkin);
+        localStorage.setItem('legacyx_pitch_design', this.settings.pitchDesign);
         localStorage.setItem(LEGACYX_EXTRAPOLATION_KEY, String(this.extrapolationMs));
         localStorage.setItem('haxball_extrapolation_ms', String(this.extrapolationMs));
       } catch {
@@ -2693,6 +2713,7 @@ class GameUIStore {
     this.settings.ballSkin = DEFAULT_SETTINGS.ballSkin;
     this.settings.ballCustomColor = DEFAULT_SETTINGS.ballCustomColor;
     this.settings.scoreboardDesign = DEFAULT_SETTINGS.scoreboardDesign;
+    this.settings.pitchDesign = DEFAULT_SETTINGS.pitchDesign;
     this.settings.fpsCap = DEFAULT_SETTINGS.fpsCap;
     this.settings.showTypingIndicator = DEFAULT_SETTINGS.showTypingIndicator;
     this.settings.showPlayerAvatars = DEFAULT_SETTINGS.showPlayerAvatars;

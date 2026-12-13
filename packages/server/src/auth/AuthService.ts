@@ -40,6 +40,7 @@ export interface UserProfileRecord {
   equippedMagnusId?: string;
   equippedExplosionId?: string;
   equippedBallId?: string;
+  equippedPitchId?: string;
   allowDmFrom?: 'all' | 'friends' | 'none';
 }
 
@@ -469,7 +470,7 @@ export class AuthService {
 
   public async fetchFullProfile(userId: string, bearerToken?: string): Promise<UserProfileRecord | null> {
     const extendedSelect =
-      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,allow_dm_from';
+      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from';
     const baseSelect = 'id,username,display_name,email,role,is_verified,name_changed';
 
     let profileRes = await fetch(
@@ -526,6 +527,7 @@ export class AuthService {
       equippedMagnusId: p.equipped_magnus_id || 'magnus_cyan',
       equippedExplosionId: p.equipped_explosion_id || 'explosion_cyber_wave',
       equippedBallId: p.equipped_ball_id || 'classic',
+      equippedPitchId: p.equipped_pitch_id || 'pitch_cyber_default',
       allowDmFrom: p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends'
     };
   }

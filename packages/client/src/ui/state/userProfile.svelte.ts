@@ -5,6 +5,7 @@
  */
 
 import { gameUI, type BallSkinType } from './gameUI.svelte.js';
+import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
 import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRecorder.svelte.js';
@@ -189,6 +190,7 @@ class UserProfileStore {
   public equippedMagnusId = $state<string>('magnus_cyan');
   public equippedExplosionId = $state<string>('explosion_cyber_wave');
   public equippedBallId = $state<string>('classic');
+  public equippedPitchId = $state<string>('pitch_cyber_default');
   public allowDmFrom = $state<'all' | 'friends' | 'none'>('friends');
   public inventoryIds = $state<string[]>([]);
   public dailyMissions = $state<DailyMissionState[]>(
@@ -487,6 +489,7 @@ class UserProfileStore {
             equippedMagnusId: this.equippedMagnusId,
             equippedExplosionId: this.equippedExplosionId,
             equippedBallId: this.equippedBallId,
+            equippedPitchId: this.equippedPitchId,
             allowDmFrom: this.allowDmFrom
           })
         );
@@ -623,6 +626,7 @@ class UserProfileStore {
         this.equippedMagnusId = parsed.equippedMagnusId || 'magnus_cyan';
         this.equippedExplosionId = parsed.equippedExplosionId || 'explosion_cyber_wave';
         this.equippedBallId = parsed.equippedBallId || 'classic';
+        this.equippedPitchId = normalizePitchDesignId(parsed.equippedPitchId);
         this.allowDmFrom =
           parsed.allowDmFrom === 'all' || parsed.allowDmFrom === 'none' ? parsed.allowDmFrom : 'friends';
         if (parsed.stats) {
@@ -663,7 +667,7 @@ class UserProfileStore {
 
       const fetchProfileRow = async (bearerToken: string) => {
         const ext =
-          'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,allow_dm_from';
+          'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from';
         const res = await fetch(
           `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=${ext}`,
           { headers: this.supabaseHeaders(bearerToken) }
@@ -743,6 +747,7 @@ class UserProfileStore {
     this.equippedMagnusId = 'magnus_cyan';
     this.equippedExplosionId = 'explosion_cyber_wave';
     this.equippedBallId = 'classic';
+    this.equippedPitchId = 'pitch_cyber_default';
     this.allowDmFrom = 'friends';
     this.inventoryIds = [];
     this.achievements = [];
@@ -752,6 +757,10 @@ class UserProfileStore {
       progress: 0,
       claimed: false
     }));
+    this.equippedExplosionId = 'explosion_cyber_wave';
+    this.equippedBallId = 'classic';
+    this.equippedPitchId = 'pitch_cyber_default';
+    this.inventoryIds = [];
     this.personalRank = null;
     this.authError = null;
     this.authNotice = null;
@@ -783,6 +792,10 @@ class UserProfileStore {
       saves: 0,
       mvpCount: 0
     };
+    this.equippedExplosionId = 'explosion_cyber_wave';
+    this.equippedBallId = 'classic';
+    this.equippedPitchId = 'pitch_cyber_default';
+    this.inventoryIds = [];
     this.personalRank = null;
     this.userReplays = [];
     this.authNotice = null;
@@ -875,6 +888,10 @@ class UserProfileStore {
     }
     if (profile.equipped_ball_id || profile.equippedBallId) {
       this.equippedBallId = String(profile.equipped_ball_id ?? profile.equippedBallId);
+    }
+    if (profile.equipped_pitch_id || profile.equippedPitchId) {
+      this.equippedPitchId = normalizePitchDesignId(profile.equipped_pitch_id ?? profile.equippedPitchId);
+      gameUI.settings.pitchDesign = this.equippedPitchId as any;
     }
     if (profile.allow_dm_from || profile.allowDmFrom) {
       const dm = profile.allow_dm_from ?? profile.allowDmFrom;
@@ -1521,7 +1538,11 @@ class UserProfileStore {
     if (!this.isAuthenticated || !this.id) {
       this.personalRankByCategory[category] = null;
       if (this.leaderboardCategory === category) {
-        this.personalRank = null;
+        this.equippedExplosionId = 'explosion_cyber_wave';
+    this.equippedBallId = 'classic';
+    this.equippedPitchId = 'pitch_cyber_default';
+    this.inventoryIds = [];
+    this.personalRank = null;
       }
       return null;
     }
@@ -2084,6 +2105,11 @@ class UserProfileStore {
       const skin = cleanId.replace(/^ball_/, '');
       this.equippedBallId = skin;
       gameUI.settings.ballSkin = skin as BallSkinType;
+      gameUI.saveSettings();
+    } else if (cleanId.startsWith('pitch_')) {
+      const nextPitch = normalizePitchDesignId(cleanId);
+      this.equippedPitchId = nextPitch;
+      gameUI.settings.pitchDesign = nextPitch;
       gameUI.saveSettings();
     }
 
