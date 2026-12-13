@@ -107,6 +107,8 @@ export class DiscRenderer {
   public redKit?: any;
   public blueKit?: any;
   public playerInfos: Map<number, PlayerVisualInfo> = new Map();
+  public useCustomTurboVfx: boolean = false;
+  public useCustomMagnusVfx: boolean = false;
   private ballRotMat: Float32Array = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   private ballRotFrames: number = 0;
 
@@ -292,28 +294,32 @@ export class DiscRenderer {
         if (renderD.isDashing) {
           this.recordDashGhost(renderD);
         }
-        if (renderD.isTurbo) {
+        if (renderD.isTurbo && !this.useCustomTurboVfx) {
           this.activeTurboIds.add(renderD.id);
           this.recordRibbonPoint(renderD);
           this.emitTurboParticle(renderD);
         }
       }
 
-      for (const [id, buf] of this.ribbonMap.entries()) {
-        if (!this.activeTurboIds.has(id) && buf.count > 0) {
-          buf.count--;
+      if (!this.useCustomTurboVfx) {
+        for (const [id, buf] of this.ribbonMap.entries()) {
+          if (!this.activeTurboIds.has(id) && buf.count > 0) {
+            buf.count--;
+          }
         }
       }
 
       if (ballDisc) {
         const bx = ballDisc.x;
         const by = ballDisc.y;
-        const spinVal = ballDisc.spin ?? (ballDisc.curveFactor ? ballDisc.curveFactor / 10 : 0);
-        const isSpinning = Math.abs(spinVal) > 0.001;
-        if (isSpinning) {
-          this.recordBallTrailPoint(bx, by, spinVal);
-        } else {
-          this.ballTrailCount = 0;
+        if (!this.useCustomMagnusVfx) {
+          const spinVal = ballDisc.spin ?? (ballDisc.curveFactor ? ballDisc.curveFactor / 10 : 0);
+          const isSpinning = Math.abs(spinVal) > 0.001;
+          if (isSpinning) {
+            this.recordBallTrailPoint(bx, by, spinVal);
+          } else {
+            this.ballTrailCount = 0;
+          }
         }
 
         if (ballDisc.isPowerShot) {
@@ -323,12 +329,16 @@ export class DiscRenderer {
         }
       }
 
-      this.renderRibbonTrails(ctx);
-      this.renderTurboParticles(ctx);
+      if (!this.useCustomTurboVfx) {
+        this.renderRibbonTrails(ctx);
+        this.renderTurboParticles(ctx);
+      }
       this.renderDashGhosts(ctx);
       if (ballDisc) {
         const ballRadius = ballDisc.radius || this.ballRadius;
-        this.renderBallMagnusTrail(ctx, ballRadius);
+        if (!this.useCustomMagnusVfx) {
+          this.renderBallMagnusTrail(ctx, ballRadius);
+        }
         this.renderBallPowerTrail(ctx, ballRadius);
       }
 
@@ -419,7 +429,7 @@ export class DiscRenderer {
     s.stamina = compact.stamina ?? 100;
 
     if (s.isDashing) this.recordDashGhost(s);
-    if (s.isTurbo) {
+    if (s.isTurbo && !this.useCustomTurboVfx) {
       this.recordRibbonPoint(s);
       this.emitTurboParticle(s);
     }

@@ -181,6 +181,8 @@ export class GameRenderer {
     this.netRenderer = new NetRenderer();
     this.discRenderer = new DiscRenderer();
     this.discRenderer.theme = this.theme;
+    this.discRenderer.useCustomTurboVfx = true;
+    this.discRenderer.useCustomMagnusVfx = true;
     this.discRenderer.setStadiumBounds({ ...this.stadium.bounds, runOff: this.stadium.runOff });
     this.vfx = new VFXManager();
     this.vfxRegistry = new VFXRegistry();
@@ -725,7 +727,8 @@ export class GameRenderer {
             ivy,
             info?.turboSkinId || 'turbo_classic',
             d1.id,
-            localPlayerId
+            localPlayerId,
+            snapDisc.radius
           );
         }
         if (d1.team !== 0 && snapDisc.kicking) {
@@ -875,16 +878,19 @@ export class GameRenderer {
       activeNets[i]!.render(ctx);
     }
 
-    // 3-6. Trails, Stamina Rings, Players, Ball
+    // 3. VFX Under-Layer (Turbo, Estelas Magnus y ondas expansivas de suelo por debajo del jugador)
+    this.vfxRegistry.renderUnder(ctx);
+
+    // 4-6. Trails, Stamina Rings, Players, Ball
     this.discRenderer.playerInfos = this.playerInfos;
     this.discRenderer.render(ctx, this.scratchDiscSnapshots, localPlayerId);
 
     // 7. Posts
     this.stadiumRenderer.renderPosts(ctx, this.stadium);
 
-    // 8. VFX & Floating scores
+    // 8. VFX Over-Layer & Floating scores
     this.vfx.render(ctx);
-    this.vfxRegistry.render(ctx);
+    this.vfxRegistry.renderOver(ctx);
     this.renderFloatingScores(ctx, dt);
 
     ctx.restore();
@@ -1026,12 +1032,49 @@ export class GameRenderer {
       activeNets[i]!.render(ctx);
     }
 
+    if (!this.discRenderer.isPaused && snapshot.discs) {
+      for (let i = 0; i < snapshot.discs.length; i++) {
+        const d = snapshot.discs[i]!;
+        if (d.team !== 0 && d.kicking) {
+          this.lastMagnusOwnerId = d.id;
+        }
+        if (d.team !== 0 && d.isTurbo) {
+          const info = this.playerInfos.get(d.id);
+          this.vfxRegistry.emitTurbo(
+            d.x,
+            d.y,
+            d.vx || 0,
+            d.vy || 0,
+            info?.turboSkinId || 'turbo_classic',
+            d.id,
+            localDiscId ?? undefined,
+            d.radius || this.discRenderer.playerRadius
+          );
+        } else if (d.team === 0 && (d.isSpinActive || Math.abs(d.spin ?? 0) > 0.001)) {
+          const ownerInfo =
+            this.lastMagnusOwnerId != null ? this.playerInfos.get(this.lastMagnusOwnerId) : undefined;
+          this.vfxRegistry.emitMagnus(
+            d.x,
+            d.y,
+            d.vx || 0,
+            d.vy || 0,
+            d.spin ?? 0,
+            ownerInfo?.magnusSkinId || 'magnus_cyan',
+            this.lastMagnusOwnerId,
+            localDiscId ?? undefined
+          );
+        }
+      }
+    }
+
+    this.vfxRegistry.update(1 / 60);
+    this.vfxRegistry.renderUnder(ctx);
+
     if (snapshot.discs) {
       this.discRenderer.draw(ctx, snapshot.discs, localDiscId);
     }
     this.stadiumRenderer.renderPosts(ctx, this.stadium);
-    this.vfxRegistry.update(1 / 60);
-    this.vfxRegistry.render(ctx);
+    this.vfxRegistry.renderOver(ctx);
     this.renderFloatingScores(ctx, 1 / 60);
     ctx.restore();
 

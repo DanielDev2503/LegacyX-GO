@@ -57,7 +57,7 @@
     id: p.id,
     category: 'avatar_preset',
     name: p.name,
-    description: 'Avatar vectorial oficial Cyber-Pitch.',
+    description: p.description,
     rarity: 'common',
     priceCoins: 0,
     unlockSource: 'free',
@@ -125,11 +125,17 @@
   function triggerPreviewEffect() {
     if (!selectedItem) return;
     soundFX.playUIClick();
+    const cw = previewCanvas?.width ?? 320;
+    const ch = previewCanvas?.height ?? 200;
     if (selectedItem.category === 'goal_explosion') {
-      previewVfx.emitGoalExplosion(140, 90, selectedItem.id, 1, 1);
+      previewVfx.reset();
+      previewVfx.emitGoalExplosion(cw / 2, ch / 2, selectedItem.id, 1, 1);
       soundFX.playGoalExplosion(selectedItem.id);
     } else if (selectedItem.category === 'magnus') {
       soundFX.playMagnusSwirl();
+      previewVfx.emitMagnus(cw * 0.5, ch * 0.4, 240, -90, 1, selectedItem.id, 1, 1);
+    } else if (selectedItem.category === 'turbo') {
+      previewVfx.emitTurbo(cw * 0.68, ch * 0.5, 280, 0, selectedItem.id, 1, 1, 16);
     }
   }
 
@@ -182,6 +188,7 @@
     if (!ctx) return;
 
     let lastT = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let lastExplosionAt = lastT;
     if (item.category === 'goal_explosion') {
       previewVfx.reset();
       previewVfx.emitGoalExplosion(canvas.width / 2, canvas.height / 2, item.id, 1, 1);
@@ -190,6 +197,10 @@
     const loop = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
       lastT = now;
+      if (item.category === 'goal_explosion' && now - lastExplosionAt > 2200) {
+        lastExplosionAt = now;
+        previewVfx.emitGoalExplosion(canvas.width / 2, canvas.height / 2, item.id, 1, 1);
+      }
       if (item.category === 'ball') {
         ctx.fillStyle = '#070b14';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -265,6 +276,7 @@
           type="button"
           class="shop-item-card"
           class:is-selected={selectedItem?.id === item.id}
+          style:border-left-color={item.accentColor}
           onclick={() => {
             soundFX.playUIClick();
             selectedItemId = item.id;
@@ -319,7 +331,7 @@
             </div>
           {:else}
             <div class="canvas-preview-wrap">
-              <canvas bind:this={previewCanvas} width="280" height="180" class="preview-canvas"></canvas>
+              <canvas bind:this={previewCanvas} width="320" height="200" class="preview-canvas"></canvas>
               <button type="button" class="test-fx-btn" onclick={triggerPreviewEffect}>
                 Probar efecto
               </button>
@@ -469,6 +481,7 @@
   .shop-item-card {
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(148, 163, 184, 0.2);
+    border-left-width: 3px;
     border-radius: 10px;
     padding: 10px;
     display: flex;
