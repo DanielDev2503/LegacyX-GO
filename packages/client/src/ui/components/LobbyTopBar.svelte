@@ -1,51 +1,22 @@
 <script lang="ts">
-  import {
-    gameUI,
-    LOBBY_TABS,
-    COMPACT_LOBBY_MEDIA_QUERY,
-    type LobbyTabType
-  } from '../state/gameUI.svelte.js';
+  import { gameUI, COMPACT_LOBBY_MEDIA_QUERY } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { tooltip } from '../actions/tooltip.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
+  import LobbyIcons from './LobbyIcons.svelte';
 
   interface Props {
-    onOpenTutorial: () => void;
     onGoCreateAccount: () => void;
-    onToggleMobileChat?: () => void;
-    averagePingMs?: number | null;
   }
 
-  let {
-    onOpenTutorial,
-    onGoCreateAccount,
-    onToggleMobileChat,
-    averagePingMs = null
-  }: Props = $props();
+  let { onGoCreateAccount }: Props = $props();
 
-  let showNotifications = $state(false);
   let isCompactTopBar = $state(false);
-  let confirmingMobileLogout = $state(false);
-  let logoutConfirmTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function handleLogoutClick() {
-    soundFX.playUIClick();
-    if (isCompactTopBar && !confirmingMobileLogout) {
-      confirmingMobileLogout = true;
-      if (logoutConfirmTimer) clearTimeout(logoutConfirmTimer);
-      logoutConfirmTimer = setTimeout(() => {
-        confirmingMobileLogout = false;
-      }, 3000);
-      return;
-    }
-    if (logoutConfirmTimer) clearTimeout(logoutConfirmTimer);
-    confirmingMobileLogout = false;
-    userProfile.logout();
-  }
 
   $effect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -59,805 +30,628 @@
   });
 
   const isOfficialUser = $derived(!userProfile.isGuest && userProfile.isAuthenticated);
-  const unreadCount = $derived(userProfile.unreadNotificationCount);
-  const unreadChatTotal = $derived(chatStore.unreadByChannel.global + chatStore.unreadByChannel.dm);
-  const socialPendingCount = $derived(presenceStore.pendingCount + clubStore.pendingInvites.length);
+  const unreadChatTotal = $derived(
+    chatStore.unreadByChannel.global +
+      chatStore.unreadByChannel.club +
+      chatStore.unreadByChannel.dm
+  );
+  const friendsOnlineCount = $derived(
+    presenceStore.friends.filter((f) => Boolean(presenceStore.getPresence(f.userId))).length
+  );
+  const inboxBadgeCount = $derived(
+    userProfile.unreadNotificationCount +
+      presenceStore.pendingCount +
+      clubStore.pendingInvites.length
+  );
 
-  function selectTab(tab: LobbyTabType) {
-    soundFX.playUIClick();
-    gameUI.activeLobbyTab = tab;
-    showNotifications = false;
+  function closeSideDrawers() {
+    chatStore.toggleMobileDrawer(false);
+    presenceStore.openDrawer(false);
+    gameUI.openInboxDrawer(false);
   }
 
-  function toggleNotifications() {
+  function handleProfileClick() {
     soundFX.playUIClick();
-    showNotifications = !showNotifications;
-    if (showNotifications && unreadCount > 0) {
-      userProfile.markNotificationsRead();
-    }
-  }
-
-  function openProfileEditor() {
-    soundFX.playUIClick();
-    showNotifications = false;
+    closeSideDrawers();
     gameUI.openProfileEditor();
   }
 
-  function openSettings() {
+  function handleCoinsClick() {
+    if (!isOfficialUser) return;
     soundFX.playUIClick();
-    showNotifications = false;
-    gameUI.openModal('SETTINGS');
+    closeSideDrawers();
+    gameUI.activeLobbyTab = 'shop';
   }
 
-  function handleWindowClick(e: MouseEvent) {
-    if (!showNotifications) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('.notif-wrap')) return;
-    showNotifications = false;
+  function handleInventoryClick() {
+    if (!isOfficialUser) return;
+    soundFX.playUIClick();
+    closeSideDrawers();
+    gameUI.openInventoryModal();
+  }
+
+  function handleToggleChat() {
+    soundFX.playUIClick();
+    const next = !chatStore.isMobileLobbyDrawerOpen;
+    presenceStore.openDrawer(false);
+    gameUI.openInboxDrawer(false);
+    chatStore.toggleMobileDrawer(next);
+  }
+
+  function handleToggleFriends() {
+    soundFX.playUIClick();
+    const next = !presenceStore.isDrawerOpen;
+    chatStore.toggleMobileDrawer(false);
+    gameUI.openInboxDrawer(false);
+    presenceStore.openDrawer(next);
+  }
+
+  function handleToggleInbox() {
+    soundFX.playUIClick();
+    const next = !gameUI.isInboxDrawerOpen;
+    chatStore.toggleMobileDrawer(false);
+    presenceStore.openDrawer(false);
+    gameUI.openInboxDrawer(next);
+  }
+
+  function handleOpenSettings() {
+    soundFX.playUIClick();
+    closeSideDrawers();
+    gameUI.openModal('SETTINGS');
   }
 </script>
 
-<svelte:window onclick={handleWindowClick} />
-
-<header class="fifa-topbar">
-  <div class="topbar-left">
-    <div class="brand-isotipo" aria-label="LegacyX-GO">
-      <span class="iso-lx">LX</span>
-      <span class="iso-sub">GO</span>
-    </div>
-
-    <div class="topbar-tabs" role="tablist" aria-label="Navegación principal del Lobby">
-      {#each LOBBY_TABS as tab (tab.id)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={gameUI.activeLobbyTab === tab.id}
-          class="top-tab"
-          class:is-active={gameUI.activeLobbyTab === tab.id}
-          onclick={() => selectTab(tab.id)}
-        >
-          {tab.label}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Mini-Tarjeta de Cuenta -->
-    <button
-      type="button"
-      class="account-mini-card"
-      onclick={openProfileEditor}
-      title={isOfficialUser ? 'Editar perfil, foto y cosméticos' : 'Personalizar avatar en cancha'}
-    >
-      <AvatarWithFrame
-        avatarUrl={isOfficialUser ? userProfile.avatarUrl : null}
-        avatarPresetId={userProfile.avatarPresetId}
-        fallbackText={gameUI.avatarValue || gameUI.nickname}
-        frameId={isOfficialUser ? userProfile.equippedFrameId : 'frame_default'}
-        level={userProfile.level}
-        prestige={userProfile.prestige}
-        size={isCompactTopBar ? 'xs' : 'sm'}
-        showLevelBadge={false}
-      />
-      <div class="acc-meta">
-        <div class="acc-name-row">
-          <span class="acc-nick">{userProfile.username || gameUI.nickname}</span>
-          {#if isOfficialUser}
-            <span class="acc-lvl-inline">
-              {#if userProfile.prestige > 0}P{userProfile.prestige}·{/if}Nv.{userProfile.level}
-            </span>
-          {/if}
-          {#if isOfficialUser && userProfile.equippedTagId && !isCompactTopBar}
-            <span class="acc-tag-wrap">
-              <PlayerTagBadge tagId={userProfile.equippedTagId} compact={true} />
-            </span>
-          {/if}
+<header class="hud-topbar">
+  <!-- CÁPSULA UNIFICADA SUPERIOR IZQUIERDA (fiel al boceto) -->
+  <div class="profile-capsule-shell" class:is-guest={!isOfficialUser}>
+    <div class="capsule-top-band">
+      <button
+        type="button"
+        class="profile-main-btn"
+        data-testid="topbar-profile-btn"
+        onclick={handleProfileClick}
+        title={isOfficialUser ? 'Editar perfil, foto, marco y etiqueta' : 'Personalizar avatar en cancha'}
+      >
+        <div class="capsule-avatar">
+          <AvatarWithFrame
+            avatarUrl={isOfficialUser ? userProfile.avatarUrl : null}
+            avatarPresetId={isOfficialUser ? userProfile.avatarPresetId : null}
+            fallbackText={isOfficialUser ? (userProfile.username || gameUI.nickname) : (gameUI.avatarValue || 'INV')}
+            frameId={isOfficialUser ? userProfile.equippedFrameId : 'frame_default'}
+            level={userProfile.level}
+            prestige={userProfile.prestige}
+            size={isCompactTopBar ? 'sm' : 'md'}
+            showLevelBadge={false}
+          />
         </div>
-        {#if isOfficialUser}
-          <div class="acc-xp-bar" title={`Nv. ${userProfile.level} · ${userProfile.levelProgress.xpInLevel}/${userProfile.levelProgress.xpForNextLevel} XP`}>
-            <div class="acc-xp-fill" style:width="{userProfile.levelProgress.progressPct}%"></div>
-          </div>
-        {:else}
-          <span class="acc-guest-hint">Invitado</span>
-        {/if}
-      </div>
-    </button>
-  </div>
 
-  <div class="topbar-right">
-    <!-- Créditos Legacy -->
-    <div class="coins-pill" title="Créditos Legacy">
-      <span class="coin-dot" aria-hidden="true">◈</span>
-      <span class="coin-val">{userProfile.coins}</span>
-    </div>
-
-    <!-- Región y Ping -->
-    <div class="region-ping-pill" title="Región y latencia">
-      <span class="rp-region">{chatStore.globalRegion}</span>
-      <span class="rp-sep">·</span>
-      <span class="rp-ping">{averagePingMs && averagePingMs > 0 ? `${averagePingMs} ms` : `${gameUI.onlineUsersCount} online`}</span>
-    </div>
-
-    <!-- Campana de Notificaciones -->
-    {#if isOfficialUser}
-      <button
-        type="button"
-        class="icon-pill-btn"
-        aria-label="Amigos y Club"
-        title="Amigos, solicitudes y presencia"
-        onclick={() => {
-          soundFX.playUIClick();
-          presenceStore.openDrawer(true);
-        }}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-          <circle cx="9" cy="7" r="4"></circle>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-        </svg>
-        {#if socialPendingCount > 0}
-          <span class="notif-badge">{socialPendingCount > 9 ? '9+' : socialPendingCount}</span>
-        {/if}
-      </button>
-    {/if}
-
-    <div class="notif-wrap">
-      <button
-        type="button"
-        class="icon-pill-btn"
-        aria-label="Notificaciones"
-        title="Notificaciones"
-        onclick={toggleNotifications}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-        {#if unreadCount > 0}
-          <span class="notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
-        {/if}
-      </button>
-
-      {#if showNotifications}
-        <div class="notif-dropdown" role="dialog" aria-label="Centro de notificaciones">
-          <div class="notif-head">
-            <span>Notificaciones</span>
-            {#if userProfile.notifications.length > 0}
-              <button type="button" class="notif-mark-btn" onclick={() => userProfile.markNotificationsRead()}>
-                Marcar leídas
-              </button>
+        <div class="capsule-identity">
+          <div class="capsule-head-row">
+            <span class="acc-nick">{userProfile.username || gameUI.nickname || 'Jugador'}</span>
+            {#if isOfficialUser}
+              <span class="acc-level-pill">
+                {#if userProfile.prestige > 0}P{userProfile.prestige}·{/if}Lv. {userProfile.level}
+              </span>
+            {:else}
+              <span class="acc-guest-badge">Invitado</span>
             {/if}
           </div>
-          {#if userProfile.notifications.length === 0}
-            <p class="notif-empty">Sin novedades recientes.</p>
-          {:else}
-            <ul class="notif-list">
-              {#each userProfile.notifications.slice(0, 8) as n (n.id)}
-                <li class="notif-item" class:is-unread={!n.read}>
-                  <strong>{n.title}</strong>
-                  <span>{n.body}</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
+
+          <div class="capsule-sub-row">
+            {#if isOfficialUser}
+              {#if userProfile.equippedTagId}
+                <span class="acc-tag-wrap">
+                  <PlayerTagBadge tagId={userProfile.equippedTagId} compact={true} />
+                </span>
+              {:else}
+                <span class="acc-no-tag">Sin etiqueta</span>
+              {/if}
+            {:else}
+              <span class="acc-guest-sub">Modo Invitado · Toca para avatar</span>
+            {/if}
+          </div>
         </div>
-      {/if}
+      </button>
+
+      <div class="capsule-divider" aria-hidden="true"></div>
+
+      <div class="capsule-actions-col">
+        {#if isOfficialUser}
+          <button
+            type="button"
+            class="coins-tile-btn"
+            data-testid="topbar-coins-btn"
+            onclick={handleCoinsClick}
+            title="Créditos Legacy · Ir a Tienda"
+          >
+            <span class="coin-val">{userProfile.coins}</span>
+            <span class="coin-gem" aria-hidden="true">◈</span>
+          </button>
+          <button
+            type="button"
+            class="inventory-tile-btn"
+            data-testid="topbar-inventory-btn"
+            onclick={handleInventoryClick}
+            title="Abrir Inventario y equipar cosméticos en propiedad"
+          >
+            <LobbyIcons name="inventory" size={isCompactTopBar ? 13 : 14} />
+            <span>Inventario</span>
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="guest-login-cta"
+            data-testid="topbar-login-btn"
+            onclick={() => {
+              soundFX.playUIClick();
+              closeSideDrawers();
+              onGoCreateAccount();
+            }}
+          >
+            Iniciar sesión
+          </button>
+        {/if}
+      </div>
     </div>
 
-    <!-- Toggle Chat Móvil -->
-    {#if onToggleMobileChat}
-      <button
-        type="button"
-        class="icon-pill-btn mobile-chat-toggle"
-        aria-label="Abrir chat"
-        title="Abrir Chat"
-        onclick={() => {
-          soundFX.playUIClick();
-          onToggleMobileChat?.();
-        }}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-        {#if unreadChatTotal > 0}
-          <span class="notif-badge">{unreadChatTotal > 9 ? '9+' : unreadChatTotal}</span>
-        {/if}
-      </button>
-    {/if}
-
-    <!-- Tutorial -->
-    <button
-      type="button"
-      class="nav-pill-btn tutorial-pill-btn"
-      data-testid="btn-open-tutorial"
-      aria-label="Ver tutorial de controles y modos"
-      title="Ver tutorial de controles y modos"
-      onclick={() => {
-        soundFX.playUIClick();
-        onOpenTutorial();
-      }}
-    >
-      <span>?{#if !isCompactTopBar}<span class="tutorial-lbl"> Tutorial</span>{/if}</span>
-    </button>
-
-    <!-- Ajustes -->
-    <button
-      type="button"
-      class="icon-pill-btn"
-      aria-label="Ajustes"
-      title="Ajustes"
-      onclick={openSettings}
-    >
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-      </svg>
-    </button>
-
-    <!-- Autenticación -->
     {#if isOfficialUser}
-      <button
-        type="button"
-        class="nav-pill-btn logout-btn"
-        class:is-confirming={confirmingMobileLogout}
-        onclick={handleLogoutClick}
+      <div
+        class="capsule-xp-track"
+        title={`Nivel ${userProfile.level} · ${userProfile.levelProgress.xpInLevel}/${userProfile.levelProgress.xpForNextLevel} XP (${userProfile.levelProgress.progressPct}%)`}
       >
-        {isCompactTopBar ? (confirmingMobileLogout ? '¿Salir?' : 'Salir') : 'Cerrar sesión'}
-      </button>
-    {:else}
-      <button
-        type="button"
-        class="nav-pill-btn login-btn"
-        onclick={() => {
-          soundFX.playUIClick();
-          onGoCreateAccount();
-        }}
-      >
-        <span>{isCompactTopBar ? 'Entrar' : 'Inicio'}</span>
-      </button>
+        <div class="capsule-xp-fill" style:width="{userProfile.levelProgress.progressPct}%"></div>
+      </div>
     {/if}
   </div>
+
+  <!-- BLOQUE DERECHO: 4 Utilidades Rápidas (Chat, Amigos, Buzón, Ajustes) -->
+  <nav class="hud-utils" aria-label="Accesos rápidos de comunicación y sistema">
+    <button
+      type="button"
+      class="util-icon-btn"
+      class:is-active={chatStore.isMobileLobbyDrawerOpen}
+      data-testid="topbar-chat-btn"
+      aria-label="Chat"
+      use:tooltip={'Chat Multicanal (Global, Club y Privado)'}
+      onclick={handleToggleChat}
+    >
+      <LobbyIcons name="chat" size={isCompactTopBar ? 18 : 20} active={chatStore.isMobileLobbyDrawerOpen} />
+      {#if unreadChatTotal > 0}
+        <span class="util-badge is-cyan">{unreadChatTotal > 9 ? '9+' : unreadChatTotal}</span>
+      {/if}
+    </button>
+
+    <button
+      type="button"
+      class="util-icon-btn"
+      class:is-active={presenceStore.isDrawerOpen}
+      data-testid="topbar-friends-btn"
+      aria-label="Amigos"
+      use:tooltip={'Amigos y Presencia en tiempo real'}
+      onclick={handleToggleFriends}
+    >
+      <LobbyIcons name="friends" size={isCompactTopBar ? 18 : 20} active={presenceStore.isDrawerOpen} />
+      {#if isOfficialUser && friendsOnlineCount > 0}
+        <span class="util-badge is-online">{friendsOnlineCount > 9 ? '9+' : friendsOnlineCount}</span>
+      {/if}
+    </button>
+
+    <button
+      type="button"
+      class="util-icon-btn"
+      class:is-active={gameUI.isInboxDrawerOpen}
+      data-testid="topbar-inbox-btn"
+      aria-label="Buzón"
+      use:tooltip={'Buzón (Notificaciones, Solicitudes e Invitaciones)'}
+      onclick={handleToggleInbox}
+    >
+      <LobbyIcons name="inbox" size={isCompactTopBar ? 18 : 20} active={gameUI.isInboxDrawerOpen} />
+      {#if isOfficialUser && inboxBadgeCount > 0}
+        <span class="util-badge">{inboxBadgeCount > 9 ? '9+' : inboxBadgeCount}</span>
+      {/if}
+    </button>
+
+    <button
+      type="button"
+      class="util-icon-btn"
+      data-testid="topbar-settings-btn"
+      aria-label="Ajustes"
+      use:tooltip={'Ajustes generales, Controles, VFX y Cuenta'}
+      onclick={handleOpenSettings}
+    >
+      <LobbyIcons name="settings" size={isCompactTopBar ? 18 : 20} />
+    </button>
+  </nav>
 </header>
 
 <style>
-  .fifa-topbar {
+  .hud-topbar {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    padding: 7px 12px;
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: 12px;
+    width: 100%;
     flex-shrink: 0;
-    flex-wrap: nowrap;
+    position: relative;
+    z-index: 30;
   }
 
-  @media (max-width: 1140px) {
-    .fifa-topbar {
-      flex-wrap: wrap;
-    }
-    .topbar-right {
-      flex-wrap: wrap;
-    }
+  .profile-capsule-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 14px 8px 12px;
+    background: linear-gradient(155deg, rgba(14, 24, 42, 0.98) 0%, rgba(8, 14, 26, 0.97) 100%);
+    border-right: 1px solid rgba(56, 189, 248, 0.34);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.34);
+    border-bottom-right-radius: 24px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    min-width: 0;
+    max-width: min(560px, 68vw);
   }
 
-  .topbar-left {
+  .capsule-top-band {
     display: flex;
     align-items: center;
     gap: 10px;
-    flex-wrap: nowrap;
     min-width: 0;
   }
 
-  .brand-isotipo {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 3px;
-    padding: 4px 10px;
-    border-radius: 8px;
-    background: rgba(0, 229, 255, 0.12);
-    border: 1px solid rgba(0, 229, 255, 0.35);
-    font-weight: 900;
-    letter-spacing: 0.06em;
-  }
-
-  .iso-lx {
-    color: #00e5ff;
-    font-size: 1rem;
-  }
-
-  .iso-sub {
-    color: #ffd700;
-    font-size: 0.72rem;
-  }
-
-  .topbar-tabs {
+  .profile-main-btn {
     display: flex;
     align-items: center;
-    gap: 3px;
-    flex-wrap: nowrap;
-  }
-
-  .top-tab {
-    background: transparent;
-    border: 1px solid transparent;
-    color: #94a3b8;
-    font-size: 0.74rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    padding: 6px 9px;
-    border-radius: 8px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .top-tab:hover {
-    color: #e2e8f0;
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  .top-tab.is-active {
-    color: #00e5ff;
-    background: rgba(0, 229, 255, 0.12);
-    border-color: rgba(0, 229, 255, 0.45);
-  }
-
-  .topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-  }
-
-  .coins-pill,
-  .region-ping-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: #cbd5e1;
-  }
-
-  .coin-dot {
-    color: #ffd700;
-    font-size: 0.85rem;
-  }
-
-  .coin-val {
-    color: #fef08a;
-  }
-
-  .rp-region {
-    color: #38bdf8;
-    font-weight: 800;
-  }
-
-  .rp-sep {
-    color: #475569;
-  }
-
-  .notif-wrap {
-    position: relative;
-  }
-
-  .icon-pill-btn {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: rgba(15, 23, 42, 0.9);
-    color: #cbd5e1;
-    cursor: pointer;
-  }
-
-  .icon-pill-btn:hover {
-    border-color: #00e5ff;
-    color: #ffffff;
-  }
-
-  .notif-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #ef4444;
-    color: #ffffff;
-    font-size: 0.65rem;
-    font-weight: 800;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .notif-dropdown {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 8px);
-    width: 280px;
-    background: #0d1524;
-    border: 1px solid rgba(0, 229, 255, 0.35);
-    border-radius: 10px;
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
-    z-index: 60;
-    padding: 10px;
-  }
-
-  .notif-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.78rem;
-    font-weight: 800;
-    color: #e2e8f0;
-    margin-bottom: 8px;
-  }
-
-  .notif-mark-btn {
-    background: none;
+    gap: 10px;
     border: none;
-    color: #38bdf8;
-    font-size: 0.72rem;
-    cursor: pointer;
-  }
-
-  .notif-empty {
-    margin: 8px 0;
-    color: #64748b;
-    font-size: 0.76rem;
-    text-align: center;
-  }
-
-  .notif-list {
-    list-style: none;
-    margin: 0;
+    background: transparent;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 240px;
-    overflow-y: auto;
-    touch-action: pan-y;
-  }
-
-  .acc-lvl-inline {
-    font-size: 0.65rem;
-    font-weight: 800;
-    color: #00e5ff;
-    background: rgba(0, 229, 255, 0.12);
-    padding: 1px 4px;
-    border-radius: 4px;
-    flex-shrink: 0;
-  }
-
-  .notif-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 7px 8px;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.03);
-    font-size: 0.74rem;
-    color: #94a3b8;
-  }
-
-  .notif-item.is-unread {
-    background: rgba(0, 229, 255, 0.09);
-    border-left: 2px solid #00e5ff;
-  }
-
-  .notif-item strong {
+    margin: 0;
     color: #f8fafc;
-    font-size: 0.76rem;
-  }
-
-  .account-mini-card {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px 4px 6px;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid rgba(56, 189, 248, 0.28);
     cursor: pointer;
     text-align: left;
+    min-width: 0;
   }
 
-  .account-mini-card:hover {
-    border-color: #00e5ff;
+  .profile-main-btn:hover .acc-nick {
+    color: #7dd3fc;
   }
 
-  .acc-meta {
+  .capsule-avatar {
+    flex-shrink: 0;
+  }
+
+  .capsule-identity {
     display: flex;
     flex-direction: column;
     gap: 3px;
-    min-width: 72px;
+    min-width: 0;
+    width: clamp(142px, 19vw, 224px);
   }
 
-  .acc-name-row {
+  .capsule-head-row {
     display: flex;
     align-items: center;
-    gap: 5px;
+    justify-content: space-between;
+    gap: 8px;
     min-width: 0;
-    overflow: hidden;
   }
 
   .acc-nick {
-    color: #f8fafc;
-    font-size: 0.78rem;
+    font-family: 'Rajdhani', 'Inter', system-ui, sans-serif;
+    font-size: 1.08rem;
+    line-height: 1.15;
     font-weight: 800;
-    min-width: 0;
-    flex: 1 1 auto;
-    max-width: 112px;
+    letter-spacing: 0.02em;
+    color: #f8fafc;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .acc-xp-bar {
-    width: 100%;
-    height: 4px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
+  .acc-level-pill {
+    flex-shrink: 0;
+    font-family: 'Rajdhani', 'Inter', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.34);
+    border-radius: 6px;
+    padding: 1px 7px;
+  }
+
+  .acc-guest-badge {
+    flex-shrink: 0;
+    font-size: 0.64rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 5px;
+    padding: 1px 6px;
+  }
+
+  .capsule-sub-row {
+    display: flex;
+    align-items: center;
+    min-height: 17px;
     overflow: hidden;
   }
 
-  .acc-xp-fill {
-    height: 100%;
-    background: linear-gradient(90deg, #00e5ff, #ffd700);
+  .acc-tag-wrap {
+    display: inline-flex;
+    max-width: 100%;
   }
 
-  .acc-guest-hint {
-    font-size: 0.68rem;
+  .acc-no-tag,
+  .acc-guest-sub {
+    font-size: 0.69rem;
+    font-weight: 600;
     color: #94a3b8;
-    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .nav-pill-btn {
-    padding: 6px 11px;
+  .capsule-divider {
+    width: 1px;
+    align-self: stretch;
+    background: rgba(56, 189, 248, 0.24);
+    flex-shrink: 0;
+  }
+
+  .capsule-actions-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .coins-tile-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 25px;
+    padding: 1px 10px;
+    border-radius: 7px;
+    background: rgba(250, 204, 21, 0.13);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    color: #fde047;
+    font-family: 'Rajdhani', 'Inter', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.94rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .coins-tile-btn:hover {
+    background: rgba(250, 204, 21, 0.22);
+    border-color: #facc15;
+  }
+
+  .coin-gem {
+    color: #facc15;
+    font-size: 0.88rem;
+    line-height: 1;
+  }
+
+  .inventory-tile-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 24px;
+    padding: 1px 10px;
+    border-radius: 7px;
+    background: rgba(0, 229, 255, 0.11);
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    color: #7dd3fc;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .inventory-tile-btn:hover {
+    background: rgba(0, 229, 255, 0.22);
+    border-color: #00e5ff;
+    color: #f8fafc;
+  }
+
+  .guest-login-cta {
+    min-height: 34px;
+    padding: 0 12px;
     border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    background: rgba(15, 23, 42, 0.92);
-    color: #e2e8f0;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(0, 229, 255, 0.18));
+    color: #f8fafc;
     font-size: 0.76rem;
     font-weight: 800;
     cursor: pointer;
+    white-space: nowrap;
   }
 
-  .tutorial-pill-btn {
-    border-color: rgba(148, 163, 184, 0.35);
+  .guest-login-cta:hover {
+    background: linear-gradient(135deg, #0ea5e9, #00e5ff);
+    color: #04101d;
+  }
+
+  .capsule-xp-track {
+    height: 6px;
+    width: calc(100% - 8px);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    overflow: hidden;
+  }
+
+  .capsule-xp-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0ea5e9 0%, #00e5ff 60%, #10b981 100%);
+    transition: width 0.35s ease;
+  }
+
+  .hud-utils {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px 7px 14px;
+    background: rgba(10, 17, 29, 0.96);
+    border-left: 1px solid rgba(56, 189, 248, 0.26);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.26);
+    border-bottom-left-radius: 18px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+  }
+
+  .util-icon-btn {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.88);
     color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
 
-  .login-btn {
-    border-color: rgba(0, 229, 255, 0.5);
+  .util-icon-btn:hover {
+    border-color: rgba(0, 229, 255, 0.55);
+    color: #f8fafc;
+    background: rgba(19, 32, 52, 0.96);
+  }
+
+  .util-icon-btn.is-active {
+    border-color: #00e5ff;
     color: #00e5ff;
+    background: rgba(0, 229, 255, 0.15);
   }
 
-  .logout-btn {
-    border-color: rgba(248, 113, 113, 0.42);
-    color: #fca5a5;
-    margin-left: 4px;
+  .util-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    outline: 2px solid #09101c;
   }
 
-  .logout-btn:hover,
-  .logout-btn.is-confirming {
-    border-color: rgba(239, 68, 68, 0.75);
-    background: rgba(239, 68, 68, 0.16);
-    color: #fca5a5;
+  .util-badge.is-cyan {
+    background: #0ea5e9;
   }
 
-  .mobile-chat-toggle {
-    display: none;
+  .util-badge.is-online {
+    background: #10b981;
+    color: #03150e;
   }
 
-  @media (min-width: 961px) and (max-width: 1380px) {
-    .fifa-topbar {
-      gap: 8px;
-      padding: 6px 10px;
-    }
-    .topbar-left {
+  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+    .hud-topbar {
       gap: 6px;
-      flex: 1 1 auto;
-      min-width: 0;
-      overflow: hidden;
     }
-    .topbar-right {
-      gap: 5px;
-      flex-shrink: 0;
+
+    .profile-capsule-shell {
+      gap: 3px;
+      padding: 5px 12px 6px 8px;
+      border-bottom-right-radius: 18px;
     }
-    .brand-isotipo {
-      padding: 4px 6px;
-      flex-shrink: 0;
+
+    .capsule-top-band {
+      gap: 7px;
     }
-    .iso-lx {
-      font-size: 0.9rem;
+
+    .profile-main-btn {
+      gap: 7px;
     }
-    .iso-sub {
-      font-size: 0.65rem;
-    }
-    .topbar-tabs {
+
+    .capsule-identity {
+      width: clamp(112px, 22vw, 165px);
       gap: 2px;
-      flex-shrink: 0;
     }
-    .top-tab {
-      font-size: 0.66rem;
-      padding: 5px 6px;
-      letter-spacing: 0.02em;
-    }
-    .coins-pill,
-    .region-ping-pill {
-      padding: 4px 7px;
-      font-size: 0.7rem;
-      gap: 4px;
-    }
-    .nav-pill-btn {
-      padding: 5px 8px;
-      font-size: 0.7rem;
-      white-space: nowrap;
-    }
-    .tutorial-lbl {
-      display: none;
-    }
-    .icon-pill-btn {
-      width: 30px;
-      height: 30px;
-    }
-    .account-mini-card {
-      gap: 6px;
-      padding: 3px 8px 3px 5px;
-      max-width: 245px;
-      min-width: 0;
-      overflow: hidden;
-      flex-shrink: 1;
-    }
-    .acc-tag-wrap {
-      display: none;
-    }
-    .acc-meta {
-      min-width: 0;
-    }
-    .acc-nick {
-      max-width: 140px;
-      font-size: 0.75rem;
-    }
-    .acc-lvl-inline {
-      font-size: 0.62rem;
-      padding: 1px 4px;
-    }
-  }
 
-  @media (max-width: 960px) and (max-height: 540px),
-    (max-width: 960px),
-    (max-height: 500px) and (pointer: coarse) {
-    .fifa-topbar {
-      padding: 4px 8px;
-      gap: 6px;
-      flex-wrap: nowrap;
-      min-height: 44px;
-      border-radius: 10px;
+    .acc-nick {
+      font-size: 0.92rem;
     }
-    .topbar-left {
-      flex: 1 1 auto;
-      min-width: 0;
-      gap: 6px;
-      flex-wrap: nowrap;
-    }
-    .topbar-right {
-      flex-shrink: 0;
-      gap: 6px;
-      flex-wrap: nowrap;
-    }
-    .topbar-tabs {
-      display: none;
-    }
-    .region-ping-pill {
-      padding: 4px 8px;
+
+    .acc-level-pill {
       font-size: 0.68rem;
-      white-space: nowrap;
+      padding: 0 5px;
     }
-    .brand-isotipo {
-      padding: 4px 7px;
-      flex-shrink: 0;
+
+    .capsule-sub-row {
+      min-height: 14px;
     }
-    .iso-lx {
-      font-size: 0.86rem;
+
+    .acc-no-tag,
+    .acc-guest-sub {
+      font-size: 0.62rem;
     }
-    .iso-sub {
+
+    .capsule-actions-col {
+      gap: 3px;
+    }
+
+    .coins-tile-btn {
+      min-height: 21px;
+      padding: 1px 8px;
+      font-size: 0.78rem;
+    }
+
+    .inventory-tile-btn {
+      min-height: 20px;
+      padding: 1px 7px;
       font-size: 0.64rem;
     }
-    .account-mini-card {
-      flex: 0 1 auto;
-      min-width: 0;
-      max-width: 196px;
-      padding: 3px 8px 3px 5px;
-      gap: 6px;
+
+    .guest-login-cta {
+      min-height: 28px;
+      padding: 0 9px;
+      font-size: 0.7rem;
     }
-    .acc-meta {
-      min-width: 0;
-      gap: 2px;
+
+    .capsule-xp-track {
+      height: 5px;
+      width: calc(100% - 6px);
     }
-    .acc-nick {
-      max-width: 112px;
-      font-size: 0.72rem;
+
+    .hud-utils {
+      gap: 5px;
+      padding: 6px 8px 5px 10px;
+      border-bottom-left-radius: 14px;
     }
-    .coins-pill {
-      padding: 4px 8px;
-      min-height: 36px;
-      box-sizing: border-box;
-      font-size: 0.72rem;
-      gap: 4px;
-    }
-    .icon-pill-btn {
-      width: 36px;
-      height: 36px;
+
+    .util-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
       touch-action: manipulation;
     }
-    .notif-badge {
-      top: 1px;
-      right: 1px;
+
+    .util-badge {
+      top: -2px;
+      right: -2px;
       min-width: 15px;
       height: 15px;
-      font-size: 0.6rem;
-    }
-    .tutorial-pill-btn {
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .nav-pill-btn {
-      min-height: 36px;
-      padding: 0 9px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.72rem;
-      white-space: nowrap;
-      touch-action: manipulation;
-    }
-    .mobile-chat-toggle {
-      display: inline-flex;
-    }
-    .notif-dropdown {
-      position: fixed;
-      top: max(50px, calc(var(--sat, 0px) + 50px));
-      right: max(8px, var(--sar, 0px));
-      width: min(280px, calc(100vw - 16px));
-      max-height: calc(100dvh - max(56px, calc(var(--sat, 0px) + 54px)) - max(8px, var(--sab, 0px)));
-      overflow-y: auto;
-      touch-action: pan-y;
-    }
-  }
-
-  @media (max-width: 780px) {
-    .region-ping-pill {
-      display: none;
-    }
-  }
-
-  @media (max-width: 540px) {
-    .fifa-topbar {
-      flex-wrap: wrap;
-    }
-    .topbar-right {
-      flex-wrap: wrap;
-      justify-content: flex-end;
+      font-size: 0.58rem;
     }
   }
 </style>

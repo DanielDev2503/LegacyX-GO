@@ -186,8 +186,10 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
     expect(userProfile.leaderboard[0]?.metricValue).toBe(77);
 
     const lobbySource = readFileSync(path.resolve(process.cwd(), 'src/ui/screens/Lobby.svelte'), 'utf8');
+    const rankingSource = readFileSync(path.resolve(process.cwd(), 'src/ui/components/LobbyRankingView.svelte'), 'utf8');
     expect(lobbySource).toContain('userProfile.prefetchAllLeaderboards');
     expect(lobbySource).toContain('userProfile.selectLeaderboardCategory');
-    expect(lobbySource).toContain('rank-skeleton-row');
+    expect(rankingSource).toContain('userProfile.selectLeaderboardCategory');
+    expect(rankingSource).toContain('rank-skeleton-row');
   });
 });

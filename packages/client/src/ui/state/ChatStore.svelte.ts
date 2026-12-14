@@ -66,7 +66,7 @@ class ChatStore {
   public activeLobbyChannel = $state<LobbyChatChannel>('global');
   public activeInGameChannel = $state<ChatChannel>('room');
   public globalRegion = $state<GlobalChatRegion>('LATAM');
-  public isLobbyDockOpen = $state<boolean>(true);
+  public isLobbyDockOpen = $state<boolean>(false);
   public isMobileLobbyDrawerOpen = $state<boolean>(false);
 
   public globalMessagesByRegion = $state<Record<GlobalChatRegion, GlobalChatItem[]>>({
@@ -360,7 +360,9 @@ class ChatStore {
     if (isSelf || this.isSenderMuted(item.senderId, item.senderUsername)) return;
 
     const viewingClub =
-      (gameUI.currentScreen === 'LOBBY' && this.activeLobbyChannel === 'club' && this.isLobbyDockOpen) ||
+      (gameUI.currentScreen === 'LOBBY' &&
+        this.activeLobbyChannel === 'club' &&
+        (this.isLobbyDockOpen || this.isMobileLobbyDrawerOpen)) ||
       (gameUI.currentScreen === 'IN_GAME' && this.activeInGameChannel === 'club');
     if (!viewingClub) {
       this.unreadByChannel = {
@@ -400,7 +402,9 @@ class ChatStore {
 
     if (!isSelf) {
       const viewingPeerDm =
-        ((gameUI.currentScreen === 'LOBBY' && this.activeLobbyChannel === 'dm' && this.isLobbyDockOpen) ||
+        ((gameUI.currentScreen === 'LOBBY' &&
+          this.activeLobbyChannel === 'dm' &&
+          (this.isLobbyDockOpen || this.isMobileLobbyDrawerOpen)) ||
           (gameUI.currentScreen === 'IN_GAME' && this.activeInGameChannel === 'dm')) &&
         this.activeDmPeerId === peerId;
 
@@ -437,7 +441,7 @@ class ChatStore {
     this.activeInGameChannel = 'dm';
     this.unreadByChannel = { ...this.unreadByChannel, dm: 0 };
     if (gameUI.currentScreen === 'LOBBY') {
-      this.isLobbyDockOpen = true;
+      this.isMobileLobbyDrawerOpen = true;
     }
     this.focusInputNonce++;
     if (userProfile.jwt) {
@@ -740,8 +744,11 @@ class ChatStore {
   }
 
   public toggleMobileDrawer(force?: boolean): void {
-    this.isMobileLobbyDrawerOpen =
-      typeof force === 'boolean' ? force : !this.isMobileLobbyDrawerOpen;
+    const next = typeof force === 'boolean' ? force : !this.isMobileLobbyDrawerOpen;
+    this.isMobileLobbyDrawerOpen = next;
+    if (next) {
+      this.unreadByChannel = { ...this.unreadByChannel, [this.activeLobbyChannel]: 0 };
+    }
   }
 
   public resetForTests(): void {

@@ -34,9 +34,10 @@
   let isCompactShop = $state(false);
 
   $effect(() => {
-    if (gameUI.pendingShopCategory === 'pitch') {
+    const pending = gameUI.pendingShopCategory as CosmeticCategory | null;
+    if (pending && CATEGORIES.some((c) => c.id === pending)) {
       gameUI.pendingShopCategory = null;
-      selectCategory('pitch');
+      selectCategory(pending);
     }
   });
 

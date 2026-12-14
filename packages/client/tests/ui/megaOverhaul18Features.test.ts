@@ -459,9 +459,11 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     expect(gkHtml).toContain('/legal/privacy');
     expect(gkHtml).not.toContain('gatekeeper-bottom-strip');
 
+    gameUI.activeLobbyTab = 'training';
     const { html: lobbyHtml } = render(Lobby);
     expect(lobbyHtml).not.toContain('data-testid="lobby-community-footer"');
     expect(lobbyHtml).toContain('data-testid="btn-open-tutorial"');
+    gameUI.activeLobbyTab = 'play';
 
     gameUI.activeSettingsTab = 'social';
     const { html: settingsSocialHtml } = render(SettingsModal);

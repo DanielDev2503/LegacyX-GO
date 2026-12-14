@@ -8,18 +8,40 @@ function readClientFile(rel: string): string {
   return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
 }
 
-describe('Mobile Landscape Lobby Redesign (Zero-Scroll Shell & Svelte 5 Compliance)', () => {
-  it('defines canonical 6 Lobby tabs and unified compact media query', () => {
-    expect(LOBBY_TABS).toHaveLength(6);
-    expect(LOBBY_TABS.map((t) => t.id)).toEqual(['play', 'solo', 'club', 'shop', 'ranking', 'replays']);
+describe('Unified Lobby Redesign (Sketch-Faithful TopBar + Beveled BottomDock + Svelte 5 Compliance)', () => {
+  it('defines canonical 8 Lobby tabs in sketch order and unified compact media query', () => {
+    expect(LOBBY_TABS).toHaveLength(8);
+    expect(LOBBY_TABS.map((t) => t.id)).toEqual([
+      'training',
+      'replays',
+      'shop',
+      'missions',
+      'ranking',
+      'club',
+      'campaign',
+      'play'
+    ]);
+    expect(LOBBY_TABS.map((t) => t.tier)).toEqual([
+      'raised',
+      'base',
+      'base',
+      'base',
+      'base',
+      'base',
+      'raised',
+      'hero'
+    ]);
     expect(COMPACT_LOBBY_MEDIA_QUERY).toContain('960px');
     expect(COMPACT_LOBBY_MEDIA_QUERY).toContain('540px');
   });
 
-  it('compiles all redesigned Lobby & Drawer Svelte 5 components with zero warnings and zero backdrop-filter blur', () => {
+  it('compiles all redesigned Lobby, Dock, Drawers & Inventory Svelte 5 components with zero warnings and zero backdrop-filter blur', () => {
     const files = [
-      'ui/components/LobbyMobileRail.svelte',
+      'ui/components/LobbyIcons.svelte',
       'ui/components/LobbyTopBar.svelte',
+      'ui/components/LobbyBottomDock.svelte',
+      'ui/components/LobbyTrainingView.svelte',
+      'ui/components/LobbyMissionsView.svelte',
       'ui/screens/Lobby.svelte',
       'ui/components/LobbyDailyMissionsTile.svelte',
       'ui/components/LobbySoloModesView.svelte',
@@ -28,6 +50,8 @@ describe('Mobile Landscape Lobby Redesign (Zero-Scroll Shell & Svelte 5 Complian
       'ui/components/LobbyRankingView.svelte',
       'ui/components/LobbyReplaysView.svelte',
       'ui/components/SocialDrawer.svelte',
+      'ui/components/InboxDrawer.svelte',
+      'ui/modals/InventoryModal.svelte',
       'ui/components/UnifiedChat.svelte'
     ];
 
@@ -42,19 +66,25 @@ describe('Mobile Landscape Lobby Redesign (Zero-Scroll Shell & Svelte 5 Complian
     }
   });
 
-  it('keeps data-testid="btn-open-tutorial", safe-area box-sizing, and non-blocking scroll contracts', () => {
+  it('keeps data-testid="btn-open-tutorial", beveled dock, topbar utilities, and non-blocking scroll contracts', () => {
     const indexHtml = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
     expect(indexHtml).not.toMatch(/html,\s*body\s*\{[^}]*touch-action:\s*none/s);
 
     const topBarSrc = readClientFile('ui/components/LobbyTopBar.svelte');
-    expect(topBarSrc).toContain('data-testid="btn-open-tutorial"');
-    expect(topBarSrc).toContain('flex-wrap: nowrap');
+    expect(topBarSrc).toContain('topbar-inventory-btn');
+    expect(topBarSrc).toContain('topbar-chat-btn');
+    expect(topBarSrc).toContain('topbar-friends-btn');
+    expect(topBarSrc).toContain('topbar-inbox-btn');
+    expect(topBarSrc).toContain('topbar-settings-btn');
+    expect(topBarSrc).not.toContain('Región y latencia');
+
+    const trainingSrc = readClientFile('ui/components/LobbyTrainingView.svelte');
+    expect(trainingSrc).toContain('data-testid="btn-open-tutorial"');
 
     const lobbySrc = readClientFile('ui/screens/Lobby.svelte');
-    expect(lobbySrc).toContain('<LobbyMobileRail />');
+    expect(lobbySrc).toContain('<LobbyBottomDock />');
+    expect(lobbySrc).toContain('<InboxDrawer');
     expect(lobbySrc).toContain('room-disconnect-modal');
-    expect(lobbySrc).toContain('.lobby-hub-shell.chat-collapsed');
-    expect(lobbySrc).toContain('box-sizing: border-box');
     expect(lobbySrc).toContain('touch-action: pan-y');
 
     const shopSrc = readClientFile('ui/components/ShopView.svelte');

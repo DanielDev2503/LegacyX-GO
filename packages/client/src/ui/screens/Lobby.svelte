@@ -1,25 +1,27 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
-  import { userProfile, type LeaderboardCategory } from '../state/userProfile.svelte.js';
+  import { userProfile } from '../state/userProfile.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { sharedSignaling } from '../../net/SignalingClient.js';
   import { gameApp } from '../../net/GameApp.js';
-  import { FEATURED_COSMETIC_HIGHLIGHTS, getRarityMeta } from '../config/cosmeticsCatalog.js';
+  import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
   import CountryFlagSvg from '../components/CountryFlagSvg.svelte';
   import TutorialModal from '../modals/TutorialModal.svelte';
   import LobbyTopBar from '../components/LobbyTopBar.svelte';
-  import LobbyMobileRail from '../components/LobbyMobileRail.svelte';
-  import LobbyDailyMissionsTile from '../components/LobbyDailyMissionsTile.svelte';
+  import LobbyBottomDock from '../components/LobbyBottomDock.svelte';
+  import LobbyTrainingView from '../components/LobbyTrainingView.svelte';
+  import LobbyMissionsView from '../components/LobbyMissionsView.svelte';
   import LobbySoloModesView from '../components/LobbySoloModesView.svelte';
   import LobbyRankingView from '../components/LobbyRankingView.svelte';
   import LobbyReplaysView from '../components/LobbyReplaysView.svelte';
   import ShopView from '../components/ShopView.svelte';
   import ClubView from '../components/ClubView.svelte';
   import SocialDrawer from '../components/SocialDrawer.svelte';
+  import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
 
   let showTutorial = $state(false);
@@ -32,14 +34,37 @@
   let pendingRankedInviteRoomId = $state<string | null>(null);
   let searchDraft = $state(gameUI.roomFilterQuery || '');
   let roomFilterChip = $state<'all' | 'ranked' | 'open'>('all');
-  let featuredIdx = $state(0);
-  let mobileRightPanel = $state<'missions' | 'summary'>('missions');
+  let inspectedRoomId = $state<string | null>(null);
+  let roomPreviewCanvas = $state<HTMLCanvasElement | null>(null);
 
   const visibleLobbyRooms = $derived.by(() => {
     const base = gameUI.filteredRooms;
     if (roomFilterChip === 'ranked') return base.filter((r) => r.roomType === 'ranked');
     if (roomFilterChip === 'open') return base.filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers);
     return base;
+  });
+
+  const inspectedRoom = $derived(
+    visibleLobbyRooms.find((r) => r.id === inspectedRoomId) ?? visibleLobbyRooms[0] ?? null
+  );
+
+  function mapStadiumToAspect(stadium?: string): '1v1' | '3v3' | '7v7' | '11v11' {
+    const s = (stadium || '').toLowerCase();
+    if (s.includes('individual') || s.includes('1v1')) return '1v1';
+    if (s.includes('11v11') || s.includes('mundial')) return '11v11';
+    if (s.includes('7v7') || s.includes('big') || s.includes('grande')) return '7v7';
+    return '3v3';
+  }
+
+  $effect(() => {
+    const canvas = roomPreviewCanvas;
+    const design = gameUI.effectivePitchDesign as PitchDesignId;
+    const theme = gameUI.theme;
+    const aspectMode = mapStadiumToAspect(inspectedRoom?.stadium);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    renderPitchPreviewCanvas(ctx, canvas.width, canvas.height, design, 0.45, theme, aspectMode);
   });
 
   function handleQuickPlay() {
@@ -58,10 +83,6 @@
       gameUI.enterPracticeMode();
     }
   }
-
-  const claimableMissionsCount = $derived(
-    userProfile.dailyMissions.filter((m) => !m.claimed && m.progress >= m.targetValue).length
-  );
 
   function dismissTutorial() {
     showTutorial = false;
@@ -99,10 +120,6 @@
     userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory);
     autoProbeVisibleRooms();
 
-    const featuredTimer = setInterval(() => {
-      featuredIdx = (featuredIdx + 1) % FEATURED_COSMETIC_HIGHLIGHTS.length;
-    }, 6500);
-
     if (!checkedTutorialOnce && typeof window !== 'undefined') {
       checkedTutorialOnce = true;
       try {
@@ -121,8 +138,6 @@
         // Ignorar errores de storage
       }
     }
-
-    return () => clearInterval(featuredTimer);
   });
 
   function getPingTier(pingMs: number): 'optimal' | 'good' | 'high' | 'pending' {
@@ -134,6 +149,7 @@
 
   function handleRoomHover(roomId: string) {
     if (!roomId) return;
+    inspectedRoomId = roomId;
     sharedSignaling.probeRoomPing(roomId).then((latency) => {
       if (typeof latency === 'number' && latency > 0) {
         gameUI.updateRoomHoverPing(roomId, latency);
@@ -149,26 +165,6 @@
     }
   }
 
-  const featuredItem = $derived(
-    FEATURED_COSMETIC_HIGHLIGHTS[featuredIdx % FEATURED_COSMETIC_HIGHLIGHTS.length] ??
-      FEATURED_COSMETIC_HIGHLIGHTS[0]!
-  );
-  const featuredRarity = $derived(getRarityMeta(featuredItem.rarity));
-
-  const averageLobbyPing = $derived.by(() => {
-    const measured = gameUI.rooms.map((r) => r.ping).filter((p) => Number.isFinite(p) && p > 0);
-    if (measured.length === 0) return null;
-    return Math.round(measured.reduce((acc, v) => acc + v, 0) / measured.length);
-  });
-
-  const rankingPreviewList = $derived(
-    (userProfile.leaderboardByCategory[userProfile.leaderboardCategory] ?? []).slice(0, 4)
-  );
-  const isRankingPreviewLoading = $derived(
-    userProfile.isLeaderboardLoading &&
-      !userProfile.leaderboardLoadedByCategory[userProfile.leaderboardCategory]
-  );
-
   function handleSearchInput(e: Event) {
     const val = (e.currentTarget as HTMLInputElement).value;
     searchDraft = val;
@@ -179,11 +175,6 @@
     soundFX.playUIClick();
     gameUI.refreshRooms();
     autoProbeVisibleRooms();
-  }
-
-  function selectRankingCategory(cat: LeaderboardCategory) {
-    soundFX.playUIClick();
-    userProfile.selectLeaderboardCategory(cat);
   }
 
   function goCreateAccount() {
@@ -326,9 +317,14 @@
   }
 
   function handleLobbyWindowKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && gameUI.roomDisconnectNotice) {
-      e.preventDefault();
-      dismissRoomDisconnectNotice();
+    if (e.key === 'Escape') {
+      if (gameUI.roomDisconnectNotice) {
+        e.preventDefault();
+        dismissRoomDisconnectNotice();
+      } else if (chatStore.isMobileLobbyDrawerOpen) {
+        e.preventDefault();
+        chatStore.toggleMobileDrawer(false);
+      }
     }
   }
 </script>
@@ -336,12 +332,17 @@
 <svelte:window onkeydown={handleLobbyWindowKeyDown} />
 
 <div class="lobby-root">
-  <LobbyTopBar
-    onOpenTutorial={() => (showTutorial = true)}
-    onGoCreateAccount={goCreateAccount}
-    onToggleMobileChat={() => chatStore.toggleMobileDrawer()}
-    averagePingMs={averageLobbyPing}
-  />
+  <!-- Sutil trama de campo Cyber-Pitch en el fondo -->
+  <svg class="lobby-pitch-aura" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <line x1="600" y1="30" x2="600" y2="670" stroke="rgba(0,229,255,0.06)" stroke-width="2" />
+    <circle cx="600" cy="350" r="115" fill="none" stroke="rgba(0,229,255,0.06)" stroke-width="2" />
+    <circle cx="600" cy="350" r="6" fill="rgba(0,229,255,0.12)" />
+    <rect x="40" y="30" width="1120" height="640" fill="none" stroke="rgba(56,189,248,0.05)" stroke-width="2" />
+    <rect x="40" y="190" width="140" height="320" fill="none" stroke="rgba(255,0,85,0.06)" stroke-width="2" />
+    <rect x="1020" y="190" width="140" height="320" fill="none" stroke="rgba(0,229,255,0.06)" stroke-width="2" />
+  </svg>
+
+  <LobbyTopBar onGoCreateAccount={goCreateAccount} />
 
   {#if gameUI.lobbyError}
     <div class="lobby-error-banner" role="alert">
@@ -367,92 +368,92 @@
     </div>
   {/if}
 
-  <div class="lobby-hub-shell" class:chat-collapsed={!chatStore.isLobbyDockOpen}>
-    <LobbyMobileRail />
-    <main class="hub-main">
-      {#if gameUI.activeLobbyTab === 'play'}
-        <div class="fifa-play-grid">
-          <!-- HERO TILE: Explorador de Salas -->
-          <section class="hero-rooms-tile" aria-label="Explorador de salas">
-            <header class="rooms-toolbar">
-              <div class="rooms-heading">
-                <span class="hero-kicker">MULTIJUGADOR EN TIEMPO REAL</span>
-                <h1 class="hero-title">EXPLORADOR DE SALAS</h1>
-              </div>
-
-              <div class="rooms-controls">
-                <input
-                  type="search"
-                  class="room-search-input"
-                  placeholder="Buscar sala..."
-                  value={searchDraft}
-                  oninput={handleSearchInput}
-                />
-                <button
-                  type="button"
-                  class="toolbar-btn quick-play-btn"
-                  title="Unirse a la mejor sala disponible"
-                  onclick={handleQuickPlay}
-                >
-                  ⚡ Rápida
-                </button>
-                <button type="button" class="toolbar-btn refresh-btn" aria-label="Actualizar salas" onclick={handleRefreshRooms}>
-                  <span class="refresh-ico" aria-hidden="true">↻</span>
-                  <span class="refresh-lbl">Actualizar</span>
-                </button>
-                <button
-                  type="button"
-                  class="toolbar-btn create-room-btn"
-                  onclick={() => {
-                    soundFX.playUIClick();
-                    gameUI.navigateTo('ROOM_CREATOR');
-                  }}
-                >
-                  + Crear
-                </button>
-              </div>
-            </header>
-
-            <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={roomFilterChip === 'all'}
-                class="rf-chip"
-                class:is-active={roomFilterChip === 'all'}
-                onclick={() => (roomFilterChip = 'all')}
-              >
-                Todas ({gameUI.filteredRooms.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={roomFilterChip === 'ranked'}
-                class="rf-chip"
-                class:is-active={roomFilterChip === 'ranked'}
-                onclick={() => (roomFilterChip = 'ranked')}
-              >
-                Ranked
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={roomFilterChip === 'open'}
-                class="rf-chip"
-                class:is-active={roomFilterChip === 'open'}
-                onclick={() => (roomFilterChip = 'open')}
-              >
-                Abiertas
-              </button>
-              <span class="rf-region-pill" title="Región y ping actual">
-                {chatStore.globalRegion} · {averageLobbyPing && averageLobbyPing > 0 ? `${averageLobbyPing}ms` : `${gameUI.onlineUsersCount} en línea`}
-              </span>
+  <main class="hub-stage">
+    {#if gameUI.activeLobbyTab === 'play'}
+      <div class="play-split-shell">
+        <section class="hero-rooms-tile" aria-label="Explorador de salas">
+          <header class="rooms-toolbar">
+            <div class="rooms-heading">
+              <span class="hero-kicker">MULTIJUGADOR EN TIEMPO REAL</span>
+              <h1 class="hero-title">EXPLORADOR DE SALAS</h1>
             </div>
 
-            <div class="rooms-list custom-scrollbar">
-              {#if visibleLobbyRooms.length === 0}
-                <div class="rooms-empty">
-                  <p>No hay salas activas con ese filtro ahora mismo.</p>
+            <div class="rooms-controls">
+              <input
+                type="search"
+                class="room-search-input"
+                placeholder="Buscar sala..."
+                value={searchDraft}
+                oninput={handleSearchInput}
+              />
+              <button
+                type="button"
+                class="toolbar-btn quick-play-btn"
+                title="Unirse a la mejor sala disponible"
+                onclick={handleQuickPlay}
+              >
+                ⚡ Rápida
+              </button>
+              <button
+                type="button"
+                class="toolbar-btn refresh-btn"
+                aria-label="Actualizar salas"
+                onclick={handleRefreshRooms}
+              >
+                <span class="refresh-ico" aria-hidden="true">↻</span>
+                <span class="refresh-lbl">Actualizar</span>
+              </button>
+              <button
+                type="button"
+                class="toolbar-btn create-room-btn"
+                onclick={() => {
+                  soundFX.playUIClick();
+                  gameUI.navigateTo('ROOM_CREATOR');
+                }}
+              >
+                + Crear
+              </button>
+            </div>
+          </header>
+
+          <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roomFilterChip === 'all'}
+              class="rf-chip"
+              class:is-active={roomFilterChip === 'all'}
+              onclick={() => (roomFilterChip = 'all')}
+            >
+              Todas ({gameUI.filteredRooms.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roomFilterChip === 'ranked'}
+              class="rf-chip"
+              class:is-active={roomFilterChip === 'ranked'}
+              onclick={() => (roomFilterChip = 'ranked')}
+            >
+              Ranked
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roomFilterChip === 'open'}
+              class="rf-chip"
+              class:is-active={roomFilterChip === 'open'}
+              onclick={() => (roomFilterChip = 'open')}
+            >
+              Abiertas
+            </button>
+          </div>
+
+          <div class="rooms-list custom-scrollbar">
+            {#if visibleLobbyRooms.length === 0}
+              <div class="rooms-empty">
+                <p>No hay salas activas con ese filtro ahora mismo.</p>
+                <div class="empty-ctas">
                   <button
                     type="button"
                     class="toolbar-btn create-room-btn"
@@ -461,251 +462,181 @@
                       gameUI.navigateTo('ROOM_CREATOR');
                     }}
                   >
-                    Crear la primera sala
+                    + Crear la primera sala
                   </button>
-                </div>
-              {:else}
-                {#each visibleLobbyRooms as room (room.id)}
-                  {@const tier = getPingTier(room.ping)}
                   <button
                     type="button"
-                    class="room-row-card"
-                    class:is-ranked={room.roomType === 'ranked'}
-                    onmouseenter={() => handleRoomHover(room.id)}
-                    onfocus={() => handleRoomHover(room.id)}
-                    onclick={() => handleJoinRoom(room)}
+                    class="toolbar-btn quick-play-btn"
+                    onclick={() => {
+                      soundFX.playUIClick();
+                      gameUI.activeLobbyTab = 'training';
+                    }}
                   >
-                    <span class="room-flag-cell">
-                      <CountryFlagSvg code={room.countryCode || 'UN'} size={20} />
-                    </span>
-                    <span class="room-name">{room.name}</span>
-                    <div class="room-badges">
-                      {#if room.roomType === 'ranked'}
-                        <span class="mode-tag ranked">RANKED</span>
-                      {:else}
-                        <span class="mode-tag casual">CASUAL</span>
-                      {/if}
-                      {#if room.isPrivate}
-                        <span class="mode-tag locked">PRIVADA</span>
-                      {/if}
-                      {#if room.stadium}
-                        <span class="mode-tag stadium">{room.stadium}</span>
-                      {/if}
-                    </div>
-
-                    <div class="room-meta-col">
-                      <span class="room-players">{room.playersCount ?? 0}/{room.maxPlayers ?? 0}</span>
-                      <span class="ping-pill ping-{tier}">
-                        {room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'}
-                      </span>
-                      <span class="join-cue" aria-hidden="true">Unirse ›</span>
-                    </div>
+                    Practicar en Entrenamiento
                   </button>
-                {/each}
-              {/if}
-            </div>
-          </section>
-
-          <!-- SECONDARY ASYMMETRIC COLUMN -->
-          <div class="secondary-tiles-col custom-scrollbar" data-mobile-panel={mobileRightPanel}>
-            <div class="mobile-right-switch" role="tablist" aria-label="Panel secundario móvil">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileRightPanel === 'missions'}
-                class="mrs-btn"
-                class:is-active={mobileRightPanel === 'missions'}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  mobileRightPanel = 'missions';
-                }}
-              >
-                Misiones{#if claimableMissionsCount > 0}<span class="mrs-dot">{claimableMissionsCount}</span>{/if}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mobileRightPanel === 'summary'}
-                class="mrs-btn"
-                class:is-active={mobileRightPanel === 'summary'}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  mobileRightPanel = 'summary';
-                }}
-              >
-                Resumen · Top
-              </button>
-            </div>
-
-            <div class="sec-missions-wrap">
-              <LobbyDailyMissionsTile onGoCreateAccount={goCreateAccount} />
-            </div>
-
-            <!-- Modos Solo Quick Tile -->
-            <section class="fifa-side-card" aria-label="Accesos rápidos de juego solo">
-              <div class="side-card-head">
-                <span class="side-kicker">MODOS EN SOLITARIO</span>
-                <button
-                  type="button"
-                  class="link-btn"
-                  onclick={() => {
-                    soundFX.playUIClick();
-                    gameUI.activeLobbyTab = 'solo';
-                  }}
-                >
-                  Ver todos →
-                </button>
-              </div>
-              <div class="solo-mini-grid">
-                <button
-                  type="button"
-                  class="solo-mini-tile is-ready"
-                  onclick={() => {
-                    soundFX.playUIClick();
-                    gameUI.enterPracticeMode();
-                  }}
-                >
-                  <strong>Entrenamiento</strong>
-                  <span>Cancha libre</span>
-                </button>
-                <div class="solo-mini-tile is-soon">
-                  <strong>Modo Historia</strong>
-                  <span class="soon-pill">Próximamente</span>
-                </div>
-                <div class="solo-mini-tile is-soon">
-                  <strong>Modo Carrera</strong>
-                  <span class="soon-pill">Próximamente</span>
                 </div>
               </div>
-            </section>
-
-            <!-- Destacado de Tienda + Top Ranking -->
-            <div class="bottom-tiles-split">
-              <button
-                type="button"
-                class="featured-shop-tile custom-scrollbar"
-                style:border-color={featuredItem.accent}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  gameUI.activeLobbyTab = 'shop';
-                }}
-              >
-                <span class="feat-kicker" style:color={featuredRarity.color}>
-                  DESTACADO · {featuredItem.category}
-                </span>
-                <strong class="feat-title">{featuredItem.title}</strong>
-                <span class="feat-sub">{featuredItem.subtitle}</span>
-                <span class="feat-cta">Ir a TIENDA →</span>
-              </button>
-
-              <section class="mini-ranking-tile custom-scrollbar" aria-label="Resumen Ranking">
-                <div class="mini-rank-head">
-                  <strong>TOP RANKING</strong>
-                  <div class="mini-rank-tabs">
-                    <button
-                      type="button"
-                      class:is-active={userProfile.leaderboardCategory === 'elo'}
-                      onclick={() => selectRankingCategory('elo')}
-                    >
-                      ELO
-                    </button>
-                    <button
-                      type="button"
-                      class:is-active={userProfile.leaderboardCategory === 'goals'}
-                      onclick={() => selectRankingCategory('goals')}
-                    >
-                      Goles
-                    </button>
+            {:else}
+              {#each visibleLobbyRooms as room (room.id)}
+                {@const tier = getPingTier(room.ping)}
+                <button
+                  type="button"
+                  class="room-row-card"
+                  class:is-ranked={room.roomType === 'ranked'}
+                  class:is-inspected={inspectedRoom?.id === room.id}
+                  onmouseenter={() => handleRoomHover(room.id)}
+                  onfocus={() => handleRoomHover(room.id)}
+                  onclick={() => handleJoinRoom(room)}
+                >
+                  <span class="room-flag-cell">
+                    <CountryFlagSvg code={room.countryCode || 'UN'} size={20} />
+                  </span>
+                  <span class="room-name">{room.name}</span>
+                  <div class="room-badges">
+                    {#if room.roomType === 'ranked'}
+                      <span class="mode-tag ranked">RANKED</span>
+                    {:else}
+                      <span class="mode-tag casual">CASUAL</span>
+                    {/if}
+                    {#if room.isPrivate}
+                      <span class="mode-tag locked">PRIVADA</span>
+                    {/if}
+                    {#if room.stadium}
+                      <span class="mode-tag stadium">{room.stadium}</span>
+                    {/if}
                   </div>
-                </div>
 
-                {#if isRankingPreviewLoading}
-                  <div class="rank-skeleton-row"></div>
-                  <div class="rank-skeleton-row"></div>
-                {:else if rankingPreviewList.length === 0}
-                  <span class="mini-rank-empty">Sin partidas Ranked aún.</span>
-                {:else}
-                  {#each rankingPreviewList as row (row.playerId)}
-                    <div class="mini-rank-row">
-                      <span>#{row.position} {row.username}</span>
-                      <strong>{row.metricValue}</strong>
-                    </div>
-                  {/each}
-                {/if}
-              </section>
-            </div>
-
-            <!-- Mobile 1-tap quick training CTA pinned bottom -->
-            <div class="mobile-solo-strip">
-              <button
-                type="button"
-                class="mss-train-btn"
-                onclick={() => {
-                  soundFX.playUIClick();
-                  gameUI.enterPracticeMode();
-                }}
-              >
-                ⚽ Práctica libre
-              </button>
-            </div>
+                  <div class="room-meta-col">
+                    <span class="room-players">{room.playersCount ?? 0}/{room.maxPlayers ?? 0}</span>
+                    <span class="ping-pill ping-{tier}">
+                      {room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'}
+                    </span>
+                    <span class="join-cue" aria-hidden="true">Unirse ›</span>
+                  </div>
+                </button>
+              {/each}
+            {/if}
           </div>
-        </div>
-      {:else if gameUI.activeLobbyTab === 'solo'}
-        <LobbySoloModesView />
-      {:else if gameUI.activeLobbyTab === 'ranking'}
-        <LobbyRankingView onGoCreateAccount={goCreateAccount} />
-      {:else if gameUI.activeLobbyTab === 'replays'}
-        <LobbyReplaysView />
-      {:else if gameUI.activeLobbyTab === 'shop'}
-        <ShopView />
-      {:else if gameUI.activeLobbyTab === 'club'}
-        <ClubView />
-      {/if}
-    </main>
+        </section>
 
-    <!-- DOCK LATERAL DE CHAT -->
-    <aside class="lobby-chat-dock" class:is-collapsed={!chatStore.isLobbyDockOpen} aria-label="Panel de chat">
-      <div class="dock-toggle-bar">
-        <button
-          type="button"
-          class="dock-collapse-btn"
-          onclick={() => {
-            soundFX.playUIClick();
-            chatStore.toggleLobbyDock();
-          }}
-          title={chatStore.isLobbyDockOpen ? 'Contraer chat' : 'Expandir chat'}
-        >
-          {chatStore.isLobbyDockOpen ? 'Chat ▸' : '◂ Chat'}
-        </button>
+        <!-- Panel Táctico Derecho (Desktop): Vista previa de sala y accesos directos de juego -->
+        <aside class="room-inspector-card" aria-label="Detalle táctico de sala">
+          <div class="insp-head">
+            <span class="insp-kicker">VISOR DE CAMPO</span>
+            <h3>{inspectedRoom ? inspectedRoom.name : 'Listo para saltar a cancha'}</h3>
+          </div>
+
+          <div class="insp-pitch-wrap">
+            <canvas
+              bind:this={roomPreviewCanvas}
+              width="300"
+              height="185"
+              class="insp-pitch-canvas"
+              aria-label="Vista previa de cancha"
+            ></canvas>
+          </div>
+
+          {#if inspectedRoom}
+            <div class="insp-meta-grid">
+              <div class="insp-stat">
+                <span>Estadio</span>
+                <strong>{inspectedRoom.stadium || 'Mediano'}</strong>
+              </div>
+              <div class="insp-stat">
+                <span>Modo</span>
+                <strong>{inspectedRoom.roomType === 'ranked' ? 'Ranked · ELO' : 'Casual Libre'}</strong>
+              </div>
+              <div class="insp-stat">
+                <span>Cupo</span>
+                <strong>{inspectedRoom.playersCount ?? 0} / {inspectedRoom.maxPlayers ?? 0}</strong>
+              </div>
+              <div class="insp-stat">
+                <span>Latencia</span>
+                <strong>{inspectedRoom.ping > 0 ? `${inspectedRoom.ping} ms` : 'Midiendo...'}</strong>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="insp-join-btn"
+              onclick={() => handleJoinRoom(inspectedRoom)}
+            >
+              Unirse a esta sala →
+            </button>
+          {:else}
+            <p class="insp-idle-copy">
+              Crea una sala personalizada, entra a práctica libre para calentar tu efecto Magnus o revisa los controles antes de competir.
+            </p>
+            <button
+              type="button"
+              class="insp-join-btn"
+              onclick={() => {
+                soundFX.playUIClick();
+                gameUI.navigateTo('ROOM_CREATOR');
+              }}
+            >
+              + Crear Sala Ahora
+            </button>
+          {/if}
+
+          <button
+            type="button"
+            class="insp-tutorial-link"
+            onclick={() => {
+              soundFX.playUIClick();
+              showTutorial = true;
+            }}
+          >
+            <span>? Guía rápida y controles</span>
+          </button>
+        </aside>
       </div>
-      {#if chatStore.isLobbyDockOpen}
-        <div class="dock-chat-inner">
-          <UnifiedChat />
-        </div>
-      {/if}
-    </aside>
-  </div>
+    {:else if gameUI.activeLobbyTab === 'training'}
+      <LobbyTrainingView onOpenTutorial={() => (showTutorial = true)} />
+    {:else if gameUI.activeLobbyTab === 'campaign'}
+      <LobbySoloModesView />
+    {:else if gameUI.activeLobbyTab === 'missions'}
+      <LobbyMissionsView onGoCreateAccount={goCreateAccount} />
+    {:else if gameUI.activeLobbyTab === 'ranking'}
+      <LobbyRankingView onGoCreateAccount={goCreateAccount} />
+    {:else if gameUI.activeLobbyTab === 'replays'}
+      <LobbyReplaysView />
+    {:else if gameUI.activeLobbyTab === 'shop'}
+      <ShopView />
+    {:else if gameUI.activeLobbyTab === 'club'}
+      <ClubView />
+    {/if}
+  </main>
 
-  <SocialDrawer />
+  <LobbyBottomDock />
 
-  <!-- MOBILE CHAT DRAWER -->
+  <SocialDrawer onGoCreateAccount={goCreateAccount} />
+  <InboxDrawer onGoCreateAccount={goCreateAccount} />
+
+  <!-- UNIFIED CHAT DRAWER (PC + MÓVIL) -->
   {#if chatStore.isMobileLobbyDrawerOpen}
     <div
-      class="mobile-chat-backdrop"
+      class="chat-drawer-backdrop"
       role="presentation"
       onclick={(e) => {
         if (e.target === e.currentTarget) chatStore.toggleMobileDrawer(false);
       }}
     >
-      <div class="mobile-chat-drawer">
+      <aside class="chat-drawer" aria-label="Chat multicanal de LegacyX">
         <div class="drawer-head">
           <strong>CHAT LEGACYX</strong>
-          <button type="button" aria-label="Cerrar chat" onclick={() => chatStore.toggleMobileDrawer(false)}>✕</button>
+          <button
+            type="button"
+            aria-label="Cerrar chat"
+            onclick={() => chatStore.toggleMobileDrawer(false)}
+          >
+            ✕
+          </button>
         </div>
         <div class="drawer-body">
           <UnifiedChat />
         </div>
-      </div>
+      </aside>
     </div>
   {/if}
 
@@ -791,29 +722,45 @@
     z-index: 10;
     width: 100%;
     height: 100dvh;
-    padding: 0.75rem 1rem;
+    padding: 0;
     box-sizing: border-box;
-    background-color: #0b111e;
-    background: radial-gradient(circle at 50% 18%, #111a2e 0%, #070b14 100%);
+    background-color: #09101d;
+    background: radial-gradient(circle at 50% 28%, rgba(16, 40, 68, 0.95) 0%, #070b14 78%);
     pointer-events: auto;
     user-select: none;
     overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .lobby-pitch-aura {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
   }
 
   .lobby-error-banner {
+    position: fixed;
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 65;
+    width: min(620px, calc(100vw - 24px));
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     padding: 8px 12px;
     border-radius: 10px;
-    background: rgba(127, 29, 29, 0.85);
-    border: 1px solid rgba(248, 113, 113, 0.6);
+    background: rgba(127, 29, 29, 0.96);
+    border: 1px solid rgba(248, 113, 113, 0.65);
     color: #fee2e2;
     font-size: 0.8rem;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   }
 
   .err-actions {
@@ -843,41 +790,33 @@
     font-size: 0.9rem;
   }
 
-  .lobby-hub-shell {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 12px;
-  }
-
-  .lobby-hub-shell.chat-collapsed {
-    grid-template-columns: minmax(0, 1fr) 74px;
-  }
-
-  .hub-main {
+  .hub-stage {
+    position: relative;
+    z-index: 2;
     min-width: 0;
     min-height: 0;
+    padding: 0 12px;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
   }
 
-  .fifa-play-grid {
+  .play-split-shell {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 310px;
     gap: 12px;
   }
 
   .hero-rooms-tile {
-    background: rgba(10, 16, 26, 0.96);
+    background: rgba(10, 16, 28, 0.93);
     border: 1px solid rgba(56, 189, 248, 0.28);
     border-radius: 12px;
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
     min-height: 0;
   }
 
@@ -887,6 +826,7 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
   .hero-kicker {
@@ -918,11 +858,14 @@
     background: #0f172a;
     color: #f8fafc;
     font-size: 0.78rem;
-    width: 150px;
+    width: 170px;
   }
 
   .toolbar-btn {
-    padding: 6px 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
     border-radius: 8px;
     border: 1px solid rgba(148, 163, 184, 0.3);
     background: rgba(15, 23, 42, 0.9);
@@ -947,21 +890,17 @@
   .room-filter-row {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     flex-shrink: 0;
   }
 
-  .rf-region-pill {
-    display: none;
-  }
-
   .rf-chip {
-    padding: 3px 9px;
+    padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid rgba(148, 163, 184, 0.24);
     background: rgba(15, 23, 42, 0.85);
     color: #94a3b8;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 800;
     cursor: pointer;
     white-space: nowrap;
@@ -985,7 +924,8 @@
   }
 
   .refresh-ico {
-    display: none;
+    display: inline;
+    font-size: 0.88rem;
   }
 
   .join-cue {
@@ -1007,11 +947,19 @@
     margin: auto;
     text-align: center;
     color: #94a3b8;
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
+  }
+
+  .empty-ctas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .room-row-card {
@@ -1024,16 +972,17 @@
     padding: 10px 12px;
     border-radius: 10px;
     border: 1px solid rgba(148, 163, 184, 0.18);
-    background: rgba(15, 23, 42, 0.85);
+    background: rgba(15, 23, 42, 0.88);
     color: #f8fafc;
     cursor: pointer;
     text-align: left;
     flex-shrink: 0;
   }
 
-  .room-row-card:hover {
-    border-color: rgba(0, 229, 255, 0.55);
-    background: rgba(20, 30, 52, 0.95);
+  .room-row-card:hover,
+  .room-row-card.is-inspected {
+    border-color: rgba(0, 229, 255, 0.62);
+    background: rgba(20, 32, 54, 0.96);
   }
 
   .room-row-card.is-ranked {
@@ -1051,7 +1000,7 @@
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
-    font-size: 0.86rem;
+    font-size: 0.88rem;
     font-weight: 800;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1113,21 +1062,16 @@
     text-overflow: ellipsis;
   }
 
-  .room-meta-col {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
   .room-players {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
     color: #cbd5e1;
   }
 
   .ping-pill {
     font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
     padding: 3px 7px;
     border-radius: 999px;
@@ -1150,245 +1094,128 @@
     color: #94a3b8;
   }
 
-  .secondary-tiles-col {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-height: 0;
-    overflow-y: auto;
-    touch-action: pan-y;
-  }
-
-  .mobile-right-switch,
-  .mobile-solo-strip {
-    display: none;
-  }
-
-  .sec-missions-wrap {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .fifa-side-card {
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.22);
+  /* Inspector Táctico de Sala (Desktop) */
+  .room-inspector-card {
+    background: rgba(10, 16, 28, 0.95);
+    border: 1px solid rgba(56, 189, 248, 0.28);
     border-radius: 12px;
-    padding: 8px 10px;
+    padding: 14px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 10px;
+    min-height: 0;
+    color: #f8fafc;
   }
 
-  .side-card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  .insp-kicker {
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #10b981;
   }
 
-  .side-kicker {
-    font-size: 0.68rem;
+  .insp-head h3 {
+    margin: 2px 0 0;
+    font-size: 0.96rem;
     font-weight: 900;
-    color: #38bdf8;
-    letter-spacing: 0.06em;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .link-btn {
-    background: none;
-    border: none;
+  .insp-pitch-wrap {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    background: #050811;
+  }
+
+  .insp-pitch-canvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 300 / 185;
+    display: block;
+  }
+
+  .insp-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .insp-stat {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .insp-stat span {
+    font-size: 0.65rem;
     color: #94a3b8;
-    font-size: 0.72rem;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .insp-stat strong {
+    font-size: 0.8rem;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .insp-idle-copy {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #94a3b8;
+  }
+
+  .insp-join-btn {
+    margin-top: auto;
+    width: 100%;
+    min-height: 40px;
+    border: none;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #0ea5e9, #10b981);
+    color: #03150e;
+    font-size: 0.84rem;
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .insp-tutorial-link {
+    width: 100%;
+    min-height: 32px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.72);
+    color: #94a3b8;
+    font-size: 0.74rem;
     font-weight: 700;
     cursor: pointer;
   }
 
-  .solo-mini-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .solo-mini-tile {
-    padding: 8px;
-    border-radius: 8px;
-    background: rgba(15, 23, 42, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    text-align: left;
+  .insp-tutorial-link:hover {
+    border-color: rgba(56, 189, 248, 0.45);
     color: #e2e8f0;
-    min-width: 0;
-    overflow: hidden;
   }
 
-  .solo-mini-tile.is-ready {
-    border-color: rgba(0, 229, 255, 0.45);
-    cursor: pointer;
-  }
-
-  .solo-mini-tile strong {
-    font-size: 0.76rem;
-  }
-
-  .solo-mini-tile span {
-    font-size: 0.68rem;
-    color: #94a3b8;
-  }
-
-  .soon-pill {
-    color: #fde047 !important;
-    font-weight: 800;
-  }
-
-  .bottom-tiles-split {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .featured-shop-tile,
-  .mini-ranking-tile {
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 12px;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    text-align: left;
-    color: #f8fafc;
-  }
-
-  .featured-shop-tile {
-    cursor: pointer;
-  }
-
-  .feat-kicker {
-    font-size: 0.64rem;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-  }
-
-  .feat-title {
-    font-size: 0.84rem;
-  }
-
-  .feat-sub {
-    font-size: 0.7rem;
-    color: #94a3b8;
-    flex: 1;
-  }
-
-  .feat-cta {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    min-height: 28px;
-    padding: 4px 10px;
-    border-radius: 7px;
-    border: 1px solid rgba(0, 229, 255, 0.45);
-    background: rgba(0, 229, 255, 0.12);
-    font-size: 0.72rem;
-    font-weight: 800;
-    color: #00e5ff;
-  }
-
-  .mini-rank-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.74rem;
-  }
-
-  .mini-rank-tabs {
-    display: flex;
-    gap: 4px;
-  }
-
-  .mini-rank-tabs button {
-    padding: 2px 6px;
-    font-size: 0.66rem;
-    font-weight: 800;
-    border-radius: 5px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: transparent;
-    color: #94a3b8;
-    cursor: pointer;
-  }
-
-  .mini-rank-tabs button.is-active {
-    border-color: #00e5ff;
-    color: #00e5ff;
-  }
-
-  .rank-skeleton-row {
-    height: 18px;
-    border-radius: 4px;
-    background: rgba(30, 41, 59, 0.7);
-  }
-
-  .mini-rank-empty {
-    font-size: 0.72rem;
-    color: #64748b;
-  }
-
-  .mini-rank-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.72rem;
-    color: #cbd5e1;
-  }
-
-  .mini-rank-row strong {
-    color: #00e5ff;
-  }
-
-  .lobby-chat-dock {
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.24);
-    border-radius: 12px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .dock-toggle-bar {
-    padding: 6px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .dock-collapse-btn {
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: rgba(15, 23, 42, 0.9);
-    color: #94a3b8;
-    font-size: 0.7rem;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .dock-chat-inner {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .mobile-chat-backdrop {
+  .chat-drawer-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 80;
-    background: rgba(3, 7, 15, 0.85);
+    z-index: 84;
+    background: rgba(3, 7, 15, 0.82);
     display: flex;
     justify-content: flex-end;
   }
 
-  .mobile-chat-drawer {
-    width: min(360px, 92vw);
+  .chat-drawer {
+    width: min(390px, 92vw);
     height: 100%;
     height: 100dvh;
     max-height: 100dvh;
@@ -1397,8 +1224,8 @@
     border-left: 1px solid rgba(0, 229, 255, 0.35);
     display: flex;
     flex-direction: column;
-    padding: max(8px, var(--sat, 0px)) max(10px, var(--sar, 0px)) max(8px, var(--sab, 0px)) 10px;
-    gap: 6px;
+    padding: max(10px, var(--sat, 0px)) max(12px, var(--sar, 0px)) max(10px, var(--sab, 0px)) 12px;
+    gap: 8px;
   }
 
   .drawer-head {
@@ -1406,15 +1233,15 @@
     justify-content: space-between;
     align-items: center;
     color: #f8fafc;
-    font-size: 0.84rem;
+    font-size: 0.88rem;
   }
 
   .drawer-head button {
-    background: rgba(15, 23, 42, 0.8);
+    background: rgba(15, 23, 42, 0.85);
     border: 1px solid rgba(148, 163, 184, 0.3);
     border-radius: 7px;
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 34px;
+    min-height: 34px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1575,39 +1402,49 @@
     (max-width: 960px),
     (max-height: 500px) and (pointer: coarse) {
     .lobby-root {
-      padding: max(4px, var(--sat, 0px)) max(6px, var(--sar, 0px)) max(4px, var(--sab, 0px)) max(6px, var(--sal, 0px));
-      gap: 6px;
+      gap: 5px;
     }
+
     .lobby-error-banner {
+      top: 52px;
       padding: 5px 10px;
       font-size: 0.72rem;
       flex-wrap: wrap;
     }
-    .lobby-hub-shell,
-    .lobby-hub-shell.chat-collapsed {
-      grid-template-columns: 56px minmax(0, 1fr);
-      gap: 6px;
+
+    .hub-stage {
+      padding: 0 max(8px, var(--sar, 8px)) 0 max(8px, var(--sal, 8px));
     }
-    .lobby-chat-dock {
+
+    .play-split-shell {
+      grid-template-columns: 1fr;
+    }
+
+    .room-inspector-card {
       display: none;
     }
-    .fifa-play-grid {
-      grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
-      gap: 8px;
-      overflow: hidden;
-    }
+
     .hero-rooms-tile {
       padding: 8px 10px;
       gap: 5px;
       border-radius: 10px;
     }
+
     .rooms-toolbar {
       flex-wrap: nowrap;
-      gap: 5px;
+      gap: 6px;
     }
-    .rooms-heading {
+
+    .rooms-heading .hero-kicker {
       display: none;
     }
+
+    .hero-title {
+      font-size: 0.86rem;
+      margin: 0;
+      white-space: nowrap;
+    }
+
     .rooms-controls {
       flex: 1 1 auto;
       min-width: 0;
@@ -1615,254 +1452,67 @@
       justify-content: flex-end;
       gap: 5px;
     }
+
     .room-search-input {
       flex: 1 1 auto;
       min-width: 110px;
       max-width: 240px;
       width: auto;
-      min-height: 32px;
-      padding: 4px 9px;
+      min-height: 30px;
+      padding: 3px 9px;
       font-size: 0.72rem;
       box-sizing: border-box;
     }
+
     .toolbar-btn {
-      min-height: 32px;
-      padding: 4px 8px;
+      min-height: 30px;
+      padding: 3px 8px;
       font-size: 0.7rem;
       white-space: nowrap;
       flex-shrink: 0;
       touch-action: manipulation;
     }
+
     .refresh-btn {
-      min-width: 34px;
-      min-height: 34px;
-      padding: 4px 7px;
+      min-width: 32px;
+      min-height: 30px;
+      padding: 3px 7px;
     }
-    .refresh-ico {
-      display: inline;
-      font-size: 0.88rem;
-    }
+
     .refresh-lbl {
       display: none;
     }
+
     .rf-chip {
-      min-height: 30px;
-      padding: 3px 10px;
-      font-size: 0.68rem;
+      min-height: 26px;
+      padding: 2px 9px;
+      font-size: 0.66rem;
     }
+
     .rooms-list {
       gap: 5px;
-      padding-bottom: 10px;
-      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 90%, transparent 100%);
-      mask-image: linear-gradient(to bottom, #000 0%, #000 90%, transparent 100%);
     }
+
     .room-row-card {
       padding: 6px 9px;
-      min-height: 44px;
-      gap: 8px;
+      min-height: 40px;
+      gap: 6px;
       border-radius: 8px;
     }
+
     .room-name {
       font-size: 0.78rem;
     }
+
     .mode-tag {
       font-size: 0.58rem;
       padding: 1px 5px;
     }
+
     .room-players,
     .ping-pill,
     .join-cue {
       font-size: 0.68rem;
-    }
-    .secondary-tiles-col {
-      overflow: hidden;
-      gap: 6px;
-    }
-    .mobile-right-switch {
-      display: flex;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-    .mrs-btn {
-      flex: 1;
-      min-width: 0;
-      min-height: 32px;
-      padding: 4px 8px;
-      border-radius: 7px;
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      background: rgba(15, 23, 42, 0.85);
-      color: #b6c5d8;
-      font-size: 0.7rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      white-space: nowrap;
-      touch-action: manipulation;
-    }
-    .mrs-btn.is-active {
-      border-color: #00e5ff;
-      background: rgba(0, 229, 255, 0.14);
-      color: #00e5ff;
-    }
-    .mrs-dot {
-      min-width: 15px;
-      height: 15px;
-      padding: 0 3px;
-      border-radius: 999px;
-      background: #ffd700;
-      color: #09101c;
-      font-size: 0.62rem;
-      font-weight: 900;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .fifa-side-card {
-      display: none;
-    }
-    .secondary-tiles-col[data-mobile-panel='missions'] .sec-missions-wrap {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .secondary-tiles-col[data-mobile-panel='missions'] .bottom-tiles-split {
-      display: none;
-    }
-    .secondary-tiles-col[data-mobile-panel='summary'] .sec-missions-wrap {
-      display: none;
-    }
-    .secondary-tiles-col[data-mobile-panel='summary'] .bottom-tiles-split {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr);
-      gap: 6px;
-      overflow: hidden;
-    }
-    .featured-shop-tile,
-    .mini-ranking-tile {
-      min-height: 0;
-      overflow-y: auto;
-      touch-action: pan-y;
-      padding: 8px 10px;
-    }
-    .mobile-solo-strip {
-      display: flex;
-      flex-shrink: 0;
-    }
-    .mss-train-btn {
-      flex: 1;
-      min-height: 36px;
-      padding: 7px 12px;
-      border-radius: 8px;
-      font-size: 0.74rem;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
-      border: 1px solid rgba(0, 229, 255, 0.55);
-      background: rgba(0, 229, 255, 0.16);
-      color: #e0f2fe;
-      text-align: center;
-      touch-action: manipulation;
-    }
-  }
-
-  @media (max-width: 780px) {
-    .rf-region-pill {
-      display: inline-flex;
-      align-items: center;
-      margin-left: auto;
-      min-height: 28px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      font-size: 0.66rem;
-      font-weight: 800;
-      color: #38bdf8;
-      white-space: nowrap;
-      box-sizing: border-box;
-    }
-  }
-
-  @media (max-width: 740px) {
-    .room-filter-row {
-      gap: 4px;
-      flex-wrap: nowrap;
-      min-width: 0;
-      overflow: hidden;
-    }
-    .rf-chip {
-      padding: 3px 7px;
-      font-size: 0.65rem;
-      min-height: 30px;
-    }
-    .rf-region-pill {
-      padding: 3px 7px;
-      font-size: 0.62rem;
-      flex-shrink: 1;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .room-search-input {
-      max-width: none;
-    }
-    .room-row-card {
-      padding: 5px 8px;
-      column-gap: 6px;
-      row-gap: 3px;
-      min-height: 0;
-    }
-    .room-flag-cell {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    .room-name {
-      grid-column: 2 / 4;
-      grid-row: 1;
-      font-size: 0.74rem;
-    }
-    .room-badges {
-      grid-column: 1 / 3;
-      grid-row: 2;
-    }
-    .room-meta-col {
-      grid-column: 3;
-      grid-row: 2;
-      gap: 5px;
-    }
-    .mode-tag.stadium {
-      max-width: 96px;
-    }
-    .join-cue {
-      font-size: 0.66rem;
-      padding: 3px 8px;
-      min-height: 30px;
-    }
-  }
-
-  @media (max-height: 260px) {
-    .drawer-head {
-      padding: 2px 0;
-      font-size: 0.74rem;
-    }
-    .drawer-head button {
-      min-width: 28px;
-      min-height: 28px;
-    }
-  }
-
-  @media (max-width: 540px) {
-    .fifa-play-grid {
-      grid-template-columns: 1fr;
-      overflow-y: auto;
-      touch-action: pan-y;
     }
   }
 </style>

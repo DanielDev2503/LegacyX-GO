@@ -73,7 +73,7 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
       createdAt: 1000
     });
 
-    const tabs = ['play', 'solo', 'club', 'shop', 'ranking', 'replays'] as const;
+    const tabs = ['training', 'replays', 'shop', 'missions', 'ranking', 'club', 'campaign', 'play'] as const;
     for (const tab of tabs) {
       gameUI.activeLobbyTab = tab;
       expect(chatStore.globalRegion).toBe('EU');
@@ -139,7 +139,10 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
       'ui/components/ShopView.svelte',
       'ui/components/ClubView.svelte',
       'ui/components/SocialDrawer.svelte',
+      'ui/components/InboxDrawer.svelte',
       'ui/components/LobbyTopBar.svelte',
+      'ui/components/LobbyBottomDock.svelte',
+      'ui/modals/InventoryModal.svelte',
       'ui/screens/Lobby.svelte',
       'ui/modals/TeamSelectModal.svelte'
     ]) {

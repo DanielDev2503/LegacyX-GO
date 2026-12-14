@@ -28,15 +28,31 @@ export const CHAT_COOLDOWN_MS = 1500;
 export const PENDING_INVITE_STORAGE_KEY = 'legacyx_pending_invite_room';
 
 export type ScreenType = 'GATEKEEPER' | 'LOBBY' | 'ROOM_CREATOR' | 'IN_GAME';
-export type LobbyTabType = 'play' | 'solo' | 'club' | 'shop' | 'ranking' | 'replays';
+export type LobbyTabType =
+  | 'training'
+  | 'replays'
+  | 'shop'
+  | 'missions'
+  | 'ranking'
+  | 'club'
+  | 'campaign'
+  | 'play';
 
-export const LOBBY_TABS: ReadonlyArray<{ id: LobbyTabType; label: string; shortLabel: string }> = [
-  { id: 'play', label: 'JUGAR', shortLabel: 'Jugar' },
-  { id: 'solo', label: 'MODOS SOLO', shortLabel: 'Solo' },
-  { id: 'club', label: 'CLUB', shortLabel: 'Club' },
-  { id: 'shop', label: 'TIENDA', shortLabel: 'Tienda' },
-  { id: 'ranking', label: 'RANKING', shortLabel: 'Rank' },
-  { id: 'replays', label: 'REPLAYS', shortLabel: 'Replays' }
+export const LOBBY_TABS: ReadonlyArray<{
+  id: LobbyTabType;
+  label: string;
+  shortLabel: string;
+  kind: 'text' | 'icon' | 'hero';
+  tier: 'raised' | 'base' | 'hero';
+}> = [
+  { id: 'training', label: 'Entrenamiento', shortLabel: 'Entrenar', kind: 'text', tier: 'raised' },
+  { id: 'replays', label: 'Replays', shortLabel: 'Replays', kind: 'icon', tier: 'base' },
+  { id: 'shop', label: 'Tienda', shortLabel: 'Tienda', kind: 'icon', tier: 'base' },
+  { id: 'missions', label: 'Misiones', shortLabel: 'Misiones', kind: 'icon', tier: 'base' },
+  { id: 'ranking', label: 'Ranking', shortLabel: 'Ranking', kind: 'icon', tier: 'base' },
+  { id: 'club', label: 'Club', shortLabel: 'Club', kind: 'icon', tier: 'base' },
+  { id: 'campaign', label: 'Campaña', shortLabel: 'Campaña', kind: 'text', tier: 'raised' },
+  { id: 'play', label: 'Jugar', shortLabel: 'Jugar', kind: 'hero', tier: 'hero' }
 ];
 
 export const COMPACT_LOBBY_MEDIA_QUERY =
@@ -1195,6 +1211,8 @@ class GameUIStore {
   public activeLobbyTab = $state<LobbyTabType>('play');
   public pendingShopCategory = $state<string | null>(null);
   public isProfileEditorOpen = $state<boolean>(false);
+  public isInventoryModalOpen = $state<boolean>(false);
+  public isInboxDrawerOpen = $state<boolean>(false);
 
   public openProfileEditor(): void {
     this.isProfileEditorOpen = true;
@@ -1202,6 +1220,19 @@ class GameUIStore {
 
   public closeProfileEditor(): void {
     this.isProfileEditorOpen = false;
+  }
+
+  public openInventoryModal(): void {
+    this.isInboxDrawerOpen = false;
+    this.isInventoryModalOpen = true;
+  }
+
+  public closeInventoryModal(): void {
+    this.isInventoryModalOpen = false;
+  }
+
+  public openInboxDrawer(force?: boolean): void {
+    this.isInboxDrawerOpen = typeof force === 'boolean' ? force : !this.isInboxDrawerOpen;
   }
 
   // Player identity & Club
@@ -3389,6 +3420,8 @@ class GameUIStore {
 
   public navigateTo(screen: ScreenType): void {
     soundFX.playUIClick();
+    this.isInventoryModalOpen = false;
+    this.isInboxDrawerOpen = false;
     this.currentScreen = screen;
   }
 
@@ -3967,7 +4000,7 @@ class GameUIStore {
     this.navigateTo('IN_GAME');
   }
 
-  public enterPracticeMode(): void {
+  public enterPracticeMode(stadiumId: string = 'mediano'): void {
     soundFX.playUIClick();
     this.lobbyError = null;
     this.isPracticeMode = true;
@@ -3978,6 +4011,10 @@ class GameUIStore {
     this.modifiers.timeLimit = 0;
     this.modifiers.goalLimit = 0;
     this.modifiers.scoreLimit = 0;
+    this.fsmPhase = 'STOPPED';
+    this.matchPhase = 0;
+    this.selectStadium((stadiumId || 'mediano') as StadiumPresetKey);
+    const chosenStadiumLabel = this.activeStadiumName || 'Mediano (3v3)';
     this.activeRoom = {
       id: 'LOCAL-PRACTICE',
       name: 'Entrenamiento Táctico',
@@ -3986,12 +4023,10 @@ class GameUIStore {
       ping: 0,
       roomType: 'casual',
       isPrivate: false,
-      stadium: 'Mediano',
+      stadium: chosenStadiumLabel,
       timeLimit: 0,
       scoreLimit: 0
     };
-    this.activeStadiumName = 'Mediano';
-    this.selectedStadiumId = 'mediano';
     this.resetTelemetry();
     this.fsmPhase = 'PLAYING';
     this.matchPhase = 2;

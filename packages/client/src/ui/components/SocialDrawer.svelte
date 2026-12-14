@@ -8,6 +8,12 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
 
+  interface Props {
+    onGoCreateAccount?: () => void;
+  }
+
+  let { onGoCreateAccount }: Props = $props();
+
   let searchQuery = $state('');
   let searchResults = $state<Array<{
     id: string;
@@ -122,6 +128,27 @@
       </header>
 
       <div class="sd-body custom-scrollbar">
+        {#if userProfile.isGuest || !userProfile.isAuthenticated}
+          <div class="sd-guest-box">
+            <strong>Amigos exclusivo de cuentas oficiales</strong>
+            <p>
+              Inicia sesión o crea tu cuenta gratuita para agregar amigos, unirte a sus salas con 1 clic y chatear en privado.
+            </p>
+            {#if onGoCreateAccount}
+              <button
+                type="button"
+                class="sd-btn ok"
+                onclick={() => {
+                  soundFX.playUIClick();
+                  presenceStore.openDrawer(false);
+                  onGoCreateAccount?.();
+                }}
+              >
+                Iniciar sesión / Crear cuenta
+              </button>
+            {/if}
+          </div>
+        {:else}
         <section class="sd-sec">
           <h4>Buscar Jugador</h4>
           <form class="sd-search-form" onsubmit={handlePlayerSearch}>
@@ -383,6 +410,7 @@
             >Nadie</button>
           </div>
         </section>
+        {/if}
       </div>
     </aside>
   </div>
@@ -466,6 +494,23 @@
     margin: 0;
     font-size: 0.76rem;
     color: #64748b;
+  }
+
+  .sd-guest-box {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px dashed rgba(56, 189, 248, 0.35);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sd-guest-box p {
+    margin: 0;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    color: #94a3b8;
   }
 
   .sd-friend-wrap {

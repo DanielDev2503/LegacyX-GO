@@ -20,7 +20,14 @@
   import { tooltip } from '../actions/tooltip.js';
   import { drawBallDesign, type BallSkin } from '../../renderer/ballDesigns.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
-  import { PITCH_CATALOG, getRarityMeta } from '../config/cosmeticsCatalog.js';
+  import { VFXRegistry, renderPreviewCanvasStep } from '../../renderer/VFXRegistry.js';
+  import {
+    PITCH_CATALOG,
+    TURBO_CATALOG,
+    MAGNUS_CATALOG,
+    EXPLOSION_CATALOG,
+    getRarityMeta
+  } from '../config/cosmeticsCatalog.js';
   import MatchScoreboard from '../components/MatchScoreboard.svelte';
   import KitPatternBadge from '../components/KitPatternBadge.svelte';
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
@@ -554,6 +561,83 @@
     if (!res.ok) {
       pitchNotice = res.error || 'No se pudo equipar la cancha en tu perfil.';
     }
+  }
+
+  const settingsPreviewVfx = new VFXRegistry();
+  let vfxNotice = $state<string | null>(null);
+
+  function vfxPreview(
+    canvas: HTMLCanvasElement,
+    opts: { category: 'turbo' | 'magnus' | 'goal_explosion'; id: string }
+  ) {
+    const drawSnapshot = () => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      settingsPreviewVfx.reset();
+      if (opts.category === 'goal_explosion') {
+        settingsPreviewVfx.emitGoalExplosion(canvas.width / 2, canvas.height / 2, opts.id, 1, 1);
+      } else if (opts.category === 'magnus') {
+        settingsPreviewVfx.emitMagnus(canvas.width * 0.5, canvas.height * 0.42, 220, -85, 1, opts.id, 1, 1);
+      } else {
+        settingsPreviewVfx.emitTurbo(canvas.width * 0.68, canvas.height * 0.5, 250, 0, opts.id, 1, 1, 16);
+      }
+      for (let i = 0; i < 6; i++) {
+        renderPreviewCanvasStep(
+          settingsPreviewVfx,
+          ctx,
+          canvas.width,
+          canvas.height,
+          opts.category,
+          opts.id,
+          0.35 + i * 0.04,
+          0.025
+        );
+      }
+    };
+    drawSnapshot();
+    return {
+      update(nextOpts: { category: 'turbo' | 'magnus' | 'goal_explosion'; id: string }) {
+        opts = nextOpts;
+        drawSnapshot();
+      }
+    };
+  }
+
+  async function handleSelectVfx(
+    category: 'turbo' | 'magnus' | 'goal_explosion',
+    itemId: string
+  ) {
+    soundFX.playUIClick();
+    vfxNotice = null;
+    const pool =
+      category === 'turbo'
+        ? TURBO_CATALOG
+        : category === 'magnus'
+          ? MAGNUS_CATALOG
+          : EXPLOSION_CATALOG;
+    const item = pool.find((x) => x.id === itemId);
+    if (!item) return;
+    const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id);
+    if (!owned) {
+      if (gameUI.currentScreen === 'IN_GAME') {
+        vfxNotice = `Adquiere "${item.name}" en la Tienda Legacy del Lobby (◈ ${item.priceCoins}).`;
+        return;
+      }
+      gameUI.pendingShopCategory = category;
+      gameUI.activeLobbyTab = 'shop';
+      handleClose();
+      return;
+    }
+    const res = await userProfile.equipCosmetic(item.id);
+    if (!res.ok) {
+      vfxNotice = res.error || 'No se pudo equipar este efecto en tu perfil.';
+    }
+  }
+
+  function handleLogoutFromSettings() {
+    soundFX.playUIClick();
+    handleClose();
+    userProfile.logout();
   }
 
   let newUsernameInput = $state(userProfile.username || gameUI.nickname || '');
@@ -3159,6 +3243,136 @@
                     {/each}
                   </div>
                 </div>
+
+                {#if vfxNotice}
+                  <div class="pitch-shop-hint" role="status">{vfxNotice}</div>
+                {/if}
+
+                <!-- Estela de Turbo -->
+                <div class="graphics-card">
+                  <div class="card-header-flex">
+                    <h4 class="card-title">Estela de Turbo</h4>
+                    <span class="val-badge">
+                      {TURBO_CATALOG.find((t) => t.id === userProfile.equippedTurboId)?.name || 'Turbo Clásico'}
+                    </span>
+                  </div>
+                  <div class="pitch-cards-grid">
+                    {#each TURBO_CATALOG as item (item.id)}
+                      {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+                      {@const rm = getRarityMeta(item.rarity)}
+                      {@const selected = userProfile.equippedTurboId === item.id}
+                      <button
+                        type="button"
+                        class="pitch-card"
+                        class:selected={selected}
+                        class:is-locked={!owned}
+                        onclick={() => handleSelectVfx('turbo', item.id)}
+                      >
+                        <div class="pitch-thumb">
+                          <canvas
+                            width="168"
+                            height="100"
+                            use:vfxPreview={{ category: 'turbo', id: item.id }}
+                          ></canvas>
+                        </div>
+                        <div class="pitch-meta-row">
+                          <strong class="ball-name">{item.name}</strong>
+                          {#if selected}
+                            <span class="pitch-status-pill is-equipped">Equipado ✓</span>
+                          {:else if owned}
+                            <span class="pitch-status-pill" style:color={rm.color}>{rm.label}</span>
+                          {:else}
+                            <span class="pitch-status-pill is-locked">🔒 ◈ {item.priceCoins}</span>
+                          {/if}
+                        </div>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+
+                <!-- Estela de Curva / Magnus -->
+                <div class="graphics-card">
+                  <div class="card-header-flex">
+                    <h4 class="card-title">Estela Curva / Magnus</h4>
+                    <span class="val-badge">
+                      {MAGNUS_CATALOG.find((m) => m.id === userProfile.equippedMagnusId)?.name || 'Cian Eléctrico'}
+                    </span>
+                  </div>
+                  <div class="pitch-cards-grid">
+                    {#each MAGNUS_CATALOG as item (item.id)}
+                      {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+                      {@const rm = getRarityMeta(item.rarity)}
+                      {@const selected = userProfile.equippedMagnusId === item.id}
+                      <button
+                        type="button"
+                        class="pitch-card"
+                        class:selected={selected}
+                        class:is-locked={!owned}
+                        onclick={() => handleSelectVfx('magnus', item.id)}
+                      >
+                        <div class="pitch-thumb">
+                          <canvas
+                            width="168"
+                            height="100"
+                            use:vfxPreview={{ category: 'magnus', id: item.id }}
+                          ></canvas>
+                        </div>
+                        <div class="pitch-meta-row">
+                          <strong class="ball-name">{item.name}</strong>
+                          {#if selected}
+                            <span class="pitch-status-pill is-equipped">Equipado ✓</span>
+                          {:else if owned}
+                            <span class="pitch-status-pill" style:color={rm.color}>{rm.label}</span>
+                          {:else}
+                            <span class="pitch-status-pill is-locked">🔒 ◈ {item.priceCoins}</span>
+                          {/if}
+                        </div>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+
+                <!-- Explosión de Gol -->
+                <div class="graphics-card">
+                  <div class="card-header-flex">
+                    <h4 class="card-title">Explosión de Gol</h4>
+                    <span class="val-badge">
+                      {EXPLOSION_CATALOG.find((e) => e.id === userProfile.equippedExplosionId)?.name || 'Onda Cyber'}
+                    </span>
+                  </div>
+                  <div class="pitch-cards-grid">
+                    {#each EXPLOSION_CATALOG as item (item.id)}
+                      {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+                      {@const rm = getRarityMeta(item.rarity)}
+                      {@const selected = userProfile.equippedExplosionId === item.id}
+                      <button
+                        type="button"
+                        class="pitch-card"
+                        class:selected={selected}
+                        class:is-locked={!owned}
+                        onclick={() => handleSelectVfx('goal_explosion', item.id)}
+                      >
+                        <div class="pitch-thumb">
+                          <canvas
+                            width="168"
+                            height="100"
+                            use:vfxPreview={{ category: 'goal_explosion', id: item.id }}
+                          ></canvas>
+                        </div>
+                        <div class="pitch-meta-row">
+                          <strong class="ball-name">{item.name}</strong>
+                          {#if selected}
+                            <span class="pitch-status-pill is-equipped">Equipado ✓</span>
+                          {:else if owned}
+                            <span class="pitch-status-pill" style:color={rm.color}>{rm.label}</span>
+                          {:else}
+                            <span class="pitch-status-pill is-locked">🔒 ◈ {item.priceCoins}</span>
+                          {/if}
+                        </div>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
               </div>
             {/if}
           </div>
@@ -3733,6 +3947,22 @@
                     </p>
                   </div>
                 {/if}
+              </div>
+
+              <!-- Control de Sesión -->
+              <div class="account-logout-card">
+                <div class="logout-copy">
+                  <h4 class="card-title">Sesión activa</h4>
+                  <small class="bind-hint">Cierra tu sesión actual de forma segura para cambiar de cuenta o entrar como invitado.</small>
+                </div>
+                <button
+                  type="button"
+                  class="settings-logout-btn"
+                  data-testid="btn-settings-logout"
+                  onclick={handleLogoutFromSettings}
+                >
+                  Cerrar sesión
+                </button>
               </div>
 
               <!-- Zona de Riesgo: Eliminación Permanente de Cuenta (GDPR/App Store/Play Compliance) -->
@@ -5954,10 +6184,10 @@
     background: #0d1626;
     border: 1px solid rgba(0, 229, 255, 0.25);
     border-radius: 0.65rem;
-    padding: 0.9rem 1rem;
+    padding: 0.72rem 0.9rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.55rem;
   }
 
   .account-summary-top {
@@ -6021,17 +6251,17 @@
   .account-stats-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.55rem;
+    gap: 0.45rem;
   }
 
   .account-stat-box {
     background: #080e18;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 0.45rem;
-    padding: 0.55rem 0.65rem;
+    padding: 0.42rem 0.55rem;
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.15rem;
   }
 
   .stat-box-label {
@@ -6393,6 +6623,43 @@
     border-radius: 0.55rem;
     background: rgba(127, 29, 29, 0.16);
     border: 1px solid rgba(248, 113, 113, 0.38);
+  }
+
+  .account-logout-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 1.05rem;
+    border-radius: 0.55rem;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+  }
+
+  .logout-copy {
+    flex: 1 1 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+  }
+
+  .settings-logout-btn {
+    min-height: 38px;
+    padding: 0.5rem 1.05rem;
+    border-radius: 0.45rem;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(239, 68, 68, 0.18);
+    color: #fecaca;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .settings-logout-btn:hover {
+    background: rgba(239, 68, 68, 0.32);
+    color: #ffffff;
   }
 
   .danger-title {

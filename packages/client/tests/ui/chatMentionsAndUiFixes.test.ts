@@ -381,17 +381,22 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       userProfile.isGuest = false;
       userProfile.username = 'ProUser';
       const { html: authHtml } = render(Lobby);
-      expect(authHtml).toContain('Cerrar sesión');
+      expect(authHtml).not.toContain('topbar-login-btn');
       expect(authHtml).not.toContain('CERRAR SESIÓN');
-      expect(authHtml).not.toMatch(/<span[^>]*>Inicio<\/span>/);
       expect(authHtml).toContain('34 ms');
       expect(authHtml).toContain('ping-optimal');
       expect(lobbySrc).toContain("room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'");
 
+      (gameUI as any).activeSettingsTab = 'account';
+      const { html: settingsAuthHtml } = render(SettingsModal);
+      expect(settingsAuthHtml).toContain('btn-settings-logout');
+      expect(settingsAuthHtml).toContain('Cerrar sesión');
+
       userProfile.isAuthenticated = false;
       userProfile.isGuest = true;
       const { html: guestHtml } = render(Lobby);
-      expect(guestHtml).toMatch(/<span[^>]*>Inicio<\/span>/);
+      expect(guestHtml).toContain('topbar-login-btn');
+      expect(guestHtml).toContain('Iniciar sesión');
       expect(guestHtml).not.toContain('Cerrar sesión');
     });
   });

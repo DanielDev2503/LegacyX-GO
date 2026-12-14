@@ -108,9 +108,11 @@ describe('Mega Update 25 Features Verification', () => {
     expect(gate.body).toContain('data-testid="guest-emoji-picker"');
     gameUI.avatarMode = 'letters';
 
+    gameUI.activeLobbyTab = 'training';
     const lobby = render(Lobby);
     expect(lobby.body).not.toContain('lobby-community-footer');
     expect(lobby.body).toContain('data-testid="btn-open-tutorial"');
+    gameUI.activeLobbyTab = 'play';
 
     const tutorial = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
     expect(tutorial.body).toContain('data-testid="tutorial-modal"');

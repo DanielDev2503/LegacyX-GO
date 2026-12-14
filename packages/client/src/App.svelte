@@ -71,6 +71,7 @@
   import GlobalTooltip from './ui/components/GlobalTooltip.svelte';
   import PlayerCardPopover from './ui/components/PlayerCardPopover.svelte';
   import ProfileEditorModal from './ui/modals/ProfileEditorModal.svelte';
+  import InventoryModal from './ui/modals/InventoryModal.svelte';
   import { playerCardStore } from './ui/state/playerCardStore.svelte.js';
   import { chatStore } from './ui/state/ChatStore.svelte.js';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
@@ -2612,6 +2613,9 @@
       <PlayerCardPopover />
       {#if gameUI.isProfileEditorOpen}
         <ProfileEditorModal />
+      {/if}
+      {#if gameUI.isInventoryModalOpen}
+        <InventoryModal />
       {/if}
     </div>
 
