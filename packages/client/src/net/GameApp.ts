@@ -5,6 +5,7 @@ import { gameUI, type RosterPlayer, type ChatEntry } from '../ui/state/gameUI.sv
 import { userProfile } from '../ui/state/userProfile.svelte.js';
 import { playerCardStore } from '../ui/state/playerCardStore.svelte.js';
 import { chatStore } from '../ui/state/ChatStore.svelte.js';
+import { clubStore } from '../ui/state/ClubStore.svelte.js';
 import { presenceStore } from '../ui/state/PresenceStore.svelte.js';
 import { getExplosionPhysicsById } from '../ui/config/cosmeticsCatalog.js';
 import { soundFX } from '../audio/SoundFX.js';
@@ -26,6 +27,7 @@ export interface CreateRoomParams {
   teamsLocked?: boolean;
   allowCaptainKitSwitch?: boolean;
   roomType?: 'casual' | 'ranked';
+  captchaToken?: string;
 }
 
 export function hasChatMentionForUser(
@@ -276,8 +278,9 @@ export class GameApp {
       gameUI.localPlayerId = me.id;
       gameUI.isAdmin = Boolean(me.isAdmin || me.isHost);
     }
+    const humanCount = gameUI.rosterPlayers.filter((p) => !p.isBot).length;
     if (gameUI.activeRoom) {
-      gameUI.activeRoom.playersCount = gameUI.rosterPlayers.length;
+      gameUI.activeRoom.playersCount = humanCount;
     }
   }
 
@@ -538,7 +541,7 @@ export class GameApp {
         type: 'update_room',
         roomId: this.currentRoomId,
         ...patch,
-        playerCount: gameUI.rosterPlayers.length
+        playerCount: gameUI.rosterPlayers.filter((p) => !p.isBot).length
       });
       return;
     }
@@ -724,7 +727,12 @@ export class GameApp {
       };
 
       const onError = (msg: any) => {
-        if (!resolved && msg?.code === 'RANKED_ROLE_REQUIRED') {
+        if (
+          !resolved &&
+          (msg?.code === 'RANKED_ROLE_REQUIRED' ||
+            msg?.code === 'CAPTCHA_REQUIRED' ||
+            msg?.code === 'CAPTCHA_INVALID')
+        ) {
           resolved = true;
           clearTimeout(timeout);
           cleanup();
@@ -760,6 +768,7 @@ export class GameApp {
         userId: userProfile.id ?? undefined,
         clientSessionId: this.signaling.clientSessionId,
         accessToken: userProfile.jwt || undefined,
+        captchaToken: params.captchaToken,
         config: {
           name: cleanName,
           stadiumId: stadium,
@@ -904,7 +913,8 @@ export class GameApp {
         }
       }
       if (this.currentRoomId) {
-        this.signaling.send({ type: 'update_room', roomId: this.currentRoomId, playerCount: players.length });
+        const humanPlayersCount = players.filter((p) => !p.isBot).length;
+        this.signaling.send({ type: 'update_room', roomId: this.currentRoomId, playerCount: humanPlayersCount });
       }
     };
 
@@ -1506,6 +1516,9 @@ export class GameApp {
 
   public handleLogout(): void {
     this.signaling.setUserId(null);
+    chatStore.resetSession();
+    presenceStore.resetSession();
+    clubStore.resetSession();
     this.teardownNetworkSession();
     this.resetToLobbyState(false);
   }

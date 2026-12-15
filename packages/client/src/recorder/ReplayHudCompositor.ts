@@ -108,8 +108,11 @@ export function normalizeReplayOpacity(raw: unknown, fallback: number = 0.85): n
 }
 
 export function normalizeReplayMinimapSize(raw: unknown, fallback: number = 190): number {
+  if (raw === 'small') return 132;
+  if (raw === 'medium') return 175;
+  if (raw === 'large') return 225;
   const num = typeof raw === 'number' && Number.isFinite(raw) ? raw : fallback;
-  return Math.max(120, Math.min(320, Math.round(num)));
+  return Math.max(96, Math.min(320, Math.round(num)));
 }
 
 export function isReplayTimerWarning(
@@ -246,7 +249,11 @@ export function buildReplayPlayerInfos(
       hasOutline,
       outlineColor: hasOutline ? '#000000' : tertiaryColor,
       tertiaryColor,
-      kit: kit as PlayerVisualInfo['kit']
+      kit: kit as PlayerVisualInfo['kit'],
+      ...(p.position ? { position: p.position as PlayerVisualInfo['position'] } : {}),
+      ...(p.turboSkinId ? { turboSkinId: p.turboSkinId } : {}),
+      ...(p.magnusSkinId ? { magnusSkinId: p.magnusSkinId } : {}),
+      ...(p.goalExplosionId ? { goalExplosionId: p.goalExplosionId } : {})
     });
   }
   return playerInfos;
@@ -2583,13 +2590,33 @@ function renderSingleExportFrame(
   currentTimeSec: number,
   effZoom: number,
   followPlayerId: number | null,
-  lastKitSigRef: { value: string }
+  lastKitSigRef: { value: string },
+  firedExplosionKeys?: Set<string>
 ): void {
   const activeKits = getActiveReplayKitsAtTime(replay, currentTimeSec);
   const kitSig = JSON.stringify(activeKits);
   if (kitSig !== lastKitSigRef.value) {
     lastKitSigRef.value = kitSig;
     applyReplayRendererKits(renderer, replay, activeKits);
+  }
+
+  if (firedExplosionKeys && replay.magic === 'LXR3' && Array.isArray((replay as LxrReplayV3).hudEvents)) {
+    const events = (replay as LxrReplayV3).hudEvents;
+    for (let idx = 0; idx < events.length; idx++) {
+      const ev = events[idx]!;
+      if (ev.type !== 'goal_explosion') continue;
+      const key = `${idx}:${ev.t}`;
+      if (ev.t <= currentTimeSec && currentTimeSec - ev.t <= 0.35 && !firedExplosionKeys.has(key)) {
+        firedExplosionKeys.add(key);
+        renderer.triggerGoalExplosion(
+          ev.payload.x,
+          ev.payload.y,
+          ev.payload.skinId || 'explosion_cyber_wave',
+          ev.payload.scorerPlayerId ?? undefined,
+          followPlayerId ?? undefined
+        );
+      }
+    }
   }
 
   const hudState = deriveReplayHudTimelineState(replay, f0, currentTimeSec);
@@ -2756,6 +2783,7 @@ async function exportReplayWithWebCodecs(
   });
 
   const frameDurationUs = Math.round(1_000_000 / EXPORT_FIXED_FPS);
+  const firedExplosionKeys = new Set<string>();
   try {
     encoder.configure(webCodecs.encoderConfig);
     onProgress?.(0);
@@ -2780,7 +2808,8 @@ async function exportReplayWithWebCodecs(
         virtualTimeSec,
         effZoom,
         followPlayerId,
-        lastKitSigRef
+        lastKitSigRef,
+        firedExplosionKeys
       );
 
       const timestampUs = Math.round((frameIndex * 1_000_000) / EXPORT_FIXED_FPS);
@@ -2863,6 +2892,7 @@ async function exportReplayWithMediaRecorder(
     };
   });
 
+  const firedExplosionKeys = new Set<string>();
   try {
     onProgress?.(0);
 
@@ -2878,7 +2908,8 @@ async function exportReplayWithMediaRecorder(
       0,
       effZoom,
       followPlayerId,
-      lastKitSigRef
+      lastKitSigRef,
+      firedExplosionKeys
     );
 
     recorder.start(250);
@@ -2898,7 +2929,8 @@ async function exportReplayWithMediaRecorder(
         virtualTimeSec,
         effZoom,
         followPlayerId,
-        lastKitSigRef
+        lastKitSigRef,
+        firedExplosionKeys
       );
       videoTrack?.requestFrame?.();
       onProgress?.(Math.min(99, Math.round((frameIndex / totalFrames) * 100)));

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { COMPACT_LOBBY_MEDIA_QUERY } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { AVATAR_PRESETS } from '../config/avatarPresets.js';
   import {
@@ -17,7 +16,11 @@
     type CosmeticItemDef
   } from '../config/cosmeticsCatalog.js';
   import { gameUI } from '../state/gameUI.svelte.js';
-  import { VFXRegistry, renderPreviewCanvasStep } from '../../renderer/VFXRegistry.js';
+  import {
+    VFXRegistry,
+    renderPreviewCanvasStep,
+    renderStaticCosmeticThumbnail
+  } from '../../renderer/VFXRegistry.js';
   import { drawBallDesign, type BallSkin } from '../../renderer/ballDesigns.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -26,12 +29,11 @@
 
   let activeCategory = $state<CosmeticCategory>('turbo');
   let selectedItemId = $state<string>('turbo_lightning');
-  let confirmingPurchaseId = $state<string | null>(null);
+  let hoveredItemId = $state<string | null>(null);
+  let confirmingItem = $state<CosmeticItemDef | null>(null);
   let isPurchasing = $state(false);
   let feedback = $state<{ ok: boolean; msg: string } | null>(null);
-  let previewCanvas = $state<HTMLCanvasElement | null>(null);
   let previewPitchSize = $state<'3v3' | '1v1' | '7v7' | '11v11'>('3v3');
-  let isCompactShop = $state(false);
 
   $effect(() => {
     const pending = gameUI.pendingShopCategory as CosmeticCategory | null;
@@ -41,19 +43,10 @@
     }
   });
 
-  $effect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(COMPACT_LOBBY_MEDIA_QUERY);
-    const sync = () => {
-      isCompactShop = mq.matches;
-    };
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  });
-
   const previewVfx = new VFXRegistry();
+  const cardCanvases = new Map<string, HTMLCanvasElement>();
   let rafId = 0;
+  let lastAnimatedCanvasId: string | null = null;
 
   const CATEGORIES: ReadonlyArray<{ id: CosmeticCategory; label: string }> = [
     { id: 'frame', label: 'Marcos' },
@@ -65,6 +58,8 @@
     { id: 'goal_explosion', label: 'Explosiones' },
     { id: 'pitch', label: 'Canchas' }
   ];
+
+  const PITCH_SIZES: readonly ('1v1' | '3v3' | '7v7' | '11v11')[] = ['1v1', '3v3', '7v7', '11v11'];
 
   const AVATAR_SHOP_ITEMS: CosmeticItemDef[] = AVATAR_PRESETS.map((p) => ({
     id: p.id,
@@ -88,20 +83,28 @@
     return [...EXPLOSION_CATALOG];
   });
 
-  const selectedItem = $derived(
-    categoryItems.find((i) => i.id === selectedItemId) ??
-      ALL_COSMETIC_CATALOG.find((i) => i.id === selectedItemId) ??
-      categoryItems[0]!
-  );
+  const activeAnimatedItemId = $derived(hoveredItemId || selectedItemId);
 
-  const isOwned = $derived(
-    Boolean(selectedItem && (selectedItem.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(selectedItem.id)))
-  );
+  function isCanvasCategory(cat: CosmeticCategory): boolean {
+    return (
+      cat === 'ball' ||
+      cat === 'turbo' ||
+      cat === 'magnus' ||
+      cat === 'goal_explosion' ||
+      cat === 'pitch'
+    );
+  }
+
+  function isItemOwned(item: CosmeticItemDef): boolean {
+    return item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id);
+  }
 
   function isItemEquipped(item: CosmeticItemDef): boolean {
     if (item.category === 'frame') return userProfile.equippedFrameId === item.id;
     if (item.category === 'tag') return userProfile.equippedTagId === item.id;
-    if (item.category === 'avatar_preset') return userProfile.avatarPresetId === item.id && !userProfile.avatarUrl;
+    if (item.category === 'avatar_preset') {
+      return userProfile.avatarPresetId === item.id && !userProfile.avatarUrl;
+    }
     if (item.category === 'turbo') return userProfile.equippedTurboId === item.id;
     if (item.category === 'magnus') return userProfile.equippedMagnusId === item.id;
     if (item.category === 'goal_explosion') return userProfile.equippedExplosionId === item.id;
@@ -112,12 +115,68 @@
     return false;
   }
 
-  const isEquipped = $derived(Boolean(selectedItem && isItemEquipped(selectedItem)));
+  function drawStaticCardThumbnail(canvas: HTMLCanvasElement, item: CosmeticItemDef): void {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (item.category === 'ball') {
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      drawBallDesign(ctx, {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        radius: 26,
+        skin: (item.ballSkin || 'classic') as BallSkin,
+        rotX: 0.42,
+        rotY: 0.25
+      });
+    } else if (item.category === 'pitch') {
+      renderPitchPreviewCanvas(
+        ctx,
+        canvas.width,
+        canvas.height,
+        item.id as PitchDesignId,
+        0,
+        gameUI.theme,
+        previewPitchSize
+      );
+    } else if (
+      item.category === 'turbo' ||
+      item.category === 'magnus' ||
+      item.category === 'goal_explosion'
+    ) {
+      renderStaticCosmeticThumbnail(ctx, canvas.width, canvas.height, item.category, item.id);
+    }
+  }
+
+  function registerCardCanvas(
+    node: HTMLCanvasElement,
+    params: { item: CosmeticItemDef; pitchSize: '1v1' | '3v3' | '7v7' | '11v11'; theme: 'dark' | 'light' }
+  ) {
+    let current = params.item;
+    cardCanvases.set(current.id, node);
+    drawStaticCardThumbnail(node, current);
+
+    return {
+      update(next: { item: CosmeticItemDef; pitchSize: '1v1' | '3v3' | '7v7' | '11v11'; theme: 'dark' | 'light' }) {
+        if (next.item.id !== current.id) {
+          cardCanvases.delete(current.id);
+          current = next.item;
+          cardCanvases.set(current.id, node);
+        }
+        drawStaticCardThumbnail(node, current);
+      },
+      destroy() {
+        cardCanvases.delete(current.id);
+      }
+    };
+  }
 
   function selectCategory(cat: CosmeticCategory) {
     soundFX.playUIClick();
     activeCategory = cat;
-    confirmingPurchaseId = null;
+    hoveredItemId = null;
+    confirmingItem = null;
     feedback = null;
     const first =
       cat === 'frame'
@@ -135,43 +194,21 @@
                   : cat === 'pitch'
                     ? PITCH_CATALOG[1] ?? PITCH_CATALOG[0]
                     : EXPLOSION_CATALOG[1] ?? EXPLOSION_CATALOG[0];
-    if (first) {
-      selectedItemId = first.id;
-      previewVfx.reset();
-    }
-  }
-
-  function triggerPreviewEffect() {
-    if (!selectedItem) return;
-    soundFX.playUIClick();
-    const cw = previewCanvas?.width ?? 320;
-    const ch = previewCanvas?.height ?? 200;
-    if (selectedItem.category === 'goal_explosion') {
-      previewVfx.reset();
-      previewVfx.emitGoalExplosion(cw / 2, ch / 2, selectedItem.id, 1, 1);
-      soundFX.playGoalExplosion(selectedItem.id);
-    } else if (selectedItem.category === 'magnus') {
-      soundFX.playMagnusSwirl();
-      previewVfx.emitMagnus(cw * 0.5, ch * 0.4, 240, -90, 1, selectedItem.id, 1, 1);
-    } else if (selectedItem.category === 'turbo') {
-      previewVfx.emitTurbo(cw * 0.68, ch * 0.5, 280, 0, selectedItem.id, 1, 1, 16);
-    } else if (selectedItem.category === 'pitch') {
-      const order: readonly ('3v3' | '1v1' | '7v7' | '11v11')[] = ['3v3', '1v1', '7v7', '11v11'];
-      const nextIdx = (order.indexOf(previewPitchSize) + 1) % order.length;
-      previewPitchSize = order[nextIdx]!;
-    }
+    selectedItemId = first?.id ?? '';
   }
 
   async function confirmPurchase() {
-    if (!selectedItem || isPurchasing) return;
+    const item = confirmingItem;
+    if (!item || isPurchasing) return;
     isPurchasing = true;
     feedback = null;
     try {
-      const res = await userProfile.purchaseCosmetic(selectedItem.id);
+      const res = await userProfile.purchaseCosmetic(item.id);
       if (res.ok) {
         soundFX.playUIClick();
-        confirmingPurchaseId = null;
-        feedback = { ok: true, msg: `¡${selectedItem.name} desbloqueado!` };
+        selectedItemId = item.id;
+        confirmingItem = null;
+        feedback = { ok: true, msg: `¡${item.name} desbloqueado!` };
       } else {
         feedback = { ok: false, msg: res.error || 'No se pudo completar la compra.' };
       }
@@ -180,48 +217,64 @@
     }
   }
 
-  async function equipSelected() {
-    if (!selectedItem) return;
+  async function equipItem(item: CosmeticItemDef) {
     soundFX.playUIClick();
-    const res = await userProfile.equipCosmetic(selectedItem.id);
+    selectedItemId = item.id;
+    const res = await userProfile.equipCosmetic(item.id);
     if (res.ok) {
-      feedback = { ok: true, msg: `Equipado: ${selectedItem.name}` };
+      feedback = { ok: true, msg: `Equipado: ${item.name}` };
     } else {
       feedback = { ok: false, msg: res.error || 'No se pudo equipar.' };
     }
   }
 
+  // Única animación activa: SOLO la tarjeta en hover o seleccionada
   $effect(() => {
-    const item = selectedItem;
-    const canvas = previewCanvas;
-    if (
-      !canvas ||
-      !item ||
-      (item.category !== 'ball' &&
-        item.category !== 'turbo' &&
-        item.category !== 'magnus' &&
-        item.category !== 'goal_explosion' &&
-        item.category !== 'pitch')
-    ) {
+    const targetId = activeAnimatedItemId;
+    const pitchSz = previewPitchSize;
+    const theme = gameUI.theme;
+    const item =
+      categoryItems.find((i) => i.id === targetId) ??
+      ALL_COSMETIC_CATALOG.find((i) => i.id === targetId) ??
+      null;
+
+    if (lastAnimatedCanvasId && lastAnimatedCanvasId !== targetId) {
+      const prevCanvas = cardCanvases.get(lastAnimatedCanvasId);
+      const prevItem =
+        categoryItems.find((i) => i.id === lastAnimatedCanvasId) ??
+        ALL_COSMETIC_CATALOG.find((i) => i.id === lastAnimatedCanvasId);
+      if (prevCanvas && prevItem) {
+        drawStaticCardThumbnail(prevCanvas, prevItem);
+      }
+    }
+    lastAnimatedCanvasId = targetId || null;
+
+    if (!item || !isCanvasCategory(item.category)) {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
       return;
     }
 
+    const canvas = cardCanvases.get(item.id);
+    if (!canvas) {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      return;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     let lastT = typeof performance !== 'undefined' ? performance.now() : Date.now();
     let lastExplosionAt = lastT;
+    previewVfx.reset();
     if (item.category === 'goal_explosion') {
-      previewVfx.reset();
       previewVfx.emitGoalExplosion(canvas.width / 2, canvas.height / 2, item.id, 1, 1);
     }
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
       lastT = now;
-      if (item.category === 'goal_explosion' && now - lastExplosionAt > 2200) {
+      if (item.category === 'goal_explosion' && now - lastExplosionAt > 2100) {
         lastExplosionAt = now;
         previewVfx.emitGoalExplosion(canvas.width / 2, canvas.height / 2, item.id, 1, 1);
       }
@@ -231,10 +284,10 @@
         drawBallDesign(ctx, {
           x: canvas.width / 2,
           y: canvas.height / 2,
-          radius: 34,
+          radius: 26,
           skin: (item.ballSkin || 'classic') as BallSkin,
-          rotX: now * 0.0018,
-          rotY: now * 0.0011
+          rotX: now * 0.0019,
+          rotY: now * 0.0012
         });
       } else if (item.category === 'pitch') {
         renderPitchPreviewCanvas(
@@ -243,8 +296,8 @@
           canvas.height,
           item.id as PitchDesignId,
           now * 0.001,
-          gameUI.theme,
-          previewPitchSize
+          theme,
+          pitchSz
         );
       } else {
         renderPreviewCanvasStep(
@@ -279,9 +332,26 @@
       <span class="shop-kicker">CATÁLOGO ZERO PAY-TO-WIN</span>
       <h2 class="shop-title">TIENDA LEGACY</h2>
     </div>
-    <div class="shop-balance-pill">
-      <span>Créditos Legacy:</span>
-      <strong>◈ {userProfile.coins}</strong>
+    <div class="shop-right-meta">
+      {#if activeCategory === 'pitch'}
+        <div class="pitch-size-pills" role="group" aria-label="Tamaño de vista previa de cancha">
+          {#each PITCH_SIZES as sz (sz)}
+            <button
+              type="button"
+              class="pitch-sz-btn"
+              class:is-active={previewPitchSize === sz}
+              onclick={() => {
+                soundFX.playUIClick();
+                previewPitchSize = sz;
+              }}
+            >{sz.toUpperCase()}</button>
+          {/each}
+        </div>
+      {/if}
+      <div class="shop-balance-pill">
+        <span>Créditos Legacy:</span>
+        <strong>◈ {userProfile.coins}</strong>
+      </div>
     </div>
   </header>
 
@@ -300,129 +370,172 @@
     {/each}
   </div>
 
-  <div class="shop-split">
-    <div class="shop-grid custom-scrollbar">
-      {#each categoryItems as item (item.id)}
-        {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
-        {@const itemEq = isItemEquipped(item)}
-        {@const rm = getRarityMeta(item.rarity)}
-        <button
-          type="button"
-          class="shop-item-card"
-          class:is-selected={selectedItem?.id === item.id}
-          style:border-left-color={item.accentColor}
-          onclick={() => {
+  {#if feedback}
+    <div class="shop-feedback" class:is-ok={feedback.ok} role="status">{feedback.msg}</div>
+  {/if}
+
+  <div class="shop-card-grid custom-scrollbar">
+    {#each categoryItems as item (item.id)}
+      {@const owned = isItemOwned(item)}
+      {@const equipped = isItemEquipped(item)}
+      {@const rm = getRarityMeta(item.rarity)}
+      {@const isSelected = selectedItemId === item.id}
+      {@const isActivePreview = isSelected || hoveredItemId === item.id}
+      <div
+        class="shop-inline-card"
+        class:is-selected={isSelected}
+        class:is-equipped={equipped}
+        style:--item-accent={item.accentColor}
+        role="button"
+        tabindex="0"
+        onmouseenter={() => {
+          hoveredItemId = item.id;
+        }}
+        onmouseleave={() => {
+          if (hoveredItemId === item.id) hoveredItemId = null;
+        }}
+        onclick={() => {
+          soundFX.playUIClick();
+          selectedItemId = item.id;
+        }}
+        onkeydown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
             soundFX.playUIClick();
             selectedItemId = item.id;
-            confirmingPurchaseId = null;
-            feedback = null;
-          }}
-        >
-          <div class="item-top">
-            <span class="rarity-dot" style:color={rm.color}>{rm.label}</span>
-            {#if itemEq}
-              <span class="owned-chip">Equipado ✓</span>
-            {:else if owned}
-              <span class="owned-chip">En propiedad</span>
-            {:else if item.unlockSource === 'shop'}
-              <span class="price-chip">◈ {item.priceCoins}</span>
-            {:else}
-              <span class="unlock-chip">{item.requirementLabel || 'Por logro'}</span>
-            {/if}
-          </div>
-          <strong class="item-name">{item.name}</strong>
-          <span class="item-desc">{item.description}</span>
-        </button>
-      {/each}
-    </div>
-
-    {#if selectedItem}
-      {@const rm = getRarityMeta(selectedItem.rarity)}
-      <aside class="shop-preview-panel" aria-label="Vista previa en tiempo real">
-        <div class="preview-head">
-          <span class="preview-rarity" style:color={rm.color}>{rm.label.toUpperCase()}</span>
-          <h3>{selectedItem.name}</h3>
-          <p>{selectedItem.description}</p>
+          }
+        }}
+      >
+        <div class="card-head">
+          <span class="rarity-dot" style:color={rm.color}>{rm.label.toUpperCase()}</span>
+          {#if equipped}
+            <span class="state-chip is-eq">Equipado ✓</span>
+          {:else if owned}
+            <span class="state-chip is-owned">En propiedad</span>
+          {:else if item.unlockSource === 'shop'}
+            <span class="state-chip is-price">◈ {item.priceCoins}</span>
+          {:else}
+            <span class="state-chip is-lock">{item.requirementLabel || 'Por logro'}</span>
+          {/if}
         </div>
 
-        <div class="preview-stage">
-          {#if selectedItem.category === 'frame' || selectedItem.category === 'tag' || selectedItem.category === 'avatar_preset'}
-            <div class="identity-preview-card">
+        <div class="card-preview-stage">
+          {#if item.category === 'frame' || item.category === 'tag' || item.category === 'avatar_preset'}
+            <div class="card-identity-stage">
               <AvatarWithFrame
-                avatarUrl={selectedItem.category === 'avatar_preset' ? null : userProfile.avatarUrl}
-                avatarPresetId={selectedItem.category === 'avatar_preset' ? selectedItem.id : userProfile.avatarPresetId}
+                avatarUrl={item.category === 'avatar_preset' ? null : userProfile.avatarUrl}
+                avatarPresetId={item.category === 'avatar_preset' ? item.id : userProfile.avatarPresetId}
                 fallbackText={userProfile.username || 'LX'}
-                frameId={selectedItem.category === 'frame' ? selectedItem.id : userProfile.equippedFrameId}
+                frameId={item.category === 'frame' ? item.id : userProfile.equippedFrameId}
                 level={userProfile.level}
                 prestige={userProfile.prestige}
-                size={isCompactShop ? 'md' : 'xl'}
-                showLevelBadge={true}
+                animate={isActivePreview}
+                size="md"
+                showLevelBadge={false}
               />
-              <strong>{userProfile.username || 'Jugador'}</strong>
-              <PlayerTagBadge
-                tagId={selectedItem.category === 'tag' ? selectedItem.id : userProfile.equippedTagId}
-              />
+              {#if item.category === 'tag'}
+                <PlayerTagBadge tagId={item.id} animate={isActivePreview} />
+              {/if}
             </div>
           {:else}
-            <div class="canvas-preview-wrap">
-              <canvas bind:this={previewCanvas} width="320" height="200" class="preview-canvas"></canvas>
-              <button type="button" class="test-fx-btn" onclick={triggerPreviewEffect}>
-                {selectedItem.category === 'pitch'
-                  ? `Tamaño: ${previewPitchSize.toUpperCase()}`
-                  : 'Probar efecto'}
-              </button>
-            </div>
+            <canvas
+              use:registerCardCanvas={{ item, pitchSize: previewPitchSize, theme: gameUI.theme }}
+              width="210"
+              height="112"
+              class="card-canvas"
+            ></canvas>
           {/if}
         </div>
 
-        {#if feedback}
-          <div class="shop-feedback" class:is-ok={feedback.ok} role="status">{feedback.msg}</div>
-        {/if}
+        <div class="card-copy">
+          <strong class="item-name">{item.name}</strong>
+          <p class="item-desc">{item.description}</p>
+        </div>
 
-        <div class="preview-actions">
-          {#if isEquipped}
-            <span class="equipped-badge">Equipado actualmente ✓</span>
-          {:else if isOwned}
-            <button type="button" class="shop-btn equip" onclick={equipSelected}>
-              Equipar ahora
+        <div class="card-footer">
+          {#if equipped}
+            <span class="card-status-done">Equipado ✓</span>
+          {:else if owned}
+            <button
+              type="button"
+              class="shop-btn equip"
+              onclick={(e) => {
+                e.stopPropagation();
+                void equipItem(item);
+              }}
+            >
+              Equipar
             </button>
-          {:else if selectedItem.unlockSource === 'shop'}
-            {#if confirmingPurchaseId === selectedItem.id}
-              <div class="confirm-box">
-                <span>¿Comprar por <strong>◈ {selectedItem.priceCoins}</strong>?</span>
-                <div class="confirm-btns">
-                  <button type="button" class="shop-btn cancel" onclick={() => (confirmingPurchaseId = null)}>
-                    Cancelar
-                  </button>
-                  <button type="button" class="shop-btn buy" disabled={isPurchasing} onclick={confirmPurchase}>
-                    {isPurchasing ? 'Comprando...' : 'Confirmar'}
-                  </button>
-                </div>
-              </div>
-            {:else}
-              <button
-                type="button"
-                class="shop-btn buy"
-                disabled={userProfile.isGuest || userProfile.coins < selectedItem.priceCoins}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  confirmingPurchaseId = selectedItem.id;
-                }}
-              >
-                {userProfile.isGuest
-                  ? 'Requiere cuenta verificada'
-                  : userProfile.coins < selectedItem.priceCoins
-                    ? `Faltan ◈ ${selectedItem.priceCoins - userProfile.coins}`
-                    : `Comprar · ◈ ${selectedItem.priceCoins}`}
-              </button>
-            {/if}
+          {:else if item.unlockSource === 'shop'}
+            <button
+              type="button"
+              class="shop-btn buy"
+              disabled={userProfile.isGuest || userProfile.coins < item.priceCoins}
+              onclick={(e) => {
+                e.stopPropagation();
+                soundFX.playUIClick();
+                selectedItemId = item.id;
+                confirmingItem = item;
+              }}
+            >
+              {#if userProfile.isGuest}
+                Solo cuentas
+              {:else if userProfile.coins < item.priceCoins}
+                Faltan ◈ {item.priceCoins - userProfile.coins}
+              {:else}
+                Comprar ◈ {item.priceCoins}
+              {/if}
+            </button>
           {:else}
-            <span class="unlock-info">Desbloqueo especial: {selectedItem.requirementLabel}</span>
+            <span class="card-unlock-req">{item.requirementLabel || 'Por logro'}</span>
           {/if}
         </div>
-      </aside>
-    {/if}
+      </div>
+    {/each}
   </div>
+
+  {#if confirmingItem}
+    <div
+      class="shop-confirm-backdrop"
+      role="presentation"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) confirmingItem = null;
+      }}
+    >
+      <div class="shop-confirm-modal" role="dialog" aria-modal="true" aria-label="Confirmar compra">
+        <span class="confirm-kicker">CONFIRMAR COMPRA</span>
+        <h3>{confirmingItem.name}</h3>
+        <div class="confirm-balance-box">
+          <div>
+            <span>Precio</span>
+            <strong>◈ {confirmingItem.priceCoins}</strong>
+          </div>
+          <div>
+            <span>Saldo restante</span>
+            <strong>◈ {Math.max(0, userProfile.coins - confirmingItem.priceCoins)}</strong>
+          </div>
+        </div>
+        <div class="confirm-actions">
+          <button
+            type="button"
+            class="shop-btn cancel"
+            disabled={isPurchasing}
+            onclick={() => (confirmingItem = null)}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="shop-btn buy"
+            disabled={isPurchasing}
+            onclick={confirmPurchase}
+          >
+            {isPurchasing ? 'Comprando...' : 'Confirmar compra'}
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -438,15 +551,18 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(56, 189, 248, 0.24);
     border-radius: 12px;
     padding: 10px 14px;
+    flex-shrink: 0;
   }
 
   .shop-kicker {
     display: block;
-    font-size: 0.65rem;
+    font-size: 0.64rem;
     font-weight: 800;
     color: #00e5ff;
     letter-spacing: 0.08em;
@@ -456,6 +572,38 @@
     margin: 2px 0 0;
     font-size: 1.05rem;
     color: #f8fafc;
+  }
+
+  .shop-right-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pitch-size-pills {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+
+  .pitch-sz-btn {
+    padding: 4px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .pitch-sz-btn.is-active {
+    background: rgba(0, 229, 255, 0.2);
+    color: #00e5ff;
   }
 
   .shop-balance-pill {
@@ -471,384 +619,335 @@
   }
 
   .shop-balance-pill strong {
-    color: #ffd700;
+    color: #fde047;
+    font-size: 0.92rem;
   }
 
   .shop-cats {
     display: flex;
-    gap: 6px;
     flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   .shop-cat-btn {
-    padding: 6px 11px;
+    padding: 7px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(10, 16, 26, 0.95);
     color: #94a3b8;
-    font-size: 0.75rem;
+    font-size: 0.76rem;
     font-weight: 800;
     cursor: pointer;
   }
 
   .shop-cat-btn.is-active {
     border-color: #00e5ff;
-    background: rgba(0, 229, 255, 0.15);
     color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
   }
 
-  .shop-split {
+  .shop-feedback {
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+    flex-shrink: 0;
+  }
+
+  .shop-feedback.is-ok {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: #6ee7b7;
+  }
+
+  .shop-card-grid {
     flex: 1;
     min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) 310px;
-    gap: 12px;
-  }
-
-  .shop-grid {
     overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
     align-content: start;
     padding-right: 4px;
   }
 
-  .shop-item-card {
+  .shop-inline-card {
     background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-left-width: 3px;
-    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-top: 3px solid var(--item-accent, #00e5ff);
+    border-radius: 12px;
     padding: 10px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    text-align: left;
-    color: #f8fafc;
+    gap: 8px;
     cursor: pointer;
+    transition: border-color 0.14s ease, transform 0.14s ease;
   }
 
-  .shop-item-card.is-selected {
+  .shop-inline-card:hover {
+    border-color: rgba(0, 229, 255, 0.58);
+    transform: translateY(-1px);
+  }
+
+  .shop-inline-card.is-selected {
     border-color: #00e5ff;
-    background: rgba(15, 28, 46, 0.96);
+    background: rgba(14, 24, 40, 0.98);
   }
 
-  .item-top {
+  .card-head {
     display: flex;
     justify-content: space-between;
-    font-size: 0.68rem;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.65rem;
     font-weight: 800;
   }
 
-  .owned-chip {
-    color: #4ade80;
-  }
-
-  .price-chip {
-    color: #ffd700;
-  }
-
-  .unlock-chip {
-    color: #94a3b8;
-  }
-
-  .item-name {
-    font-size: 0.84rem;
-  }
-
-  .item-desc {
-    font-size: 0.72rem;
-    color: #94a3b8;
-    line-height: 1.35;
-  }
-
-  .shop-preview-panel {
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    border-radius: 12px;
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .preview-rarity {
-    font-size: 0.66rem;
-    font-weight: 900;
-  }
-
-  .preview-head h3 {
-    margin: 2px 0 4px;
-    font-size: 0.98rem;
-    color: #f8fafc;
-  }
-
-  .preview-head p {
-    margin: 0;
-    font-size: 0.76rem;
-    color: #94a3b8;
-  }
-
-  .preview-stage {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #070b14;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    padding: 10px;
-  }
-
-  .identity-preview-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    color: #f8fafc;
-  }
-
-  .canvas-preview-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .preview-canvas {
-    border-radius: 8px;
-    width: 100%;
-    height: auto;
-  }
-
-  .test-fx-btn {
-    padding: 5px 10px;
-    border-radius: 6px;
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    background: rgba(56, 189, 248, 0.14);
-    color: #7dd3fc;
-    font-size: 0.72rem;
+  .state-chip {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.63rem;
     font-weight: 800;
-    cursor: pointer;
   }
 
-  .shop-feedback {
-    padding: 7px 9px;
-    border-radius: 7px;
-    font-size: 0.75rem;
-    background: rgba(239, 68, 68, 0.16);
-    color: #fca5a5;
+  .state-chip.is-eq,
+  .state-chip.is-owned {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
   }
 
-  .shop-feedback.is-ok {
-    background: rgba(34, 197, 94, 0.16);
-    color: #86efac;
-  }
-
-  .preview-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .shop-btn {
-    padding: 9px 12px;
-    border-radius: 8px;
-    font-size: 0.8rem;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .shop-btn.buy {
-    border: 1px solid #ffd700;
-    background: rgba(250, 204, 21, 0.18);
-    color: #fef08a;
-  }
-
-  .shop-btn.buy:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .shop-btn.equip {
-    border: 1px solid #00e5ff;
-    background: rgba(0, 229, 255, 0.18);
-    color: #e0f2fe;
-  }
-
-  .shop-btn.cancel {
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    background: transparent;
-    color: #cbd5e1;
-  }
-
-  .confirm-box {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 0.78rem;
+  .state-chip.is-price {
+    background: rgba(250, 204, 21, 0.14);
     color: #fde047;
   }
 
-  .confirm-btns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+  .state-chip.is-lock {
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
   }
 
-  .equipped-badge,
-  .unlock-info {
-    text-align: center;
-    font-size: 0.78rem;
-    font-weight: 800;
-    color: #4ade80;
+  .card-preview-stage {
+    height: 112px;
+    border-radius: 9px;
+    background: #060a12;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .card-identity-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     padding: 6px;
   }
 
-  .unlock-info {
+  .card-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  .card-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .item-name {
+    color: #f8fafc;
+    font-size: 0.84rem;
+    font-weight: 800;
+  }
+
+  .item-desc {
+    margin: 0;
     color: #94a3b8;
+    font-size: 0.72rem;
+    line-height: 1.32;
+    display: -webkit-box;
+    line-clamp: 2;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+  }
+
+  .shop-btn {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  .shop-btn.equip {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: rgba(16, 185, 129, 0.5);
+    color: #6ee7b7;
+  }
+
+  .shop-btn.buy {
+    background: rgba(250, 204, 21, 0.2);
+    border-color: rgba(250, 204, 21, 0.55);
+    color: #fde047;
+  }
+
+  .shop-btn.cancel {
+    background: rgba(30, 41, 59, 0.9);
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+  }
+
+  .shop-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .card-status-done,
+  .card-unlock-req {
+    width: 100%;
+    text-align: center;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 800;
+  }
+
+  .card-status-done {
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    color: #00e5ff;
+  }
+
+  .card-unlock-req {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #94a3b8;
+  }
+
+  .shop-confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(3, 7, 15, 0.84);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .shop-confirm-modal {
+    width: min(360px, 100%);
+    background: #0a101a;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 14px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #f8fafc;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  }
+
+  .confirm-kicker {
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fde047;
+  }
+
+  .shop-confirm-modal h3 {
+    margin: 0;
+    font-size: 1.08rem;
+  }
+
+  .confirm-balance-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 9px;
+    background: #060b14;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+  }
+
+  .confirm-balance-box div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  .confirm-balance-box strong {
+    font-size: 0.9rem;
+    color: #fde047;
+  }
+
+  .confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
 
   @media (max-width: 960px) and (max-height: 540px),
     (max-width: 960px),
     (max-height: 500px) and (pointer: coarse) {
     .shop-view {
-      gap: 5px;
-      min-height: 0;
+      gap: 6px;
     }
     .shop-header {
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+    .shop-kicker {
       display: none;
+    }
+    .shop-title {
+      margin: 0;
+      font-size: 0.88rem;
+    }
+    .shop-balance-pill {
+      padding: 4px 8px;
+      font-size: 0.72rem;
     }
     .shop-cats {
       flex-wrap: nowrap;
       overflow-x: auto;
+      padding-bottom: 2px;
       touch-action: pan-x;
-      scrollbar-width: none;
-      gap: 5px;
-      flex-shrink: 0;
-      padding-bottom: 1px;
-    }
-    .shop-cats::-webkit-scrollbar {
-      display: none;
     }
     .shop-cat-btn {
-      min-height: 34px;
-      padding: 5px 11px;
+      min-height: 32px;
+      padding: 5px 10px;
       font-size: 0.72rem;
+      flex-shrink: 0;
       white-space: nowrap;
-      flex-shrink: 0;
-      touch-action: manipulation;
     }
-    .shop-split {
-      grid-template-columns: minmax(0, 1.35fr) minmax(195px, 232px);
-      gap: 8px;
-      min-height: 0;
-    }
-    .shop-grid {
+    .shop-card-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      touch-action: pan-y;
-      padding-bottom: 16px;
-      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
-      mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+      gap: 7px;
     }
-    .shop-item-card {
-      padding: 6px 8px;
-      gap: 2px;
-      border-radius: 8px;
-    }
-    .item-name {
-      font-size: 0.76rem;
-    }
-    .item-desc {
-      font-size: 0.68rem;
-      line-height: 1.25;
-      color: #b6c5d8;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .shop-preview-panel {
-      padding: 8px 10px;
-      gap: 6px;
-      min-height: 0;
-      overflow-y: auto;
-      touch-action: pan-y;
-      border-radius: 10px;
-    }
-    .preview-head h3 {
-      margin: 1px 0 0;
-      font-size: 0.84rem;
-    }
-    .preview-head p {
-      display: none;
-    }
-    .preview-stage {
-      flex: 1 1 auto;
-      min-height: 68px;
-      max-height: 122px;
-      padding: 5px;
-    }
-    .identity-preview-card {
-      gap: 8px;
-      font-size: 0.78rem;
-    }
-    .canvas-preview-wrap {
-      position: relative;
-      height: 100%;
-      justify-content: center;
-      gap: 4px;
-    }
-    .preview-canvas {
-      width: auto;
-      height: auto;
-      max-width: 100%;
-      max-height: 82px;
-      aspect-ratio: 280 / 180;
-      object-fit: contain;
-    }
-    .test-fx-btn {
-      position: static;
-      min-height: 26px;
-      padding: 3px 10px;
-      font-size: 0.66rem;
-      touch-action: manipulation;
-    }
-    .shop-feedback {
-      padding: 4px 7px;
-      font-size: 0.68rem;
-    }
-    .preview-actions {
-      flex-shrink: 0;
-      gap: 4px;
-    }
-    .shop-btn {
-      min-height: 36px;
-      padding: 6px 10px;
-      font-size: 0.74rem;
-      touch-action: manipulation;
-    }
-  }
-
-  @media (max-width: 720px) {
-    .shop-cats {
-      gap: 4px;
-    }
-    .shop-cat-btn {
-      padding: 4px 7px;
-      font-size: 0.66rem;
-    }
-  }
-
-  @media (max-width: 540px) {
-    .shop-split {
-      grid-template-columns: 1fr;
-    }
-    .shop-grid {
-      grid-template-columns: 1fr;
+    .card-preview-stage {
+      height: 88px;
     }
   }
 </style>

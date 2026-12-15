@@ -617,6 +617,7 @@ export class EngineInstance {
     aimThrottle: 0 as number | undefined
   };
   private static readonly SKIP_SUBSTEPS_OPTIONS = { skipSubsteps: true };
+  private static readonly SKIP_SUBSTEPS_EXPLOSION_OPTIONS = { skipSubsteps: true, suppressSpeedClamp: true };
 
   private enforceEngineKickoffBarriers(): void {
     if (this.fsm.state !== MatchPhase.KICKOFF || this.shouldBypassKickoffBarriers()) {
@@ -1153,6 +1154,11 @@ export class EngineInstance {
         kInput.aimAngle = aimAngle;
         kInput.aimThrottle = aimThrottle;
 
+        const kinematicsOpts =
+          isCelebration && this.goalExplosion.active
+            ? EngineInstance.SKIP_SUBSTEPS_EXPLOSION_OPTIONS
+            : EngineInstance.SKIP_SUBSTEPS_OPTIONS;
+
         stepPlayerKinematics(
           pState,
           kInput,
@@ -1160,7 +1166,7 @@ export class EngineInstance {
           null,
           this.modifiers as any,
           CORE_DT,
-          EngineInstance.SKIP_SUBSTEPS_OPTIONS
+          kinematicsOpts
         );
 
         player.stamina = pState.stamina;
@@ -1288,7 +1294,23 @@ export class EngineInstance {
       const controllerInput = controllerIdNum !== -1 ? inputs.get(controllerIdNum) : undefined;
       const bSpeed = Math.hypot(this.ball.vel.x, this.ball.vel.y);
 
-      if (canMagnus && this.ball.isCurvingAllowed && this.ball.magnusTimer > 0 && bSpeed > 0.05 && this.players.has(controllerIdNum)) {
+      if (isReplay && canMagnus && this.ball.isCurving && this.ball.magnusTimer > 0 && bSpeed > 0.05) {
+        const hasLeft = Boolean(controllerInput?.magnusLeft || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_LEFT)));
+        const hasRight = Boolean(controllerInput?.magnusRight || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_RIGHT)));
+        this.ball.magnusTimer = Math.max(0, this.ball.magnusTimer - CORE_DT);
+        if (hasLeft && !hasRight) {
+          const kMagnus = ((this.modifiers as any).magnusCurveStrength ?? this.modifiers.magnusCoefficient ?? 1.2) * 5.0;
+          this.ball.isCurvingAllowed = true;
+          this.ball.applyMagnusCurve(true, false, kMagnus);
+        } else if (hasRight && !hasLeft) {
+          const kMagnus = ((this.modifiers as any).magnusCurveStrength ?? this.modifiers.magnusCoefficient ?? 1.2) * 5.0;
+          this.ball.isCurvingAllowed = true;
+          this.ball.applyMagnusCurve(false, true, kMagnus);
+        } else if (Math.abs(this.ball.spin) > 0.001) {
+          this.ball.isCurvingAllowed = true;
+          this.ball.applyMagnusCurve(this.ball.spin < 0, this.ball.spin > 0, Math.abs(this.ball.spin));
+        }
+      } else if (canMagnus && this.ball.isCurvingAllowed && this.ball.magnusTimer > 0 && bSpeed > 0.05 && this.players.has(controllerIdNum)) {
         const kMagnus = ((this.modifiers as any).magnusCurveStrength ?? this.modifiers.magnusCoefficient ?? 1.2) * 5.0;
         const hasLeft = Boolean(controllerInput?.magnusLeft || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_LEFT)));
         const hasRight = Boolean(controllerInput?.magnusRight || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_RIGHT)));
@@ -1341,6 +1363,13 @@ export class EngineInstance {
           this.ball.isCurving = false;
           this.ball.curvePerp = 0;
           this.ball.spin = 0;
+        }
+      } else if (isReplay && this.ball.isCurving && this.ball.magnusTimer > 0 && bSpeed > 0.05) {
+        // Predicción / extrapolación No-Host: preservar efecto Magnus activo entre snapshots sin borrar el spin
+        this.ball.magnusTimer = Math.max(0, this.ball.magnusTimer - CORE_DT);
+        if (Math.abs(this.ball.spin) > 0.001) {
+          this.ball.isCurvingAllowed = true;
+          this.ball.applyMagnusCurve(this.ball.spin < 0, this.ball.spin > 0, Math.abs(this.ball.spin));
         }
       } else {
         if (bSpeed <= 0.05 && this.ball.isCurvingAllowed) {
@@ -1888,8 +1917,21 @@ export class EngineInstance {
     target.vel.set(d.vx, d.vy);
     if (d.id === 0 || d.team === 0) {
       target.spin = d.spin ?? 0;
-      target.isCurving = Math.abs(target.spin) > 0.001;
+      const hasSpin = Math.abs(target.spin) > 0.001;
+      target.isCurving = hasSpin;
       target.isPowerShot = ((d.flags ?? 0) & (1 << 3)) !== 0;
+      if (hasSpin) {
+        target.isCurvingAllowed = true;
+        target.magnusTimer = Math.max(0.08, ((d.dashTimer ?? 0) > 0 ? (d.dashTimer as number) : 6) / 60);
+        if ((d.inputMask ?? 0) > 0) {
+          const ownerStr = String(d.inputMask!);
+          target.magnusControllerId = ownerStr;
+          target.lastKickerId = ownerStr;
+        }
+      } else if (!isReplayFrame) {
+        target.isCurvingAllowed = false;
+        target.magnusTimer = 0;
+      }
     } else {
       if (d.stamina !== undefined) target.stamina = d.stamina;
       target.kicking = ((d.flags ?? 0) & (1 << 0)) !== 0;
@@ -2015,6 +2057,10 @@ export class EngineInstance {
       ballFlags |= 1 << 3;
     }
 
+    const rawOwnerNum = Number(this.ball.magnusControllerId ?? this.ball.lastKickerId ?? 0);
+    const packedMagnusOwner = Number.isFinite(rawOwnerNum) && rawOwnerNum > 0 ? (rawOwnerNum & 0xffff) : 0;
+    const packedMagnusTicks = Math.max(0, Math.min(255, Math.ceil(Math.max(0, this.ball.magnusTimer) * 60)));
+
     discStates.push({
       id: this.ball.id,
       team: 0,
@@ -2024,7 +2070,8 @@ export class EngineInstance {
       vy: this.ball.vel.y,
       flags: ballFlags,
       spin: this.ball.spin,
-      inputMask: 0,
+      dashTimer: packedMagnusTicks,
+      inputMask: packedMagnusOwner,
       aimAngleByte: AIM_ANGLE_BYTE_NONE
     });
 
@@ -2126,6 +2173,15 @@ export class EngineInstance {
     target.fsm.matchTicksElapsed = this.fsm.matchTicksElapsed;
     target.fsm.winningTeam = this.fsm.winningTeam;
     target.fsm.lastScoringTeam = this.fsm.lastScoringTeam;
+
+    target.goalExplosion.active = this.goalExplosion.active;
+    target.goalExplosion.physicsType = this.goalExplosion.physicsType;
+    target.goalExplosion.explosionId = this.goalExplosion.explosionId;
+    target.goalExplosion.scorerPlayerId = this.goalExplosion.scorerPlayerId;
+    target.goalExplosion.originX = this.goalExplosion.originX;
+    target.goalExplosion.originY = this.goalExplosion.originY;
+    target.goalExplosion.tickElapsed = this.goalExplosion.tickElapsed;
+    target.goalExplosion.durationTicks = this.goalExplosion.durationTicks;
 
     copyDiscPrimitives(this.ball, target.ball);
 

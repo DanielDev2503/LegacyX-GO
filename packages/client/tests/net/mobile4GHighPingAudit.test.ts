@@ -31,7 +31,7 @@ describe('4G Mobile High-Ping (260 ms RTT + ±40 ms Jitter + 3–5% Loss) Verifi
     hostEngine.startMatch(false);
     hostEngine.fsm.startPlaying();
     const hostP = hostEngine.addPlayer(2, 'red');
-    hostP.pos.set(-300, 0);
+    hostP.pos.set(-300, -120);
     hostEngine.ball.pos.set(0, 0);
 
     const downLink = new NetworkImpairmentSimulator<ArrayBuffer>({

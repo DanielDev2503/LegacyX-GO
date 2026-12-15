@@ -72,6 +72,7 @@ export interface PlayerKinematicsState {
 
 export interface StepKinematicsOptions {
   skipSubsteps?: boolean;
+  suppressSpeedClamp?: boolean;
 }
 
 // Objetos scratch preasignados a nivel de módulo para Zero-GC en stepPlayerKinematics (60–240 Hz)
@@ -228,11 +229,11 @@ export function stepPlayerKinematics(
   } else {
     const slowdownDurationCfg = Math.max(
       0,
-      config?.dashSlowdownDuration ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration
+      Math.min(4.0, config?.dashSlowdownDuration ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration)
     );
     const slowdownPctCfg = Math.max(
       0,
-      Math.min(70, config?.dashSlowdownPercent ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownPercent)
+      Math.min(85, config?.dashSlowdownPercent ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownPercent)
     );
     let postDashScale = 1.0;
     if ((player.dashSlowdownTimer ?? 0) > 0 && slowdownDurationCfg > 0 && slowdownPctCfg > 0) {
@@ -262,13 +263,18 @@ export function stepPlayerKinematics(
         player.isTurbo = false;
       }
 
+      const curSpeedBeforeTurbo = Math.hypot(player.vel.x, player.vel.y);
       player.vel.x += uMoveX * turboAccel;
       player.vel.y += uMoveY * turboAccel;
 
       const curSpeed = Math.hypot(player.vel.x, player.vel.y);
-      if (curSpeed > turboMaxSpeed) {
-        player.vel.x = (player.vel.x / curSpeed) * turboMaxSpeed;
-        player.vel.y = (player.vel.y / curSpeed) * turboMaxSpeed;
+      const effectiveTurboCap =
+        options?.suppressSpeedClamp && curSpeedBeforeTurbo > turboMaxSpeed
+          ? curSpeedBeforeTurbo
+          : turboMaxSpeed;
+      if (curSpeed > effectiveTurboCap) {
+        player.vel.x = (player.vel.x / curSpeed) * effectiveTurboCap;
+        player.vel.y = (player.vel.y / curSpeed) * effectiveTurboCap;
       }
     } else {
       player.isTurbo = false;
@@ -283,15 +289,25 @@ export function stepPlayerKinematics(
             player.vel.y = (player.vel.y / postSpeed) * baseMaxSpeed;
           }
         } else if (curSpeed > 1e-6) {
-          // Redirección fluida post-Turbo/Dash sin incrementar magnitud sobre curSpeed
+          // Redirección fluida post-Turbo/Dash; frena el remanente rápido al haber penalización post-dash activa
           player.vel.x += uMoveX * slowedBaseAccel;
           player.vel.y += uMoveY * slowedBaseAccel;
           const postSpeed = Math.hypot(player.vel.x, player.vel.y);
           if (postSpeed > 1e-6) {
-            const targetCap = postDashScale < 0.999 ? Math.min(curSpeed, baseMaxSpeed > 0 ? Math.max(baseMaxSpeed, curSpeed * 0.96) : curSpeed) : curSpeed;
+            const targetCap =
+              !options?.suppressSpeedClamp && postDashScale < 0.999
+                ? Math.min(curSpeed, baseMaxSpeed > 0 ? Math.max(baseMaxSpeed, curSpeed * 0.88) : curSpeed)
+                : curSpeed;
             player.vel.x = (player.vel.x / postSpeed) * targetCap;
             player.vel.y = (player.vel.y / postSpeed) * targetCap;
           }
+        }
+      } else if (!options?.suppressSpeedClamp && postDashScale < 0.999) {
+        const curSpeed = Math.hypot(player.vel.x, player.vel.y);
+        if (curSpeed > baseMaxSpeed && curSpeed > 1e-6) {
+          const damped = Math.max(baseMaxSpeed, curSpeed * 0.88);
+          player.vel.x = (player.vel.x / curSpeed) * damped;
+          player.vel.y = (player.vel.y / curSpeed) * damped;
         }
       }
     }
@@ -299,7 +315,7 @@ export function stepPlayerKinematics(
 
   // 5. Stamina regeneration con retardo en reposo (staminaRechargeDelay)
   const regenDelay = Math.max(0, config?.staminaRechargeDelay ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay);
-  const regenMoving = config?.staminaRegenMoving === true;
+  const regenMoving = config?.staminaRegenMoving ?? DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving;
   const isUsingStamina = spentStaminaThisTick || player.isDashing || wasDashing || player.isTurbo;
 
   if (isUsingStamina) {

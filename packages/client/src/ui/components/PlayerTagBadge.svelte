@@ -4,9 +4,10 @@
   interface Props {
     tagId?: string | null;
     compact?: boolean;
+    animate?: boolean;
   }
 
-  let { tagId = null, compact = false }: Props = $props();
+  let { tagId = null, compact = false, animate = true }: Props = $props();
 
   const tag = $derived(getTagById(tagId));
   const rarity = $derived(tag ? getRarityMeta(tag.rarity) : null);
@@ -20,7 +21,7 @@
   <span
     class="player-tag-badge rarity-{tag.rarity}"
     class:is-compact={compact}
-    class:is-sheen={isAnimatedTier}
+    class:is-sheen={animate && isAnimatedTier}
     style:--tag-color={accent}
     style:--tag-rarity-color={rarity.color}
     style:--tag-bg={rarity.bg}

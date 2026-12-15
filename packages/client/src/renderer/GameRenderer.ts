@@ -736,8 +736,11 @@ export class GameRenderer {
           this.lastMagnusOwnerId = d1.id;
         }
         if (d1.team === 0 && snapDisc.isSpinActive) {
-          const ownerInfo =
-            this.lastMagnusOwnerId != null ? this.playerInfos.get(this.lastMagnusOwnerId) : undefined;
+          const packedOwnerId = d1.inputMask && d1.inputMask > 0 ? d1.inputMask : this.lastMagnusOwnerId;
+          if (packedOwnerId != null) {
+            this.lastMagnusOwnerId = packedOwnerId;
+          }
+          const ownerInfo = packedOwnerId != null ? this.playerInfos.get(packedOwnerId) : undefined;
           this.vfxRegistry.emitMagnus(
             ix,
             iy,
@@ -745,7 +748,7 @@ export class GameRenderer {
             ivy,
             snapDisc.spin ?? 0,
             ownerInfo?.magnusSkinId || 'magnus_cyan',
-            this.lastMagnusOwnerId,
+            packedOwnerId,
             localPlayerId
           );
         }

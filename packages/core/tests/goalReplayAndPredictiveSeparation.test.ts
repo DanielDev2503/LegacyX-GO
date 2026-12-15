@@ -115,7 +115,8 @@ describe('Goal Replay (4s = 3s pre-goal + 1s post-goal), Skip Auth, Predictive S
       recordedLive.push(engine.getState());
     }
 
-    while (engine.fsm.state === MatchPhase.PLAYING) {
+    let recordedGuard = 0;
+    while (engine.fsm.state === MatchPhase.PLAYING && recordedGuard++ < 600) {
       engine.step(empty);
       if (engine.fsm.state === MatchPhase.PLAYING) {
         recordedLive.push(engine.getState());
@@ -188,12 +189,13 @@ describe('Goal Replay (4s = 3s pre-goal + 1s post-goal), Skip Auth, Predictive S
     expect(engine.skipGoalReplay(1)).toBe(false);
 
     p1.pos.set(-18, 0);
-    engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_KICK }]]));
+    engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT }]]));
     p1.pos.set(engine.stadium.halfWidth - 32, 0);
     engine.ball.pos.set(engine.stadium.halfWidth - 14, 0);
     engine.ball.vel.set(0, 0);
     engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_KICK }]]));
-    while (engine.fsm.state === MatchPhase.PLAYING) {
+    let goalGuard = 0;
+    while (engine.fsm.state === MatchPhase.PLAYING && goalGuard++ < 600) {
       engine.step(new Map());
     }
     while (engine.fsm.state === MatchPhase.GOAL) {

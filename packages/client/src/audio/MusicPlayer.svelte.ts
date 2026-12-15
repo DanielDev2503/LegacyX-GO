@@ -8,15 +8,19 @@ export interface MusicTrack {
 
 class MusicPlayerManager {
   tracks = $state<MusicTrack[]>([]);
+  lobbyTracks = $state<MusicTrack[]>([]);
+  matchTracks = $state<MusicTrack[]>([]);
   currentTrackIndex = $state<number>(0);
+  currentContext = $state<'lobby' | 'match'>('lobby');
   isPlaying = $state<boolean>(false);
   isLoading = $state<boolean>(false);
   lastError = $state<string | null>(null);
 
   currentTrack = $derived.by(() => {
-    if (this.tracks.length === 0) return null;
-    const idx = ((this.currentTrackIndex % this.tracks.length) + this.tracks.length) % this.tracks.length;
-    return this.tracks[idx] ?? null;
+    const pool = this.getActivePool();
+    if (pool.length === 0) return null;
+    const idx = ((this.currentTrackIndex % pool.length) + pool.length) % pool.length;
+    return pool[idx] ?? null;
   });
 
   private audio: HTMLAudioElement | null = null;
@@ -26,11 +30,20 @@ class MusicPlayerManager {
   private duckMultiplier = 1;
   private duckTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private pickRandomIndex(excludeIndex?: number): number {
-    if (this.tracks.length <= 1) return 0;
-    let candidate = Math.floor(Math.random() * this.tracks.length);
-    if (excludeIndex !== undefined && this.tracks.length > 1 && candidate === excludeIndex) {
-      candidate = (candidate + 1 + Math.floor(Math.random() * (this.tracks.length - 1))) % this.tracks.length;
+  private getActivePool(context: 'lobby' | 'match' = this.currentContext): MusicTrack[] {
+    if (context === 'match' && this.matchTracks.length > 0) return this.matchTracks;
+    if (context === 'lobby' && this.lobbyTracks.length > 0) return this.lobbyTracks;
+    return this.tracks;
+  }
+
+  private pickRandomIndex(excludeIndex?: number, excludeUrl?: string): number {
+    const pool = this.getActivePool();
+    if (pool.length <= 1) return 0;
+    let candidate = Math.floor(Math.random() * pool.length);
+    const sameAsIdx = excludeIndex !== undefined && candidate === excludeIndex;
+    const sameAsUrl = excludeUrl && pool[candidate]?.url === excludeUrl;
+    if (pool.length > 1 && (sameAsIdx || sameAsUrl)) {
+      candidate = (candidate + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
     }
     return candidate;
   }
@@ -42,8 +55,8 @@ class MusicPlayerManager {
       this.audio.preload = 'metadata';
       this.audio.loop = false;
       this.audio.addEventListener('ended', () => {
-        if (this.tracks.length > 0 && gameUI.settings.musicEnabled && !gameUI.settings.isMuted) {
-          this.nextTrack();
+        if (this.getActivePool().length > 0 && gameUI.settings.musicEnabled && !gameUI.settings.isMuted) {
+          void this.nextTrack();
         } else {
           this.isPlaying = false;
         }
@@ -65,7 +78,11 @@ class MusicPlayerManager {
   public computeTargetVolume(isMatchActive: boolean = this.lastMatchActive): number {
     if (gameUI.settings.isMuted || !gameUI.settings.musicEnabled) return 0;
     if (isMatchActive && !gameUI.settings.musicInMatch) return 0;
-    return Math.max(0, Math.min(1, gameUI.settings.masterVolume * gameUI.settings.musicVolume * this.duckMultiplier));
+    const contextMultiplier = isMatchActive ? 0.5 : 1.0;
+    return Math.max(
+      0,
+      Math.min(1, gameUI.settings.masterVolume * gameUI.settings.musicVolume * this.duckMultiplier * contextMultiplier)
+    );
   }
 
   public duckForGoal(durationMs: number = 2200): void {
@@ -92,6 +109,41 @@ class MusicPlayerManager {
     }
   }
 
+  public async setPlaybackContext(context: 'lobby' | 'match'): Promise<void> {
+    const isMatch = context === 'match';
+    const prevContext = this.currentContext;
+    const prevUrl = this.currentTrack?.url;
+    this.currentContext = context;
+    this.lastMatchActive = isMatch;
+
+    if (!this.fetchedOnce && typeof window !== 'undefined') {
+      await this.refreshTracks();
+    }
+
+    const pool = this.getActivePool(context);
+    if (prevContext !== context && pool.length > 0) {
+      this.currentTrackIndex = this.pickRandomIndex(this.currentTrackIndex, prevUrl);
+      this.hasPickedInitialTrack = true;
+    }
+
+    const targetVol = this.computeTargetVolume(isMatch);
+    if (this.audio) {
+      this.audio.volume = targetVol;
+    }
+
+    if (targetVol <= 0.001) {
+      if (this.audio && !this.audio.paused) {
+        this.audio.pause();
+      }
+      this.isPlaying = false;
+      return;
+    }
+
+    if (pool.length > 0 && typeof window !== 'undefined') {
+      await this.play(this.currentTrackIndex);
+    }
+  }
+
   public async refreshTracks(): Promise<MusicTrack[]> {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return [];
     this.isLoading = true;
@@ -100,21 +152,26 @@ class MusicPlayerManager {
       const res = await fetch('/api/media/list');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      const list = Array.isArray(data?.music)
-        ? data.music.filter((t: any) => t && typeof t.url === 'string' && typeof t.title === 'string')
-        : [];
+      const mapValid = (arr: unknown): MusicTrack[] =>
+        Array.isArray(arr)
+          ? arr.filter((t: any) => t && typeof t.url === 'string' && typeof t.title === 'string')
+          : [];
+      const list = mapValid(data?.music);
+      this.lobbyTracks = mapValid(data?.lobbyMusic);
+      this.matchTracks = mapValid(data?.matchMusic);
       this.tracks = list;
-      if (this.tracks.length > 0 && !this.hasPickedInitialTrack) {
+      const pool = this.getActivePool();
+      if (pool.length > 0 && !this.hasPickedInitialTrack) {
         this.currentTrackIndex = this.pickRandomIndex();
         this.hasPickedInitialTrack = true;
-      } else if (this.currentTrackIndex >= this.tracks.length) {
+      } else if (this.currentTrackIndex >= pool.length) {
         this.currentTrackIndex = 0;
       }
       this.fetchedOnce = true;
-      return this.tracks;
+      return pool;
     } catch {
       this.fetchedOnce = true;
-      return this.tracks;
+      return this.getActivePool();
     } finally {
       this.isLoading = false;
     }
@@ -124,10 +181,11 @@ class MusicPlayerManager {
     if (!this.fetchedOnce) {
       await this.refreshTracks();
     }
-    if (this.tracks.length === 0) return;
+    const pool = this.getActivePool();
+    if (pool.length === 0) return;
 
     if (typeof index === 'number' && Number.isFinite(index)) {
-      const len = this.tracks.length;
+      const len = pool.length;
       this.currentTrackIndex = ((index % len) + len) % len;
     }
 
@@ -172,11 +230,13 @@ class MusicPlayerManager {
   }
 
   public async nextTrack(): Promise<void> {
-    if (this.tracks.length === 0) {
+    const pool0 = this.getActivePool();
+    if (pool0.length === 0) {
       await this.refreshTracks();
     }
-    if (this.tracks.length === 0) return;
-    if (this.tracks.length === 1) {
+    const pool = this.getActivePool();
+    if (pool.length === 0) return;
+    if (pool.length === 1) {
       await this.play(0);
       return;
     }
@@ -184,10 +244,11 @@ class MusicPlayerManager {
   }
 
   public async prevTrack(): Promise<void> {
-    if (this.tracks.length === 0) {
+    const pool0 = this.getActivePool();
+    if (pool0.length === 0) {
       await this.refreshTracks();
     }
-    if (this.tracks.length === 0) return;
+    if (this.getActivePool().length === 0) return;
     await this.play(this.currentTrackIndex - 1);
   }
 
@@ -196,7 +257,7 @@ class MusicPlayerManager {
     if (!this.fetchedOnce) {
       await this.refreshTracks();
     }
-    if (this.tracks.length > 0 && !this.isPlaying) {
+    if (this.getActivePool().length > 0 && !this.isPlaying) {
       await this.play(this.currentTrackIndex);
     }
   }

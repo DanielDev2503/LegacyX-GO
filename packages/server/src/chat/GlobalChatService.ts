@@ -1,38 +1,29 @@
 import { randomUUID } from 'node:crypto';
 import type { UserRole } from '../auth/AuthService.js';
 
-export type GlobalChatRegion = 'LATAM' | 'NA' | 'EU';
+export type GlobalChatRegion = 'canal_1' | 'canal_2' | 'canal_3';
 
-export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = ['LATAM', 'NA', 'EU'] as const;
+export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = ['canal_1', 'canal_2', 'canal_3'] as const;
+export const GLOBAL_CHAT_CHANNEL_LABELS: Readonly<Record<GlobalChatRegion, string>> = {
+  canal_1: 'Canal 1',
+  canal_2: 'Canal 2',
+  canal_3: 'Canal 3'
+};
 export const GLOBAL_CHAT_SLOW_MODE_MS = 4000;
 export const GLOBAL_CHAT_MAX_LENGTH = 240;
 export const GLOBAL_CHAT_HISTORY_LIMIT = 50;
 export const GLOBAL_CHAT_MIN_LEVEL = 3;
 
-const LATAM_COUNTRIES = new Set([
-  'AR', 'BO', 'BR', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'SV', 'GT', 'HN',
-  'MX', 'NI', 'PA', 'PY', 'PE', 'PR', 'UY', 'VE'
-]);
-
-const EU_COUNTRIES = new Set([
-  'ES', 'PT', 'FR', 'DE', 'IT', 'NL', 'GB', 'IE', 'BE', 'CH', 'AT', 'PL',
-  'SE', 'NO', 'DK', 'FI', 'GR', 'TR', 'CZ', 'RO', 'HU', 'UA'
-]);
-
 export function normalizeGlobalChatRegion(raw?: string | null): GlobalChatRegion {
-  const upper = String(raw || '').trim().toUpperCase();
-  if (upper === 'NA' || upper === 'EU' || upper === 'LATAM') {
-    return upper;
-  }
-  return 'LATAM';
+  const lower = String(raw || '').trim().toLowerCase();
+  if (lower === 'canal_1' || lower === '1' || lower === 'latam') return 'canal_1';
+  if (lower === 'canal_2' || lower === '2' || lower === 'na') return 'canal_2';
+  if (lower === 'canal_3' || lower === '3' || lower === 'eu') return 'canal_3';
+  return 'canal_1';
 }
 
-export function mapCountryToRegion(countryCode?: string | null): GlobalChatRegion {
-  const cc = String(countryCode || '').trim().toUpperCase();
-  if (EU_COUNTRIES.has(cc)) return 'EU';
-  if (cc === 'US' || cc === 'CA') return 'NA';
-  if (LATAM_COUNTRIES.has(cc)) return 'LATAM';
-  return 'LATAM';
+export function mapCountryToRegion(_countryCode?: string | null): GlobalChatRegion {
+  return 'canal_1';
 }
 
 export interface GlobalChatSender {
@@ -83,16 +74,17 @@ export type GlobalChatPublishResult =
 
 export class GlobalChatService {
   private readonly historyByRegion: Record<GlobalChatRegion, GlobalChatMessage[]> = {
-    LATAM: [],
-    NA: [],
-    EU: []
+    canal_1: [],
+    canal_2: [],
+    canal_3: []
   };
   private readonly lastSentAtByUser = new Map<string, number>();
   private readonly lastTextByUser = new Map<string, { text: string; at: number }>();
   private readonly mutesByUserId = new Map<string, MuteRecord>();
 
-  public getHistory(region: GlobalChatRegion): GlobalChatMessage[] {
-    return [...(this.historyByRegion[region] ?? [])];
+  public getHistory(region: GlobalChatRegion | string): GlobalChatMessage[] {
+    const normalized = normalizeGlobalChatRegion(region);
+    return [...(this.historyByRegion[normalized] ?? [])];
   }
 
   public seedHistory(region: GlobalChatRegion, messages: GlobalChatMessage[]): void {

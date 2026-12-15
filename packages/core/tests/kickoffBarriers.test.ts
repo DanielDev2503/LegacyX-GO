@@ -73,8 +73,8 @@ describe('Regulatory Kickoff Barriers & Contact Deactivation', () => {
     // Once touched, kickoffState.active becomes false
     expect(engine.kickoffState.active).toBe(false);
 
-    // Barriers are now dropped: Red can now freely cross X = 0
-    redDisc.pos.set(-5, 0);
+    // Barriers are now dropped: Red can now freely cross X = 0 (at y=40 clear of ball)
+    redDisc.pos.set(-5, 40);
     redDisc.vel.set(50, 0);
     const inputs = new Map<string, number>();
     inputs.set(pRed.id, INPUT_RIGHT);

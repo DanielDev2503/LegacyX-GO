@@ -135,10 +135,10 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
   });
 
   it('universally filters blocked users across Room, Global, Club, and DM channels and persists across LOBBY <-> IN_GAME', () => {
-    chatStore.setGlobalRegion('LATAM');
+    chatStore.setGlobalRegion('canal_1');
     chatStore.receiveGlobalMessage({
       id: 'g-blk',
-      region: 'LATAM',
+      region: 'canal_1',
       senderId: 'u-blk',
       senderUsername: 'ToxicUser',
       senderLevel: 4,
@@ -235,12 +235,43 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     userProfile.role = 'representante';
     expect(chatStore.canWriteGlobal).toBe(true);
 
-    chatStore.setGlobalRegion('NA');
+    chatStore.setGlobalRegion('canal_2');
     chatStore.joinGlobalChat();
     await Promise.resolve();
     expect(sharedSignaling.send).toHaveBeenCalledWith({
       type: 'GLOBAL_CHAT_JOIN',
-      region: 'NA'
+      region: 'canal_2'
     });
+  });
+
+  it('isolates DM threads strictly per account on logout/account switch (C cannot read A<->B DMs)', () => {
+    chatStore.syncSessionOwner('user-a');
+    userProfile.id = 'user-a';
+    chatStore.receiveDirectMessage({
+      id: 'dm-ab-1',
+      senderId: 'user-a',
+      receiverId: 'user-b',
+      content: 'Secreto A->B',
+      createdAt: 100
+    });
+    chatStore.selectDmRecipient('user-b', 'JugadorB');
+    expect(chatStore.activeDmMessages).toHaveLength(1);
+
+    // Switch to account C: owner sync clears old state and blocks foreign messages
+    userProfile.id = 'user-c';
+    chatStore.syncSessionOwner('user-c');
+    expect(chatStore.activeDmMessages).toHaveLength(0);
+    expect(chatStore.dmContacts).toHaveLength(0);
+
+    // Attempt injecting A<->B DM while logged in as C
+    chatStore.receiveDirectMessage({
+      id: 'dm-ab-2',
+      senderId: 'user-a',
+      receiverId: 'user-b',
+      content: 'Fuga entre A y B',
+      createdAt: 200
+    });
+    chatStore.selectDmRecipient('user-b', 'JugadorB');
+    expect(chatStore.activeDmMessages).toHaveLength(0);
   });
 });

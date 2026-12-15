@@ -26,10 +26,10 @@ describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
   });
 
   it('defaults to room channel when entering a room and preserves global history across LOBBY <-> IN_GAME', () => {
-    chatStore.setGlobalRegion('LATAM');
+    chatStore.setGlobalRegion('canal_1');
     chatStore.receiveGlobalMessage({
       id: 'g-1',
-      region: 'LATAM',
+      region: 'canal_1',
       senderId: 'user-a',
       senderUsername: 'CapitanA',
       senderLevel: 8,
@@ -80,7 +80,7 @@ describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
 
     chatStore.receiveGlobalMessage({
       id: 'g-match-1',
-      region: 'LATAM',
+      region: 'canal_1',
       senderId: 'user-b',
       senderUsername: 'RivalB',
       senderLevel: 5,

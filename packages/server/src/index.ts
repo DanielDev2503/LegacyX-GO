@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupSignalingServer, registry, notifyUserSocket } from './signalingServer.js';
 import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
+import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -280,11 +281,21 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
           return sendJson(res, result.success ? 200 : 401, result);
         }
 
+        if (parsedUrl.pathname === '/api/config/public' && req.method === 'GET') {
+          return sendJson(res, 200, {
+            success: true,
+            recaptchaSiteKey: getPublicRecaptchaSiteKey()
+          });
+        }
+
         if (parsedUrl.pathname === '/api/leaderboard' && req.method === 'GET') {
           const category = (parsedUrl.searchParams.get('category') || 'elo') as LeaderboardCategory;
+          const scopeParam = parsedUrl.searchParams.get('scope');
+          const scope: 'season' | 'all_time' = scopeParam === 'all_time' ? 'all_time' : 'season';
+          const seasonId = parsedUrl.searchParams.get('seasonId') || undefined;
           const limit = Number(parsedUrl.searchParams.get('limit') || 50);
           const playerId = parsedUrl.searchParams.get('playerId') || undefined;
-          const data = await authService.getLeaderboard(category, limit, playerId);
+          const data = await authService.getLeaderboard(category, limit, playerId, scope, seasonId);
           return sendJson(res, 200, { success: true, ...data });
         }
 
@@ -473,10 +484,14 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
         if (parsedUrl.pathname === '/api/media/list' && req.method === 'GET') {
           const introDir = resolveMediaDir(distPath, 'video intro');
           const musicDir = resolveMediaDir(distPath, 'musica');
+          const lobbyMusicDir = musicDir && fs.existsSync(path.join(musicDir, 'lobby')) ? path.join(musicDir, 'lobby') : null;
+          const matchMusicDir = musicDir && fs.existsSync(path.join(musicDir, 'match')) ? path.join(musicDir, 'match') : null;
           return sendJson(res, 200, {
             success: true,
             intros: listMediaEntries(introDir, INTRO_EXTENSIONS, '/media/intro'),
-            music: listMediaEntries(musicDir, MUSIC_EXTENSIONS, '/media/musica')
+            music: listMediaEntries(musicDir, MUSIC_EXTENSIONS, '/media/musica'),
+            lobbyMusic: listMediaEntries(lobbyMusicDir, MUSIC_EXTENSIONS, '/media/musica/lobby'),
+            matchMusic: listMediaEntries(matchMusicDir, MUSIC_EXTENSIONS, '/media/musica/match')
           });
         }
 
@@ -600,6 +615,7 @@ export {
   mapCountryToRegion,
   normalizeGlobalChatRegion,
   GLOBAL_CHAT_REGIONS,
+  GLOBAL_CHAT_CHANNEL_LABELS,
   GLOBAL_CHAT_SLOW_MODE_MS,
   GLOBAL_CHAT_MIN_LEVEL,
   type GlobalChatRegion,
@@ -607,6 +623,13 @@ export {
   type GlobalChatSender,
   type GlobalChatPublishResult
 } from './chat/GlobalChatService.js';
+export {
+  verifyRecaptchaToken,
+  setRecaptchaVerifierForTests,
+  getPublicRecaptchaSiteKey,
+  type RecaptchaVerifyResult,
+  type RecaptchaVerifierFn
+} from './auth/RecaptchaService.js';
 export {
   PresenceAndSocialService,
   CLUB_CHAT_HISTORY_LIMIT,

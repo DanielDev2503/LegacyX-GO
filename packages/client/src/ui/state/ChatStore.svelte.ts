@@ -7,11 +7,12 @@ import { clubStore } from './ClubStore.svelte.js';
 
 export type ChatChannel = 'room' | 'global' | 'club' | 'dm';
 export type LobbyChatChannel = 'global' | 'club' | 'dm';
-export type GlobalChatRegion = 'LATAM' | 'NA' | 'EU';
+export type GlobalChatRegion = 'canal_1' | 'canal_2' | 'canal_3';
+export const GLOBAL_CHAT_CHANNELS = ['canal_1', 'canal_2', 'canal_3'] as const;
 
 export interface GlobalChatItem {
   id: string;
-  region: GlobalChatRegion;
+  region: GlobalChatRegion | string;
   senderId: string;
   senderUsername: string;
   senderLevel: number;
@@ -65,15 +66,17 @@ const IN_GAME_CHANNEL_ORDER: readonly ChatChannel[] = ['room', 'club', 'dm', 'gl
 class ChatStore {
   public activeLobbyChannel = $state<LobbyChatChannel>('global');
   public activeInGameChannel = $state<ChatChannel>('room');
-  public globalRegion = $state<GlobalChatRegion>('LATAM');
+  public globalRegion = $state<GlobalChatRegion>('canal_1');
   public isLobbyDockOpen = $state<boolean>(false);
   public isMobileLobbyDrawerOpen = $state<boolean>(false);
 
   public globalMessagesByRegion = $state<Record<GlobalChatRegion, GlobalChatItem[]>>({
-    LATAM: [],
-    NA: [],
-    EU: []
+    canal_1: [],
+    canal_2: [],
+    canal_3: []
   });
+
+  private ownerUserId: string | null = null;
 
   public clubMessages = $state<ClubChatItem[]>([]);
   public dmThreadsByUserId = $state<Record<string, DirectMessageItem[]>>({});
@@ -108,10 +111,16 @@ class ChatStore {
   });
 
   public readonly activeDmMessages = $derived.by(() => {
+    const myId = userProfile.id;
     const peerId = this.activeDmPeerId;
-    if (!peerId) return [];
+    if (!myId || !peerId || peerId === myId) return [];
     const raw = this.dmThreadsByUserId[peerId] ?? [];
-    return raw.filter((m) => !this.isSenderMuted(m.senderId, m.senderUsername));
+    return raw.filter(
+      (m) =>
+        ((m.senderId === myId && m.receiverId === peerId) ||
+          (m.senderId === peerId && m.receiverId === myId)) &&
+        !this.isSenderMuted(m.senderId, m.senderUsername)
+    );
   });
 
   public readonly dmContacts = $derived.by((): DmContactSummary[] => {
@@ -168,13 +177,7 @@ class ChatStore {
     if (this.listenersWired) return;
     this.listenersWired = true;
 
-    sharedSignaling.on('WELCOME', (msg: any) => {
-      const country = String(msg?.detectedCountry || '').toUpperCase();
-      if (['ES', 'PT', 'FR', 'DE', 'IT', 'NL', 'GB'].includes(country)) {
-        this.globalRegion = 'EU';
-      } else if (country === 'US' || country === 'CA') {
-        this.globalRegion = 'NA';
-      }
+    sharedSignaling.on('WELCOME', () => {
       sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
     });
 
@@ -242,9 +245,16 @@ class ChatStore {
     });
 
     sharedSignaling.on('DM_HISTORY', (msg: any) => {
+      const myId = userProfile.id;
       const peerId = String(msg?.peerUserId || '').trim();
-      if (!peerId) return;
-      const list = Array.isArray(msg?.messages) ? (msg.messages as DirectMessageItem[]) : [];
+      if (!myId || !peerId || peerId === myId) return;
+      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId) return;
+      const rawList = Array.isArray(msg?.messages) ? (msg.messages as DirectMessageItem[]) : [];
+      const list = rawList.filter(
+        (m) =>
+          (m.senderId === myId && m.receiverId === peerId) ||
+          (m.senderId === peerId && m.receiverId === myId)
+      );
       this.dmThreadsByUserId = {
         ...this.dmThreadsByUserId,
         [peerId]: list.slice(-80)
@@ -262,18 +272,33 @@ class ChatStore {
     });
 
     sharedSignaling.on('DM_CONVERSATIONS', (msg: any) => {
+      const myId = userProfile.id;
+      if (!myId) {
+        this.resetSession();
+        return;
+      }
+      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId) return;
+      this.ownerUserId = myId;
       const threads = (msg?.threadsByPeerId ?? {}) as Record<string, DirectMessageItem[]>;
       const names = (msg?.usernamesById ?? {}) as Record<string, string>;
-      if (Object.keys(names).length > 0) {
-        this.dmUsernamesById = { ...this.dmUsernamesById, ...names };
+      const nextNames: Record<string, string> = {};
+      for (const [uid, uname] of Object.entries(names)) {
+        if (uid && uid !== myId && typeof uname === 'string' && uname) {
+          nextNames[uid] = uname;
+        }
       }
-      const nextThreads = { ...this.dmThreadsByUserId };
+      this.dmUsernamesById = nextNames;
+      const nextThreads: Record<string, DirectMessageItem[]> = {};
       for (const [peerId, items] of Object.entries(threads)) {
-        if (!Array.isArray(items) || items.length === 0) continue;
-        const prev = nextThreads[peerId] ?? [];
+        if (!peerId || peerId === myId || !Array.isArray(items) || items.length === 0) continue;
+        const validItems = items.filter(
+          (m) =>
+            (m.senderId === myId && m.receiverId === peerId) ||
+            (m.senderId === peerId && m.receiverId === myId)
+        );
+        if (validItems.length === 0) continue;
         const byId = new Map<string, DirectMessageItem>();
-        for (const m of prev) byId.set(m.id, m);
-        for (const m of items) byId.set(m.id, m);
+        for (const m of validItems) byId.set(m.id, m);
         nextThreads[peerId] = Array.from(byId.values())
           .sort((a, b) => a.createdAt - b.createdAt)
           .slice(-80);
@@ -305,9 +330,11 @@ class ChatStore {
   }
 
   public normalizeRegion(raw?: string | null): GlobalChatRegion {
-    const u = String(raw || '').toUpperCase();
-    if (u === 'NA' || u === 'EU' || u === 'LATAM') return u;
-    return 'LATAM';
+    const clean = String(raw || '').trim().toLowerCase();
+    if (clean === 'canal_1' || clean === 'canal 1' || clean === '1' || clean === 'latam') return 'canal_1';
+    if (clean === 'canal_2' || clean === 'canal 2' || clean === '2' || clean === 'na') return 'canal_2';
+    if (clean === 'canal_3' || clean === 'canal 3' || clean === '3' || clean === 'eu') return 'canal_3';
+    return 'canal_1';
   }
 
   public shouldSuppressGlobalNotifications(): boolean {
@@ -374,8 +401,10 @@ class ChatStore {
 
   public receiveDirectMessage(item: DirectMessageItem): void {
     const myId = userProfile.id;
-    const peerId = myId && item.senderId === myId ? item.receiverId : item.senderId;
-    if (!peerId) return;
+    if (!myId) return;
+    if (item.senderId !== myId && item.receiverId !== myId) return;
+    const peerId = item.senderId === myId ? item.receiverId : item.senderId;
+    if (!peerId || peerId === myId) return;
 
     const isSelf = Boolean(myId && item.senderId === myId);
     if (!isSelf && this.isSenderMuted(item.senderId, item.senderUsername)) {
@@ -478,7 +507,7 @@ class ChatStore {
     }
   }
 
-  public setGlobalRegion(region: GlobalChatRegion): void {
+  public setGlobalRegion(region: GlobalChatRegion | string): void {
     const next = this.normalizeRegion(region);
     this.globalRegion = next;
     this.lastGlobalError = null;
@@ -701,6 +730,17 @@ class ChatStore {
       }
       this.activeDmPeerId = resolved.userId;
       this.activeDmPeerName = resolved.username;
+      this.dmUsernamesById = { ...this.dmUsernamesById, [resolved.userId]: resolved.username };
+      if (!this.dmThreadsByUserId[resolved.userId] && userProfile.jwt) {
+        void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
+          if (!token) return;
+          sharedSignaling.send({
+            type: 'DM_HISTORY_REQ',
+            accessToken: token,
+            peerUserId: resolved.userId
+          });
+        });
+      }
       const res = this.sendDirectMessage(resolved.userId, body);
       return { ...res, routedChannel: 'dm' };
     }
@@ -751,11 +791,15 @@ class ChatStore {
     }
   }
 
-  public resetForTests(): void {
-    this.activeLobbyChannel = 'global';
-    this.activeInGameChannel = 'room';
-    this.globalRegion = 'LATAM';
-    this.globalMessagesByRegion = { LATAM: [], NA: [], EU: [] };
+  public syncSessionOwner(accountId: string | null): void {
+    const next = typeof accountId === 'string' && accountId.trim().length > 0 ? accountId.trim() : null;
+    if (this.ownerUserId !== next) {
+      this.resetSession();
+      this.ownerUserId = next;
+    }
+  }
+
+  public resetSession(): void {
     this.clubMessages = [];
     this.dmThreadsByUserId = {};
     this.dmUsernamesById = {};
@@ -764,12 +808,22 @@ class ChatStore {
     this.activeDmPeerName = '';
     this.lastReceivedDmPeerId = null;
     this.lastReceivedDmPeerName = '';
-    this.unreadByChannel = { room: 0, global: 0, club: 0, dm: 0 };
+    this.unreadByChannel = { ...this.unreadByChannel, club: 0, dm: 0 };
     this.slowModeUntilMs = 0;
     this.lastGlobalError = null;
     this.lastClubError = null;
     this.lastDmError = null;
     this.mutedUntilNotice = null;
+    this.ownerUserId = null;
+  }
+
+  public resetForTests(): void {
+    this.activeLobbyChannel = 'global';
+    this.activeInGameChannel = 'room';
+    this.globalRegion = 'canal_1';
+    this.globalMessagesByRegion = { canal_1: [], canal_2: [], canal_3: [] };
+    this.resetSession();
+    this.unreadByChannel = { room: 0, global: 0, club: 0, dm: 0 };
   }
 }
 

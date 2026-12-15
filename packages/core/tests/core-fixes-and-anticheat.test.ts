@@ -72,17 +72,27 @@ function setupCompetitiveEngine(): EngineInstance {
 
 describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
   describe('Item 3: Stamina Moving Regen Defaults', () => {
-    it('sets DEFAULT_GAMEPLAY_CONFIG staminaRegenMoving=false and staminaRegenMovingRate=25', () => {
-      expect(DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving).toBe(false);
+    it('sets DEFAULT_GAMEPLAY_CONFIG staminaRegenMoving=true, staminaRegenMovingRate=25, staminaRechargeDelay=0.1, turboStaminaDrain=15', () => {
+      expect(DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving).toBe(true);
       expect(DEFAULT_GAMEPLAY_CONFIG.staminaRegenMovingRate).toBe(25);
+      expect(DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay).toBe(0.1);
+      expect(DEFAULT_GAMEPLAY_CONFIG.turboStaminaDrain).toBe(15);
     });
 
-    it('does NOT regen stamina while moving when config is omitted, and falls back to rate 25 when enabled', () => {
-      const pOmitted = createKinematicsPlayer({ stamina: 50 });
+    it('blocks moving regen when explicitly disabled, regens while moving when enabled by default, and regens at rest', () => {
+      const pDisabled = createKinematicsPlayer({ stamina: 50 });
       for (let i = 0; i < 60; i++) {
-        stepPlayerKinematics(pOmitted, { inputMask: INPUT_RIGHT }, null, null, undefined, CORE_DT, { skipSubsteps: true });
+        stepPlayerKinematics(
+          pDisabled,
+          { inputMask: INPUT_RIGHT },
+          null,
+          null,
+          { staminaRegenMoving: false },
+          CORE_DT,
+          { skipSubsteps: true }
+        );
       }
-      expect(pOmitted.stamina).toBe(50);
+      expect(pDisabled.stamina).toBe(50);
 
       const pStationary = createKinematicsPlayer({ stamina: 50 });
       for (let i = 0; i < 60; i++) {
@@ -105,12 +115,12 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
           { inputMask: INPUT_RIGHT },
           null,
           null,
-          { staminaRechargeDelay: 0, staminaRechargeRate: 25, staminaRegenMoving: true },
+          { staminaRechargeDelay: 0, staminaRechargeRate: 25 },
           CORE_DT,
           { skipSubsteps: true }
         );
       }
-      // 25%/s * 25% moving factor = 6.25%/s over 60 ticks
+      // 25%/s * 25% moving factor (default rate) = 6.25%/s over 60 ticks
       expect(pEnabledRateOmitted.stamina).toBeCloseTo(56.25, 4);
     });
   });
@@ -203,9 +213,10 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       const centerR = engine.stadium.centerRadius ?? 80;
       expect(Math.hypot(red.pos.x, red.pos.y)).toBeGreaterThanOrEqual(centerR + red.radius - 0.5);
 
-      // Practice mode explicitly bypasses
+      // Practice mode explicitly bypasses (offset slightly in Y to avoid colliding head-on with heavy center ball)
       engine.isPracticeMode = true;
       expect(engine.shouldBypassKickoffBarriers()).toBe(true);
+      red.pos.set(-60, 45);
       for (let i = 0; i < 60; i++) {
         engine.step(new Map([[1, { inputMask: INPUT_RIGHT }]]));
       }

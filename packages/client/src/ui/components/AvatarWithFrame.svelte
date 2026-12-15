@@ -15,6 +15,7 @@
     prestige?: number;
     size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
     showLevelBadge?: boolean;
+    animate?: boolean;
     clickable?: boolean;
     onclick?: (e: MouseEvent) => void;
     ariaLabel?: string;
@@ -29,6 +30,7 @@
     prestige = 0,
     size = 'md',
     showLevelBadge = false,
+    animate = true,
     clickable = false,
     onclick = undefined,
     ariaLabel = 'Avatar del jugador'
@@ -62,7 +64,7 @@
   <span class="avatar-stack size-{size}" class:has-badge={showLevelBadge}>
     <span
       class="avatar-shell size-{size}"
-      class:is-animated={frame.animated}
+      class:is-animated={animate && frame.animated}
       class:is-legendary={frame.rarity === 'legendary' || frame.rarity === 'event'}
       style:--frame-color={frame.accentColor}
       style:--frame-secondary={frame.secondaryColor || frame.accentColor}

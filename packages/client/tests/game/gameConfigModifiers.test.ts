@@ -269,14 +269,14 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
       expect(DEFAULT_GAMEPLAY_CONFIG.ballRadius).toBe(10.0);
       expect(DEFAULT_GAMEPLAY_CONFIG.playerRadius).toBe(15.0);
       expect(DEFAULT_GAMEPLAY_CONFIG.ballRestitution).toBe(0.5);
-      expect(DEFAULT_GAMEPLAY_CONFIG.ballMass).toBe(1.0);
+      expect(DEFAULT_GAMEPLAY_CONFIG.ballMass).toBe(3.0);
       expect(DEFAULT_GAMEPLAY_CONFIG.playerMass).toBe(2.0);
       expect(DEFAULT_GAMEPLAY_CONFIG.playerFriction).toBe(0.96);
       expect(DEFAULT_GAMEPLAY_CONFIG.ballFriction).toBe(0.99);
       expect(DEFAULT_GAMEPLAY_CONFIG.playerMaxSpeed).toBe(2.6);
       expect(DEFAULT_GAMEPLAY_CONFIG.playerAcceleration).toBe(0.09);
       expect(DEFAULT_GAMEPLAY_CONFIG.kickStrength).toBe(3.5);
-      expect(DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay).toBe(1.0);
+      expect(DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay).toBe(0.1);
 
       const disc = engine.playerDiscs.get('p1')!;
       disc.pos.set(-200, 0);

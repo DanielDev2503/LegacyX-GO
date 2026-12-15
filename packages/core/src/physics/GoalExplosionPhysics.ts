@@ -84,7 +84,7 @@ function applyRadialImpulseToDisc(
     nx = originX >= 0 ? -1 : 1;
     ny = 0;
   }
-  const clampedDist = dist < 28 ? 28 : dist;
+  const clampedDist = dist < 48 ? 48 : dist;
   let imp = numerator / clampedDist;
   if (imp < minImp) imp = minImp;
   else if (imp > maxImp) imp = maxImp;
@@ -102,39 +102,45 @@ export function stepGoalExplosionImpulse(state: GoalExplosionState, discs: Itera
   if (state.physicsType === 'radial_push') {
     if (t === 0) {
       for (const disc of discs) {
-        applyRadialImpulseToDisc(disc, ox, oy, 2600, 4.2, 16.5);
+        applyRadialImpulseToDisc(disc, ox, oy, 180000, 260, 960);
       }
     }
   } else if (state.physicsType === 'black_hole') {
+    // Centro de succión levemente por delante de la línea de gol para concentrar discos en la boca del arco
+    // sin que sobrepasen ox antes de la detonación en el tick 90.
+    const focusX = ox >= 0 ? ox - 32 : ox + 32;
     if (t < 90) {
-      // Atracción centrípeta suave hacia el punto exacto del gol durante los primeros 1.5s
       for (const disc of discs) {
-        const dx = ox - disc.pos.x;
+        const dx = focusX - disc.pos.x;
         const dy = oy - disc.pos.y;
         const distSq = dx * dx + dy * dy;
-        if (distSq > 16) {
+        if (distSq > 784) {
           const dist = Math.sqrt(distSq);
           const nx = dx / dist;
           const ny = dy / dist;
-          let pull = dist > 260 ? 0.52 : Math.max(0.24, 0.58 - (260 - dist) * 0.0012);
-          disc.vel.x += nx * pull;
-          disc.vel.y += ny * pull;
+          const pull = Math.max(12, Math.min(28, 10 + dist * 0.024));
+          disc.vel.x = disc.vel.x * 0.92 + nx * pull;
+          disc.vel.y = disc.vel.y * 0.92 + ny * pull;
+        } else {
+          // Suspensión estable en el núcleo antes del estallido
+          disc.vel.x *= 0.72;
+          disc.vel.y *= 0.72;
         }
       }
     } else if (t === 90) {
-      // Estallido radial expansivo en el tick 90 (1.5s)
+      // Estallido radial expansivo potente en el tick 90 (1.5s) expulsando todos los discos hacia el campo
       for (const disc of discs) {
-        applyRadialImpulseToDisc(disc, ox, oy, 2900, 5.0, 18.0);
+        applyRadialImpulseToDisc(disc, ox, oy, 220000, 340, 1080);
       }
     }
   } else if (state.physicsType === 'seismic_pulse') {
     if (t === 0) {
       for (const disc of discs) {
-        applyRadialImpulseToDisc(disc, ox, oy, 2200, 3.8, 13.5);
+        applyRadialImpulseToDisc(disc, ox, oy, 150000, 220, 780);
       }
     } else if (t === 35) {
       for (const disc of discs) {
-        applyRadialImpulseToDisc(disc, ox, oy, 2450, 4.2, 15.0);
+        applyRadialImpulseToDisc(disc, ox, oy, 175000, 260, 880);
       }
     }
   }

@@ -16,6 +16,12 @@ export class SoundFX {
   private envGain: GainNode | null = null;
   private keepAliveOsc: OscillatorNode | null = null;
   private keepAliveGain: GainNode | null = null;
+  private turboNoise: AudioBufferSourceNode | null = null;
+  private turboOsc: OscillatorNode | null = null;
+  private turboFilter: BiquadFilterNode | null = null;
+  private turboGain: GainNode | null = null;
+  private turboActive: boolean = false;
+  private turboSkinCurrent: string = 'turbo_classic';
   private cachedPinkNoiseBuffer: AudioBuffer | null = null;
   private cachedWhiteNoiseBuffer: AudioBuffer | null = null;
   private mediaStreamDest: MediaStreamAudioDestinationNode | null = null;
@@ -779,6 +785,120 @@ export class SoundFX {
       this.scheduleNote(ctx, dest, 'sine', 240, 90, t, 0.12, 0.16);
     } catch {
       // AudioContext fallback
+    }
+  }
+
+  /**
+   * Bucle continuo procedural para el sonido de Turbo mientras se mantiene presionado.
+   * Limpia y desconecta nodos automáticamente al soltar o silenciar.
+   */
+  public setTurboActive(active: boolean, skinId: string = 'turbo_classic'): void {
+    const wantsActive = Boolean(active) && !this._isMuted && this._sfxVolume > 0.001;
+    if (!wantsActive) {
+      if (!this.turboActive && !this.turboGain) return;
+      this.turboActive = false;
+      this.teardownTurboNodes();
+      return;
+    }
+
+    if (this.turboActive && this.turboGain && this.turboSkinCurrent === skinId) {
+      return;
+    }
+
+    this.teardownTurboNodes();
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    try {
+      const t = ctx.currentTime;
+      const dest = this.sfxGain || this.masterGain;
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.getNoiseBuffer(ctx, true);
+      noise.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(
+        skinId === 'turbo_solar_fire' ? 420 : skinId === 'turbo_frost' ? 1400 : 880,
+        t
+      );
+      filter.Q.setValueAtTime(skinId === 'turbo_lightning' ? 2.4 : 1.3, t);
+
+      const osc = ctx.createOscillator();
+      osc.type = skinId === 'turbo_cyber_glitch' || skinId === 'turbo_lightning' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(
+        skinId === 'turbo_solar_fire' ? 115 : skinId === 'turbo_frost' ? 230 : 155,
+        t
+      );
+
+      const oscGain = ctx.createGain();
+      oscGain.gain.setValueAtTime(0.28, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.05);
+
+      noise.connect(filter);
+      osc.connect(oscGain);
+      oscGain.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest);
+
+      noise.start(t);
+      osc.start(t);
+
+      this.turboNoise = noise;
+      this.turboOsc = osc;
+      this.turboFilter = filter;
+      this.turboGain = gain;
+      this.turboSkinCurrent = skinId;
+      this.turboActive = true;
+    } catch {
+      this.turboActive = false;
+      this.teardownTurboNodes();
+    }
+  }
+
+  private teardownTurboNodes(): void {
+    const noise = this.turboNoise;
+    const osc = this.turboOsc;
+    const filter = this.turboFilter;
+    const gain = this.turboGain;
+    this.turboNoise = null;
+    this.turboOsc = null;
+    this.turboFilter = null;
+    this.turboGain = null;
+
+    if (noise) {
+      try {
+        noise.stop();
+        noise.disconnect();
+      } catch {
+        // Ignored
+      }
+    }
+    if (osc) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // Ignored
+      }
+    }
+    if (filter) {
+      try {
+        filter.disconnect();
+      } catch {
+        // Ignored
+      }
+    }
+    if (gain) {
+      try {
+        gain.disconnect();
+      } catch {
+        // Ignored
+      }
     }
   }
 

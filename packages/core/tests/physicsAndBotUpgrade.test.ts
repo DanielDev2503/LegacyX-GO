@@ -20,7 +20,11 @@ describe('Haxball-Calibrated Default Physics, +35% Goals & 7v7/11v11 Stadiums', 
     expect(DEFAULT_GAMEPLAY_CONFIG.kickingAcceleration).toBe(0.09);
     expect(DEFAULT_GAMEPLAY_CONFIG.playerFriction).toBe(0.96);
     expect(DEFAULT_GAMEPLAY_CONFIG.ballRadius).toBe(10.0);
-    expect(DEFAULT_GAMEPLAY_CONFIG.ballMass).toBe(1.0);
+    expect(DEFAULT_GAMEPLAY_CONFIG.ballMass).toBe(3.0);
+    expect(DEFAULT_GAMEPLAY_CONFIG.turboStaminaDrain).toBe(15);
+    expect(DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay).toBe(0.1);
+    expect(DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving).toBe(true);
+    expect(DEFAULT_GAMEPLAY_CONFIG.staminaRegenMovingRate).toBe(25);
     expect(DEFAULT_GAMEPLAY_CONFIG.playerMass).toBe(2.0);
     expect(DEFAULT_GAMEPLAY_CONFIG.ballRestitution).toBe(0.5);
     expect(DEFAULT_GAMEPLAY_CONFIG.ballFriction).toBe(0.99);

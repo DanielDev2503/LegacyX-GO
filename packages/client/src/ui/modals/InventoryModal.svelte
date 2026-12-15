@@ -401,13 +401,14 @@
   .inv-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 95;
-    background: rgba(3, 7, 15, 0.86);
+    z-index: 1380;
+    background: rgba(3, 7, 15, 0.88);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
     box-sizing: border-box;
+    pointer-events: auto;
   }
 
   .inv-modal {
@@ -423,6 +424,7 @@
     gap: 10px;
     color: #f8fafc;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    pointer-events: auto;
   }
 
   .inv-head {

@@ -19,6 +19,7 @@ import {
   type GlobalChatRegion
 } from './chat/GlobalChatService.js';
 import { PresenceAndSocialService } from './social/PresenceAndSocialService.js';
+import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
 import type { RoomCategory } from '@legacyx/core';
 
 export interface RoomConfig {
@@ -441,8 +442,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       }
     }
 
-    if (prevUserId && prevUserId !== current.userId && activeUserSockets.get(prevUserId) === socket) {
-      activeUserSockets.delete(prevUserId);
+    if (prevUserId && prevUserId !== current.userId) {
+      if (activeUserSockets.get(prevUserId) === socket) {
+        activeUserSockets.delete(prevUserId);
+      }
+      if (!current.userId) {
+        (socket as AliveWebSocket).cachedProfile = null;
+        socketClubId.delete(socket);
+      }
     }
 
     if (changed) {
@@ -683,7 +690,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
         type: 'WELCOME',
         peerId: initialPeerId,
         iceServers,
-        detectedCountry: ws.detectedCountry
+        detectedCountry: ws.detectedCountry,
+        recaptchaSiteKey: getPublicRecaptchaSiteKey()
       });
       ws.lastPingSentAt = Date.now();
       try {
@@ -914,6 +922,28 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               (msg.roomType || config.roomType) === 'ranked' ? 'ranked' : 'casual';
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : undefined;
 
+            if (!isDedicated) {
+              const captchaToken =
+                typeof msg.captchaToken === 'string'
+                  ? msg.captchaToken
+                  : typeof config.captchaToken === 'string'
+                    ? config.captchaToken
+                    : '';
+              const remoteIp =
+                (typeof req?.headers?.['x-forwarded-for'] === 'string'
+                  ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+                  : undefined) || req?.socket?.remoteAddress;
+              const captchaRes = await verifyRecaptchaToken(captchaToken, remoteIp);
+              if (!captchaRes.ok) {
+                send(socket, {
+                  type: 'ERROR',
+                  code: captchaRes.code || 'CAPTCHA_INVALID',
+                  message: captchaRes.error || 'Verificación reCAPTCHA requerida.'
+                });
+                return;
+              }
+            }
+
             let hostUserId: string | undefined;
             if (requestedRoomType === 'ranked') {
               const sessionProfile = await authService.verifySession(accessToken);
@@ -1047,6 +1077,18 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             break;
           }
 
+          case 'AUTH_LOGOUT': {
+            const prevOnline = getRealOnlineCount();
+            ws.cachedProfile = null;
+            socketClubId.delete(socket);
+            updateSocketIdentity(socket, { userId: null, clientSessionId: msg.clientSessionId }, undefined, false);
+            const nextOnline = getRealOnlineCount();
+            if (nextOnline !== prevOnline) {
+              broadcastRoomList();
+            }
+            break;
+          }
+
           case 'AUTH_SESSION':
           case 'SET_USER_ID': {
             let verifiedUserId: string | undefined;
@@ -1055,12 +1097,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               if (verified?.id) {
                 verifiedUserId = verified.id;
                 ws.cachedProfile = verified;
+              } else {
+                ws.cachedProfile = null;
+                socketClubId.delete(socket);
               }
             } else if (!msg.userId) {
               ws.cachedProfile = null;
+              socketClubId.delete(socket);
             }
             const prevOnline = getRealOnlineCount();
-            updateSocketIdentity(socket, msg, verifiedUserId, true);
+            updateSocketIdentity(socket, msg, verifiedUserId, Boolean(verifiedUserId));
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1204,7 +1250,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             );
             for (const client of wss.clients) {
               const cWs = client as AliveWebSocket;
-              if (cWs.readyState === WebSocket.OPEN && (cWs.globalRegion ?? 'LATAM') === region) {
+              if (cWs.readyState === WebSocket.OPEN && (cWs.globalRegion ?? 'canal_1') === region) {
                 send(cWs, {
                   type: 'GLOBAL_CHAT_MSG',
                   region,
@@ -1941,9 +1987,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'CLUB_CHAT_SEND': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
-            if (!prof) {
+            if (!accessToken) {
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'Sesión requerida.' });
+              break;
+            }
+            const prof = await authService.verifySession(accessToken);
+            if (!prof) {
+              ws.cachedProfile = null;
+              socketClubId.delete(socket);
+              send(socket, { type: 'CLUB_CHAT_ERROR', error: 'Sesión inválida o expirada.' });
               break;
             }
             ws.cachedProfile = prof;
@@ -1987,10 +2039,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'DM_SEND': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
+            const prof = accessToken ? await authService.verifySession(accessToken) : null;
             const targetId = String(msg.receiverId || '').trim();
             const content = String(msg.text || '').trim();
             if (!prof || !targetId || !content) {
+              if (!prof) {
+                ws.cachedProfile = null;
+                socketClubId.delete(socket);
+              }
               send(socket, { type: 'DM_ERROR', error: 'Sesión o destinatario inválido para mensaje privado.' });
               break;
             }
@@ -2010,10 +2066,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 content,
                 createdAt: Date.now()
               };
-              send(socket, { type: 'DM_MSG', message: dmMsg });
+              send(socket, { type: 'DM_MSG', ownerUserId: prof.id, message: dmMsg });
               const targetSock = activeUserSockets.get(targetId);
-              if (targetSock && targetSock.readyState === WebSocket.OPEN && targetSock !== socket) {
-                send(targetSock, { type: 'DM_MSG', message: dmMsg });
+              const targetBoundUserId = targetSock ? socketIdentity.get(targetSock)?.userId : undefined;
+              if (
+                targetSock &&
+                targetSock.readyState === WebSocket.OPEN &&
+                targetSock !== socket &&
+                targetBoundUserId === targetId
+              ) {
+                send(targetSock, { type: 'DM_MSG', ownerUserId: targetId, message: dmMsg });
               }
             } catch (dmErr: any) {
               send(socket, {
@@ -2029,13 +2091,17 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const peerUserId = String(msg.peerUserId || '').trim();
             if (!accessToken || !peerUserId) break;
             const prof = await authService.verifySession(accessToken);
-            if (prof?.id) {
-              ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
+            if (!prof?.id) {
+              ws.cachedProfile = null;
+              send(socket, { type: 'DM_ERROR', error: 'Sesión inválida para historial privado.' });
+              break;
             }
+            ws.cachedProfile = prof;
+            updateSocketIdentity(socket, msg, prof.id, false);
             const rows = await authService.fetchDirectMessages(accessToken, peerUserId);
             send(socket, {
               type: 'DM_HISTORY',
+              ownerUserId: prof.id,
               peerUserId,
               messages: rows.map((r: any) => ({
                 id: String(r.id),
@@ -2053,14 +2119,18 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
             if (!accessToken) break;
             const prof = await authService.verifySession(accessToken);
-            if (prof?.id) {
-              ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
+            if (!prof?.id) {
+              ws.cachedProfile = null;
+              send(socket, { type: 'DM_ERROR', error: 'Sesión inválida para conversaciones privadas.' });
+              break;
             }
+            ws.cachedProfile = prof;
+            updateSocketIdentity(socket, msg, prof.id, false);
             const conv = await authService.fetchDirectMessageConversations(accessToken);
             if (conv.success) {
               send(socket, {
                 type: 'DM_CONVERSATIONS',
+                ownerUserId: prof.id,
                 threadsByPeerId: conv.threadsByPeerId,
                 usernamesById: conv.usernamesById
               });

@@ -65,6 +65,7 @@ export interface SignalingMessage {
     | 'HOST_RECONNECTING'
     | 'HOST_RECONNECTED'
     | 'HEARTBEAT'
+    | 'AUTH_LOGOUT'
     | 'ping'
     | 'pong'
     | (string & {});
@@ -73,7 +74,7 @@ export interface SignalingMessage {
   previousPeerId?: string;
   graceMs?: number;
   peerId?: string;
-  userId?: string;
+  userId?: string | null;
   clientSessionId?: string;
   targetPeerId?: string;
   senderPeerId?: string;
@@ -99,6 +100,7 @@ export interface SignalingMessage {
   reason?: string;
   message?: string;
   iceServers?: RTCIceServer[];
+  recaptchaSiteKey?: string;
   timestamp?: number;
   onlineCount?: number;
 }
@@ -194,6 +196,7 @@ export class SignalingClient {
   public userId: string | null = null;
   public accessToken: string | null = null;
   public sessionReplaced: boolean = false;
+  public recaptchaSiteKey: string = '';
   private url: string;
   public isConnected: boolean = false;
   public pingMs: number | null = null;
@@ -282,6 +285,11 @@ export class SignalingClient {
             ? { accessToken: this.accessToken ?? readStoredAccessToken() }
             : {})
         });
+      } else {
+        this.send({
+          type: 'AUTH_LOGOUT',
+          clientSessionId: this.clientSessionId
+        });
       }
     }
   }
@@ -290,11 +298,11 @@ export class SignalingClient {
     if (userId !== undefined) {
       this.userId = typeof userId === 'string' && userId.trim().length > 0 ? userId.trim() : null;
     }
-    const token = accessToken ?? (this.userId ? readStoredAccessToken() : null);
+    const token = this.userId ? (accessToken ?? readStoredAccessToken()) : null;
     if (this.isOpen()) {
       this.send({
         type: 'IDENTIFY',
-        userId: this.userId ?? undefined,
+        userId: this.userId ?? null,
         clientSessionId: this.clientSessionId,
         ...(this.userId ? { singleSession: true } : {}),
         ...(token ? { accessToken: token } : {})
@@ -860,6 +868,9 @@ export class SignalingClient {
                 this.roomPingCache.set(roomId, { ms: resolvedMs, measuredAtPerf: performance.now() });
                 this.onRoomPingResult?.(roomId, resolvedMs);
               }
+            }
+            if (msg.type === 'WELCOME' && typeof msg.recaptchaSiteKey === 'string') {
+              this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
             }
             if ((msg.type === 'ice_config' || msg.type === 'WELCOME') && Array.isArray(msg.iceServers)) {
               console.log('[WebRTC] Servidores ICE recibidos de señalización:', msg.iceServers);

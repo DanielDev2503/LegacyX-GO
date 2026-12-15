@@ -799,7 +799,7 @@
   <!-- 1. TOP BAR: 3 CÁPSULAS FLOTANTES           -->
   <!-- ========================================== -->
   <div class="top-bar-container">
-    <!-- A) Cartucho Izquierdo: Nombre de Sala -->
+    <!-- A) Cartucho Izquierdo: Nombre de Sala + Salir -->
     <div class="top-card top-card-left" class:is-ranked={isRankedRoom}>
       <div class="room-title-block">
         {#if isRankedRoom}
@@ -809,6 +809,21 @@
           {gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}
         </h1>
       </div>
+      <button
+        type="button"
+        class="hud-leave-room-btn"
+        title="Salir de la sala"
+        aria-label="Salir de la sala"
+        tabindex="-1"
+        onkeydown={preventHudButtonKeyActivation}
+        onclick={(e) => {
+          blurHudControl(e);
+          soundFX.playUIClick();
+          gameUI.leaveRoom();
+        }}
+      >
+        Salir
+      </button>
     </div>
 
     <!-- B) Cartucho Central: Marcador y Reloj -->
@@ -1128,6 +1143,23 @@
       </div>
     </div>
   {:else if activeBanner.kind === 'GOAL'}
+    {@const goalScorerMeta = gameUI.rosterPlayers.find(
+      (rp) => (rp.name || rp.nickname) === activeBanner.scorerName
+    )}
+    {@const scorerAvatarPreset =
+      activeBanner.scorerAvatarPresetId ?? goalScorerMeta?.avatarPresetId ?? 'preset_cyber_01'}
+    {@const scorerAvatarUrl =
+      activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest
+        ? null
+        : (activeBanner.scorerAvatarUrl ?? goalScorerMeta?.avatarUrl ?? null)}
+    {@const scorerFrame =
+      activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest
+        ? 'frame_default'
+        : (activeBanner.scorerFrameId ?? goalScorerMeta?.frameId ?? 'frame_default')}
+    {@const scorerTag =
+      activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest
+        ? null
+        : (activeBanner.scorerTagId ?? goalScorerMeta?.tagId ?? null)}
     <div class="cyber-banner-center" id="hud-banner-goal" role="status" aria-live="polite">
       <div
         class="goal-banner-card"
@@ -1145,8 +1177,23 @@
         </h2>
         <div class="goal-credits-row">
           <span class="goal-scorer-pill" class:own-goal={activeBanner.isOwnGoal}>
-            {activeBanner.isOwnGoal ? 'Autogol de:' : 'Gol de:'}
+            {#if activeBanner.scorerName}
+              <AvatarWithFrame
+                avatarUrl={scorerAvatarUrl}
+                avatarPresetId={scorerAvatarPreset}
+                fallbackText={activeBanner.scorerAvatar || activeBanner.scorerName.slice(0, 2)}
+                frameId={scorerFrame}
+                level={activeBanner.scorerLevel ?? goalScorerMeta?.level ?? 1}
+                prestige={activeBanner.scorerPrestige ?? goalScorerMeta?.prestige ?? 0}
+                size="xs"
+                showLevelBadge={false}
+              />
+            {/if}
+            <span>{activeBanner.isOwnGoal ? 'Autogol de:' : 'Gol de:'}</span>
             <strong>{activeBanner.scorerName || goalTeamName}</strong>
+            {#if scorerTag}
+              <PlayerTagBadge tagId={scorerTag} compact={true} />
+            {/if}
           </span>
           {#if activeBanner.speedKmh}
             <span class="goal-speed-pill">
@@ -1406,17 +1453,33 @@
     >
       {#if gameUI.isMobileLayout}
         <div class="mobile-chat-header">
-          <span class="mobile-chat-title">CHAT</span>
-          <button
-            type="button"
-            id="btn-mobile-chat-close"
-            class="mobile-chat-close-btn"
-            title="Cerrar chat"
-            aria-label="Cerrar chat"
-            tabindex="-1"
-            onkeydown={preventHudButtonKeyActivation}
-            onclick={closeMobileChat}
-          >✕</button>
+          <span class="mobile-chat-title">CHAT DE SALA</span>
+          <div class="mobile-chat-head-btns">
+            <button
+              type="button"
+              class="mobile-other-chats-btn"
+              tabindex="-1"
+              onkeydown={preventHudButtonKeyActivation}
+              onclick={() => {
+                soundFX.playUIClick();
+                closeMobileChat();
+                gameUI.pendingTeamModalSlide = 3;
+                gameUI.openOverlay('TEAM_SELECT');
+              }}
+            >
+              Otros chats → Menú
+            </button>
+            <button
+              type="button"
+              id="btn-mobile-chat-close"
+              class="mobile-chat-close-btn"
+              title="Cerrar chat"
+              aria-label="Cerrar chat"
+              tabindex="-1"
+              onkeydown={preventHudButtonKeyActivation}
+              onclick={closeMobileChat}
+            >✕</button>
+          </div>
         </div>
       {:else}
         <!-- Tirador superior de redimensionamiento vertical -->
@@ -1443,7 +1506,6 @@
         >
           <span class="resize-handle-bar"></span>
         </div>
-      {/if}
 
         <div class="chat-channel-tabs" role="tablist" aria-label="Canales de chat en partido">
           <button
@@ -1486,11 +1548,11 @@
                 isHudDmPickerOpen = !isHudDmPickerOpen;
               } else {
                 chatStore.selectInGameChannel('dm');
-                if (!chatStore.activeDmPeerId) isHudDmPickerOpen = true;
+                isHudDmPickerOpen = !chatStore.activeDmPeerId;
               }
             }}
           >
-            Privado ▾
+            Privado
             {#if chatStore.unreadByChannel.dm > 0}
               <span class="chat-ch-badge">{chatStore.unreadByChannel.dm}</span>
             {/if}
@@ -1520,52 +1582,17 @@
             class="chat-dm-pill"
             onclick={() => (isHudDmPickerOpen = !isHudDmPickerOpen)}
           >
-            <span>Para:</span>
+            <span>{isHudDmPickerOpen || !chatStore.activeDmPeerId ? 'Conversaciones' : '← Lista'}</span>
             {#if chatStore.activeDmPeerId}
               <strong>{chatStore.activeDmPeerName || 'Jugador'}</strong>
-            {:else}
-              <span class="is-muted">Elegir jugador...</span>
             {/if}
-            <span>▾</span>
           </button>
-          {#if isHudDmPickerOpen}
-            <div class="chat-dm-dropdown">
-              <input
-                type="text"
-                class="chat-dm-search"
-                bind:value={hudDmSearch}
-                placeholder="Buscar amigo o contacto..."
-              />
-              <div class="chat-dm-list custom-scrollbar">
-                {#if filteredHudDmContacts.length === 0}
-                  <div class="chat-dm-empty">Sin contactos recientes.</div>
-                {:else}
-                  {#each filteredHudDmContacts as c (c.userId)}
-                    <button
-                      type="button"
-                      class="chat-dm-item"
-                      onclick={() => {
-                        chatStore.selectDmRecipient(c.userId, c.username);
-                        isHudDmPickerOpen = false;
-                        hudDmSearch = '';
-                      }}
-                    >
-                      <span class="dm-dot" class:online={c.online}></span>
-                      <span class="dm-name">{c.username}</span>
-                      {#if c.unread > 0}
-                        <span class="chat-ch-badge">{c.unread}</span>
-                      {/if}
-                    </button>
-                  {/each}
-                {/if}
-              </div>
-            </div>
-          {/if}
         </div>
+      {/if}
       {/if}
 
       <div class="chat-messages-scroll custom-scrollbar" bind:this={chatScrollEl}>
-        {#if chatStore.activeInGameChannel === 'club'}
+        {#if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'club'}
           {#if chatStore.lastClubError}
             <div class="chat-line chat-line-system">
               <span class="chat-system-notice">{chatStore.lastClubError}</span>
@@ -1600,15 +1627,41 @@
               </div>
             {/each}
           {/if}
-        {:else if chatStore.activeInGameChannel === 'dm'}
+        {:else if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'dm'}
           {#if chatStore.lastDmError}
             <div class="chat-line chat-line-system">
               <span class="chat-system-notice">{chatStore.lastDmError}</span>
             </div>
           {/if}
-          {#if !chatStore.activeDmPeerId}
-            <div class="chat-empty-state">
-              <span class="chat-empty-hint">Selecciona un contacto arriba o usa /w &lt;nick&gt; &lt;mensaje&gt;.</span>
+          {#if isHudDmPickerOpen || !chatStore.activeDmPeerId}
+            <input
+              type="text"
+              class="chat-dm-search"
+              bind:value={hudDmSearch}
+              placeholder="Buscar conversación..."
+            />
+            <div class="chat-dm-list custom-scrollbar">
+              {#if filteredHudDmContacts.length === 0}
+                <div class="chat-dm-empty">Sin conversaciones recientes.</div>
+              {:else}
+                {#each filteredHudDmContacts as c (c.userId)}
+                  <button
+                    type="button"
+                    class="chat-dm-item"
+                    onclick={() => {
+                      chatStore.selectDmRecipient(c.userId, c.username);
+                      isHudDmPickerOpen = false;
+                      hudDmSearch = '';
+                    }}
+                  >
+                    <span class="dm-dot" class:online={c.online}></span>
+                    <span class="dm-name">{c.username}</span>
+                    {#if c.unread > 0}
+                      <span class="chat-ch-badge">{c.unread}</span>
+                    {/if}
+                  </button>
+                {/each}
+              {/if}
             </div>
           {:else if chatStore.activeDmMessages.length === 0}
             <div class="chat-empty-state">
@@ -1624,7 +1677,7 @@
               </div>
             {/each}
           {/if}
-        {:else if chatStore.activeInGameChannel === 'global'}
+        {:else if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'global'}
           {#if chatStore.lastGlobalError}
             <div class="chat-line chat-line-system">
               <span class="chat-system-notice">{chatStore.lastGlobalError}</span>
@@ -3109,8 +3162,45 @@
     font-size: 0.84rem;
   }
 
+  .hud-leave-room-btn {
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.35rem;
+    border: 1px solid rgba(255, 71, 87, 0.5);
+    background: rgba(255, 71, 87, 0.14);
+    color: #ff8a96;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .hud-leave-room-btn:hover {
+    background: #ff4757;
+    color: #ffffff;
+  }
+
+  .mobile-chat-head-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mobile-other-chats-btn {
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: rgba(0, 229, 255, 0.14);
+    color: #00e5ff;
+    font-size: 0.65rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
   .goal-scorer-pill,
   .goal-assist-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
     padding: 0.24rem 0.7rem;
     border-radius: 0.4rem;
     background: #080e18;
@@ -3361,22 +3451,22 @@
   .hud-root.is-mobile .top-card-left {
     left: calc(10px + env(safe-area-inset-left, 0px));
     height: 36px;
-    padding: 0 0.65rem;
-    gap: 0.45rem;
-    max-width: calc(50vw - 92px);
+    padding: 0 0.48rem;
+    gap: 0.32rem;
+    max-width: calc(50vw - 110px);
     overflow: hidden;
   }
 
   .hud-root.is-mobile .room-title {
-    font-size: 0.72rem;
-    max-width: min(115px, 24vw);
+    font-size: 0.7rem;
+    max-width: 78px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .hud-root.is-mobile .top-card-center {
-    transform: translateX(-50%) scale(0.84);
+    transform: translateX(-50%) scale(0.75);
     transform-origin: top center;
   }
 
@@ -3388,22 +3478,22 @@
   }
 
   .hud-root.is-mobile .top-card-right {
-    right: calc(10px + env(safe-area-inset-right, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
     height: 36px;
-    padding: 0 0.45rem;
-    gap: 0.3rem;
+    padding: 0 0.34rem;
+    gap: 0.2rem;
   }
 
   .hud-root.is-mobile .hud-replay-btn,
   .hud-root.is-mobile .hud-action-btn {
-    width: 1.85rem;
-    height: 1.85rem;
+    width: 1.65rem;
+    height: 1.65rem;
   }
 
   .hud-root.is-mobile .hud-rec-btn {
-    height: 1.85rem;
-    padding: 0 0.48rem;
-    font-size: 0.64rem;
+    height: 1.65rem;
+    padding: 0 0.38rem;
+    font-size: 0.6rem;
   }
 
   .hud-root.is-mobile .goal-replay-pill-bar {
@@ -3640,32 +3730,14 @@
     cursor: pointer;
   }
 
-  .chat-dm-pill .is-muted {
-    color: #94a3b8;
-  }
-
-  .chat-dm-dropdown {
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    top: calc(100% + 2px);
-    background: rgba(10, 16, 26, 0.98);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 8px;
-    padding: 6px;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
   .chat-dm-search {
     padding: 4px 7px;
     border-radius: 5px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
+    border: 1px solid rgba(56, 189, 248, 0.35);
     background: rgba(6, 11, 22, 0.96);
     color: #f8fafc;
     font-size: 0.7rem;
+    margin-bottom: 4px;
   }
 
   .chat-dm-list {

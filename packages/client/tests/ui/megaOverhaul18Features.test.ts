@@ -146,7 +146,7 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
   it('3-4. Turbo Stamina Drain & Dash Stamina Cost % in Core + PhysicsModal', () => {
     expect(GAMEPLAY_CONFIG_LIMITS.turboStaminaDrain).toMatchObject({ min: 5, max: 100, step: 5 });
     expect(GAMEPLAY_CONFIG_LIMITS.dashStaminaCost).toMatchObject({ min: 10, max: 100, step: 1 });
-    expect(DEFAULT_GAMEPLAY_CONFIG.turboStaminaDrain).toBe(40);
+    expect(DEFAULT_GAMEPLAY_CONFIG.turboStaminaDrain).toBe(15);
     expect(DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost).toBe(33);
 
     const sanitized = sanitizeGameplayConfig({ turboStaminaDrain: 80, dashStaminaCost: 25 });
@@ -450,7 +450,7 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     expect(musicPlayer.computeTargetVolume(false)).toBeCloseTo(0.4, 4);
     expect(musicPlayer.computeTargetVolume(true)).toBe(0);
     gameUI.settings.musicInMatch = true;
-    expect(musicPlayer.computeTargetVolume(true)).toBeCloseTo(0.4, 4);
+    expect(musicPlayer.computeTargetVolume(true)).toBeCloseTo(0.2, 4);
   });
 
   it('16-18. Gatekeeper, Lobby, and Settings render with updated layout and no banned blur/legacy syntax', () => {

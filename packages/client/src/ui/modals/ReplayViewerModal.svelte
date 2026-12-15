@@ -23,6 +23,7 @@
     getActiveReplayKitsAtTime,
     getVisibleReplayChat,
     isReplayTimerWarning,
+    normalizeReplayMinimapSize,
     REPLAY_STAGE_HEIGHT,
     REPLAY_STAGE_WIDTH,
     resolveReplayOverlayView,
@@ -135,6 +136,48 @@
     }
   });
 
+  // Abrir directamente en modo reproductor cuando viene de LobbyReplaysView o de "Cargar .lxr"
+  $effect(() => {
+    if (matchRecorder.pendingPlayerOpen && activeReplay && activeReplay.frames.length > 0) {
+      untrack(() => {
+        matchRecorder.pendingPlayerOpen = false;
+        currentTimeSec = 0;
+        currentFrameSnapshot = activeReplay.frames[0]?.snapshot ?? null;
+        followRecorder =
+          (activeReplay.magic === 'LXR2' || activeReplay.magic === 'LXR3') &&
+          (activeReplay as LxrReplayV2 | LxrReplayV3).recordingPlayerId != null;
+        isPlaying = true;
+        loadError = null;
+        statusMessage = null;
+        viewMode = 'player';
+      });
+    }
+  });
+
+  async function handleLocalReplayFilePicked(e: Event): Promise<void> {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    soundFX.playUIClick();
+    isActionLoading = true;
+    loadError = null;
+    try {
+      const replay = await matchRecorder.loadReplayFile(file);
+      currentTimeSec = 0;
+      currentFrameSnapshot = replay.frames[0]?.snapshot ?? null;
+      followRecorder =
+        (replay.magic === 'LXR2' || replay.magic === 'LXR3') &&
+        (replay as LxrReplayV2 | LxrReplayV3).recordingPlayerId != null;
+      isPlaying = true;
+      viewMode = 'player';
+    } catch (err: unknown) {
+      loadError = err instanceof Error ? err.message : 'Archivo .lxr inválido.';
+    } finally {
+      isActionLoading = false;
+    }
+  }
+
   function formatSec(sec: number): string {
     const clamped = Math.max(0, Math.floor(sec));
     const mins = Math.floor(clamped / 60)
@@ -167,6 +210,11 @@
   function handleBackToList(): void {
     soundFX.playUIClick();
     isPlaying = false;
+    if (matchRecorder.openedFromInlineList) {
+      matchRecorder.openedFromInlineList = false;
+      closeModal();
+      return;
+    }
     viewMode = 'list';
     loadError = null;
     if (userProfile.isAuthenticated) {
@@ -356,6 +404,8 @@
       const followId = camMeta?.recordingPlayerId ?? null;
       let lastKitSig = JSON.stringify(getActiveReplayKitsAtTime(replay, currentTimeSec));
 
+      const baseMinimapPx = normalizeReplayMinimapSize(v3?.minimapSize, 175);
+
       let effectiveZoom = computeReplayEffectiveZoom(recordedZoom, recordedW, recordedH, stageWidth, stageHeight);
 
       const syncSize = () => {
@@ -364,6 +414,15 @@
           stageWidth = Math.round(rect.width);
           stageHeight = Math.round(rect.height);
           renderer.resize(stageWidth, stageHeight);
+          const stageScale = Math.min(1, stageWidth / REPLAY_STAGE_WIDTH);
+          const scaledMinimap = Math.max(
+            64,
+            Math.min(Math.round(stageWidth * 0.22), Math.round(baseMinimapPx * stageScale))
+          );
+          renderer.minimapSize = scaledMinimap;
+          (renderer as unknown as {
+            minimapRenderer?: { setSettings?: (s: { minimapSize: number }) => void };
+          }).minimapRenderer?.setSettings?.({ minimapSize: scaledMinimap });
           effectiveZoom = computeReplayEffectiveZoom(
             recordedZoom,
             recordedW,
@@ -381,6 +440,8 @@
 
       let lastFrameTime = performance.now();
       let rafId = 0;
+      let prevTickTimeSec = -1;
+      const firedExplosionKeys = new Set<string>();
       const replayEmotesMap = new Map<number, { emoji: string; progress: number }>();
       const replayEmoteLatestT = new Map<number, number>();
       const initialDiscRenderer = (renderer as unknown as { discRenderer?: Record<string, unknown> }).discRenderer;
@@ -540,6 +601,41 @@
         const { f0, f1, alpha } = sampleReplayFrame(replay.frames, currentTimeSec);
         currentFrameSnapshot = f0.snapshot;
 
+        if (currentTimeSec + 0.05 < prevTickTimeSec) {
+          firedExplosionKeys.clear();
+        }
+        prevTickTimeSec = currentTimeSec;
+
+        if (v3?.hudEvents?.length) {
+          for (let idx = 0; idx < v3.hudEvents.length; idx++) {
+            const ev = v3.hudEvents[idx]!;
+            if (ev.type !== 'goal_explosion') continue;
+            const key = `${idx}:${ev.t}`;
+            if (ev.t <= currentTimeSec && currentTimeSec - ev.t <= 0.35 && !firedExplosionKeys.has(key)) {
+              firedExplosionKeys.add(key);
+              renderer.triggerGoalExplosion(
+                ev.payload.x,
+                ev.payload.y,
+                ev.payload.skinId || 'explosion_cyber_wave',
+                ev.payload.scorerPlayerId ?? undefined,
+                followRecorder && followId != null ? followId : undefined
+              );
+            }
+          }
+        } else if (Array.isArray(replay.goals) && replay.goals.length > 0) {
+          const ball = f0.snapshot.discs.find((d) => d.team === 0 || d.id === 0);
+          if (ball) {
+            for (let gIdx = 0; gIdx < replay.goals.length; gIdx++) {
+              const g = replay.goals[gIdx]!;
+              const key = `legacy:${gIdx}:${g.t}`;
+              if (g.t <= currentTimeSec && currentTimeSec - g.t <= 0.35 && !firedExplosionKeys.has(key)) {
+                firedExplosionKeys.add(key);
+                renderer.triggerGoalExplosion(ball.x, ball.y, 'explosion_cyber_wave', undefined, undefined);
+              }
+            }
+          }
+        }
+
         const { ballRadius, playerRadius } = syncReplayEmotesAndModifiers(f0.snapshot, currentTimeSec);
         const renderF0 = applyDiscRadii(f0.snapshot, ballRadius, playerRadius);
         const renderF1 = applyDiscRadii(f1.snapshot, ballRadius, playerRadius);
@@ -695,11 +791,22 @@
             </svg>
             <h3>CUENTA REQUERIDA PARA REPETICIONES</h3>
             <p>
-              Crea una cuenta o inicia sesión para guardar automáticamente tus grabaciones en la nube, verlas en cámara 16:9 y exportarlas a video WebM con HUD.
+              Carga archivos locales <code>.lxr</code> para reproducirlos ahora mismo, o inicia sesión para guardar automáticamente hasta 10 grabaciones en la nube y exportarlas a video WebM con HUD.
             </p>
-            <button type="button" class="cyber-btn accent" onclick={goToGatekeeper}>
-              INICIAR SESIÓN / CREAR CUENTA
-            </button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+              <label class="cyber-btn" style="cursor:pointer;">
+                <input
+                  type="file"
+                  accept=".lxr,.json,.gz"
+                  style="display:none;"
+                  onchange={handleLocalReplayFilePicked}
+                />
+                <span>CARGAR .LXR LOCAL</span>
+              </label>
+              <button type="button" class="cyber-btn accent" onclick={goToGatekeeper}>
+                INICIAR SESIÓN / CREAR CUENTA
+              </button>
+            </div>
           </div>
         {:else}
           <div class="quota-bar" class:quota-alert={userProfile.userReplays.length >= 9}>

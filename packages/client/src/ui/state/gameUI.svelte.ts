@@ -283,6 +283,14 @@ export interface MatchBannerPayload {
   speedKmh?: number;
   isPower?: boolean;
   isCurve?: boolean;
+  scorerAvatarUrl?: string | null;
+  scorerAvatarPresetId?: string;
+  scorerFrameId?: string;
+  scorerTagId?: string | null;
+  scorerLevel?: number;
+  scorerPrestige?: number;
+  scorerAvatar?: string;
+  scorerIsGuest?: boolean;
 }
 
 export interface RoomDisconnectNotice {
@@ -1082,6 +1090,8 @@ export interface PhysicsModifiers {
   dashDistance?: number;
   dashesPerFullBar?: number;
   dashStaminaCost?: number;
+  dashSlowdownDuration?: number;
+  dashSlowdownPercent?: number;
   staminaRechargeRate?: number;
   staminaRechargeDelay?: number;
   staminaRegenMoving?: boolean;
@@ -1126,6 +1136,8 @@ export const DEFAULT_PHYSICS_MODIFIERS: Readonly<PhysicsModifiers> = {
   dashDistance: DEFAULT_GAMEPLAY_CONFIG.dashDistance,
   dashesPerFullBar: DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar,
   dashStaminaCost: DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost,
+  dashSlowdownDuration: DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration,
+  dashSlowdownPercent: DEFAULT_GAMEPLAY_CONFIG.dashSlowdownPercent,
   staminaRechargeRate: DEFAULT_GAMEPLAY_CONFIG.staminaRechargeRate,
   staminaRechargeDelay: DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay,
   staminaRegenMoving: DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving,
@@ -1210,6 +1222,7 @@ class GameUIStore {
   public activeModal = $state<ModalType>('NONE');
   public activeLobbyTab = $state<LobbyTabType>('play');
   public pendingShopCategory = $state<string | null>(null);
+  public pendingTeamModalSlide = $state<number | null>(null);
   public isProfileEditorOpen = $state<boolean>(false);
   public isInventoryModalOpen = $state<boolean>(false);
   public isInboxDrawerOpen = $state<boolean>(false);
@@ -3683,10 +3696,17 @@ class GameUIStore {
     this.modifiers.dashesPerFullBar = cfg.dashesPerFullBar ?? DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar;
     this.modifiers.dashStaminaCost =
       cfg.dashStaminaCost ?? DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost;
+    this.modifiers.dashSlowdownDuration =
+      cfg.dashSlowdownDuration ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration;
+    this.modifiers.dashSlowdownPercent =
+      cfg.dashSlowdownPercent ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownPercent;
     this.modifiers.staminaRechargeRate = cfg.staminaRechargeRate;
     this.modifiers.staminaRechargeDelay =
       cfg.staminaRechargeDelay ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay;
-    this.modifiers.staminaRegenMoving = cfg.staminaRegenMoving === true;
+    this.modifiers.staminaRegenMoving =
+      typeof cfg.staminaRegenMoving === 'boolean'
+        ? cfg.staminaRegenMoving
+        : DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving;
     this.modifiers.staminaRegenMovingRate =
       cfg.staminaRegenMovingRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRegenMovingRate;
     this.modifiers.magnusCurveStrength = cfg.magnusCurveStrength;

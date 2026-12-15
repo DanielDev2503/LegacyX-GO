@@ -282,11 +282,11 @@
           isDmPickerOpen = !isDmPickerOpen;
         } else {
           chatStore.selectInGameChannel('dm');
-          if (!chatStore.activeDmPeerId) isDmPickerOpen = true;
+          isDmPickerOpen = !chatStore.activeDmPeerId;
         }
       }}
     >
-      Privado ▾
+      Privado
       {#if chatStore.unreadByChannel.dm > 0}
         <span class="chat-ch-badge">{chatStore.unreadByChannel.dm}</span>
       {/if}
@@ -312,40 +312,11 @@
   {#if chatStore.activeInGameChannel === 'dm'}
     <div class="chat-dm-bar">
       <button type="button" class="chat-dm-pill" onclick={() => (isDmPickerOpen = !isDmPickerOpen)}>
-        <span>Para:</span>
-        <strong>{chatStore.activeDmPeerName || 'Elegir jugador...'}</strong>
-        <span>▾</span>
+        <span>{isDmPickerOpen || !chatStore.activeDmPeerId ? 'Conversaciones' : '← Lista'}</span>
+        {#if chatStore.activeDmPeerId}
+          <strong>{chatStore.activeDmPeerName || 'Jugador'}</strong>
+        {/if}
       </button>
-      {#if isDmPickerOpen}
-        <div class="chat-dm-dropdown">
-          <input
-            type="text"
-            class="chat-dm-search"
-            bind:value={dmSearch}
-            placeholder="Buscar contacto..."
-          />
-          <div class="chat-dm-list">
-            {#if filteredDmContacts.length === 0}
-              <div class="chat-dm-empty">Sin contactos recientes.</div>
-            {:else}
-              {#each filteredDmContacts as c (c.userId)}
-                <button
-                  type="button"
-                  class="chat-dm-item"
-                  onclick={() => {
-                    chatStore.selectDmRecipient(c.userId, c.username);
-                    isDmPickerOpen = false;
-                    dmSearch = '';
-                  }}
-                >
-                  <span class="dm-dot" class:online={c.online}></span>
-                  <span>{c.username}</span>
-                </button>
-              {/each}
-            {/if}
-          </div>
-        </div>
-      {/if}
     </div>
   {/if}
 
@@ -368,8 +339,33 @@
       {#if chatStore.lastDmError}
         <div class="chat-line chat-msg chat-msg--system">{chatStore.lastDmError}</div>
       {/if}
-      {#if !chatStore.activeDmPeerId}
-        <div class="chat-line chat-msg chat-msg--system">Elige un jugador o usa /w &lt;nick&gt; &lt;msg&gt;.</div>
+      {#if isDmPickerOpen || !chatStore.activeDmPeerId}
+        <input
+          type="text"
+          class="chat-dm-search"
+          bind:value={dmSearch}
+          placeholder="Buscar conversación..."
+        />
+        <div class="chat-dm-list">
+          {#if filteredDmContacts.length === 0}
+            <div class="chat-dm-empty">Sin conversaciones todavía.</div>
+          {:else}
+            {#each filteredDmContacts as c (c.userId)}
+              <button
+                type="button"
+                class="chat-dm-item"
+                onclick={() => {
+                  chatStore.selectDmRecipient(c.userId, c.username);
+                  isDmPickerOpen = false;
+                  dmSearch = '';
+                }}
+              >
+                <span class="dm-dot" class:online={c.online}></span>
+                <span>{c.username}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
       {:else}
         {#each chatStore.activeDmMessages as dmsg (dmsg.id)}
           <div class="chat-line chat-msg">
@@ -707,24 +703,14 @@
     cursor: pointer;
   }
 
-  .chat-dm-dropdown {
-    position: absolute;
-    left: 4px;
-    right: 4px;
-    top: calc(100% + 2px);
-    background: rgba(10, 16, 26, 0.98);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 7px;
-    padding: 5px;
-    z-index: 30;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
   .chat-dm-search {
-    padding: 3px 6px;
+    padding: 4px 7px;
     font-size: 0.7rem;
+    border-radius: 5px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(10, 16, 26, 0.94);
+    color: #f8fafc;
+    margin-bottom: 4px;
   }
 
   .chat-dm-list {

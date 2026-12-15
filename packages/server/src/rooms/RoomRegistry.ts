@@ -342,7 +342,10 @@ export class RoomRegistry {
       room.maxPlayers = Math.max(2, Math.min(MAX_ROOM_PLAYERS, Math.floor(Number(patch.maxPlayers)) || room.maxPlayers));
     }
     if (patch.currentPlayers !== undefined) {
-      room.currentPlayers = Math.max(1, Math.floor(Number(patch.currentPlayers)));
+      const requested = Math.max(1, Math.floor(Number(patch.currentPlayers)));
+      // Para salas P2P, los invitados conectados (guests.size + host) representan humanos reales;
+      // nunca permitir que los bots cuenten hacia el tope de sala.
+      room.currentPlayers = room.isDedicated ? requested : Math.min(requested, Math.max(1, room.guests.size + 1));
     }
     if (patch.isLocked !== undefined) {
       room.isLocked = Boolean(patch.isLocked);

@@ -10,13 +10,13 @@ import {
 } from '../src/index.js';
 
 describe('Post-dash temporary slowdown & Smart Bot AI', () => {
-  it('exposes dashSlowdownDuration (default 1.0s) and dashSlowdownPercent (default 35%) in config limits', () => {
-    expect(DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration).toBe(1.0);
-    expect(DEFAULT_GAMEPLAY_CONFIG.dashSlowdownPercent).toBe(35);
+  it('exposes dashSlowdownDuration (default 2.0s) and dashSlowdownPercent (default 65%) in config limits', () => {
+    expect(DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration).toBe(2.0);
+    expect(DEFAULT_GAMEPLAY_CONFIG.dashSlowdownPercent).toBe(65);
     expect(GAMEPLAY_CONFIG_LIMITS.dashSlowdownDuration.min).toBe(0);
-    expect(GAMEPLAY_CONFIG_LIMITS.dashSlowdownDuration.max).toBeGreaterThanOrEqual(3);
+    expect(GAMEPLAY_CONFIG_LIMITS.dashSlowdownDuration.max).toBeGreaterThanOrEqual(4);
     expect(GAMEPLAY_CONFIG_LIMITS.dashSlowdownPercent.min).toBe(0);
-    expect(GAMEPLAY_CONFIG_LIMITS.dashSlowdownPercent.max).toBeGreaterThanOrEqual(70);
+    expect(GAMEPLAY_CONFIG_LIMITS.dashSlowdownPercent.max).toBeGreaterThanOrEqual(85);
   });
 
   it('reduces movement velocity temporarily after a dash finishes and restores full speed afterward', () => {

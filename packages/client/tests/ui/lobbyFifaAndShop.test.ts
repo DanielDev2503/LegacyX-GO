@@ -56,10 +56,10 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
   });
 
   it('preserves active chat history and region state when switching across all 6 Lobby tabs', () => {
-    chatStore.setGlobalRegion('EU');
+    chatStore.setGlobalRegion('canal_3');
     chatStore.receiveGlobalMessage({
       id: 'eu-msg-1',
-      region: 'EU',
+      region: 'canal_3',
       senderId: 'u-eu',
       senderUsername: 'EuroKeeper',
       senderLevel: 12,
@@ -69,14 +69,14 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
       senderAvatarPresetId: 'preset_cyber_03',
       senderFrameId: 'frame_default',
       senderTagId: null,
-      content: 'Sala abierta en EU',
+      content: 'Sala abierta en Canal 3',
       createdAt: 1000
     });
 
     const tabs = ['training', 'replays', 'shop', 'missions', 'ranking', 'club', 'campaign', 'play'] as const;
     for (const tab of tabs) {
       gameUI.activeLobbyTab = tab;
-      expect(chatStore.globalRegion).toBe('EU');
+      expect(chatStore.globalRegion).toBe('canal_3');
       expect(chatStore.currentGlobalMessages).toHaveLength(1);
     }
   });

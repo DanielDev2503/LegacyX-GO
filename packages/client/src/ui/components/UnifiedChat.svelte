@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { chatStore, type GlobalChatRegion } from '../state/ChatStore.svelte.js';
+  import { chatStore, GLOBAL_CHAT_CHANNELS, type GlobalChatRegion } from '../state/ChatStore.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
@@ -10,13 +10,24 @@
   import PlayerTagBadge from './PlayerTagBadge.svelte';
 
   let draft = $state('');
-  let dmPickerOpen = $state(false);
+  let isDmThreadExpanded = $state(false);
   let dmSearch = $state('');
   let scrollEl = $state<HTMLDivElement | null>(null);
   let inputEl = $state<HTMLInputElement | null>(null);
   let nowTick = $state(Date.now());
 
-  const REGIONS: readonly GlobalChatRegion[] = ['LATAM', 'NA', 'EU'];
+  $effect(() => {
+    if (chatStore.focusInputNonce > 0 && chatStore.activeDmPeerId) {
+      isDmThreadExpanded = true;
+    }
+  });
+
+  const REGIONS: readonly GlobalChatRegion[] = GLOBAL_CHAT_CHANNELS;
+  const CHANNEL_LABELS: Record<GlobalChatRegion, string> = {
+    canal_1: 'Canal 1',
+    canal_2: 'Canal 2',
+    canal_3: 'Canal 3'
+  };
 
   const filteredDmContacts = $derived.by(() => {
     const q = dmSearch.trim().toLowerCase();
@@ -148,7 +159,7 @@
 
   {#if chatStore.activeLobbyChannel === 'global'}
     <div class="uc-region-bar">
-      <span class="uc-region-label">Región</span>
+      <span class="uc-region-label">Canales</span>
       <div class="uc-region-pills">
         {#each REGIONS as reg}
           <button
@@ -159,7 +170,7 @@
               soundFX.playUIClick();
               chatStore.setGlobalRegion(reg);
             }}
-          >{reg}</button>
+          >{CHANNEL_LABELS[reg]}</button>
         {/each}
       </div>
     </div>
@@ -305,91 +316,109 @@
       </form>
     {/if}
   {:else}
-    <!-- PRIVADO / DM -->
-    <div class="uc-dm-bar">
-      <button
-        type="button"
-        class="uc-dm-pill"
-        onclick={() => (dmPickerOpen = !dmPickerOpen)}
-      >
-        <span>Para:</span>
-        <strong>{chatStore.activeDmPeerName || 'Seleccionar amigo ▾'}</strong>
-      </button>
-      {#if dmPickerOpen}
-        <div class="uc-dm-dropdown">
-          <input type="search" placeholder="Buscar amigo o reciente..." bind:value={dmSearch} />
-          <div class="uc-dm-list custom-scrollbar">
-            {#if filteredDmContacts.length === 0}
-              <span class="uc-empty-sm">Sin contactos disponibles.</span>
+    <!-- PRIVADO / DM (LISTA ADAPTATIVA MAESTRO-DETALLE) -->
+    <div class="uc-dm-workspace" class:thread-open={isDmThreadExpanded && Boolean(chatStore.activeDmPeerId)}>
+      <aside class="uc-dm-sidebar" aria-label="Lista de conversaciones privadas">
+        <div class="uc-dm-search-wrap">
+          <input type="search" placeholder="Buscar conversación..." bind:value={dmSearch} />
+        </div>
+        <div class="uc-dm-list custom-scrollbar">
+          {#if filteredDmContacts.length === 0}
+            <div class="uc-dm-empty-box">
+              <span class="uc-empty-sm">Sin conversaciones todavía.</span>
               <button
                 type="button"
                 class="uc-open-friends-btn"
+                onclick={() => presenceStore.openDrawer(true)}
+              >
+                Buscar jugadores
+              </button>
+            </div>
+          {:else}
+            {#each filteredDmContacts as contact (contact.userId)}
+              {@const lastThread = chatStore.dmThreadsByUserId[contact.userId]}
+              {@const lastText = lastThread && lastThread.length > 0 ? lastThread[lastThread.length - 1]!.content : ''}
+              <button
+                type="button"
+                class="uc-dm-option"
+                class:is-selected={chatStore.activeDmPeerId === contact.userId}
                 onclick={() => {
-                  dmPickerOpen = false;
-                  presenceStore.openDrawer(true);
+                  soundFX.playUIClick();
+                  chatStore.selectDmRecipient(contact.userId, contact.username);
+                  isDmThreadExpanded = true;
                 }}
               >
-                Abrir Amigos para buscar jugadores
-              </button>
-            {:else}
-              {#each filteredDmContacts as contact (contact.userId)}
-                <button
-                  type="button"
-                  class="uc-dm-option"
-                  class:is-selected={chatStore.activeDmPeerId === contact.userId}
-                  onclick={() => {
-                    chatStore.selectDmRecipient(contact.userId, contact.username);
-                    dmPickerOpen = false;
-                  }}
-                >
-                  <span>{contact.online ? '🟢' : '⚪'} {contact.username}</span>
-                  {#if contact.unread > 0}
-                    <span class="uc-badge">{contact.unread}</span>
+                <div class="uc-dm-contact-main">
+                  <span class="uc-dm-contact-name">
+                    <span class="uc-status-dot" class:is-online={contact.online}></span>
+                    <strong>{contact.username}</strong>
+                  </span>
+                  {#if lastText}
+                    <span class="uc-dm-snippet">{lastText}</span>
                   {/if}
-                </button>
-              {/each}
-            {/if}
-          </div>
+                </div>
+                {#if contact.unread > 0}
+                  <span class="uc-badge">{contact.unread}</span>
+                {/if}
+              </button>
+            {/each}
+          {/if}
         </div>
-      {/if}
+      </aside>
+
+      <div class="uc-dm-thread-col">
+        <div class="uc-dm-thread-head">
+          <button
+            type="button"
+            class="uc-dm-back-btn"
+            onclick={() => {
+              soundFX.playUIClick();
+              isDmThreadExpanded = false;
+            }}
+          >
+            ← Conversaciones
+          </button>
+          <strong class="uc-dm-active-name">{chatStore.activeDmPeerName || 'Sin seleccionar'}</strong>
+        </div>
+
+        <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+          {#if !chatStore.activeDmPeerId}
+            <div class="uc-empty">Elige una conversación de la lista o usa /w nick mensaje.</div>
+          {:else if chatStore.activeDmMessages.length === 0}
+            <div class="uc-empty">Inicia una conversación privada con {chatStore.activeDmPeerName}.</div>
+          {:else}
+            {#each chatStore.activeDmMessages as dm (dm.id)}
+              {@const isMine = dm.senderId === userProfile.id}
+              <div class="uc-dm-bubble" class:is-mine={isMine}>
+                <span class="dm-author">{isMine ? 'Tú' : chatStore.activeDmPeerName}:</span>
+                <span>{dm.content}</span>
+              </div>
+            {/each}
+          {/if}
+        </div>
+
+        {#if chatStore.lastDmError}
+          <div class="uc-error">{chatStore.lastDmError}</div>
+        {/if}
+
+        <form class="uc-form" onsubmit={handleSubmit}>
+          <input
+            bind:this={inputEl}
+            type="text"
+            maxlength="400"
+            bind:value={draft}
+            disabled={userProfile.isGuest || !userProfile.isAuthenticated}
+            placeholder={userProfile.isGuest ? 'Cuenta verificada requerida' : `Mensaje privado... (/r)`}
+          />
+          <button
+            type="submit"
+            disabled={userProfile.isGuest || !userProfile.isAuthenticated || !canSubmitDm}
+          >
+            Enviar
+          </button>
+        </form>
+      </div>
     </div>
-
-    <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
-      {#if !chatStore.activeDmPeerId}
-        <div class="uc-empty">Elige un contacto arriba o usa /w nick mensaje.</div>
-      {:else if chatStore.activeDmMessages.length === 0}
-        <div class="uc-empty">Inicia una conversación privada con {chatStore.activeDmPeerName}.</div>
-      {:else}
-        {#each chatStore.activeDmMessages as dm (dm.id)}
-          {@const isMine = dm.senderId === userProfile.id}
-          <div class="uc-dm-bubble" class:is-mine={isMine}>
-            <span class="dm-author">{isMine ? 'Tú' : chatStore.activeDmPeerName}:</span>
-            <span>{dm.content}</span>
-          </div>
-        {/each}
-      {/if}
-    </div>
-
-    {#if chatStore.lastDmError}
-      <div class="uc-error">{chatStore.lastDmError}</div>
-    {/if}
-
-    <form class="uc-form" onsubmit={handleSubmit}>
-      <input
-        bind:this={inputEl}
-        type="text"
-        maxlength="400"
-        bind:value={draft}
-        disabled={userProfile.isGuest || !userProfile.isAuthenticated}
-        placeholder={userProfile.isGuest ? 'Cuenta verificada requerida' : `Mensaje privado... (/r)`}
-      />
-      <button
-        type="submit"
-        disabled={userProfile.isGuest || !userProfile.isAuthenticated || !canSubmitDm}
-      >
-        Enviar
-      </button>
-    </form>
   {/if}
 </section>
 
@@ -563,76 +592,180 @@
     user-select: text;
   }
 
-  .uc-dm-bar {
-    position: relative;
-    flex-shrink: 0;
+  .uc-dm-workspace {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .uc-dm-sidebar {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #09101d;
+  }
+
+  .uc-dm-workspace.thread-open .uc-dm-sidebar {
+    display: none;
+  }
+
+  .uc-dm-thread-col {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .uc-dm-workspace.thread-open .uc-dm-thread-col {
+    display: flex;
+  }
+
+  .uc-dm-search-wrap {
     padding: 6px 8px;
-    background: #0c1424;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
-  .uc-dm-pill {
+  .uc-dm-search-wrap input {
     width: 100%;
     padding: 5px 8px;
     border-radius: 6px;
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    background: #111b2e;
-    color: #cbd5e1;
-    font-size: 0.74rem;
-    display: flex;
-    justify-content: space-between;
-    cursor: pointer;
-  }
-
-  .uc-dm-dropdown {
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    top: calc(100% + 4px);
-    z-index: 30;
-    background: #0b1322;
-    border: 1px solid rgba(0, 229, 255, 0.4);
-    border-radius: 8px;
-    padding: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .uc-dm-dropdown input {
-    padding: 5px 8px;
-    border-radius: 5px;
     border: 1px solid rgba(148, 163, 184, 0.28);
-    background: #080e18;
+    background: #060b14;
     color: #f8fafc;
     font-size: 0.74rem;
+    box-sizing: border-box;
   }
 
   .uc-dm-list {
-    max-height: 150px;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     touch-action: pan-y;
     display: flex;
     flex-direction: column;
     gap: 3px;
+    padding: 6px;
+  }
+
+  .uc-dm-empty-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    padding: 12px 6px;
   }
 
   .uc-dm-option {
-    padding: 5px 7px;
-    border-radius: 5px;
-    border: none;
-    background: transparent;
+    padding: 7px 8px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: rgba(15, 23, 42, 0.55);
     color: #e2e8f0;
     font-size: 0.74rem;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
     cursor: pointer;
+    text-align: left;
   }
 
   .uc-dm-option:hover,
   .uc-dm-option.is-selected {
+    border-color: rgba(0, 229, 255, 0.4);
     background: rgba(0, 229, 255, 0.14);
+  }
+
+  .uc-dm-contact-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .uc-dm-contact-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .uc-dm-contact-name strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .uc-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #64748b;
+    flex-shrink: 0;
+  }
+
+  .uc-status-dot.is-online {
+    background: #22c55e;
+  }
+
+  .uc-dm-snippet {
+    font-size: 0.66rem;
+    color: #94a3b8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .uc-dm-thread-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    background: #0c1424;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+
+  .uc-dm-back-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(0, 229, 255, 0.12);
+    color: #00e5ff;
+    font-size: 0.7rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .uc-dm-active-name {
+    font-size: 0.76rem;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 1180px) {
+    .uc-dm-workspace {
+      flex-direction: row;
+    }
+    .uc-dm-sidebar,
+    .uc-dm-workspace.thread-open .uc-dm-sidebar {
+      display: flex;
+      flex: 0 0 155px;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .uc-dm-thread-col,
+    .uc-dm-workspace.thread-open .uc-dm-thread-col {
+      display: flex;
+    }
+    .uc-dm-back-btn {
+      display: none;
+    }
   }
 
   .uc-dm-bubble {
@@ -694,8 +827,7 @@
       padding: 3px 9px;
       touch-action: manipulation;
     }
-    .uc-region-bar,
-    .uc-dm-bar {
+    .uc-region-bar {
       padding: 4px 8px;
     }
     .uc-messages {
@@ -712,12 +844,8 @@
   }
 
   @media (max-height: 260px) {
-    .uc-region-bar,
-    .uc-dm-bar {
+    .uc-region-bar {
       padding: 2px 6px;
-    }
-    .uc-dm-list {
-      max-height: 88px;
     }
   }
 

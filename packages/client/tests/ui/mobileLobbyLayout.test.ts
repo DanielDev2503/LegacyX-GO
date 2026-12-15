@@ -90,7 +90,8 @@ describe('Unified Lobby Redesign (Sketch-Faithful TopBar + Beveled BottomDock + 
     const shopSrc = readClientFile('ui/components/ShopView.svelte');
     expect(shopSrc).not.toContain('@media (max-width: 900px)');
     expect(shopSrc).toContain('repeat(2, minmax(0, 1fr))');
-    expect(shopSrc).toContain('aspect-ratio: 280 / 180');
+    expect(shopSrc).toContain('shop-inline-card');
+    expect(shopSrc).toContain('registerCardCanvas');
 
     const clubSrc = readClientFile('ui/components/ClubView.svelte');
     expect(clubSrc).not.toContain('@media (max-width: 900px)');

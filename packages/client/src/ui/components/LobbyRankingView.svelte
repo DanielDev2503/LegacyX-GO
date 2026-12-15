@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { COMPACT_LOBBY_MEDIA_QUERY } from '../state/gameUI.svelte.js';
-  import { userProfile, type LeaderboardCategory, type LeaderboardEntry } from '../state/userProfile.svelte.js';
+  import { userProfile, type LeaderboardCategory, type LeaderboardEntry, type PersonalRankSummary } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
@@ -12,44 +11,40 @@
 
   let { onGoCreateAccount }: Props = $props();
 
-  let isCompactRanking = $state(false);
-  let isNarrowRanking = $state(false);
-
-  $effect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(COMPACT_LOBBY_MEDIA_QUERY);
-    const mqNarrow = window.matchMedia('(max-width: 560px)');
-    const sync = () => {
-      isCompactRanking = mq.matches;
-      isNarrowRanking = mqNarrow.matches;
-    };
-    sync();
-    mq.addEventListener('change', sync);
-    mqNarrow.addEventListener('change', sync);
-    return () => {
-      mq.removeEventListener('change', sync);
-      mqNarrow.removeEventListener('change', sync);
-    };
-  });
-
-  const rankingTabs: ReadonlyArray<{ id: LeaderboardCategory; label: string; unit: string }> = [
-    { id: 'elo', label: 'Mayor ELO', unit: 'ELO' },
-    { id: 'goals', label: 'Goles', unit: 'GOL' },
-    { id: 'assists', label: 'Asistencias', unit: 'ASIST' },
-    { id: 'saves', label: 'Atajadas', unit: 'ATAJ' }
+  const FILTER_CARDS: ReadonlyArray<{ id: LeaderboardCategory; label: string; unit: string }> = [
+    { id: 'elo', label: 'ELO', unit: 'ELO' },
+    { id: 'goals', label: 'Gol', unit: 'GOL' },
+    { id: 'assists', label: 'Asist', unit: 'ASIST' },
+    { id: 'saves', label: 'Atajad', unit: 'ATAJ' }
   ];
 
   const activeCategory = $derived(userProfile.leaderboardCategory);
-  const activeUnit = $derived(rankingTabs.find((t) => t.id === activeCategory)?.unit ?? 'ELO');
-  const activeEntries = $derived(userProfile.leaderboardByCategory[activeCategory] ?? []);
+  const activeUnit = $derived(FILTER_CARDS.find((t) => t.id === activeCategory)?.unit ?? 'ELO');
+
+  const seasonEntries = $derived(userProfile.seasonLeaderboardByCategory[activeCategory] ?? []);
+  const seasonPodium = $derived.by(() => {
+    const first = seasonEntries[0] ?? null;
+    const second = seasonEntries[1] ?? null;
+    const third = seasonEntries[2] ?? null;
+    // Orden escalonado visual #2 (izquierda), #1 (centro elevado), #3 (derecha)
+    return [
+      { rank: 2, entry: second, tier: 'silver' as const },
+      { rank: 1, entry: first, tier: 'gold' as const },
+      { rank: 3, entry: third, tier: 'bronze' as const }
+    ];
+  });
+  const seasonRestEntries = $derived(seasonEntries.slice(3));
+
+  const allTimeEntries = $derived(userProfile.leaderboardByCategory[activeCategory] ?? []);
   const isColdLoading = $derived(
-    userProfile.isLeaderboardLoading && !userProfile.leaderboardLoadedByCategory[activeCategory]
+    userProfile.isLeaderboardLoading &&
+      !userProfile.leaderboardLoadedByCategory[activeCategory] &&
+      !userProfile.seasonLeaderboardLoadedByCategory[activeCategory]
   );
-  const podiumEntries = $derived(activeEntries.slice(0, 3));
-  const isSelfVisibleInTop = $derived(
-    !userProfile.isGuest &&
-      userProfile.isAuthenticated &&
-      activeEntries.slice(0, 5).some((e) => e.playerId === userProfile.id)
+
+  const personalSeason = $derived(userProfile.personalSeasonRankByCategory[activeCategory] ?? null);
+  const personalAllTime = $derived(
+    userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank
   );
 
   function selectCategory(cat: LeaderboardCategory) {
@@ -74,254 +69,562 @@
     );
   }
 
-  function personalMetricText(): string {
-    const p = userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank;
-    if (!p) return `- ${activeUnit}`;
-    if (activeCategory === 'goals') return `${p.goals} GOL`;
-    if (activeCategory === 'assists') return `${p.assists} ASIST`;
-    if (activeCategory === 'saves') return `${p.saves} ATAJ`;
-    return `${p.elo} ELO`;
+  function formatMetricValue(summary: PersonalRankSummary | null): string {
+    if (!summary) return `-- ${activeUnit}`;
+    if (activeCategory === 'goals') return `${summary.goals} GOL`;
+    if (activeCategory === 'assists') return `${summary.assists} ASIST`;
+    if (activeCategory === 'saves') return `${summary.saves} ATAJ`;
+    return `${summary.elo} ELO`;
   }
 </script>
 
-<section class="ranking-view" aria-label="Ranking oficial">
-  <header class="rank-header">
-    <div>
-      <span class="rank-kicker">TEMPORADA OFICIAL</span>
-      <h2 class="rank-title">RANKING GLOBAL</h2>
-    </div>
-    <div class="rank-tabs" role="tablist" aria-label="Categorías del Ranking">
-      {#each rankingTabs as tab (tab.id)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeCategory === tab.id}
-          class="rank-tab"
-          class:is-active={activeCategory === tab.id}
-          onclick={() => selectCategory(tab.id)}
-        >
-          {tab.label}
-        </button>
-      {/each}
-    </div>
-  </header>
+<section class="ranking-sketch-root" aria-label="Ranking de Temporada y All-Time">
+  <!-- COLUMNA IZQUIERDA: PRE-TEMPORADA (PODIO ESCALONADO + LISTA #4+) -->
+  <div class="rank-panel season-panel">
+    <header class="panel-head">
+      <span class="panel-kicker">TEMPORADA ACTIVA</span>
+      <h2 class="panel-title">{userProfile.activeSeasonName}</h2>
+    </header>
 
-  {#if !isColdLoading && podiumEntries.length > 0}
-    <div class="podium-grid">
-      {#each podiumEntries as pod (pod.playerId)}
-        <button
-          type="button"
-          class="podium-card pos-{pod.position}"
-          onclick={(e) => inspectPlayer(pod, e)}
-        >
-          <span class="pod-rank">#{pod.position}</span>
-          <AvatarWithFrame
-            avatarUrl={pod.avatarUrl ?? null}
-            avatarPresetId={pod.avatarPresetId ?? 'preset_cyber_01'}
-            fallbackText={pod.username}
-            frameId={pod.equippedFrameId ?? 'frame_default'}
-            level={pod.level ?? 1}
-            prestige={pod.prestige ?? 0}
-            size="md"
-            showLevelBadge={true}
-          />
-          <strong class="pod-name">{pod.username}</strong>
-          {#if pod.equippedTagId}
-            <PlayerTagBadge tagId={pod.equippedTagId} compact={true} />
-          {/if}
-          <span class="pod-val">{pod.metricValue} {activeUnit}</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
-
-  <div class="rank-table-wrap custom-scrollbar">
-    {#if isColdLoading}
-      {#each [1, 2, 3, 4, 5, 6] as sk (sk)}
-        <div class="rank-skeleton-row"></div>
-      {/each}
-    {:else if activeEntries.length === 0}
-      <div class="rank-empty">Aún no hay partidas Ranked registradas en esta categoría.</div>
-    {:else}
-      {#each activeEntries as entry (entry.playerId)}
-        <button
-          type="button"
-          class="rank-row"
-          class:is-me={userProfile.id !== null && entry.playerId === userProfile.id}
-          class:pos-top-1={entry.position === 1}
-          class:pos-top-2={entry.position === 2}
-          class:pos-top-3={entry.position === 3}
-          onclick={(e) => inspectPlayer(entry, e)}
-        >
-          <span class="r-pos">#{entry.position}</span>
-          <AvatarWithFrame
-            avatarUrl={entry.avatarUrl ?? null}
-            avatarPresetId={entry.avatarPresetId ?? 'preset_cyber_01'}
-            fallbackText={entry.username}
-            frameId={entry.equippedFrameId ?? 'frame_default'}
-            level={entry.level ?? 1}
-            prestige={entry.prestige ?? 0}
-            size="xs"
-            showLevelBadge={false}
-          />
-          <div class="r-user">
-            <span class="r-name">{entry.username}</span>
-            {#if entry.equippedTagId && !isNarrowRanking}
-              <PlayerTagBadge tagId={entry.equippedTagId} compact={true} />
+    <div class="stepped-podium" aria-label="Podio de temporada">
+      {#each seasonPodium as slot (slot.rank)}
+        {#if slot.entry}
+          <button
+            type="button"
+            class="podium-step tier-{slot.tier}"
+            onclick={(e) => inspectPlayer(slot.entry!, e)}
+          >
+            {#if slot.rank === 1}
+              <svg class="podium-crown" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <path d="M3 18h18v2H3v-2zm0-2l2-9 4.5 4L12 4l2.5 7L19 7l2 9H3z" />
+              </svg>
             {/if}
+            <span class="step-rank">#{slot.rank}</span>
+            <AvatarWithFrame
+              avatarUrl={slot.entry.avatarUrl ?? null}
+              avatarPresetId={slot.entry.avatarPresetId ?? 'preset_cyber_01'}
+              fallbackText={slot.entry.username}
+              frameId={slot.entry.equippedFrameId ?? 'frame_default'}
+              level={slot.entry.level ?? 1}
+              prestige={slot.entry.prestige ?? 0}
+              size={slot.rank === 1 ? 'md' : 'sm'}
+              showLevelBadge={false}
+            />
+            <strong class="step-name">{slot.entry.username}</strong>
+            <span class="step-metric">{slot.entry.metricValue} {activeUnit}</span>
+          </button>
+        {:else}
+          <div class="podium-step is-empty tier-{slot.tier}">
+            <span class="step-rank">#{slot.rank}</span>
+            <span class="step-empty-txt">Vacante</span>
           </div>
-          <span class="r-lv">Nv.{entry.level ?? 1}</span>
-          <span class="r-val">{entry.metricValue} <small>{activeUnit}</small></span>
-        </button>
+        {/if}
       {/each}
-    {/if}
+    </div>
+
+    <div class="panel-list custom-scrollbar">
+      {#if isColdLoading && seasonEntries.length === 0}
+        {#each [4, 5, 6] as sk (sk)}
+          <div class="rank-skeleton-row"></div>
+        {/each}
+      {:else if seasonEntries.length === 0}
+        <div class="empty-note">Sin registros en {userProfile.activeSeasonName} todavía.</div>
+      {:else if seasonRestEntries.length === 0}
+        <div class="empty-note">Más jugadores aparecerán a partir del puesto #4.</div>
+      {:else}
+        {#each seasonRestEntries as entry (entry.playerId)}
+          <button
+            type="button"
+            class="compact-rank-row"
+            class:is-me={userProfile.id !== null && entry.playerId === userProfile.id}
+            onclick={(e) => inspectPlayer(entry, e)}
+          >
+            <span class="row-pos">#{entry.position}</span>
+            <AvatarWithFrame
+              avatarUrl={entry.avatarUrl ?? null}
+              avatarPresetId={entry.avatarPresetId ?? 'preset_cyber_01'}
+              fallbackText={entry.username}
+              frameId={entry.equippedFrameId ?? 'frame_default'}
+              size="xs"
+              showLevelBadge={false}
+            />
+            <span class="row-name">{entry.username}</span>
+            <span class="row-val">{entry.metricValue} <small>{activeUnit}</small></span>
+          </button>
+        {/each}
+      {/if}
+    </div>
   </div>
 
-  {#if !isSelfVisibleInTop}
-    <footer class="rank-sticky-footer">
+  <!-- COLUMNA CENTRAL: FILTROS 2x2 TEMPORADA + TARJETA "#?? Yo" -->
+  <div class="center-column">
+    <div class="rank-panel filter-card">
+      <div class="filter-head">
+        <span class="filter-season-pill">{userProfile.activeSeasonName}</span>
+        <span class="filter-sub">FILTRO GLOBAL</span>
+      </div>
+      <div class="filter-grid-2x2" role="tablist" aria-label="Categorías del Ranking">
+        {#each FILTER_CARDS as tab (tab.id)}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeCategory === tab.id}
+            class="filter-tile-btn"
+            class:is-active={activeCategory === tab.id}
+            onclick={() => selectCategory(tab.id)}
+          >
+            {tab.label}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="rank-panel me-season-card">
       {#if !userProfile.isGuest && userProfile.isAuthenticated}
-        {@const p = userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank}
-        <div class="personal-row">
-          <span class="personal-pos">#{p?.position ?? '-'}</span>
-          <span class="personal-name">
-            {userProfile.username}
-            {#if !isNarrowRanking}
-              <small class="personal-lv">Nv.{userProfile.level}</small>
-            {/if}
-          </span>
-          <span class="personal-val">{personalMetricText()}</span>
+        <div class="me-head">
+          <span class="me-pos-badge">#{personalSeason?.position ?? '??'}</span>
+          <span class="me-yo-tag">Yo · Temporada</span>
         </div>
+        <div class="me-identity">
+          <AvatarWithFrame
+            avatarUrl={userProfile.avatarUrl}
+            avatarPresetId={userProfile.avatarPresetId}
+            fallbackText={userProfile.username || 'Yo'}
+            frameId={userProfile.equippedFrameId}
+            level={userProfile.level}
+            prestige={userProfile.prestige}
+            size="sm"
+            showLevelBadge={true}
+          />
+          <div class="me-copy">
+            <strong>{userProfile.username}</strong>
+            {#if userProfile.equippedTagId}
+              <PlayerTagBadge tagId={userProfile.equippedTagId} compact={true} />
+            {/if}
+          </div>
+        </div>
+        <div class="me-metric-big">{formatMetricValue(personalSeason)}</div>
       {:else}
+        <span class="me-guest-label">#?? Yo</span>
+        <p class="me-guest-desc">Inicia sesión para escalar en {userProfile.activeSeasonName}.</p>
         <button type="button" class="cta-account-btn" onclick={onGoCreateAccount}>
-          Crea tu cuenta para aparecer en el ranking
+          Crear cuenta
         </button>
       {/if}
+    </div>
+  </div>
+
+  <!-- COLUMNA DERECHA: ALL-TIME (#1 CON CORONA..#5+ Y PIE "#?? Yo") -->
+  <div class="rank-panel alltime-panel">
+    <header class="panel-head">
+      <span class="panel-kicker">HISTÓRICO GLOBAL</span>
+      <h2 class="panel-title">ALL-TIME</h2>
+    </header>
+
+    <div class="panel-list custom-scrollbar">
+      {#if isColdLoading && allTimeEntries.length === 0}
+        {#each [1, 2, 3, 4, 5] as sk (sk)}
+          <div class="rank-skeleton-row"></div>
+        {/each}
+      {:else if allTimeEntries.length === 0}
+        <div class="empty-note">Sin partidas Ranked registradas todavía.</div>
+      {:else}
+        {#each allTimeEntries as entry (entry.playerId)}
+          <button
+            type="button"
+            class="compact-rank-row"
+            class:pos-1={entry.position === 1}
+            class:is-me={userProfile.id !== null && entry.playerId === userProfile.id}
+            onclick={(e) => inspectPlayer(entry, e)}
+          >
+            <span class="row-pos">
+              {#if entry.position === 1}
+                <span class="mini-crown" aria-hidden="true">👑</span>
+              {/if}
+              #{entry.position}
+            </span>
+            <AvatarWithFrame
+              avatarUrl={entry.avatarUrl ?? null}
+              avatarPresetId={entry.avatarPresetId ?? 'preset_cyber_01'}
+              fallbackText={entry.username}
+              frameId={entry.equippedFrameId ?? 'frame_default'}
+              size="xs"
+              showLevelBadge={false}
+            />
+            <span class="row-name">{entry.username}</span>
+            <span class="row-val">{entry.metricValue} <small>{activeUnit}</small></span>
+          </button>
+        {/each}
+      {/if}
+    </div>
+
+    <footer class="alltime-me-footer">
+      {#if !userProfile.isGuest && userProfile.isAuthenticated}
+        <span class="me-foot-pos">#{personalAllTime?.position ?? '??'}</span>
+        <span class="me-foot-name">{userProfile.username} (Yo)</span>
+        <span class="me-foot-val">{formatMetricValue(personalAllTime)}</span>
+      {:else}
+        <span class="me-foot-pos">#??</span>
+        <span class="me-foot-name">Yo</span>
+        <span class="me-foot-val">-- {activeUnit}</span>
+      {/if}
     </footer>
-  {/if}
+  </div>
 </section>
 
 <style>
-  .ranking-view {
-    display: flex;
-    flex-direction: column;
+  .ranking-sketch-root {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(175px, 0.72fr) minmax(0, 1.05fr);
     gap: 10px;
     height: 100%;
     min-height: 0;
   }
 
-  .rank-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
+  .rank-panel {
     background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.22);
+    border: 1px solid rgba(56, 189, 248, 0.24);
     border-radius: 12px;
-    padding: 12px 14px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
   }
 
-  .rank-kicker {
-    display: block;
-    font-size: 0.65rem;
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    padding-bottom: 6px;
+    flex-shrink: 0;
+  }
+
+  .panel-kicker {
+    font-size: 0.6rem;
     font-weight: 800;
     letter-spacing: 0.08em;
-    color: #ffd700;
-  }
-
-  .rank-title {
-    margin: 2px 0 0;
-    font-size: 1.05rem;
-    font-weight: 900;
-    color: #f8fafc;
-  }
-
-  .rank-tabs {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .rank-tab {
-    padding: 6px 11px;
-    border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    background: rgba(15, 23, 42, 0.85);
-    color: #94a3b8;
-    font-size: 0.76rem;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .rank-tab.is-active {
-    border-color: #00e5ff;
-    background: rgba(0, 229, 255, 0.14);
     color: #00e5ff;
   }
 
-  .podium-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+  .panel-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 900;
+    color: #f8fafc;
+    letter-spacing: 0.04em;
   }
 
-  .podium-card {
-    background: rgba(10, 16, 26, 0.96);
+  /* Stepped Olympic Podium #2 - #1 - #3 */
+  .stepped-podium {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 7px;
+    padding: 6px 2px 2px;
+    flex-shrink: 0;
+  }
+
+  .podium-step {
+    background: #060b14;
     border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 12px;
-    padding: 10px;
+    border-radius: 10px;
+    padding: 8px 6px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    justify-content: flex-end;
+    gap: 4px;
     cursor: pointer;
-    color: #f8fafc;
+    min-width: 0;
   }
 
-  .podium-card.pos-1 {
-    border-color: rgba(255, 215, 0, 0.55);
+  .podium-step.tier-gold {
+    min-height: 148px;
+    border-color: rgba(250, 204, 21, 0.58);
+    background: linear-gradient(180deg, rgba(250, 204, 21, 0.14) 0%, #060b14 75%);
   }
 
-  .podium-card.pos-2 {
+  .podium-step.tier-silver {
+    min-height: 124px;
     border-color: rgba(203, 213, 225, 0.45);
   }
 
-  .podium-card.pos-3 {
+  .podium-step.tier-bronze {
+    min-height: 112px;
     border-color: rgba(217, 119, 6, 0.45);
   }
 
-  .pod-rank {
-    font-size: 0.72rem;
-    font-weight: 900;
-    color: #ffd700;
+  .podium-crown {
+    color: #facc15;
   }
 
-  .pod-name {
-    font-size: 0.82rem;
+  .step-rank {
+    font-size: 0.72rem;
+    font-weight: 900;
+    color: #facc15;
+  }
+
+  .podium-step.tier-silver .step-rank {
+    color: #cbd5e1;
+  }
+
+  .podium-step.tier-bronze .step-rank {
+    color: #f59e0b;
+  }
+
+  .step-name {
     max-width: 100%;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #f8fafc;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .pod-val {
-    font-size: 0.78rem;
+  .step-metric {
+    font-size: 0.7rem;
     font-weight: 800;
     color: #00e5ff;
   }
 
-  .rank-table-wrap {
+  .step-empty-txt {
+    font-size: 0.68rem;
+    color: #64748b;
+  }
+
+  .panel-list {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    touch-action: pan-y;
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: 12px;
-    padding: 8px;
     display: flex;
     flex-direction: column;
     gap: 5px;
+    padding-right: 2px;
+  }
+
+  .compact-rank-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 44px auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: #070d18;
+    color: #e2e8f0;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .compact-rank-row:hover {
+    border-color: rgba(0, 229, 255, 0.45);
+  }
+
+  .compact-rank-row.pos-1 {
+    border-color: rgba(250, 204, 21, 0.55);
+    background: rgba(250, 204, 21, 0.08);
+  }
+
+  .compact-rank-row.is-me {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.11);
+  }
+
+  .row-pos {
+    font-size: 0.76rem;
+    font-weight: 900;
+    color: #00e5ff;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .row-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .row-val {
+    font-size: 0.76rem;
+    font-weight: 900;
+    color: #f8fafc;
+    white-space: nowrap;
+  }
+
+  .row-val small {
+    font-size: 0.62rem;
+    color: #94a3b8;
+  }
+
+  .center-column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .filter-card {
+    flex-shrink: 0;
+  }
+
+  .filter-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .filter-season-pill {
+    font-size: 0.76rem;
+    font-weight: 900;
+    color: #facc15;
+    letter-spacing: 0.05em;
+  }
+
+  .filter-sub {
+    font-size: 0.6rem;
+    font-weight: 800;
+    color: #64748b;
+    letter-spacing: 0.08em;
+  }
+
+  .filter-grid-2x2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .filter-tile-btn {
+    padding: 9px 6px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: #060b14;
+    color: #94a3b8;
+    font-size: 0.78rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  }
+
+  .filter-tile-btn.is-active {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.18);
+    color: #00e5ff;
+  }
+
+  .me-season-card {
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    border-color: rgba(0, 229, 255, 0.34);
+  }
+
+  .me-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .me-pos-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(0, 229, 255, 0.16);
+    color: #00e5ff;
+    font-weight: 900;
+    font-size: 0.85rem;
+  }
+
+  .me-yo-tag {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #94a3b8;
+  }
+
+  .me-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .me-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .me-copy strong {
+    font-size: 0.84rem;
+    color: #f8fafc;
+  }
+
+  .me-metric-big {
+    font-size: 0.95rem;
+    font-weight: 900;
+    color: #fde047;
+  }
+
+  .me-guest-label {
+    font-size: 0.9rem;
+    font-weight: 900;
+    color: #00e5ff;
+  }
+
+  .me-guest-desc {
+    margin: 0;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+
+  .cta-account-btn {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: rgba(0, 229, 255, 0.14);
+    color: #00e5ff;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .alltime-me-footer {
+    border-top: 1px solid rgba(0, 229, 255, 0.3);
+    padding-top: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .me-foot-pos {
+    color: #facc15;
+  }
+
+  .me-foot-name {
+    color: #f8fafc;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .me-foot-val {
+    color: #00e5ff;
   }
 
   .rank-skeleton-row {
@@ -330,211 +633,56 @@
     background: rgba(30, 41, 59, 0.65);
   }
 
-  .rank-empty {
-    padding: 24px;
+  .empty-note {
+    padding: 16px 8px;
     text-align: center;
-    font-size: 0.82rem;
-    color: #64748b;
-  }
-
-  .rank-row {
-    display: grid;
-    grid-template-columns: 44px auto 1fr auto auto;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    background: rgba(15, 23, 42, 0.72);
-    color: #f1f5f9;
-    cursor: pointer;
-    text-align: left;
-  }
-
-  .rank-row:hover {
-    border-color: rgba(0, 229, 255, 0.4);
-    background: rgba(15, 23, 42, 0.95);
-  }
-
-  .rank-row.is-me {
-    border-color: rgba(0, 229, 255, 0.7);
-    background: rgba(0, 229, 255, 0.1);
-  }
-
-  .rank-row.pos-top-1 .r-pos {
-    color: #ffd700;
-  }
-
-  .rank-row.pos-top-2 .r-pos {
-    color: #e2e8f0;
-  }
-
-  .rank-row.pos-top-3 .r-pos {
-    color: #f59e0b;
-  }
-
-  .r-pos {
-    font-weight: 900;
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     color: #94a3b8;
   }
 
-  .r-user {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .r-name {
-    font-weight: 800;
-    font-size: 0.82rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .r-lv {
-    font-size: 0.72rem;
-    color: #94a3b8;
-    font-weight: 700;
-  }
-
-  .r-val {
-    font-size: 0.82rem;
-    font-weight: 900;
-    color: #00e5ff;
-  }
-
-  .rank-sticky-footer {
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.25);
-    border-radius: 10px;
-    padding: 8px 12px;
-  }
-
-  .personal-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.82rem;
-    font-weight: 800;
-    color: #f8fafc;
-  }
-
-  .personal-pos {
-    color: #ffd700;
-  }
-
-  .personal-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .personal-lv {
-    font-size: 0.7rem;
-    color: #94a3b8;
-    font-weight: 700;
-  }
-
-  .personal-val {
-    color: #00e5ff;
-  }
-
-  .cta-account-btn {
-    width: 100%;
-    padding: 7px;
-    border-radius: 7px;
-    border: 1px solid rgba(0, 229, 255, 0.45);
-    background: rgba(0, 229, 255, 0.12);
-    color: #00e5ff;
-    font-size: 0.78rem;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  @media (max-width: 960px) and (max-height: 540px),
-    (max-width: 960px),
-    (max-height: 500px) and (pointer: coarse) {
-    .ranking-view {
+  @media (max-width: 960px) {
+    .ranking-sketch-root {
+      grid-template-columns: minmax(0, 1.15fr) minmax(150px, 0.7fr) minmax(0, 1fr);
       gap: 6px;
     }
-    .rank-header {
-      padding: 6px 10px;
-      border-radius: 10px;
-      flex-wrap: nowrap;
-      gap: 8px;
-      flex-shrink: 0;
+    .rank-panel {
+      padding: 7px 8px;
+      gap: 5px;
     }
-    .rank-kicker {
-      display: none;
-    }
-    .rank-title {
-      margin: 0;
-      font-size: 0.9rem;
-      white-space: nowrap;
-    }
-    .rank-tabs {
-      flex-wrap: nowrap;
-      gap: 4px;
-      min-width: 0;
-      flex: 0 1 auto;
-      overflow-x: auto;
-      touch-action: pan-x;
-    }
-    .rank-tab {
-      min-height: 32px;
-      padding: 4px 10px;
-      font-size: 0.72rem;
-      white-space: nowrap;
-      flex-shrink: 0;
-      touch-action: manipulation;
-    }
-    .podium-grid {
-      display: none;
-    }
-    .rank-table-wrap {
-      padding: 6px;
-      gap: 4px;
-      border-radius: 10px;
-    }
-    .rank-row {
-      grid-template-columns: 34px auto minmax(0, 1fr) auto auto;
-      min-height: 35px;
-      padding: 5px 8px;
-      gap: 8px;
-    }
-    .rank-row.pos-top-1 {
-      border-color: rgba(255, 215, 0, 0.45);
-      background: rgba(255, 215, 0, 0.06);
-    }
-    .rank-row.pos-top-2 {
-      border-color: rgba(203, 213, 225, 0.35);
-    }
-    .rank-row.pos-top-3 {
-      border-color: rgba(217, 119, 6, 0.35);
-    }
-    .r-name {
+    .panel-title {
       font-size: 0.78rem;
     }
-    .r-val {
-      font-size: 0.78rem;
-      white-space: nowrap;
+    .stepped-podium {
+      gap: 4px;
     }
-    .rank-sticky-footer {
-      padding: 6px 10px;
-      border-radius: 9px;
-      flex-shrink: 0;
+    .podium-step.tier-gold {
+      min-height: 112px;
     }
-    .personal-row {
-      font-size: 0.76rem;
+    .podium-step.tier-silver {
+      min-height: 98px;
+    }
+    .podium-step.tier-bronze {
+      min-height: 90px;
+    }
+    .step-name {
+      font-size: 0.66rem;
+    }
+    .step-metric {
+      font-size: 0.62rem;
+    }
+    .filter-tile-btn {
+      padding: 6px 4px;
+      font-size: 0.7rem;
     }
   }
 
-  @media (max-width: 560px) {
-    .rank-row {
-      grid-template-columns: 34px auto minmax(0, 1fr) auto auto;
+  @media (max-width: 640px) {
+    .ranking-sketch-root {
+      grid-template-columns: 1fr;
+      overflow-y: auto;
+    }
+    .rank-panel {
+      min-height: 190px;
     }
   }
 </style>

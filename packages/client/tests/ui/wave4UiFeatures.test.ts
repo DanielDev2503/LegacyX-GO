@@ -157,8 +157,8 @@ describe('Wave-4 UI & Client Features', () => {
     }
 
     const roomCreatorCode = readFileSync(resolve(clientSrc, 'ui/screens/RoomCreator.svelte'), 'utf8');
-    expect(roomCreatorCode).toContain('room-captcha-input');
-    expect(roomCreatorCode).toContain('captchaCanvas');
+    expect(roomCreatorCode).toContain('google-recaptcha-widget');
+    expect(roomCreatorCode).toContain('Más ajustes de sala');
 
     const lobbyCode = readFileSync(resolve(clientSrc, 'ui/screens/Lobby.svelte'), 'utf8');
     expect(lobbyCode).toContain('room-disconnect-modal');

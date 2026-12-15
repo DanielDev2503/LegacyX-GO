@@ -51,7 +51,10 @@ describe('Celebrations (3s/5s), Elastic GoalNet, Pause/Resume Countdown & Match 
     expect(goalPayloads).toHaveLength(1);
     const frozenClockTicks = engine.fsm.matchTicksElapsed;
 
-    // During GOAL (180 ticks), player movement & kicks remain 100% fluid while clock is paused and extra goals are suppressed
+    // Tick T+1 fires Rocket League goal explosion impulse away from goal (-X)
+    engine.step(empty);
+    expect(p1.vel.x).toBeLessThan(0);
+    p1.vel.set(0, 0);
     const p1StartX = p1.pos.x;
     const moveInputs = new Map<number, PlayerInput>([
       [1, { inputMask: INPUT_FLAG_RIGHT }]
@@ -124,10 +127,11 @@ describe('Celebrations (3s/5s), Elastic GoalNet, Pause/Resume Countdown & Match 
     expect(p1StatsAtWin.goals).toBe(1);
     const touchesAtWin = p1StatsAtWin.touches;
 
-    // During 300 ticks of CELEBRATION, players move and kick freely without inflating match stats or score
+    // During 300 ticks of CELEBRATION, step initial explosion pulse then players move and kick freely without inflating match stats or score
+    engine.step(empty);
     p1.pos.set(0, 0);
     p1.vel.set(0, 0);
-    engine.ball.pos.set(22, 0);
+    engine.ball.pos.set(27, 0);
     engine.ball.vel.set(0, 0);
     const startX = p1.pos.x;
     engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_KICK }]]));

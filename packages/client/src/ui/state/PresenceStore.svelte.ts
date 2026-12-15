@@ -367,13 +367,17 @@ class PresenceStore {
     }
   }
 
-  public resetForTests(): void {
+  public resetSession(): void {
     this.friends = [];
     this.incomingRequests = [];
     this.outgoingRequests = [];
     this.blockedUsers = [];
     this.presenceByUserId = {};
     this.isDrawerOpen = false;
+  }
+
+  public resetForTests(): void {
+    this.resetSession();
   }
 }
 

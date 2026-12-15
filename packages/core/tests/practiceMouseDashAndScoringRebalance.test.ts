@@ -42,7 +42,7 @@ describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
       engine.updatePhysicsKickoffContext();
 
       const disc = engine.playerDiscs.get('r1')!;
-      engine.ball.pos.set(0, 0);
+      engine.ball.pos.set(0, -120);
       disc.pos.set(-15, 0);
       disc.vel.set(220, 0);
 

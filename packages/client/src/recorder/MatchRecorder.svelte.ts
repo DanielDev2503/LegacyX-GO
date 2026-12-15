@@ -28,7 +28,11 @@ export type LxrBallSkin =
   | 'wc2018'
   | 'wc2022'
   | 'wc2026'
-  | 'futsal';
+  | 'futsal'
+  | 'neon_pulse'
+  | 'cyber_carbon'
+  | 'gold_trophy'
+  | 'plasma_core';
 
 export type LxrTheme = 'dark' | 'light';
 
@@ -39,6 +43,17 @@ export interface LxrPlayerMeta {
   avatar?: string;
   avatarType?: string;
   number?: number | string;
+  avatarUrl?: string | null;
+  avatarPresetId?: string;
+  frameId?: string;
+  tagId?: string | null;
+  level?: number;
+  prestige?: number;
+  position?: string;
+  turboSkinId?: string;
+  magnusSkinId?: string;
+  goalExplosionId?: string;
+  goalExplosionPhysics?: string;
 }
 
 export interface LxrGoalMarker {
@@ -110,6 +125,14 @@ export interface LxrModifiersUpdatedPayload {
   playerRadius: number;
 }
 
+export interface LxrGoalExplosionPayload {
+  x: number;
+  y: number;
+  skinId: string;
+  scorerPlayerId: number | null;
+  team?: 'red' | 'blue';
+}
+
 export type LxrHudEvent =
   | { t: number; type: 'telemetry'; payload: LxrTelemetryPayload }
   | { t: number; type: 'score_event'; payload: LxrScoreEventPayload }
@@ -118,7 +141,8 @@ export type LxrHudEvent =
   | { t: number; type: 'ui_overlay'; payload: LxrUiOverlayState }
   | { t: number; type: 'kits_updated'; payload: LxrKitsUpdatedPayload }
   | { t: number; type: 'emote'; payload: LxrEmotePayload }
-  | { t: number; type: 'modifiers_updated'; payload: LxrModifiersUpdatedPayload };
+  | { t: number; type: 'modifiers_updated'; payload: LxrModifiersUpdatedPayload }
+  | { t: number; type: 'goal_explosion'; payload: LxrGoalExplosionPayload };
 
 export interface LxrFrame {
   t: number;
@@ -193,6 +217,8 @@ export interface LxrReplayV3 {
   minimapCameraFrustum: boolean;
   ballRadius?: number;
   playerRadius?: number;
+  pitchDesign?: string;
+  vfxCosmeticMode?: 'all' | 'self_only' | 'basic';
   meta?: {
     ballRadius?: number;
     playerRadius?: number;
@@ -240,12 +266,15 @@ export interface MatchRecorderMetadata {
   minimapCameraFrustum?: boolean;
   ballRadius?: number;
   playerRadius?: number;
+  pitchDesign?: string;
+  vfxCosmeticMode?: 'all' | 'self_only' | 'basic';
   initialChatMessages?: LxrChatEntry[];
   initialUiOverlay?: Partial<LxrUiOverlayState>;
 }
 
 const VALID_SCOREBOARD_DESIGNS = new Set<LxrScoreboardDesign>([
   'original',
+  'champions',
   'wc2006',
   'wc2010',
   'wc2014',
@@ -261,13 +290,18 @@ const VALID_BALL_SKINS = new Set<LxrBallSkin>([
   'cyber',
   'gold',
   'solid',
+  'champions',
   'wc2006',
   'wc2010',
   'wc2014',
   'wc2018',
   'wc2022',
   'wc2026',
-  'futsal'
+  'futsal',
+  'neon_pulse',
+  'cyber_carbon',
+  'gold_trophy',
+  'plasma_core'
 ]);
 
 function normalizeScoreboardDesign(val: unknown): LxrScoreboardDesign {
@@ -454,6 +488,14 @@ export function normalizeParsedReplay(parsed: Partial<LxrReplayFile>): LxrReplay
       minimapCameraFrustum: v3.minimapCameraFrustum !== false,
       ...(ballRadius !== undefined ? { ballRadius } : {}),
       ...(playerRadius !== undefined ? { playerRadius } : {}),
+      ...(typeof v3.pitchDesign === 'string' && v3.pitchDesign.trim()
+        ? { pitchDesign: v3.pitchDesign.trim() }
+        : {}),
+      ...(v3.vfxCosmeticMode === 'all' ||
+      v3.vfxCosmeticMode === 'self_only' ||
+      v3.vfxCosmeticMode === 'basic'
+        ? { vfxCosmeticMode: v3.vfxCosmeticMode }
+        : {}),
       ...(ballRadius !== undefined || playerRadius !== undefined
         ? {
             meta: {
@@ -574,7 +616,9 @@ function cloneSnapshotForReplay(snap: GameStateSnapshot): GameStateSnapshot {
     vy: Math.round(d.vy * 100) / 100,
     flags: d.flags,
     stamina: d.stamina,
-    spin: d.spin
+    spin: d.spin,
+    ...(d.inputMask !== undefined ? { inputMask: d.inputMask } : {}),
+    ...(d.dashTimer !== undefined ? { dashTimer: d.dashTimer } : {})
   }));
   return {
     tick: snap.tick,
@@ -606,6 +650,8 @@ class MatchRecorderStore {
   savedCloudNotice = $state<string | null>(null);
   lastReplayData = $state<LxrReplayFile | null>(null);
   lastFileBaseName = $state<string>('legacyx-partido');
+  pendingPlayerOpen = $state<boolean>(false);
+  openedFromInlineList = $state<boolean>(false);
 
   formattedElapsed = $derived.by(() => {
     const total = Math.max(0, Math.floor(this.elapsedSeconds));
@@ -746,7 +792,11 @@ class MatchRecorderStore {
       minimapSize: normalizeMinimapSize(meta?.minimapSize),
       minimapCameraFrustum: meta?.minimapCameraFrustum !== false,
       ...(ballRadius !== undefined ? { ballRadius } : {}),
-      ...(playerRadius !== undefined ? { playerRadius } : {})
+      ...(playerRadius !== undefined ? { playerRadius } : {}),
+      ...(typeof meta?.pitchDesign === 'string' && meta.pitchDesign.trim()
+        ? { pitchDesign: meta.pitchDesign.trim() }
+        : {}),
+      ...(meta?.vfxCosmeticMode ? { vfxCosmeticMode: meta.vfxCosmeticMode } : {})
     };
 
     this.isRecording = true;
@@ -811,6 +861,12 @@ class MatchRecorderStore {
     }
     if (meta.scoreboardDesign !== undefined) {
       this.currentMeta.scoreboardDesign = normalizeScoreboardDesign(meta.scoreboardDesign);
+    }
+    if (typeof meta.pitchDesign === 'string' && meta.pitchDesign.trim()) {
+      this.currentMeta.pitchDesign = meta.pitchDesign.trim();
+    }
+    if (meta.vfxCosmeticMode) {
+      this.currentMeta.vfxCosmeticMode = meta.vfxCosmeticMode;
     }
     if (meta.theme === 'dark' || meta.theme === 'light') {
       this.currentMeta.theme = meta.theme;
@@ -880,6 +936,16 @@ class MatchRecorderStore {
       scorerName: goal.scorerName || 'Gol',
       redScore: goal.redScore,
       blueScore: goal.blueScore
+    });
+  }
+
+  public recordGoalExplosion(payload: LxrGoalExplosionPayload, t?: number): void {
+    if (!this.isRecording) return;
+    const time = typeof t === 'number' && Number.isFinite(t) ? t : this.elapsedSec();
+    this.hudEventsBuffer.push({
+      t: time,
+      type: 'goal_explosion',
+      payload: { ...payload }
     });
   }
 
@@ -1095,6 +1161,10 @@ class MatchRecorderStore {
       minimapCameraFrustum: this.currentMeta.minimapCameraFrustum !== false,
       ...(ballRadius !== undefined ? { ballRadius } : {}),
       ...(playerRadius !== undefined ? { playerRadius } : {}),
+      ...(this.currentMeta.pitchDesign ? { pitchDesign: this.currentMeta.pitchDesign } : {}),
+      ...(this.currentMeta.vfxCosmeticMode
+        ? { vfxCosmeticMode: this.currentMeta.vfxCosmeticMode }
+        : {}),
       ...(ballRadius !== undefined || playerRadius !== undefined
         ? {
             meta: {
@@ -1162,7 +1232,20 @@ class MatchRecorderStore {
     this.hasRecordedClip = true;
   }
 
+  public openReplayInPlayer(replay: LxrReplayFile, fromInlineList: boolean = true): void {
+    this.lastReplayData = replay;
+    this.hasRecordedClip = true;
+    this.openedFromInlineList = fromInlineList;
+    this.pendingPlayerOpen = true;
+  }
+
   public async loadReplayFile(file: File): Promise<LxrReplayFile> {
+    if (typeof file.arrayBuffer === 'function') {
+      const buf = await file.arrayBuffer();
+      const parsed = await decompressReplayGzip(buf);
+      this.loadReplayData(parsed);
+      return parsed;
+    }
     const raw = await file.text();
     return this.parseReplayText(raw);
   }

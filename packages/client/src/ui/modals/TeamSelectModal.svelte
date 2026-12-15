@@ -11,6 +11,8 @@
   import { gameApp } from '../../net/GameApp';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
+  import UnifiedChat from '../components/UnifiedChat.svelte';
+  import { chatStore } from '../state/ChatStore.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
@@ -93,6 +95,36 @@
   let menuChatInputEl = $state<HTMLInputElement | null>(null);
   let menuChatScrollEl = $state<HTMLDivElement | null>(null);
   let lastSeenChatCount = $state(gameUI.chatMessages.length);
+  let mobileChatTab = $state<'room' | 'global' | 'club' | 'dm'>('room');
+
+  function selectMobileChatTab(tab: 'room' | 'global' | 'club' | 'dm') {
+    soundFX.playUIClick();
+    mobileChatTab = tab;
+    if (tab !== 'room') {
+      chatStore.selectInGameChannel(tab);
+    }
+  }
+
+  $effect(() => {
+    const requested = gameUI.pendingTeamModalSlide;
+    if (requested === null || requested === undefined) return;
+    gameUI.pendingTeamModalSlide = null;
+    if (requested === 3 && chatStore.activeInGameChannel !== 'room') {
+      mobileChatTab =
+        chatStore.activeInGameChannel === 'global' ||
+        chatStore.activeInGameChannel === 'club' ||
+        chatStore.activeInGameChannel === 'dm'
+          ? chatStore.activeInGameChannel
+          : 'global';
+    }
+    goToSlide(requested as 0 | 1 | 2 | 3);
+  });
+
+  function findRosterAvatarForStat(player: PlayerStatEntry): RosterPlayer | undefined {
+    return gameUI.rosterPlayers.find(
+      (r) => r.name === player.nickname || r.nickname === player.nickname
+    );
+  }
   let unreadChatCount = $derived(
     currentSlide === chatSlideIndex ? 0 : Math.max(0, gameUI.chatMessages.length - lastSeenChatCount)
   );
@@ -993,6 +1025,7 @@
               {#each statsList as player, idx (getPlayerStatKey(team, idx, player))}
                 {@const rowKey = getPlayerStatKey(team, idx, player)}
                 {@const isExpanded = expandedPlayers.has(rowKey)}
+                {@const statRoster = findRosterAvatarForStat(player)}
                 <div
                   class="player-stat-row"
                   class:is-mvp={player.isMvp}
@@ -1012,6 +1045,18 @@
                     }}
                   >
                     <span class="col-player bold" class:gold-player={player.isMvp}>
+                      {#if !statRoster?.isBot}
+                        <AvatarWithFrame
+                          avatarUrl={statRoster?.isGuest ? null : (statRoster?.avatarUrl ?? null)}
+                          avatarPresetId={statRoster?.avatarPresetId ?? 'preset_cyber_01'}
+                          fallbackText={String(statRoster?.avatar || player.nickname.slice(0, 2).toUpperCase())}
+                          frameId={statRoster?.isGuest ? 'frame_default' : (statRoster?.frameId ?? 'frame_default')}
+                          level={statRoster?.level ?? 1}
+                          prestige={statRoster?.prestige ?? 0}
+                          size="xs"
+                          showLevelBadge={false}
+                        />
+                      {/if}
                       {#if player.isMvp}
                         <svg class="crown-svg-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                           <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
@@ -1203,7 +1248,7 @@
             title={canOpenContextMenuFor(p) ? 'Haz clic o arrastra para organizar posición' : (p.name || p.nickname)}
           >
             <div class="token-avatar-wrap">
-              {#if !p.isBot && (p.avatarUrl || p.avatarPresetId)}
+              {#if !p.isBot}
                 <AvatarWithFrame
                   avatarUrl={p.isGuest ? null : p.avatarUrl}
                   avatarPresetId={p.avatarPresetId ?? 'preset_cyber_01'}
@@ -1240,6 +1285,15 @@
           <header class="modal-header">
             <div class="room-identity">
               <h2 class="room-title">{gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}</h2>
+              <button
+                type="button"
+                class="btn-title-leave"
+                data-testid="btn-team-modal-leave-title"
+                onclick={handleLeave}
+                title="Salir de la sala"
+              >
+                Salir
+              </button>
               <span class="header-divider">|</span>
               {#if gameUI.isPracticeMode}
                 <span class="practice-offline-badge" id="practice-offline-badge">
@@ -1517,7 +1571,7 @@
                           <span class="chair-num">{seatIdx + 1}</span>
                           <div class="seat-backrest" aria-hidden="true"></div>
                           <div class="seat-avatar-wrap">
-                            {#if !chairPlayer.isBot && (chairPlayer.avatarUrl || chairPlayer.avatarPresetId)}
+                            {#if !chairPlayer.isBot}
                               <AvatarWithFrame
                                 avatarUrl={chairPlayer.isGuest ? null : chairPlayer.avatarUrl}
                                 avatarPresetId={chairPlayer.avatarPresetId ?? 'preset_cyber_01'}
@@ -1580,16 +1634,41 @@
                 </div>
               </div>
 
-              <!-- Tarjeta inferior de Límites (Minutos & Goles) -->
-              <div class="center-limits-bar">
-                <div class="limit-pill-group">
-                  <span class="limit-lbl">Tiempo límite</span>
-                  <span class="limit-val">{gameUI.timeLimitMinutes === 0 ? '∞' : `${gameUI.timeLimitMinutes}m`}</span>
-                </div>
-                <div class="limit-pill-group">
-                  <span class="limit-lbl">Límite de goles</span>
-                  <span class="limit-val">{gameUI.scoreLimitGoals === 0 ? '∞' : gameUI.scoreLimitGoals}</span>
-                </div>
+              <!-- Controles directos de Partido (Iniciar / Pausar / Detener) -->
+              <div class="center-match-controls" data-testid="slide1-match-controls">
+                {#if isMatchStopped}
+                  <button
+                    type="button"
+                    id="btn-slide1-match-toggle"
+                    class="slide1-match-btn is-start"
+                    disabled={!gameUI.isAdmin && !gameUI.isHost}
+                    onclick={handleStartMatch}
+                  >
+                    INICIAR PARTIDO
+                  </button>
+                {:else}
+                  <div class="slide1-match-running">
+                    <button
+                      type="button"
+                      id="btn-slide1-match-toggle"
+                      class="slide1-match-btn is-stop"
+                      disabled={!gameUI.isAdmin && !gameUI.isHost}
+                      onclick={handleStopMatch}
+                    >
+                      DETENER
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-slide1-fsm-pause"
+                      class="slide1-match-btn is-pause"
+                      class:is-resuming={isMatchPaused}
+                      disabled={(!gameUI.isAdmin && !gameUI.isHost) || isPauseLocked}
+                      onclick={handlePauseToggle}
+                    >
+                      {isResumeCountdown ? 'REANUDANDO...' : isMatchPaused ? 'REANUDAR' : 'PAUSAR'}
+                    </button>
+                  </div>
+                {/if}
               </div>
             </section>
 
@@ -2116,46 +2195,96 @@
               </button>
             </header>
 
-            <div class="mobile-menu-chat-messages custom-scrollbar" bind:this={menuChatScrollEl}>
-              {#if gameUI.chatMessages.length === 0}
-                <div class="mobile-chat-empty">
-                  Aún no hay mensajes en esta sala. ¡Saluda a los demás jugadores!
-                </div>
-              {:else}
-                {#each gameUI.chatMessages as msg (msg.id)}
-                  <div class="mobile-chat-row" class:is-system={msg.team === 'SYSTEM'}>
-                    <span
-                      class="mchat-sender"
-                      class:is-red={msg.team === 'RED'}
-                      class:is-blue={msg.team === 'BLUE'}
-                      class:is-spec={msg.team === 'SPEC'}
-                      class:is-sys={msg.team === 'SYSTEM'}
-                    >
-                      {msg.sender}:
-                    </span>
-                    <span class="mchat-text">{msg.text}</span>
-                  </div>
-                {/each}
-              {/if}
+            <div class="mobile-menu-chat-tabs" data-testid="mobile-menu-chat-tabs">
+              <button
+                type="button"
+                class="mchat-tab-btn"
+                class:is-active={mobileChatTab === 'room'}
+                onclick={() => selectMobileChatTab('room')}
+              >
+                Sala
+              </button>
+              <button
+                type="button"
+                class="mchat-tab-btn"
+                class:is-active={mobileChatTab === 'global'}
+                onclick={() => selectMobileChatTab('global')}
+              >
+                Global
+                {#if chatStore.unreadByChannel.global > 0}
+                  <span class="mchat-tab-badge">{chatStore.unreadByChannel.global}</span>
+                {/if}
+              </button>
+              <button
+                type="button"
+                class="mchat-tab-btn"
+                class:is-active={mobileChatTab === 'club'}
+                onclick={() => selectMobileChatTab('club')}
+              >
+                Club
+                {#if chatStore.unreadByChannel.club > 0}
+                  <span class="mchat-tab-badge">{chatStore.unreadByChannel.club}</span>
+                {/if}
+              </button>
+              <button
+                type="button"
+                class="mchat-tab-btn"
+                class:is-active={mobileChatTab === 'dm'}
+                onclick={() => selectMobileChatTab('dm')}
+              >
+                Privado
+                {#if chatStore.unreadByChannel.dm > 0}
+                  <span class="mchat-tab-badge">{chatStore.unreadByChannel.dm}</span>
+                {/if}
+              </button>
             </div>
 
-            <form class="mobile-menu-chat-form" onsubmit={handleSendMenuChat}>
-              <input
-                bind:this={menuChatInputEl}
-                type="text"
-                class="mobile-chat-input"
-                maxlength="140"
-                placeholder="Escribe en el chat de la sala..."
-                bind:value={menuChatInput}
-              />
-              <button
-                type="submit"
-                class="mobile-chat-send-btn"
-                disabled={gameUI.chatCooldownActive || !menuChatInput.trim()}
-              >
-                {gameUI.chatCooldownActive ? 'Espera...' : 'Enviar'}
-              </button>
-            </form>
+            {#if mobileChatTab === 'room'}
+              <div class="mobile-menu-chat-messages custom-scrollbar" bind:this={menuChatScrollEl}>
+                {#if gameUI.chatMessages.length === 0}
+                  <div class="mobile-chat-empty">
+                    Aún no hay mensajes en esta sala. ¡Saluda a los demás jugadores!
+                  </div>
+                {:else}
+                  {#each gameUI.chatMessages as msg (msg.id)}
+                    <div class="mobile-chat-row" class:is-system={msg.team === 'SYSTEM'}>
+                      <span
+                        class="mchat-sender"
+                        class:is-red={msg.team === 'RED'}
+                        class:is-blue={msg.team === 'BLUE'}
+                        class:is-spec={msg.team === 'SPEC'}
+                        class:is-sys={msg.team === 'SYSTEM'}
+                      >
+                        {msg.sender}:
+                      </span>
+                      <span class="mchat-text">{msg.text}</span>
+                    </div>
+                  {/each}
+                {/if}
+              </div>
+
+              <form class="mobile-menu-chat-form" onsubmit={handleSendMenuChat}>
+                <input
+                  bind:this={menuChatInputEl}
+                  type="text"
+                  class="mobile-chat-input"
+                  maxlength="140"
+                  placeholder="Escribe en el chat de la sala..."
+                  bind:value={menuChatInput}
+                />
+                <button
+                  type="submit"
+                  class="mobile-chat-send-btn"
+                  disabled={gameUI.chatCooldownActive || !menuChatInput.trim()}
+                >
+                  {gameUI.chatCooldownActive ? 'Espera...' : 'Enviar'}
+                </button>
+              </form>
+            {:else}
+              <div class="mobile-unified-chat-host">
+                <UnifiedChat />
+              </div>
+            {/if}
           </div>
         </div>
       {/if}
@@ -2527,6 +2656,28 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .btn-title-leave {
+    flex-shrink: 0;
+    padding: 0.22rem 0.56rem;
+    border-radius: 6px;
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    background: rgba(220, 38, 38, 0.2);
+    color: #fca5a5;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .btn-title-leave:hover {
+    background: rgba(239, 68, 68, 0.35);
+    border-color: rgba(248, 113, 113, 0.85);
+    color: #ffffff;
   }
 
   .header-divider {
@@ -2920,8 +3071,9 @@
 
   .banquillo-chairs-grid.broadcast-chairs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.3rem;
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 0.42rem;
+    padding: 0.18rem 0.12rem;
     overflow-y: auto;
     overflow-x: hidden;
     align-content: start;
@@ -2949,38 +3101,63 @@
     font-weight: 700;
   }
 
-  .center-limits-bar {
+  .center-match-controls {
     flex-shrink: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.45rem;
-    padding: 0.36rem 0.5rem;
-    border-radius: 0.45rem;
+    display: flex;
+    align-items: center;
+    padding: 0.34rem 0.42rem;
+    border-radius: 0.48rem;
     background: #101724;
     border: 1px solid rgba(148, 163, 184, 0.25);
   }
 
-  .limit-pill-group {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.3rem;
-    padding: 0.2rem 0.42rem;
-    border-radius: 0.32rem;
-    background: #0a0f1a;
+  .slide1-match-running {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
   }
 
-  .limit-lbl {
-    font-size: 0.62rem;
-    font-weight: 700;
-    color: #94a3b8;
+  .slide1-match-btn {
+    width: 100%;
+    padding: 0.46rem 0.55rem;
+    border-radius: 0.4rem;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.12s ease, opacity 0.12s ease, filter 0.12s ease;
   }
 
-  .limit-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.72rem;
-    font-weight: 900;
-    color: #f8fafc;
+  .slide1-match-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .slide1-match-btn.is-start {
+    background: #16a34a;
+    border-color: #4ade80;
+    color: #ffffff;
+  }
+
+  .slide1-match-btn.is-stop {
+    background: #dc2626;
+    border-color: #f87171;
+    color: #ffffff;
+  }
+
+  .slide1-match-btn.is-pause {
+    background: #d97706;
+    border-color: #fbbf24;
+    color: #ffffff;
+  }
+
+  .slide1-match-btn.is-pause.is-resuming {
+    background: #0284c7;
+    border-color: #38bdf8;
   }
 
   .ctx-bot-diff-grid {
@@ -3061,6 +3238,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
+    margin-bottom: 1px;
   }
 
   .token-crown {
@@ -3090,8 +3269,9 @@
     font-family: 'Chivo', system-ui, sans-serif;
     font-size: 0.66rem;
     font-weight: 700;
+    line-height: 1.15;
     color: #f8fafc;
-    max-width: 82px;
+    max-width: 96px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3157,9 +3337,9 @@
 
   .bench-seat-slot {
     position: relative;
-    min-width: 60px;
-    width: 64px;
-    height: 62px;
+    min-width: 68px;
+    width: 72px;
+    min-height: 76px;
     flex-shrink: 0;
     border-radius: 0.45rem;
     background: rgba(19, 28, 44, 0.92);
@@ -3168,9 +3348,16 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.2rem;
-    padding: 0.2rem;
+    gap: 0.24rem;
+    padding: 11px 4px 6px;
     box-sizing: border-box;
+    overflow: visible;
+  }
+
+  .banquillo-chairs-grid.broadcast-chairs .bench-seat-slot {
+    min-width: 0;
+    width: 100%;
+    height: auto;
   }
 
   .bench-seat-slot.is-occupied {
@@ -3200,7 +3387,11 @@
 
   .seat-avatar-wrap {
     position: relative;
-    margin-top: 4px;
+    margin-top: 6px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .seat-crown {
@@ -3213,10 +3404,13 @@
 
   .seat-player-name {
     font-family: 'Chivo', system-ui, sans-serif;
-    font-size: 0.62rem;
+    font-size: 0.65rem;
     font-weight: 700;
+    line-height: 1.15;
     color: #f1f5f9;
-    max-width: 58px;
+    width: 100%;
+    max-width: 100%;
+    padding: 0 2px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4142,6 +4336,54 @@
     font-weight: 800;
   }
 
+  .mobile-menu-chat-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.3rem;
+    padding: 0.35rem 0.55rem;
+    background: rgba(8, 14, 24, 0.94);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.16);
+    flex-shrink: 0;
+  }
+
+  .mchat-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.72);
+    color: #94a3b8;
+    font-size: 0.7rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .mchat-tab-btn.is-active {
+    border-color: rgba(0, 229, 255, 0.65);
+    background: rgba(0, 229, 255, 0.18);
+    color: #e0f2fe;
+  }
+
+  .mchat-tab-badge {
+    padding: 0 0.28rem;
+    border-radius: 999px;
+    background: #ff4757;
+    color: #ffffff;
+    font-size: 0.56rem;
+    font-weight: 800;
+  }
+
+  .mobile-unified-chat-host {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
   .mobile-menu-chat-messages {
     flex: 1;
     overflow-y: auto;
@@ -4181,26 +4423,32 @@
 
     .corridor-container,
     .corridor-container.is-mobile-carousel {
-      top: calc(48px + env(safe-area-inset-top, 0px));
-      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      top: calc(46px + env(safe-area-inset-top, 0px));
+      bottom: calc(36px + env(safe-area-inset-bottom, 0px));
       width: min(96vw, 1040px);
-      max-height: calc(100dvh - 60px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
 
     .modal-header {
       height: 36px;
-      padding: 0 0.55rem;
+      padding: 0 0.5rem;
+      gap: 0.35rem;
+    }
+
+    .room-identity {
+      overflow: hidden;
+      gap: 0.35rem;
     }
 
     .room-title {
-      font-size: 0.78rem;
-      max-width: 140px;
+      font-size: 0.76rem;
+      max-width: 135px;
     }
 
-    .match-rules-minicard {
-      padding: 0.12rem 0.42rem;
-      font-size: 0.62rem;
-      gap: 0.3rem;
+    .practice-offline-badge,
+    .match-rules-minicard,
+    .header-divider {
+      display: none;
     }
 
     .btn-settings-quick,
@@ -4239,15 +4487,18 @@
     }
 
     .banquillo-chairs-grid.broadcast-chairs {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.2rem;
+      grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+      gap: 0.28rem;
     }
 
-    .bench-seat-slot {
+    .bench-seat-slot,
+    .banquillo-chairs-grid.broadcast-chairs .bench-seat-slot {
       min-width: 0;
       width: 100%;
-      height: 50px;
-      gap: 0.08rem;
+      height: auto;
+      min-height: 60px;
+      padding: 8px 3px 4px;
+      gap: 0.14rem;
     }
 
     .pitch-lineup-workspace.broadcast-3col {
@@ -4270,7 +4521,7 @@
     }
 
     .slot-avatar.spec { width: 20px; height: 20px; min-width: 20px; font-size: 0.56rem; }
-    .seat-player-name { font-size: 0.54rem; max-width: 46px; }
+    .seat-player-name { font-size: 0.58rem; max-width: 100%; }
 
     .settings-2col-grid {
       grid-template-columns: 1fr 1fr;
@@ -4319,7 +4570,8 @@
       gap: 0.16rem;
     }
     .banquillo-chairs-grid.broadcast-chairs {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+      gap: 0.32rem;
     }
     .formation-controls-row {
       gap: 0.22rem;

@@ -62,39 +62,41 @@ describe('TutorialModal Overhaul & Accurate Default Controls', () => {
     expect(summary.pc.curveRight.label).toBe('E');
   });
 
-  it('renders PC default controls & live demo stage cleanly without wrong Q/E or C labels', () => {
+  it('renders 5-drill playable tutorial stage cleanly with keycap prompts & controls sheet button', () => {
     gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
     const out = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
 
     expect(TUTORIAL_STEPS).toHaveLength(6);
     expect(out.body).toContain('data-testid="tutorial-modal"');
     expect(out.body).toContain('data-testid="tutorial-step-controls"');
-    expect(out.body).toContain('data-testid="tutorial-demo-stage"');
+    expect(out.body).toContain('data-testid="tutorial-playable-stage"');
     expect(out.body).toContain('data-testid="tutorial-mode-pc"');
     expect(out.body).toContain('data-testid="tutorial-mode-mobile"');
     expect(out.body).toContain('data-testid="tutorial-mode-gamepad"');
+    expect(out.body).toContain('data-testid="btn-tutorial-controls-toggle"');
 
-    // Exact default bindings shown
-    expect(out.body).toContain('ESPACIO');
-    expect(out.body).toContain('SHIFT');
-    expect(out.body).toContain('↑');
-    expect(out.body).toContain('← / →');
+    // Drill pills & exact keycap prompts (no wall of prose)
+    expect(out.body).toContain('Mover');
+    expect(out.body).toContain('Patear');
+    expect(out.body).toContain('Turbo');
+    expect(out.body).toContain('Dash');
+    expect(out.body).toContain('Magnus');
+    expect(out.body).toContain('W A S D');
 
     // Must never show old erroneous bindings
     expect(out.body).not.toContain('Q / E');
     expect(out.body).not.toContain('C:</b> Dash');
   });
 
-  it('automatically adapts to mobile layout with touch HUD guide and swipe hint', () => {
+  it('automatically adapts playable stage to mobile layout with touch joystick and action buttons', () => {
     gameUI.setViewportEnvironment(390, 844, true, false, true, true);
     const out = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
 
-    expect(out.body).toContain('Controles Táctiles y Mando');
-    expect(out.body).toContain('Joystick Izquierdo 360°');
+    expect(out.body).toContain('MÓVIL');
+    expect(out.body).toContain('data-testid="tutorial-touch-controls"');
     expect(out.body).toContain('Patear');
-    expect(out.body).toContain('Turbo · Estamina');
-    expect(out.body).toContain('Dash · Impulso');
-    expect(out.body).toContain('Desliza ← →');
+    expect(out.body).toContain('Turbo');
+    expect(out.body).toContain('Dash');
   });
 
   it('complies with Cyber-Pitch rules (no backdrop-filter blur and Svelte 5 runes only)', () => {
@@ -102,12 +104,12 @@ describe('TutorialModal Overhaul & Accurate Default Controls', () => {
       resolve(__dirname, '../../src/ui/modals/TutorialModal.svelte'),
       'utf8'
     );
-    const demoSrc = readFileSync(
-      resolve(__dirname, '../../src/ui/components/TutorialDemoStage.svelte'),
+    const playableSrc = readFileSync(
+      resolve(__dirname, '../../src/ui/components/TutorialPlayableStage.svelte'),
       'utf8'
     );
 
-    for (const src of [modalSrc, demoSrc]) {
+    for (const src of [modalSrc, playableSrc]) {
       expect(src).not.toMatch(/backdrop-filter\s*:/);
       expect(src).not.toMatch(/\bexport\s+let\b/);
       expect(src).not.toMatch(/^\s*\$:\s+/m);

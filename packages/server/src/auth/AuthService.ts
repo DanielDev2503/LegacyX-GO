@@ -854,41 +854,84 @@ export class AuthService {
   public async getLeaderboard(
     category: LeaderboardCategory = 'elo',
     limit: number = 50,
-    playerId?: string
+    playerId?: string,
+    scope: 'season' | 'all_time' = 'season',
+    seasonId?: string
   ): Promise<{
-    entries: LeaderboardEntry[];
-    personalRank: (LeaderboardEntry & { matches_played?: number }) | null;
+    entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }>;
+    personalRank: (LeaderboardEntry & { matches_played?: number; season_id?: string; season_name?: string }) | null;
+    scope: 'season' | 'all_time';
+    seasonId: string;
+    seasonName: string;
   }> {
     const safeCategory: LeaderboardCategory =
       category === 'goals' || category === 'assists' || category === 'saves' ? category : 'elo';
+    const safeScope: 'season' | 'all_time' = scope === 'all_time' ? 'all_time' : 'season';
     const clampedLimit = Math.max(1, Math.min(100, limit));
-    let entries: LeaderboardEntry[] = [];
+    let entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }> = [];
     try {
-      entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard_v2', {
-        category: safeCategory,
-        limit_count: clampedLimit
-      });
+      entries = await this.callRpc<Array<LeaderboardEntry & { season_id?: string; season_name?: string }>>(
+        'get_leaderboard_v3',
+        {
+          p_category: safeCategory,
+          p_scope: safeScope,
+          p_season_id: seasonId ?? null,
+          p_limit: clampedLimit
+        }
+      );
     } catch {
-      entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
-        category: safeCategory,
-        limit_count: clampedLimit
-      });
+      try {
+        entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard_v2', {
+          category: safeCategory,
+          limit_count: clampedLimit
+        });
+      } catch {
+        entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
+          category: safeCategory,
+          limit_count: clampedLimit
+        });
+      }
     }
 
     let personalRank: any = null;
     if (playerId) {
-      const summary = await this.callRpc<any[]>('get_player_rank_summary', {
-        target_player_id: playerId,
-        category: safeCategory
-      });
-      if (Array.isArray(summary) && summary.length > 0) {
-        personalRank = summary[0];
+      try {
+        const summaryV3 = await this.callRpc<any[]>('get_player_rank_summary_v3', {
+          p_target_player_id: playerId,
+          p_category: safeCategory,
+          p_scope: safeScope,
+          p_season_id: seasonId ?? null
+        });
+        if (Array.isArray(summaryV3) && summaryV3.length > 0) {
+          personalRank = summaryV3[0];
+        }
+      } catch {
+        const summary = await this.callRpc<any[]>('get_player_rank_summary', {
+          target_player_id: playerId,
+          category: safeCategory
+        });
+        if (Array.isArray(summary) && summary.length > 0) {
+          personalRank = summary[0];
+        }
       }
     }
 
+    const safeEntries = Array.isArray(entries) ? entries : [];
+    const resolvedSeasonId =
+      safeEntries[0]?.season_id ||
+      personalRank?.season_id ||
+      (safeScope === 'all_time' ? 'all_time' : seasonId || 'preseason');
+    const resolvedSeasonName =
+      safeEntries[0]?.season_name ||
+      personalRank?.season_name ||
+      (safeScope === 'all_time' ? 'ALL-TIME' : 'PRE-TEMPORADA');
+
     return {
-      entries: Array.isArray(entries) ? entries : [],
-      personalRank
+      entries: safeEntries,
+      personalRank,
+      scope: safeScope,
+      seasonId: String(resolvedSeasonId),
+      seasonName: String(resolvedSeasonName)
     };
   }
 
@@ -1380,19 +1423,24 @@ export class AuthService {
   }
 
   public async fetchGlobalChatHistory(region: string, limit: number = 50): Promise<any[]> {
-    const upper = String(region || 'LATAM').toUpperCase();
-    const safeRegion = upper === 'NA' || upper === 'EU' ? upper : 'LATAM';
+    const raw = String(region || 'canal_1').trim().toLowerCase();
+    const safeChannel =
+      raw === 'canal_2' || raw === '2' || raw === 'na'
+        ? 'canal_2'
+        : raw === 'canal_3' || raw === '3' || raw === 'eu'
+          ? 'canal_3'
+          : 'canal_1';
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit || 50)));
     try {
       const res = await fetch(
-        `${this.supabaseUrl}/rest/v1/global_chat_messages?region=eq.${safeRegion}&order=created_at.desc&limit=${safeLimit}`,
+        `${this.supabaseUrl}/rest/v1/global_chat_messages?region=eq.${safeChannel}&order=created_at.desc&limit=${safeLimit}`,
         { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) }
       );
       if (!res.ok) return [];
       const rows = ((await res.json()) as any[]).reverse();
       return rows.map((r) => ({
         id: String(r.id),
-        region: safeRegion,
+        region: safeChannel,
         senderId: String(r.sender_id),
         senderUsername: String(r.sender_username || 'Jugador'),
         senderLevel: Math.max(1, Number(r.sender_level ?? 1)),
@@ -1949,11 +1997,13 @@ export class AuthService {
   }
 
   public async fetchDirectMessages(accessToken: string | null | undefined, peerUserId: string): Promise<any[]> {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidRe.test(String(peerUserId || '').trim())) return [];
     const profile = await this.verifySession(accessToken);
-    if (!profile) return [];
+    if (!profile || !uuidRe.test(String(profile.id || '').trim())) return [];
     try {
       const a = encodeURIComponent(profile.id);
-      const b = encodeURIComponent(peerUserId);
+      const b = encodeURIComponent(peerUserId.trim());
       const [msgRes, peerRes] = await Promise.all([
         fetch(
           `${this.supabaseUrl}/rest/v1/direct_messages?or=(and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a}))&order=created_at.desc&limit=80`,

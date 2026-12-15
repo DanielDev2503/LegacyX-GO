@@ -76,4 +76,44 @@ describe('Cosmetic Loadout Synchronization & Zero SnapshotPacket Bloat', () => {
     expect(msg.type).toBe('GOAL_EXPLOSION');
     expect(msg.physicsType).toBe('seismic_pulse');
   });
+
+  it('preserves ball spin, magnusOwnerId, and active goalExplosion across BinaryProtocol -> Non-Host setState -> copyStateTo -> extrapolation steps without packet bloat', () => {
+    const host = new EngineInstance('AF 3v3');
+    const p1 = host.addPlayer(7, 'red');
+    host.addPlayer(2, 'blue');
+    host.startMatch(false);
+    host.fsm.startPlaying();
+
+    // Give ball active curve owned by player 7
+    host.ball.pos.set(0, 0);
+    host.ball.vel.set(350, 0);
+    host.ball.isCurvingAllowed = true;
+    host.ball.magnusControllerId = '7';
+    host.ball.lastKickerId = '7';
+    host.ball.magnusTimer = 0.6;
+    host.ball.applyMagnusCurve(false, true, 6.25);
+
+    const buf = host.getSnapshot();
+    expect(buf.byteLength).toBe(BinaryProtocol.SNAPSHOT_HEADER_SIZE + 3 * BinaryProtocol.DISC_RECORD_SIZE);
+
+    const decoded = BinaryProtocol.decodeSnapshot(new DataView(buf))!;
+    const clientSim = new EngineInstance('AF 3v3');
+    const clientExtrap = new EngineInstance('AF 3v3');
+    clientSim.setState(decoded);
+    expect(clientSim.ball.isCurving).toBe(true);
+    expect(Math.abs(clientSim.ball.spin)).toBeGreaterThan(0.001);
+    expect(clientSim.ball.magnusControllerId).toBe('7');
+
+    // Extrapolation step (isReplay = true) MUST preserve ball spin instead of wiping it to 0
+    clientSim.copyStateTo(clientExtrap);
+    clientExtrap.step(new Map(), true);
+    expect(Math.abs(clientExtrap.ball.spin)).toBeGreaterThan(0.001);
+    expect(clientExtrap.ball.isCurving).toBe(true);
+
+    // Goal explosion state also survives copyStateTo for extrapolation parity
+    clientSim.triggerGoalExplosion(420, 0, 'radial_push', 'explosion_storm', p1.id, 180);
+    clientSim.copyStateTo(clientExtrap);
+    expect(clientExtrap.getActiveGoalExplosion().active).toBe(true);
+    expect(clientExtrap.getActiveGoalExplosion().explosionId).toBe('explosion_storm');
+  });
 });

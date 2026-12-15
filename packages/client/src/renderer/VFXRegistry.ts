@@ -66,6 +66,8 @@ interface PooledParticle {
   size: number;
   life: number;
   maxLife: number;
+  delay: number;
+  gravityY: number;
   shape: number;
   color: string;
   colorCore: string;
@@ -114,9 +116,9 @@ interface PooledBeam {
   seed: number;
 }
 
-const PRISMATIC_PALETTE = ['#00e5ff', '#a855f7', '#ec4899', '#facc15', '#22c55e', '#38bdf8'] as const;
-const CONFETTI_PALETTE = ['#ffd700', '#00e5ff', '#22c55e', '#f43f5e', '#a855f7', '#ffffff'] as const;
-const GLITCH_PALETTE = ['#22d3ee', '#f43f5e', '#a855f7', '#ffffff'] as const;
+const PRISMATIC_PALETTE = ['#ff1a75', '#ff7b00', '#facc15', '#22c55e', '#00e5ff', '#a855f7'] as const;
+const CONFETTI_PALETTE = ['#ffd700', '#00e5ff', '#22c55e', '#f43f5e', '#a855f7', '#fb923c'] as const;
+const GLITCH_PALETTE = ['#06b6d4', '#f43f5e', '#84cc16', '#a855f7'] as const;
 
 export class VFXRegistry {
   public cosmeticMode: VfxCosmeticMode = 'all';
@@ -144,6 +146,8 @@ export class VFXRegistry {
         size: 6,
         life: 0,
         maxLife: 0.4,
+        delay: 0,
+        gravityY: 0,
         shape: SHAPE_CIRCLE,
         color: '#00e5ff',
         colorCore: '#ffffff',
@@ -273,7 +277,9 @@ export class VFXRegistry {
     spinSpeed: number = 0,
     drag: number = 0.94,
     growRate: number = 0,
-    aspect: number = 1
+    aspect: number = 1,
+    delay: number = 0,
+    gravityY: number = 0
   ): void {
     let slot: PooledParticle;
     if (this.activeParticleCount < PARTICLE_POOL_CAPACITY) {
@@ -282,7 +288,7 @@ export class VFXRegistry {
     } else {
       slot = this.particles[0]!;
     }
-    const clampedLife = Math.min(1.6, Math.max(0.05, maxLife));
+    const clampedLife = Math.min(1.8, Math.max(0.05, maxLife));
     slot.active = true;
     slot.layer = layer;
     slot.x = x;
@@ -292,6 +298,8 @@ export class VFXRegistry {
     slot.size = size;
     slot.life = clampedLife;
     slot.maxLife = clampedLife;
+    slot.delay = Math.max(0, delay);
+    slot.gravityY = gravityY;
     slot.shape = shape;
     slot.color = color;
     slot.colorCore = colorCore;
@@ -419,537 +427,517 @@ export class VFXRegistry {
     const thrust = 260;
 
     if (resolved === 'turbo_lightning') {
-      // Twin massive plasma clouds + high-voltage jagged arcs + bolt sparks
-      const lat = nA * nozzleSpan;
-      this.allocParticle(
-        LAYER_UNDER,
-        ox + perpX * lat,
-        oy + perpY * lat,
-        dirX * thrust + perpX * nB * 85,
-        dirY * thrust + perpY * nB * 85,
-        17.5 + Math.abs(nC) * 5,
-        0.38,
-        SHAPE_FLAME_DROP,
-        '#38bdf8',
-        '#e0f2fe',
-        backAngle + nA * 0.2,
-        0,
-        0.92,
-        8,
-        1.5
-      );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox - perpX * lat * 0.7,
-        oy - perpY * lat * 0.7,
-        dirX * (thrust * 1.15),
-        dirY * (thrust * 1.15),
-        14.0,
-        0.3,
-        SHAPE_CIRCLE,
-        '#a855f7',
-        '#ffffff',
-        0,
-        0,
-        0.9,
-        6
-      );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox + perpX * (r * 0.68 * (nC >= 0 ? 1 : -1)),
-        oy + perpY * (r * 0.68 * (nC >= 0 ? 1 : -1)),
-        dirX * (thrust * 1.35) + perpX * nC * 125,
-        dirY * (thrust * 1.35) + perpY * nC * 125,
-        8.5,
-        0.28,
-        SHAPE_BOLT,
-        '#7dd3fc',
-        '#ffffff',
-        backAngle + nB * 0.4,
-        6
-      );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox + dirX * 8,
-        oy + dirY * 8,
-        dirX * (thrust * 0.85) + perpX * -nA * 95,
-        dirY * (thrust * 0.85) + perpY * -nA * 95,
-        11.0,
-        0.32,
-        SHAPE_DIAMOND,
-        '#c084fc',
-        '#ffffff',
-        backAngle,
-        5
-      );
+      // High-voltage electric arc storm: jagged snapping plasma bolts, deep cobalt outer glow
       const side = (phase & 1) === 0 ? 1 : -1;
-      const sx1 = ox + perpX * (r * 0.62 * side);
-      const sy1 = oy + perpY * (r * 0.62 * side);
-      const sx2 = sx1 + dirX * (38 + Math.abs(nA) * 28) + perpX * (nB * 18);
-      const sy2 = sy1 + dirY * (38 + Math.abs(nA) * 28) + perpY * (nB * 18);
+      const sx1 = ox + perpX * (r * 0.56 * side);
+      const sy1 = oy + perpY * (r * 0.56 * side);
+      const reach = 48 + Math.abs(nA) * 34;
+      const sx2 = sx1 + dirX * reach + perpX * (nB * 22);
+      const sy2 = sy1 + dirY * reach + perpY * (nB * 22);
       this.allocBeam(
         LAYER_UNDER,
         sx1,
         sy1,
         sx2,
         sy2,
-        dirX * 90,
-        dirY * 90,
-        5.5,
+        dirX * 130,
+        dirY * 130,
+        6.8,
+        0.22,
+        '#2563eb',
+        '#e0f2fe',
+        14,
+        phase * 19 + 7
+      );
+      this.allocBeam(
+        LAYER_UNDER,
+        ox - perpX * (r * 0.45 * side),
+        oy - perpY * (r * 0.45 * side),
+        ox + dirX * (reach * 0.85) - perpX * (nC * 20),
+        oy + dirY * (reach * 0.85) - perpY * (nC * 20),
+        dirX * 115,
+        dirY * 115,
+        4.6,
         0.18,
+        '#7c3aed',
+        '#facc15',
+        12,
+        phase * 29 + 3
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        ox + perpX * (nA * nozzleSpan),
+        oy + perpY * (nA * nozzleSpan),
+        dirX * (thrust * 1.25) + perpX * nB * 135,
+        dirY * (thrust * 1.25) + perpY * nB * 135,
+        12.5,
+        0.26,
+        SHAPE_BOLT,
+        '#38bdf8',
+        '#f8fafc',
+        backAngle + nB * 0.55,
+        8,
+        0.9
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        ox - perpX * (nC * nozzleSpan * 0.8),
+        oy - perpY * (nC * nozzleSpan * 0.8),
+        dirX * (thrust * 1.4) - perpX * nA * 120,
+        dirY * (thrust * 1.4) - perpY * nA * 120,
+        8.5,
+        0.22,
+        SHAPE_BOLT,
+        '#facc15',
+        '',
+        backAngle - nA * 0.65,
+        10,
+        0.89
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        ox + perpX * (nA * nozzleSpan),
+        oy + perpY * (nA * nozzleSpan),
+        dirX * (thrust * 1.15) + perpX * nB * 145,
+        dirY * (thrust * 1.15) + perpY * nB * 145,
+        7.0,
+        0.2,
+        SHAPE_STAR4,
         '#38bdf8',
         '#ffffff',
-        11,
-        phase + 17
+        backAngle + nC * 0.5,
+        8,
+        0.88
       );
-      if (phase % 5 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.75, r * 2.5, 4.5, 0.3, '#38bdf8', 0, false, 0.14);
+      this.allocParticle(
+        LAYER_UNDER,
+        ox - perpX * (nB * nozzleSpan),
+        oy - perpY * (nB * nozzleSpan),
+        dirX * (thrust * 1.28) - perpX * nC * 130,
+        dirY * (thrust * 1.28) - perpY * nC * 130,
+        6.2,
+        0.24,
+        SHAPE_DIAMOND,
+        '#818cf8',
+        '',
+        backAngle,
+        9,
+        0.9
+      );
+      if (phase % 6 === 0) {
+        this.allocRing(LAYER_UNDER, ox, oy, r * 0.8, r * 2.4, 3.6, 0.22, '#60a5fa', 4, false, 0, 0, phase * 0.3);
       }
       return;
     }
 
     if (resolved === 'turbo_solar_fire') {
-      // Roaring magma fireball + scorching core + incandescent ember shards + heat beams
+      // Voluminous billowing volcanic magma plumes: deep crimson smoke + molten orange tongues + rising gold embers
       const offA = nA * nozzleSpan;
-      const offB = nB * nozzleSpan * 0.65;
+      const offB = nB * nozzleSpan * 0.72;
       this.allocParticle(
         LAYER_UNDER,
         ox + perpX * offA,
         oy + perpY * offA,
-        dirX * (thrust * 0.95) + perpX * nB * 75,
-        dirY * (thrust * 0.95) + perpY * nB * 75,
-        20.0 + Math.abs(nC) * 5,
-        0.44,
+        dirX * (thrust * 0.88) + perpX * nB * 70,
+        dirY * (thrust * 0.88) + perpY * nB * 70,
+        21.0 + Math.abs(nC) * 6,
+        0.48,
         SHAPE_FLAME_DROP,
-        '#dc2626',
-        '#f97316',
-        backAngle + nA * 0.25,
-        nB * 2,
+        '#b91c1c',
+        '',
+        backAngle + nA * 0.28,
+        nB * 2.4,
         0.92,
-        10,
-        1.45
+        14,
+        1.55
       );
       this.allocParticle(
         LAYER_UNDER,
         ox + perpX * offB,
         oy + perpY * offB,
-        dirX * (thrust * 1.15) - perpX * nA * 60,
-        dirY * (thrust * 1.15) - perpY * nA * 60,
-        15.5,
-        0.34,
+        dirX * (thrust * 1.08) - perpX * nA * 55,
+        dirY * (thrust * 1.08) - perpX * nA * 55,
+        16.0,
+        0.36,
         SHAPE_FLAME_DROP,
-        '#f97316',
-        '#fef08a',
-        backAngle - nB * 0.18,
+        '#ea580c',
+        '#fde047',
+        backAngle - nB * 0.2,
         0,
         0.91,
-        4,
-        1.65
-      );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox,
-        oy,
-        dirX * (thrust * 1.35),
-        dirY * (thrust * 1.35),
-        11.5,
-        0.24,
-        SHAPE_CIRCLE,
-        '#facc15',
-        '#ffffff',
-        0,
-        0,
-        0.9
+        7,
+        1.75
       );
       this.allocParticle(
         LAYER_UNDER,
         ox + perpX * (nC * nozzleSpan),
         oy + perpY * (nC * nozzleSpan),
-        dirX * (thrust * 1.45) + perpX * nC * 130,
-        dirY * (thrust * 1.45) + perpY * nC * 130,
-        8.5,
-        0.38,
-        SHAPE_SHARD,
-        '#fb923c',
-        '#ffffff',
-        backAngle + nC * 0.5,
-        9
+        dirX * (thrust * 1.32) + perpX * nC * 95,
+        dirY * (thrust * 1.32) + perpY * nC * 95,
+        5.5,
+        0.46,
+        SHAPE_DIAMOND,
+        '#facc15',
+        '',
+        backAngle,
+        8,
+        0.95,
+        -2,
+        1,
+        0,
+        -95
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox - perpX * (nA * nozzleSpan),
-        oy - perpY * (nA * nozzleSpan),
-        dirX * (thrust * 1.25) - perpX * nB * 110,
-        dirY * (thrust * 1.25) - perpY * nB * 110,
-        7.5,
-        0.32,
-        SHAPE_DIAMOND,
-        '#facc15',
-        '#ffffff',
-        backAngle,
-        7
+        ox - perpX * (nA * nozzleSpan * 0.85),
+        oy - perpY * (nA * nozzleSpan * 0.85),
+        dirX * (thrust * 1.05) - perpX * nB * 80,
+        dirY * (thrust * 1.05) - perpY * nB * 80,
+        11.0,
+        0.38,
+        SHAPE_FLAME_DROP,
+        '#ea580c',
+        '#fef08a',
+        backAngle - nB * 0.35,
+        4,
+        0.92,
+        -3,
+        1.4
       );
-      if ((phase & 1) === 0) {
-        this.allocBeam(
-          LAYER_UNDER,
-          ox + perpX * (nB * r * 0.5),
-          oy + perpY * (nB * r * 0.5),
-          ox + dirX * 44 + perpX * (nC * 12),
-          oy + dirY * 44 + perpY * (nC * 12),
-          dirX * 110,
-          dirY * 110,
-          6.5,
-          0.2,
-          '#f97316',
-          '#fef08a',
-          4,
-          phase
-        );
-      }
-      if (phase % 4 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.7, 5.0, 0.34, '#f97316', 0, false, 0.16);
+      if (phase % 5 === 0) {
+        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.75, 5.2, 0.34, '#f97316', 0, false, 0.14);
       }
       return;
     }
 
     if (resolved === 'turbo_cyber_glitch') {
-      // Wide RGB chromatic aberration scan-bars & oversized pixel fragmentation
-      const col = GLITCH_PALETTE[phase % GLITCH_PALETTE.length]!;
+      // Quantized discrete scan-bars & RGB chromatic aberration blocks (zero circles)
+      const colA = GLITCH_PALETTE[phase % GLITCH_PALETTE.length]!;
       const colB = GLITCH_PALETTE[(phase + 1) % GLITCH_PALETTE.length]!;
-      const stepOffset = nA * nozzleSpan * 1.1;
+      const colC = GLITCH_PALETTE[(phase + 2) % GLITCH_PALETTE.length]!;
+      const lane = Math.round(nA * 2) * (r * 0.44);
+      const laneB = Math.round(nC * 2) * (r * 0.44);
       this.allocParticle(
         LAYER_UNDER,
-        ox + perpX * stepOffset,
-        oy + perpY * stepOffset,
-        dirX * (thrust * 1.05),
-        dirY * (thrust * 1.05),
-        14.0 + Math.abs(nB) * 5,
-        0.34,
+        ox + perpX * lane,
+        oy + perpY * lane,
+        dirX * (thrust * 1.15),
+        dirY * (thrust * 1.15),
+        8.5,
+        0.28,
         SHAPE_SQUARE,
-        col,
-        '#ffffff',
+        colA,
+        '',
         backAngle,
         0,
-        0.92,
-        4,
-        1.8
+        0.94,
+        0,
+        3.6
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox - perpX * stepOffset * 0.8,
-        oy - perpY * stepOffset * 0.8,
-        dirX * (thrust * 1.28) + perpX * nC * 80,
-        dirY * (thrust * 1.28) + perpY * nC * 80,
-        11.0,
-        0.3,
+        ox - perpX * laneB,
+        oy - perpY * laneB,
+        dirX * (thrust * 1.36),
+        dirY * (thrust * 1.36),
+        7.5,
+        0.24,
         SHAPE_SQUARE,
         colB,
         '',
+        backAngle,
         0,
+        0.92,
         0,
+        4.2
+      );
+      this.allocBeam(
+        LAYER_UNDER,
+        ox + perpX * (lane * 1.25),
+        oy + perpY * (lane * 1.25),
+        ox + perpX * (lane * 1.25) + dirX * (44 + Math.abs(nB) * 28),
+        oy + perpY * (lane * 1.25) + dirY * (44 + Math.abs(nB) * 28),
+        dirX * 150,
+        dirY * 150,
+        4.8,
+        0.16,
+        colC,
+        '',
+        0,
+        phase
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        ox - perpX * (lane * 1.15),
+        oy - perpY * (lane * 1.15),
+        dirX * (thrust * 1.35) + perpX * nA * 110,
+        dirY * (thrust * 1.35) + perpY * nA * 110,
+        6.5,
+        0.2,
+        SHAPE_SQUARE,
+        colB,
+        colA,
+        0,
+        12,
         0.9
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox + dirX * 6,
-        oy + dirY * 6,
-        dirX * (thrust * 0.9),
-        dirY * (thrust * 0.9),
-        12.5,
-        0.26,
-        SHAPE_CHEVRON,
-        '#22d3ee',
-        '#ffffff',
-        backAngle,
-        0,
-        0.92
-      );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox + perpX * (nC * nozzleSpan),
-        oy + perpY * (nC * nozzleSpan),
-        dirX * (thrust * 1.4),
-        dirY * (thrust * 1.4),
-        9.0,
-        0.28,
-        SHAPE_DIAMOND,
-        '#f43f5e',
-        '#ffffff',
-        backAngle,
-        4
-      );
-      // Chromatic glitch scan-slices
-      const sliceY = nB * r * 0.9;
-      this.allocBeam(
-        LAYER_UNDER,
-        ox + perpX * sliceY,
-        oy + perpY * sliceY,
-        ox + perpX * sliceY + dirX * (42 + Math.abs(nC) * 26),
-        oy + perpY * sliceY + dirY * (42 + Math.abs(nC) * 26),
-        dirX * 140,
-        dirY * 140,
+        ox + perpX * (nC * nozzleSpan * 0.9),
+        oy + perpY * (nC * nozzleSpan * 0.9),
+        dirX * (thrust * 1.12) - perpX * nB * 90,
+        dirY * (thrust * 1.12) - perpY * nB * 90,
         5.5,
-        0.2,
-        col,
-        '#ffffff',
+        0.24,
+        SHAPE_SQUARE,
+        colC,
+        '',
         0,
-        phase
+        10,
+        0.91
       );
-      if (phase % 5 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.5, 4.0, 0.3, col, 4, false, 0.12, 0, backAngle);
+      if (phase % 6 === 0) {
+        this.allocRing(LAYER_UNDER, ox, oy, r * 0.9, r * 2.4, 3.5, 0.25, colA, 4, false, 0, 0, backAngle);
       }
       return;
     }
 
     if (resolved === 'turbo_frost') {
-      // Dense billowing glacial mist + huge spinning hex crystals + cryo-shards + star sparkles
+      // Crystalline snowflakes & sharp icicle spears + pale cryo mist + rotating 6-sided ice frames
       const lat = nA * nozzleSpan;
       this.allocParticle(
         LAYER_UNDER,
         ox + perpX * lat,
         oy + perpY * lat,
-        dirX * (thrust * 0.88) + perpX * nB * 75,
-        dirY * (thrust * 0.88) + perpY * nB * 75,
-        19.0 + Math.abs(nC) * 4,
-        0.46,
+        dirX * (thrust * 0.8) + perpX * nB * 65,
+        dirY * (thrust * 0.8) + perpY * nB * 65,
+        18.0 + Math.abs(nC) * 4,
+        0.48,
         SHAPE_CIRCLE,
-        '#38bdf8',
-        '#e0f2fe',
+        '#0369a1',
+        '',
         0,
         0,
         0.93,
-        10
+        11
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox - perpX * lat * 0.8,
-        oy - perpY * lat * 0.8,
-        dirX * (thrust * 1.15) - perpX * nA * 65,
-        dirY * (thrust * 1.15) - perpY * nA * 65,
-        13.5,
-        0.42,
+        ox - perpX * lat * 0.7,
+        oy - perpY * lat * 0.7,
+        dirX * (thrust * 1.15) - perpX * nA * 60,
+        dirY * (thrust * 1.15) - perpY * nA * 60,
+        14.0,
+        0.44,
         SHAPE_HEX,
-        '#bae6fd',
-        '#ffffff',
-        phase * 0.25,
-        5,
+        '#7dd3fc',
+        '#f0f9ff',
+        phase * 0.28,
+        5.5,
         0.93
       );
       this.allocParticle(
         LAYER_UNDER,
         ox + perpX * (nC * nozzleSpan),
         oy + perpY * (nC * nozzleSpan),
-        dirX * (thrust * 1.35) + perpX * nC * 110,
-        dirY * (thrust * 1.35) + perpY * nC * 110,
-        10.5,
-        0.36,
-        SHAPE_STAR4,
-        '#7dd3fc',
-        '#ffffff',
-        phase * 0.4,
-        7
-      );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox,
-        oy,
-        dirX * (thrust * 1.45) + perpX * nB * 90,
-        dirY * (thrust * 1.45) + perpY * nB * 90,
-        9.0,
-        0.34,
+        dirX * (thrust * 1.48) + perpX * nB * 95,
+        dirY * (thrust * 1.48) + perpY * nB * 95,
+        11.0,
+        0.38,
         SHAPE_SHARD,
         '#e0f2fe',
-        '#ffffff',
-        backAngle + nB * 0.35,
-        6
+        '',
+        backAngle + nB * 0.28,
+        3,
+        0.92,
+        0,
+        1.75
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox + dirX * 10,
-        oy + dirY * 10,
-        dirX * (thrust * 0.72),
-        dirY * (thrust * 0.72),
-        14.0,
-        0.38,
-        SHAPE_FLAME_DROP,
-        '#0284c7',
+        ox - perpX * (nA * nozzleSpan * 0.95),
+        oy - perpY * (nA * nozzleSpan * 0.95),
+        dirX * (thrust * 1.18) - perpX * nC * 85,
+        dirY * (thrust * 1.18) - perpY * nC * 85,
+        8.5,
+        0.34,
+        SHAPE_HEX,
         '#bae6fd',
-        backAngle,
-        0,
-        0.94,
+        '#ffffff',
+        phase * 0.2,
         5,
-        1.35
+        0.94
       );
       if (phase % 5 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.8, r * 2.6, 4.0, 0.36, '#bae6fd', 6, false, 0.12, 0, phase * 0.15, 2.5);
+        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.55, 4.0, 0.36, '#bae6fd', 6, false, 0.08, 0, phase * 0.15, 2.8);
       }
       return;
     }
 
     if (resolved === 'turbo_prismatic') {
-      // Hyper-rainbow overdrive: full spectrum massive plumes + flanking laser ribbons + star sparkles
+      // Undulating dual spectrum rainbow wave + 4-point star sparkles
       const colA = PRISMATIC_PALETTE[phase % PRISMATIC_PALETTE.length]!;
       const colB = PRISMATIC_PALETTE[(phase + 2) % PRISMATIC_PALETTE.length]!;
       const colC = PRISMATIC_PALETTE[(phase + 4) % PRISMATIC_PALETTE.length]!;
+      const waveOff = Math.sin(phase * 0.42) * (r * 0.72);
       this.allocParticle(
         LAYER_UNDER,
-        ox + perpX * (nA * nozzleSpan),
-        oy + perpY * (nA * nozzleSpan),
-        dirX * (thrust * 1.05) + perpX * nB * 70,
-        dirY * (thrust * 1.05) + perpY * nB * 70,
-        19.5 + Math.abs(nC) * 4.5,
+        ox + perpX * waveOff,
+        oy + perpY * waveOff,
+        dirX * (thrust * 1.08),
+        dirY * (thrust * 1.08),
+        14.5,
         0.42,
-        SHAPE_FLAME_DROP,
+        SHAPE_STAR4,
         colA,
-        '#ffffff',
-        backAngle + nA * 0.2,
-        0,
+        '',
+        phase * 0.35,
+        7.5,
         0.92,
-        9,
-        1.55
+        4
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox - perpX * (nB * nozzleSpan),
-        oy - perpY * (nB * nozzleSpan),
-        dirX * (thrust * 1.2) - perpX * nA * 70,
-        dirY * (thrust * 1.2) - perpY * nA * 70,
-        14.5,
-        0.36,
+        ox - perpX * waveOff,
+        oy - perpY * waveOff,
+        dirX * (thrust * 1.22),
+        dirY * (thrust * 1.22),
+        12.5,
+        0.38,
+        SHAPE_DIAMOND,
+        colB,
+        '',
+        backAngle,
+        6,
+        0.92
+      );
+      this.allocBeam(
+        LAYER_UNDER,
+        ox + perpX * (r * 0.65),
+        oy + perpY * (r * 0.65),
+        ox + perpX * (r * 0.65) + dirX * 42,
+        oy + perpY * (r * 0.65) + dirY * 42,
+        dirX * 125,
+        dirY * 125,
+        5.0,
+        0.22,
+        colA,
+        ''
+      );
+      this.allocBeam(
+        LAYER_UNDER,
+        ox - perpX * (r * 0.65),
+        oy - perpY * (r * 0.65),
+        ox - perpX * (r * 0.65) + dirX * 42,
+        oy - perpY * (r * 0.65) + dirY * 42,
+        dirX * 125,
+        dirY * 125,
+        5.0,
+        0.22,
+        colC,
+        ''
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        ox + perpX * (r * 0.55),
+        oy + perpY * (r * 0.55),
+        dirX * (thrust * 1.24) + perpX * nB * 75,
+        dirY * (thrust * 1.24) + perpY * nB * 75,
+        9.0,
+        0.28,
         SHAPE_DIAMOND,
         colB,
         '#ffffff',
-        backAngle,
-        7,
+        backAngle + 0.35,
+        6,
         0.92
       );
       this.allocParticle(
         LAYER_UNDER,
-        ox + perpX * (nC * nozzleSpan),
-        oy + perpY * (nC * nozzleSpan),
-        dirX * (thrust * 1.38) + perpX * nC * 120,
-        dirY * (thrust * 1.38) + perpY * nC * 120,
-        11.0,
-        0.38,
-        SHAPE_STAR4,
+        ox - perpX * (r * 0.55),
+        oy - perpY * (r * 0.55),
+        dirX * (thrust * 1.24) - perpX * nA * 75,
+        dirY * (thrust * 1.24) - perpY * nA * 75,
+        9.0,
+        0.28,
+        SHAPE_HEX,
         colC,
         '#ffffff',
-        phase * 0.35,
-        9
+        backAngle - 0.35,
+        6,
+        0.92
       );
-      this.allocParticle(
-        LAYER_UNDER,
-        ox,
-        oy,
-        dirX * (thrust * 1.35),
-        dirY * (thrust * 1.35),
-        13.0,
-        0.28,
-        SHAPE_CHEVRON,
-        colB,
-        '#ffffff',
-        backAngle,
-        0,
-        0.91
-      );
-      // Flanking chromatic overdrive rails
-      const wing = r * 0.66;
-      this.allocBeam(
-        LAYER_UNDER,
-        ox + perpX * wing,
-        oy + perpY * wing,
-        ox + perpX * wing + dirX * 40,
-        oy + perpY * wing + dirY * 40,
-        dirX * 130,
-        dirY * 130,
-        4.5,
-        0.2,
-        colA,
-        '#ffffff'
-      );
-      this.allocBeam(
-        LAYER_UNDER,
-        ox - perpX * wing,
-        oy - perpY * wing,
-        ox - perpX * wing + dirX * 40,
-        oy - perpY * wing + dirY * 40,
-        dirX * 130,
-        dirY * 130,
-        4.5,
-        0.2,
-        colB,
-        '#ffffff'
-      );
-      if (phase % 4 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.8, 4.5, 0.34, colC, 0, false, 0.14);
+      if (phase % 5 === 0) {
+        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.6, 4.0, 0.32, colC, 0, false, 0.08);
       }
       return;
     }
 
-    // Default: turbo_classic — Big loud twin-core cyan-blue ion afterburner
+    // Default: turbo_classic — Crisp stacked twin aerodynamic cyan afterburner chevrons + ion rings
     this.allocParticle(
       LAYER_UNDER,
-      ox + perpX * (nA * nozzleSpan * 0.8),
-      oy + perpY * (nA * nozzleSpan * 0.8),
-      dirX * (thrust * 1.0) + perpX * nB * 65,
-      dirY * (thrust * 1.0) + perpY * nB * 65,
-      17.0 + Math.abs(nC) * 4,
-      0.38,
+      ox + perpX * (r * 0.36),
+      oy + perpY * (r * 0.36),
+      dirX * (thrust * 1.1),
+      dirY * (thrust * 1.1),
+      13.5,
+      0.32,
+      SHAPE_CHEVRON,
+      '#0284c7',
+      '#00e5ff',
+      backAngle,
+      0,
+      0.92
+    );
+    this.allocParticle(
+      LAYER_UNDER,
+      ox - perpX * (r * 0.36),
+      oy - perpY * (r * 0.36),
+      dirX * (thrust * 1.1),
+      dirY * (thrust * 1.1),
+      13.5,
+      0.32,
+      SHAPE_CHEVRON,
+      '#0284c7',
+      '#00e5ff',
+      backAngle,
+      0,
+      0.92
+    );
+    this.allocParticle(
+      LAYER_UNDER,
+      ox + dirX * 4,
+      oy + dirY * 4,
+      dirX * (thrust * 1.32) + perpX * (nB * 45),
+      dirY * (thrust * 1.32) + perpY * (nB * 45),
+      12.0,
+      0.26,
       SHAPE_FLAME_DROP,
       '#00e5ff',
-      '#ffffff',
-      backAngle + nA * 0.16,
-      0,
-      0.92,
-      7,
-      1.5
-    );
-    this.allocParticle(
-      LAYER_UNDER,
-      ox - perpX * (nB * nozzleSpan * 0.7),
-      oy - perpY * (nB * nozzleSpan * 0.7),
-      dirX * (thrust * 1.22) - perpX * nA * 55,
-      dirY * (thrust * 1.22) - perpY * nA * 55,
-      13.0,
-      0.3,
-      SHAPE_CIRCLE,
-      '#0284c7',
       '#e0f2fe',
+      backAngle,
       0,
-      0,
-      0.91
+      0.91,
+      4,
+      1.6
     );
     this.allocParticle(
       LAYER_UNDER,
-      ox,
-      oy,
-      dirX * (thrust * 1.32),
-      dirY * (thrust * 1.32),
-      11.5,
-      0.26,
+      ox + perpX * (nC * nozzleSpan * 0.75),
+      oy + perpY * (nC * nozzleSpan * 0.75),
+      dirX * (thrust * 1.15) + perpX * nA * 70,
+      dirY * (thrust * 1.15) + perpY * nA * 70,
+      7.2,
+      0.24,
       SHAPE_CHEVRON,
       '#38bdf8',
       '#ffffff',
-      backAngle,
+      backAngle + nC * 0.3,
       0,
-      0.91
-    );
-    this.allocParticle(
-      LAYER_UNDER,
-      ox + perpX * (nC * nozzleSpan),
-      oy + perpY * (nC * nozzleSpan),
-      dirX * (thrust * 1.42) + perpX * nC * 100,
-      dirY * (thrust * 1.42) + perpY * nC * 100,
-      6.5,
-      0.28,
-      SHAPE_DIAMOND,
-      '#7dd3fc',
-      '#ffffff',
-      backAngle,
-      6
+      0.9
     );
     if (phase % 5 === 0) {
-      this.allocRing(LAYER_UNDER, ox, oy, r * 0.8, r * 2.4, 3.8, 0.28, '#00e5ff', 0, false, 0.12);
+      this.allocRing(LAYER_UNDER, ox, oy, r * 0.8, r * 2.35, 3.8, 0.28, '#00e5ff', 0, false, 0.08);
     }
   }
 
@@ -1074,182 +1062,202 @@ export class VFXRegistry {
     const resolved = this.resolveSkinForActor('explosion', skinId, scorerPlayerId, localPlayerId);
 
     if (resolved === 'explosion_supernova') {
-      // Stage 1: Gravitational implosion ring + vortex pull particles
-      this.allocRing(LAYER_UNDER, x, y, 210, 12, 6, 0.42, '#a855f7', 0, true, 0.12);
-      this.allocRing(LAYER_OVER, x, y, 140, 10, 4, 0.36, '#e879f9', 6, true, 0, 0, 0, 4);
-      // Stage 2: Delayed blinding supernova shockwave + cosmic rays
-      this.allocRing(LAYER_OVER, x, y, 14, 150, 10, 0.26, '#ffffff', 0, false, 0.65, 0.34);
-      this.allocRing(LAYER_UNDER, x, y, 20, 275, 6, 0.92, '#ffd700', 6, false, 0.14, 0.35, 0, 1.8);
-      this.allocRing(LAYER_OVER, x, y, 12, 220, 4, 0.78, '#c084fc', 0, false, 0, 0.42);
-      for (let b = 0; b < 16; b++) {
-        const ang = (Math.PI * 2 * b) / 16;
-        const dist = 160 + (b % 3) * 42;
+      // Stage 1 (0..1.35s): Dark gravitational event horizon pulling matter INWARD
+      this.allocRing(LAYER_UNDER, x, y, 52, 16, 6, 1.35, '#1e1b4b', 0, true, 0.78);
+      this.allocRing(LAYER_UNDER, x, y, 220, 14, 7, 1.28, '#9333ea', 0, true, 0.16);
+      this.allocRing(LAYER_OVER, x, y, 165, 10, 4.5, 1.25, '#e879f9', 6, true, 0, 0, 0, 5);
+      for (let i = 0; i < 42; i++) {
+        const ang = (Math.PI * 2 * i) / 42;
+        const startR = 95 + (i % 4) * 28;
+        const px = x + Math.cos(ang) * startR;
+        const py = y + Math.sin(ang) * startR;
+        const inSpd = startR * 0.85;
+        const tangSpd = 68;
+        const pvx = -Math.cos(ang) * inSpd - Math.sin(ang) * tangSpd;
+        const pvy = -Math.sin(ang) * inSpd + Math.cos(ang) * tangSpd;
+        const col = i % 2 === 0 ? '#a855f7' : '#e879f9';
+        this.allocParticle(LAYER_OVER, px, py, pvx, pvy, 6.2 + (i % 3) * 1.6, 1.28, SHAPE_STAR4, col, '', ang, 6, 0.98);
+      }
+
+      // Stage 2 (delay = 1.35s -> tick ~81..90): Blinding supernova gold/violet detonation
+      this.allocRing(LAYER_OVER, x, y, 14, 185, 11, 0.34, '#ffffff', 0, false, 0.72, 1.35);
+      this.allocRing(LAYER_UNDER, x, y, 20, 310, 7, 0.95, '#ffd700', 6, false, 0.16, 1.36, 0, 2.2);
+      this.allocRing(LAYER_OVER, x, y, 14, 245, 5, 0.82, '#c084fc', 0, false, 0, 1.42);
+      for (let b = 0; b < 18; b++) {
+        const ang = (Math.PI * 2 * b) / 18;
+        const dist = 175 + (b % 3) * 48;
         this.allocBeam(
           LAYER_OVER,
-          x + Math.cos(ang) * 16,
-          y + Math.sin(ang) * 16,
+          x + Math.cos(ang) * 14,
+          y + Math.sin(ang) * 14,
           x + Math.cos(ang) * dist,
           y + Math.sin(ang) * dist,
-          Math.cos(ang) * 85,
-          Math.sin(ang) * 85,
-          b % 2 === 0 ? 5.5 : 3.5,
-          0.55,
+          Math.cos(ang) * 95,
+          Math.sin(ang) * 95,
+          b % 2 === 0 ? 6.2 : 3.8,
+          0.62,
           b % 2 === 0 ? '#ffd700' : '#a855f7',
           '#ffffff',
           0,
           b,
-          0.35
+          1.36
         );
       }
       for (let i = 0; i < 64; i++) {
         const ang = (Math.PI * 2 * i) / 64;
-        const spd = 150 + (i % 5) * 58;
+        const spd = 165 + (i % 5) * 62;
         const col = i % 3 === 0 ? '#ffd700' : i % 3 === 1 ? '#a855f7' : '#38bdf8';
         const shape = i % 2 === 0 ? SHAPE_STAR4 : SHAPE_DIAMOND;
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 7.5 + (i % 3) * 2.5, 0.95, shape, col, '#ffffff', ang, 6, 0.94);
+        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 8.2 + (i % 3) * 2.5, 0.92, shape, col, '', ang, 6, 0.94, 0, 1, 1.36);
       }
       return;
     }
 
     if (resolved === 'explosion_storm') {
-      // Flash + 3 electrical shockwaves + 14 jagged branching lightning bolts + charged sparks
-      this.allocRing(LAYER_OVER, x, y, 16, 130, 10, 0.2, '#e0f2fe', 0, false, 0.6);
-      this.allocRing(LAYER_UNDER, x, y, 16, 265, 5.5, 0.65, '#38bdf8', 0, false, 0.14);
-      this.allocRing(LAYER_OVER, x, y, 12, 195, 4, 0.5, '#60a5fa', 0, false, 0, 0.1);
-      for (let b = 0; b < 14; b++) {
-        const ang = (Math.PI * 2 * b) / 14 + (b % 2) * 0.08;
-        const len = 165 + (b % 4) * 32;
+      // Dark thunderhead pulse + 20 thick high-voltage jagged branching bolts + electric shrapnel
+      this.allocRing(LAYER_UNDER, x, y, 22, 165, 14, 0.36, '#1e1b4b', 0, false, 0.55);
+      this.allocRing(LAYER_UNDER, x, y, 16, 275, 5.5, 0.7, '#2563eb', 0, false, 0.14);
+      this.allocRing(LAYER_OVER, x, y, 12, 210, 4, 0.52, '#facc15', 0, false, 0, 0.1);
+      for (let b = 0; b < 20; b++) {
+        const ang = (Math.PI * 2 * b) / 20 + (b % 2) * 0.06;
+        const len = 175 + (b % 4) * 38;
         this.allocBeam(
           LAYER_OVER,
           x,
           y,
           x + Math.cos(ang) * len,
           y + Math.sin(ang) * len,
-          Math.cos(ang) * 70,
-          Math.sin(ang) * 70,
-          b % 2 === 0 ? 5.2 : 3.4,
-          0.52,
-          b % 3 === 0 ? '#a855f7' : '#38bdf8',
+          Math.cos(ang) * 75,
+          Math.sin(ang) * 75,
+          b % 3 === 0 ? 6.2 : 3.8,
+          0.58,
+          b % 4 === 0 ? '#facc15' : b % 2 === 0 ? '#38bdf8' : '#818cf8',
           '#ffffff',
-          18,
-          b * 31 + 7
+          22,
+          b * 37 + 11
         );
       }
-      for (let i = 0; i < 58; i++) {
-        const ang = (Math.PI * 2 * i) / 58;
-        const spd = 175 + (i % 4) * 65;
-        const col = i % 3 === 0 ? '#e0f2fe' : i % 3 === 1 ? '#38bdf8' : '#818cf8';
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 7.0 + (i % 3) * 2, 0.72, i % 2 === 0 ? SHAPE_BOLT : SHAPE_DIAMOND, col, '#ffffff', ang, 7, 0.93);
+      for (let i = 0; i < 48; i++) {
+        const ang = (Math.PI * 2 * i) / 48;
+        const spd = 185 + (i % 4) * 65;
+        const col = i % 3 === 0 ? '#facc15' : i % 3 === 1 ? '#38bdf8' : '#818cf8';
+        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 8.2 + (i % 3) * 2.2, 0.72, SHAPE_BOLT, col, '', ang, 8, 0.93);
       }
       return;
     }
 
     if (resolved === 'explosion_champion_confetti') {
-      // Stadium spotlight sunburst + twin rings + 72 confetti strips & golden 4-point champion stars
-      this.allocRing(LAYER_OVER, x, y, 18, 125, 9, 0.22, '#fef08a', 0, false, 0.55);
-      this.allocRing(LAYER_UNDER, x, y, 16, 250, 5.5, 0.72, '#ffd700', 0, false, 0.14);
-      this.allocRing(LAYER_UNDER, x, y, 10, 195, 4, 0.58, '#00e5ff', 0, false, 0, 0.12);
-      for (let b = 0; b < 12; b++) {
-        const ang = (Math.PI * 2 * b) / 12;
+      // Gold championship burst + dense multicolored confetti ribbons arcing under gravity
+      this.allocRing(LAYER_OVER, x, y, 18, 130, 9, 0.24, '#ffd700', 0, false, 0.45);
+      this.allocRing(LAYER_UNDER, x, y, 16, 255, 5.5, 0.74, '#f59e0b', 0, false, 0.14);
+      for (let b = 0; b < 10; b++) {
+        const ang = (Math.PI * 2 * b) / 10;
         this.allocBeam(
           LAYER_UNDER,
           x,
           y,
-          x + Math.cos(ang) * 185,
-          y + Math.sin(ang) * 185,
-          Math.cos(ang) * 60,
-          Math.sin(ang) * 60,
-          5.0,
-          0.52,
-          b % 2 === 0 ? '#ffd700' : '#00e5ff',
-          '#ffffff'
+          x + Math.cos(ang) * 190,
+          y + Math.sin(ang) * 190,
+          Math.cos(ang) * 65,
+          Math.sin(ang) * 65,
+          5.2,
+          0.48,
+          '#ffd700',
+          '#fef08a'
         );
       }
-      for (let i = 0; i < 72; i++) {
-        const ang = (Math.PI * 2 * i) / 72;
-        const spd = 135 + (i % 6) * 48;
+      for (let i = 0; i < 84; i++) {
+        const ang = (Math.PI * 2 * i) / 84;
+        const spd = 140 + (i % 6) * 52;
         const col = CONFETTI_PALETTE[i % CONFETTI_PALETTE.length]!;
-        const shape = i % 5 === 0 ? SHAPE_STAR4 : SHAPE_CONFETTI;
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, shape === SHAPE_STAR4 ? 9.0 : 7.5 + (i % 3), 1.05, shape, col, '#ffffff', ang, 9, 0.95);
+        const isStar = i % 7 === 0;
+        const pvx = Math.cos(ang) * spd;
+        const pvy = Math.sin(ang) * spd - 95;
+        this.allocParticle(
+          LAYER_OVER,
+          x,
+          y,
+          pvx,
+          pvy,
+          isStar ? 9.5 : 8.5 + (i % 3),
+          1.35,
+          isStar ? SHAPE_STAR4 : SHAPE_CONFETTI,
+          col,
+          '',
+          ang,
+          isStar ? 6 : 10,
+          0.95,
+          0,
+          1,
+          0,
+          isStar ? 120 : 250
+        );
       }
       return;
     }
 
     if (resolved === 'explosion_holo_emblem') {
-      // Triple nested counter-rotating holographic hex/octagon emblem rings + geometric rays
-      this.allocRing(LAYER_OVER, x, y, 16, 120, 9, 0.22, '#e0f2fe', 6, false, 0.45, 0, 0, 3);
-      this.allocRing(LAYER_UNDER, x, y, 20, 265, 6, 0.85, '#00e5ff', 6, false, 0.12, 0, 0, 2.2);
-      this.allocRing(LAYER_UNDER, x, y, 14, 210, 4.5, 0.72, '#38bdf8', 8, false, 0, 0.08, 0.4, -2.6);
-      this.allocRing(LAYER_OVER, x, y, 10, 155, 3.5, 0.58, '#a855f7', 6, false, 0, 0.16, 0.2, 3.5);
-      for (let b = 0; b < 12; b++) {
-        const ang = (Math.PI * 2 * b) / 12;
-        this.allocBeam(
-          LAYER_OVER,
-          x + Math.cos(ang) * 14,
-          y + Math.sin(ang) * 14,
-          x + Math.cos(ang) * 195,
-          y + Math.sin(ang) * 195,
-          Math.cos(ang) * 80,
-          Math.sin(ang) * 80,
-          4.0,
-          0.54,
-          b % 2 === 0 ? '#00e5ff' : '#a855f7',
-          '#ffffff'
-        );
-      }
-      for (let i = 0; i < 56; i++) {
-        const ang = (Math.PI * 2 * i) / 56;
-        const spd = 145 + (i % 4) * 56;
-        const col = i % 3 === 0 ? '#00e5ff' : i % 3 === 1 ? '#38bdf8' : '#e0f2fe';
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 7.2 + (i % 3) * 2, 0.85, i % 2 === 0 ? SHAPE_HEX : SHAPE_CHEVRON, col, '#ffffff', ang, 4, 0.94);
+      // Twin seismic stadium pulses (t=0 & t=0.58s synced with seismic_pulse) + octagonal LX hologram crest
+      this.allocRing(LAYER_OVER, x, y, 16, 155, 8, 0.44, '#00e5ff', 8, false, 0.3, 0, 0, 2.8);
+      this.allocRing(LAYER_UNDER, x, y, 22, 265, 6, 0.72, '#38bdf8', 8, false, 0.14, 0, 0.39, -2.2);
+      this.allocRing(LAYER_OVER, x, y, 18, 225, 7, 0.65, '#a855f7', 8, false, 0.18, 0.58, 0, 2.5);
+      this.allocRing(LAYER_UNDER, x, y, 16, 290, 5.5, 0.85, '#00e5ff', 4, false, 0, 0.58, 0.785, -1.8);
+      this.allocBeam(LAYER_OVER, x - 75, y - 75, x + 75, y + 75, 0, 0, 7.5, 0.95, '#00e5ff', '#e0f2fe');
+      this.allocBeam(LAYER_OVER, x + 75, y - 75, x - 75, y + 75, 0, 0, 7.5, 0.95, '#a855f7', '#f5d0fe');
+      for (let i = 0; i < 48; i++) {
+        const ang = (Math.PI * 2 * i) / 48;
+        const spd = 145 + (i % 4) * 52;
+        const col = i % 2 === 0 ? '#00e5ff' : '#a855f7';
+        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 8.5, 0.9, SHAPE_HEX, col, '', ang, 4, 0.94);
       }
       return;
     }
 
     if (resolved === 'explosion_pixel_shatter') {
-      // Glitch core flash + rotating square voxel frames + RGB chromatic beams + 64 shards/blocks
-      this.allocRing(LAYER_OVER, x, y, 16, 118, 9, 0.22, '#ffffff', 4, false, 0.55);
-      this.allocRing(LAYER_UNDER, x, y, 18, 245, 5.5, 0.68, '#fb7185', 4, false, 0.14, 0, 0.3, 1.5);
-      this.allocRing(LAYER_UNDER, x, y, 12, 185, 4, 0.55, '#22d3ee', 4, false, 0, 0.08, -0.3, -2.0);
-      for (let b = 0; b < 12; b++) {
-        const ang = (Math.PI * 2 * b) / 12;
-        const col = b % 3 === 0 ? '#fb7185' : b % 3 === 1 ? '#facc15' : '#22d3ee';
-        this.allocBeam(LAYER_OVER, x, y, x + Math.cos(ang) * 175, y + Math.sin(ang) * 175, Math.cos(ang) * 90, Math.sin(ang) * 90, 5.2, 0.45, col, '#ffffff');
+      // Pure retro 8-bit voxel square shatter: zero circles, orthogonal grid rays & chunky RGB cubes
+      this.allocRing(LAYER_OVER, x, y, 18, 128, 10, 0.24, '#f43f5e', 4, false, 0.45, 0, 0.785);
+      this.allocRing(LAYER_UNDER, x, y, 20, 250, 6.5, 0.72, '#facc15', 4, false, 0.12, 0, 0.785);
+      this.allocRing(LAYER_UNDER, x, y, 14, 190, 5, 0.6, '#00e5ff', 4, false, 0, 0.08, 0.785);
+      for (let b = 0; b < 8; b++) {
+        const ang = (Math.PI * b) / 4;
+        const col = b % 3 === 0 ? '#f43f5e' : b % 3 === 1 ? '#facc15' : '#00e5ff';
+        this.allocBeam(LAYER_OVER, x, y, x + Math.cos(ang) * 170, y + Math.sin(ang) * 170, Math.cos(ang) * 90, Math.sin(ang) * 90, 7.0, 0.42, col, '');
       }
-      for (let i = 0; i < 64; i++) {
-        const ang = (Math.PI * 2 * i) / 64;
-        const spd = 140 + (i % 5) * 52;
-        const col = i % 3 === 0 ? '#fb7185' : i % 3 === 1 ? '#facc15' : '#22d3ee';
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 7.5 + (i % 4) * 1.8, 0.88, i % 2 === 0 ? SHAPE_SQUARE : SHAPE_SHARD, col, '#ffffff', ang, 6, 0.93);
+      const voxelPalette = ['#f43f5e', '#facc15', '#00e5ff', '#22c55e', '#a855f7'] as const;
+      for (let i = 0; i < 72; i++) {
+        const ang = (Math.PI * 2 * i) / 72;
+        const spd = 135 + (i % 5) * 54;
+        const col = voxelPalette[i % voxelPalette.length]!;
+        const size = 6.5 + (i % 4) * 3.0;
+        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, size, 0.95, SHAPE_SQUARE, col, '', 0, 0, 0.93);
       }
       return;
     }
 
-    // Default: explosion_cyber_wave — Multi-stage neon cyber-pitch radial blast
-    this.allocRing(LAYER_OVER, x, y, 14, 120, 8, 0.22, '#e0f2fe', 0, false, 0.5);
-    this.allocRing(LAYER_UNDER, x, y, 16, 245, 5.5, 0.7, '#00e5ff', 0, false, 0.14);
-    this.allocRing(LAYER_UNDER, x, y, 10, 180, 3.8, 0.56, '#38bdf8', 6, false, 0, 0.09, 0, 2.0);
+    // Default: explosion_cyber_wave — Crisp concentric Cyber-Pitch radial blast
+    this.allocRing(LAYER_OVER, x, y, 14, 125, 8, 0.24, '#00e5ff', 0, false, 0.42);
+    this.allocRing(LAYER_UNDER, x, y, 16, 250, 5.5, 0.72, '#0284c7', 0, false, 0.14);
     for (let b = 0; b < 12; b++) {
       const ang = (Math.PI * 2 * b) / 12;
       this.allocBeam(
         LAYER_OVER,
         x + Math.cos(ang) * 12,
         y + Math.sin(ang) * 12,
-        x + Math.cos(ang) * 170,
-        y + Math.sin(ang) * 170,
+        x + Math.cos(ang) * 175,
+        y + Math.sin(ang) * 175,
         Math.cos(ang) * 75,
         Math.sin(ang) * 75,
-        4.2,
-        0.48,
+        4.4,
+        0.5,
         '#00e5ff',
-        '#ffffff'
+        '#e0f2fe'
       );
     }
     for (let i = 0; i < 52; i++) {
       const ang = (Math.PI * 2 * i) / 52;
-      const spd = 145 + (i % 4) * 50;
+      const spd = 150 + (i % 4) * 52;
       const col = i % 2 === 0 ? '#00e5ff' : '#38bdf8';
-      this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 6.8 + (i % 3) * 1.8, 0.78, i % 3 === 0 ? SHAPE_CHEVRON : SHAPE_CIRCLE, col, '#ffffff', ang, 0, 0.94);
+      this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 7.2 + (i % 3) * 1.8, 0.8, i % 3 === 0 ? SHAPE_CHEVRON : SHAPE_CIRCLE, col, '', ang, 0, 0.94);
     }
   }
 
@@ -1259,6 +1267,13 @@ export class VFXRegistry {
     // 1. Particles swap-remove -> Zero-GC
     for (let i = this.activeParticleCount - 1; i >= 0; i--) {
       const p = this.particles[i]!;
+      if (p.delay > 0) {
+        p.delay = Math.max(0, p.delay - dt);
+        continue;
+      }
+      if (p.gravityY !== 0) {
+        p.vy += p.gravityY * dt;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       const dragStep = Math.pow(p.drag, dt * 60);
@@ -1348,7 +1363,7 @@ export class VFXRegistry {
     }
 
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = 'source-over';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -1400,59 +1415,60 @@ export class VFXRegistry {
       }
     }
 
-    // 3. Particles (with crisp additive glow core)
+    // 3. Particles (saturated rich geometry + selective bright inner core)
     for (let i = 0; i < this.activeParticleCount; i++) {
       const p = this.particles[i]!;
-      if (p.layer !== targetLayer) continue;
+      if (p.layer !== targetLayer || p.delay > 0) continue;
       const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
-      const s = p.size * (0.42 + 0.58 * alpha);
+      const s = p.size * (0.45 + 0.55 * alpha);
 
       if (p.shape === SHAPE_CONFETTI) {
-        ctx.globalAlpha = alpha;
+        const flutterScale = 0.28 + 0.72 * Math.abs(Math.cos(p.angle * 1.7));
+        ctx.globalAlpha = alpha * 0.96;
         ctx.fillStyle = p.color;
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle);
-        ctx.fillRect(-s, -s * 0.45, s * 2, s * 0.9);
+        ctx.fillRect(-s, -s * 0.42 * flutterScale, s * 2, s * 0.84 * flutterScale);
         ctx.restore();
       } else if (p.shape === SHAPE_BOLT) {
-        ctx.globalAlpha = alpha * 0.92;
+        ctx.globalAlpha = alpha * 0.95;
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = Math.max(2, s * 0.38);
+        ctx.lineWidth = Math.max(2.2, s * 0.42);
         this.traceBolt(ctx, p.x, p.y, s, p.angle);
         ctx.stroke();
         if (p.colorCore) {
           ctx.globalAlpha = alpha;
           ctx.strokeStyle = p.colorCore;
-          ctx.lineWidth = Math.max(1.2, s * 0.16);
+          ctx.lineWidth = Math.max(1.1, s * 0.15);
           this.traceBolt(ctx, p.x, p.y, s, p.angle);
           ctx.stroke();
         }
       } else if (p.shape === SHAPE_CHEVRON) {
-        ctx.globalAlpha = alpha * 0.85;
+        ctx.globalAlpha = alpha * 0.9;
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = Math.max(2.2, s * 0.34);
+        ctx.lineWidth = Math.max(2.4, s * 0.36);
         this.traceChevron(ctx, p.x, p.y, s, p.angle);
         ctx.stroke();
         if (p.colorCore) {
           ctx.globalAlpha = alpha;
           ctx.strokeStyle = p.colorCore;
           ctx.lineWidth = Math.max(1.2, s * 0.16);
-          this.traceChevron(ctx, p.x, p.y, s * 0.82, p.angle);
+          this.traceChevron(ctx, p.x, p.y, s * 0.78, p.angle);
           ctx.stroke();
         }
       } else {
-        // Outer glow halo
-        ctx.globalAlpha = alpha * 0.42;
+        ctx.globalAlpha = alpha * 0.86;
         ctx.fillStyle = p.color;
         this.drawFilledShape(ctx, p, s);
         ctx.fill();
 
-        // Crisp bright inner core
-        ctx.globalAlpha = alpha * 0.92;
-        ctx.fillStyle = p.colorCore || p.color;
-        this.drawFilledShape(ctx, p, s * 0.56);
-        ctx.fill();
+        if (p.colorCore) {
+          ctx.globalAlpha = alpha * 0.92;
+          ctx.fillStyle = p.colorCore;
+          this.drawFilledShape(ctx, p, s * 0.44);
+          ctx.fill();
+        }
       }
     }
 
@@ -1728,5 +1744,47 @@ export function renderPreviewCanvasStep(
     registry.update(dt);
     registry.renderUnder(ctx);
     registry.renderOver(ctx);
+  }
+}
+
+const thumbnailVfxRegistry = new VFXRegistry();
+
+export function renderStaticCosmeticThumbnail(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  category: 'turbo' | 'magnus' | 'goal_explosion',
+  skinId: string
+): void {
+  thumbnailVfxRegistry.reset();
+  thumbnailVfxRegistry.setCosmeticMode('all');
+
+  if (category === 'goal_explosion') {
+    thumbnailVfxRegistry.emitGoalExplosion(width * 0.5, height * 0.5, skinId, 1, 1);
+    const warmup = skinId === 'explosion_supernova' ? 0.42 : skinId === 'explosion_holo_emblem' ? 0.65 : 0.22;
+    renderPreviewCanvasStep(thumbnailVfxRegistry, ctx, width, height, category, skinId, warmup, warmup);
+    return;
+  }
+
+  let tSec = 0.2;
+  const stepDt = 0.032;
+  for (let s = 0; s < 14; s++) {
+    tSec += stepDt;
+    if (s < 13) {
+      if (category === 'turbo') {
+        const cx = width * 0.68;
+        const cy = height * 0.5 + Math.sin(tSec * 2.6) * 20;
+        const vy = Math.cos(tSec * 2.6) * 48;
+        thumbnailVfxRegistry.emitTurbo(cx, cy, 240, vy, skinId, 1, 1, 16);
+      } else {
+        const u = (tSec * 0.62) % 1;
+        const bx = 28 + u * (width - 56);
+        const by = height * 0.54 - Math.sin(u * Math.PI) * (height * 0.24);
+        thumbnailVfxRegistry.emitMagnus(bx, by, 220, -Math.cos(u * Math.PI) * 140, 1, skinId, 1, 1);
+      }
+      thumbnailVfxRegistry.update(stepDt);
+    } else {
+      renderPreviewCanvasStep(thumbnailVfxRegistry, ctx, width, height, category, skinId, tSec, stepDt);
+    }
   }
 }

@@ -44,6 +44,9 @@
   import { computeMouseMovementVector, findActiveGamepad, mouseButtonToCode, pollGamepadInput } from './controllers/InputManager.js';
   import { matchRecorder } from './recorder/MatchRecorder.svelte.js';
   import { userProfile } from './ui/state/userProfile.svelte.js';
+  import { chatStore } from './ui/state/ChatStore.svelte.js';
+  import { presenceStore } from './ui/state/PresenceStore.svelte.js';
+  import { clubStore } from './ui/state/ClubStore.svelte.js';
   import {
     initMobileRuntime,
     lockLandscapeOrientation,
@@ -73,7 +76,6 @@
   import ProfileEditorModal from './ui/modals/ProfileEditorModal.svelte';
   import InventoryModal from './ui/modals/InventoryModal.svelte';
   import { playerCardStore } from './ui/state/playerCardStore.svelte.js';
-  import { chatStore } from './ui/state/ChatStore.svelte.js';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import {
     resolveAppRoute,
@@ -216,16 +218,23 @@
     return () => document.removeEventListener('click', handleSpaLinkClick);
   });
 
+  let lastMusicContext: 'lobby' | 'match' | null = null;
+
   $effect(() => {
     void gameUI.settings.isMuted;
     void gameUI.settings.masterVolume;
     void gameUI.settings.musicVolume;
     void gameUI.settings.musicEnabled;
     void gameUI.settings.musicInMatch;
-    void gameUI.currentScreen;
-    void gameUI.matchPhase;
-    const inMatch = gameUI.currentScreen === 'IN_GAME' && gameUI.matchPhase !== 0;
-    musicPlayer.syncVolume(inMatch);
+    const isInGameScreen = gameUI.currentScreen === 'IN_GAME';
+    const nextCtx: 'lobby' | 'match' = isInGameScreen ? 'match' : 'lobby';
+    if (lastMusicContext !== null && lastMusicContext !== nextCtx) {
+      lastMusicContext = nextCtx;
+      void musicPlayer.setPlaybackContext(nextCtx);
+    } else {
+      lastMusicContext = nextCtx;
+      musicPlayer.syncVolume(isInGameScreen);
+    }
   });
 
   let canvasRef = $state<HTMLCanvasElement | null>(null);
@@ -300,10 +309,21 @@
     syncRecordedModifierRadii();
   });
 
+  let lastAuthenticatedUserId: string | null = null;
+
   $effect(() => {
     const isLoggedAccount = Boolean(userProfile.isAuthenticated && !userProfile.isGuest);
+    const nextAccountId = isLoggedAccount ? (userProfile.id ?? null) : null;
+    if (lastAuthenticatedUserId !== nextAccountId) {
+      chatStore.syncSessionOwner(nextAccountId);
+      if (lastAuthenticatedUserId !== null) {
+        presenceStore.resetSession();
+        clubStore.resetSession();
+      }
+      lastAuthenticatedUserId = nextAccountId;
+    }
     gameApp.signaling.setUserId(
-      isLoggedAccount ? (userProfile.id ?? null) : null,
+      nextAccountId,
       isLoggedAccount ? (userProfile.jwt ?? null) : null
     );
 
@@ -988,6 +1008,12 @@
       rendererInstance?.triggerGoalExplosion(gx, gy, expId, scorerId, gameUI.localPlayerId);
       soundFX.playGoalExplosion(expId);
       musicPlayer.duckForGoal(2200);
+      matchRecorder.recordGoalExplosion({
+        x: gx,
+        y: gy,
+        skinId: expId || 'explosion_cyber_wave',
+        scorerPlayerId: scorerId ?? null
+      });
     };
 
     // Conectar eventos del motor al sintetizador procedural Web Audio API, Screen Shake y Red P2P
@@ -1052,6 +1078,16 @@
           redScore: payload?.redScore ?? gameUI.redScore,
           blueScore: payload?.blueScore ?? gameUI.blueScore
         });
+        matchRecorder.recordGoalExplosion({
+          x: gx,
+          y: gy,
+          skinId: expId,
+          scorerPlayerId: scorerForFx,
+          team: payload?.scoringTeam === 'blue' ? 'blue' : 'red'
+        });
+
+        const scorerRosterMeta =
+          scorerId !== null ? gameUI.rosterPlayers.find((rp) => rp.id === scorerId) : undefined;
 
         // Si el gol no concluyó el partido (fase 3: GOAL), desplegar Banner de Gol (3.0s)
         if (hostEngine.fsm.state === MatchPhase.GOAL) {
@@ -1065,7 +1101,21 @@
             blueScore: payload?.blueScore ?? gameUI.blueScore,
             ...(typeof payload?.speedKmh === 'number' ? { speedKmh: payload.speedKmh } : {}),
             isPower: Boolean(payload?.isPower),
-            isCurve: Boolean(payload?.isCurve)
+            isCurve: Boolean(payload?.isCurve),
+            ...(scorerRosterMeta
+              ? {
+                  scorerAvatarUrl: scorerRosterMeta.isGuest ? null : (scorerRosterMeta.avatarUrl ?? null),
+                  scorerAvatarPresetId: scorerRosterMeta.avatarPresetId ?? 'preset_cyber_01',
+                  scorerFrameId: scorerRosterMeta.isGuest
+                    ? 'frame_default'
+                    : (scorerRosterMeta.frameId ?? 'frame_default'),
+                  scorerTagId: scorerRosterMeta.isGuest ? null : (scorerRosterMeta.tagId ?? null),
+                  scorerLevel: scorerRosterMeta.level ?? 1,
+                  scorerPrestige: scorerRosterMeta.prestige ?? 0,
+                  scorerAvatar: scorerRosterMeta.avatar,
+                  scorerIsGuest: scorerRosterMeta.isGuest
+                }
+              : {})
           });
         }
       });
@@ -1501,7 +1551,6 @@
         mask |= INPUT_FLAG_DASH;
         if (consumeDash) {
           dashTriggered = false;
-          soundFX.playDashWhoosh();
         }
       }
 
@@ -2066,19 +2115,34 @@
         minimapCameraFrustum: gameUI.settings.minimapCameraFrustum !== false,
         ballRadius: gameUI.physicsModifiers.ballRadius,
         playerRadius: gameUI.physicsModifiers.playerRadius,
+        pitchDesign: gameUI.effectivePitchDesign,
+        vfxCosmeticMode: gameUI.settings.vfxCosmeticMode || 'all',
         players: gameUI.rosterPlayers.map((rp) => ({
           id: rp.id,
           nickname: rp.nickname || rp.name || `P${rp.id}`,
           team: rp.team,
           avatar: rp.avatar,
           avatarType: rp.avatarType,
-          number: rp.number
+          number: rp.number,
+          avatarUrl: rp.avatarUrl ?? null,
+          avatarPresetId: rp.avatarPresetId,
+          frameId: rp.frameId,
+          tagId: rp.tagId ?? null,
+          level: rp.level,
+          prestige: rp.prestige,
+          position: rp.position,
+          turboSkinId: rp.turboSkinId,
+          magnusSkinId: rp.magnusSkinId,
+          goalExplosionId: rp.goalExplosionId,
+          goalExplosionPhysics: rp.goalExplosionPhysics
         }))
       });
     }
 
     const scratchActivePlayerIds = new Set<number>();
     const scratchStalePlayerIds: number[] = [];
+    const prevDashingDiscIds = new Set<number>();
+    const currDashingDiscIds = new Set<number>();
 
     function renderLoop(currentTime: number): void {
       const now = currentTime || performance.now();
@@ -2262,8 +2326,46 @@
       }
       wasRecordingPrevFrame = matchRecorder.isRecording;
 
+      const localId = gameUI.localPlayerId;
+      let nextStamina = 100;
+      let nextDashCd = 0;
+      let nextIsDashing = false;
+      let nextIsTurbo = false;
+
+      currDashingDiscIds.clear();
+      if (currSnapshot && Array.isArray(currSnapshot.discs)) {
+        let triggeredDashSfx = false;
+        for (let i = 0; i < currSnapshot.discs.length; i++) {
+          const d = currSnapshot.discs[i]!;
+          if (d.team !== 1 && d.team !== 2) continue;
+          const flags = d.flags ?? 0;
+          const isDashingDisc = Boolean(flags & (1 << 1));
+          if (isDashingDisc) {
+            currDashingDiscIds.add(d.id);
+            if (!triggeredDashSfx && !prevDashingDiscIds.has(d.id)) {
+              triggeredDashSfx = true;
+              soundFX.playDashWhoosh();
+            }
+          }
+          if (localId > 0 && d.id === localId) {
+            nextStamina = d.stamina ?? 100;
+            nextDashCd = d.dashCooldown ?? 0;
+            nextIsDashing = isDashingDisc;
+            nextIsTurbo = Boolean(flags & (1 << 4));
+          }
+        }
+      }
+      prevDashingDiscIds.clear();
+      for (const did of currDashingDiscIds) {
+        prevDashingDiscIds.add(did);
+      }
+
+      soundFX.setTurboActive(
+        nextIsTurbo && liveRenderPhase !== MatchPhase.STOPPED && liveRenderPhase !== MatchPhase.PAUSE && gameUI.fsmPhase !== 'PAUSED',
+        userProfile.equippedTurboId
+      );
+
       if (gameUI.isMobileLayout) {
-        const localId = gameUI.localPlayerId;
         const maxDashCd = Math.max(
           0.2,
           Number(gameUI.gameplayConfig.dashCooldown ?? gameUI.modifiers.dashCooldown ?? 1.0)
@@ -2271,25 +2373,6 @@
         if (Math.abs(gameUI.localDashMaxCooldown - maxDashCd) > 0.01) {
           gameUI.localDashMaxCooldown = maxDashCd;
         }
-        let nextStamina = 100;
-        let nextDashCd = 0;
-        let nextIsDashing = false;
-        let nextIsTurbo = false;
-
-        if (localId > 0 && currSnapshot && Array.isArray(currSnapshot.discs)) {
-          for (let i = 0; i < currSnapshot.discs.length; i++) {
-            const d = currSnapshot.discs[i]!;
-            if (d.id === localId) {
-              nextStamina = d.stamina ?? 100;
-              nextDashCd = d.dashCooldown ?? 0;
-              const flags = d.flags ?? 0;
-              nextIsDashing = Boolean(flags & (1 << 1));
-              nextIsTurbo = Boolean(flags & (1 << 4));
-              break;
-            }
-          }
-        }
-
         if (Math.abs(gameUI.localStamina - nextStamina) > 0.25) {
           gameUI.localStamina = nextStamina;
         }
@@ -2506,6 +2589,7 @@
         goBannerTimer = null;
       }
       simTicker.stop();
+      soundFX.setTurboActive(false);
       if (releaseHostLock) {
         releaseHostLock();
         releaseHostLock = null;

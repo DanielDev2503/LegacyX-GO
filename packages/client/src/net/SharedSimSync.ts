@@ -648,7 +648,9 @@ export class SharedSimSync {
     outBall.flags = ballFlags;
     outBall.spin = activeBall.spin;
     outBall.stamina = 100;
-    outBall.inputMask = 0;
+    outBall.dashTimer = Math.max(0, Math.min(255, Math.ceil(Math.max(0, activeBall.magnusTimer) * 60)));
+    const rawOwnerNum = Number(activeBall.magnusControllerId ?? activeBall.lastKickerId ?? 0);
+    outBall.inputMask = Number.isFinite(rawOwnerNum) && rawOwnerNum > 0 ? (rawOwnerNum & 0xffff) : 0;
     outBall.aimAngleByte = AIM_ANGLE_BYTE_NONE;
 
     for (const [id, simDisc] of this.simWorld.players.entries()) {

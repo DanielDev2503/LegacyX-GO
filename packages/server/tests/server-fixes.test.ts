@@ -640,7 +640,7 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       expect(registry.getRoomById(roomId)?.guests.size).toBe(0);
     });
 
-    it('DedicatedHost answers PING_PROBE over WS, uses staminaRegenMoving:false / rate:25 defaults, and forwards goal/score fields', async () => {
+    it('DedicatedHost answers PING_PROBE over WS, uses staminaRegenMoving:true / rate:25 defaults, and forwards goal/score fields', async () => {
       const server = await createEphemeralSignaling();
       cleanups.push(() => server.close());
 
@@ -651,10 +651,10 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       });
       cleanups.push(() => dedicated.stop());
 
-      // Item 3-server defaults
-      expect((dedicated.config.modifiers as any).staminaRegenMoving).toBe(false);
+      // Item 3-server updated defaults
+      expect((dedicated.config.modifiers as any).staminaRegenMoving).toBe(true);
       expect((dedicated.config.modifiers as any).staminaRegenMovingRate).toBe(25);
-      expect((dedicated.engine.modifiers as any).staminaRegenMoving).toBe(false);
+      expect((dedicated.engine.modifiers as any).staminaRegenMoving).toBe(true);
       expect((dedicated.engine.modifiers as any).staminaRegenMovingRate).toBe(25);
 
       await dedicated.start();

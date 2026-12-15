@@ -23,7 +23,7 @@ import { GameFSM, MatchPhase } from './GameFSM';
 import { GameSnapshot, DiscSnapshot, MatchConfig, KickoffState, TouchHistoryEntry, PlayerMatchStats, GoalInfo } from './GameState';
 import { SOUND_KICK, SOUND_POST_HIT, SOUND_GOAL, PlayerInput, AIM_ANGLE_BYTE_NONE, encodeAimAngleByte } from '../protocol/BinaryProtocol';
 import { ScoreEventCategory } from '../protocol/ControlMessages';
-import { GameplayConfig, sanitizeGameplayConfig, defaultStadium } from './GameConfig';
+import { GameplayConfig, DEFAULT_GAMEPLAY_CONFIG, sanitizeGameplayConfig, defaultStadium } from './GameConfig';
 import { Vec2 } from '../math/Vec2';
 import { stepPlayerKinematics, type PlayerKinematicsState } from '../physics/PlayerKinematics';
 import { resolveGoalAndPitchBoundaries } from '../physics/ContinuousCollision';
@@ -169,7 +169,7 @@ export class GameEngine {
     this.rightGoalNet = this.physicsWorld.goalNets[1];
 
     const ballRadius = this.gameplayConfig.ballRadius;
-    const ballMass = this.gameplayConfig.ballMass ?? 0.67;
+    const ballMass = this.gameplayConfig.ballMass ?? DEFAULT_GAMEPLAY_CONFIG.ballMass;
     const ballRestitution = this.gameplayConfig.ballRestitution;
     const ballColor = this.stadium.ballPhysics?.color ?? '#FFA500';
 

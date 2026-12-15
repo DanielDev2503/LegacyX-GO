@@ -130,7 +130,7 @@ describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', ()
     expect(playerRed.isDashing).toBe(true);
   });
 
-  it('drains Turbo at 40%/s reaching scaled max speed (x2.0 over base 210 px/s -> 420 px/s terminal velocity)', () => {
+  it('drains Turbo at configured 15%/s default reaching scaled max speed (and drains 40%/s when overridden)', () => {
     engine.setGameplayConfig({ staminaRegenMoving: false });
     engine.ball.pos.set(1000, 1000);
     const disc = engine.playerDiscs.get('p1')!;
@@ -141,13 +141,13 @@ describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', ()
     const inputs = new Map<string, number>();
     inputs.set('p1', INPUT_RIGHT | INPUT_TURBO);
 
-    // Run 60 ticks (1.0 second) of turbo
+    // Run 60 ticks (1.0 second) of turbo at default 15%/s drain
     for (let i = 0; i < 60; i++) {
       engine.tick(inputs);
     }
 
-    // Stamina should drain ~40% (leaving ~60%)
-    expect(playerRed.stamina).toBeCloseTo(60, 0);
+    // Stamina should drain ~15% (leaving ~85%)
+    expect(playerRed.stamina).toBeCloseTo(85, 0);
     expect(playerRed.isTurbo).toBe(true);
     const speed = Math.hypot(disc.vel.x, disc.vel.y);
     const expectedTurboTerminal =
@@ -157,8 +157,8 @@ describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', ()
       DEFAULT_GAMEPLAY_CONFIG.playerFriction;
     expect(speed).toBeCloseTo(expectedTurboTerminal, 0.5);
 
-    // Drain remaining stamina (another 90 ticks = 1.5s, total 150 ticks = 2.5s)
-    for (let i = 0; i < 90; i++) {
+    // Drain remaining 85% at 15%/s -> ~340 ticks (total ~5.67s)
+    for (let i = 0; i < 345; i++) {
       engine.tick(inputs);
     }
 
@@ -181,7 +181,8 @@ describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', ()
     engine.tick(inputs);
     expect(playerRed.stamina).toBeCloseTo(25 / 60, 4);
 
-    // Case 2a: default staminaRegenMoving = false -> holding move key without Turbo does NOT recharge
+    // Case 2a: explicit staminaRegenMoving = false -> holding move key without Turbo does NOT recharge
+    engine.setGameplayConfig({ staminaRegenMoving: false });
     playerRed.stamina = 0;
     playerRed.staminaRegenUnlocked = false;
     disc.vel.set(0, 0);

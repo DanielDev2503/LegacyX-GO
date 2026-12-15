@@ -17,14 +17,14 @@ describe('Phase 1 GlobalChatService Region Partitioning, Slow Mode & Moderation'
     prestige: 0
   };
 
-  it('maps country codes to LATAM, NA, EU cleanly', () => {
-    expect(mapCountryToRegion('CO')).toBe('LATAM');
-    expect(mapCountryToRegion('AR')).toBe('LATAM');
-    expect(mapCountryToRegion('US')).toBe('NA');
-    expect(mapCountryToRegion('CA')).toBe('NA');
-    expect(mapCountryToRegion('ES')).toBe('EU');
-    expect(normalizeGlobalChatRegion('eu')).toBe('EU');
-    expect(normalizeGlobalChatRegion('unknown')).toBe('LATAM');
+  it('normalizes legacy LATAM/NA/EU and channel 1/2/3 ids into canal_1, canal_2, canal_3 cleanly', () => {
+    expect(mapCountryToRegion('CO')).toBe('canal_1');
+    expect(normalizeGlobalChatRegion('LATAM')).toBe('canal_1');
+    expect(normalizeGlobalChatRegion('NA')).toBe('canal_2');
+    expect(normalizeGlobalChatRegion('eu')).toBe('canal_3');
+    expect(normalizeGlobalChatRegion('canal_2')).toBe('canal_2');
+    expect(normalizeGlobalChatRegion('3')).toBe('canal_3');
+    expect(normalizeGlobalChatRegion('unknown')).toBe('canal_1');
   });
 
   it('blocks inv_* guests and level < 3 accounts from writing', () => {
@@ -75,14 +75,14 @@ describe('Phase 1 GlobalChatService Region Partitioning, Slow Mode & Moderation'
 
     const okAfterWait = svc.validateAndPublish(
       verifiedSender,
-      'NA',
-      'Mensaje en NA',
+      'canal_2',
+      'Mensaje en Canal 2',
       10_000 + GLOBAL_CHAT_SLOW_MODE_MS + 500
     );
     expect(okAfterWait.ok).toBe(true);
-    expect(svc.getHistory('LATAM')).toHaveLength(1);
-    expect(svc.getHistory('NA')).toHaveLength(1);
-    expect(svc.getHistory('EU')).toHaveLength(0);
+    expect(svc.getHistory('canal_1')).toHaveLength(1);
+    expect(svc.getHistory('canal_2')).toHaveLength(1);
+    expect(svc.getHistory('canal_3')).toHaveLength(0);
   });
 
   it('restricts global mute to superadmin/representante and rejects muted sender messages', () => {
@@ -118,10 +118,10 @@ describe('Phase 1 GlobalChatService Region Partitioning, Slow Mode & Moderation'
     );
     expect(adminRes.ok).toBe(true);
 
-    svc.seedHistory('LATAM', [
+    svc.seedHistory('canal_1', [
       {
         id: 'db-old-1',
-        region: 'LATAM',
+        region: 'canal_1',
         senderId: 'user-2',
         senderUsername: 'OldMsg',
         senderLevel: 4,
@@ -136,10 +136,10 @@ describe('Phase 1 GlobalChatService Region Partitioning, Slow Mode & Moderation'
       }
     ]);
     // Duplicate seed is ignored and sorted oldest -> newest
-    svc.seedHistory('LATAM', [
+    svc.seedHistory('canal_1', [
       {
         id: 'db-old-1',
-        region: 'LATAM',
+        region: 'canal_1',
         senderId: 'user-2',
         senderUsername: 'OldMsg',
         senderLevel: 4,
@@ -154,7 +154,7 @@ describe('Phase 1 GlobalChatService Region Partitioning, Slow Mode & Moderation'
       }
     ]);
 
-    const hist = svc.getHistory('LATAM');
+    const hist = svc.getHistory('canal_1');
     expect(hist).toHaveLength(2);
     expect(hist[0]!.id).toBe('db-old-1');
     expect(hist[1]!.senderUsername).toBe('Yami');

@@ -73,7 +73,7 @@ export const DEFAULT_DEDICATED_CONFIG: DedicatedHostConfig = {
   autoRestartDelayMs: 5000,
   modifiers: {
     ...DEFAULT_PHYSICS_MODIFIERS,
-    staminaRegenMoving: false,
+    staminaRegenMoving: true,
     staminaRegenMovingRate: 25
   }
 };

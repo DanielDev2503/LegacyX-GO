@@ -203,14 +203,14 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
   });
 
   describe('Items 3, 5, 6, 8, 29: gameUI defaults, slidingEventQueue & room lifecycle isolation', () => {
-    it('aligns DEFAULT_PHYSICS_MODIFIERS and syncGameplayConfigToModifiers with staminaRegenMoving=false & rate=25 and includes account tab', () => {
-      expect(DEFAULT_PHYSICS_MODIFIERS.staminaRegenMoving).toBe(false);
+    it('aligns DEFAULT_PHYSICS_MODIFIERS and syncGameplayConfigToModifiers with staminaRegenMoving=true & rate=25 and includes account tab', () => {
+      expect(DEFAULT_PHYSICS_MODIFIERS.staminaRegenMoving).toBe(true);
       expect(DEFAULT_PHYSICS_MODIFIERS.staminaRegenMovingRate).toBe(25);
       expect(DEFAULT_PHYSICS_MODIFIERS.boostMultiplier).toBe(DEFAULT_GAMEPLAY_CONFIG.boostMultiplier);
       expect(DEFAULT_PHYSICS_MODIFIERS.dashesPerFullBar).toBe(DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar);
 
       gameUI.applyRemoteGameplayConfig({ staminaRegenMoving: undefined as any, staminaRegenMovingRate: undefined as any });
-      expect(gameUI.modifiers.staminaRegenMoving).toBe(false);
+      expect(gameUI.modifiers.staminaRegenMoving).toBe(true);
       expect(gameUI.modifiers.staminaRegenMovingRate).toBe(25);
 
       gameUI.activeSettingsTab = 'account';

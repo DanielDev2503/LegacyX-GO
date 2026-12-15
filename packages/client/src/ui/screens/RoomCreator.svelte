@@ -1,10 +1,26 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { tooltip } from '../actions/tooltip.js';
   import { gameApp } from '../../net/GameApp.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
+
+  type GrecaptchaApi = {
+    ready: (cb: () => void) => void;
+    render: (
+      el: HTMLElement,
+      opts: {
+        sitekey: string;
+        theme?: 'dark' | 'light';
+        callback?: (token: string) => void;
+        'expired-callback'?: () => void;
+        'error-callback'?: () => void;
+      }
+    ) => number;
+    reset: (widgetId?: number) => void;
+  };
 
   let roomName = $state(`${gameUI.nickname || 'Player'}'s room`);
   let playerCount = $state(12);
@@ -17,119 +33,128 @@
   let selectedTimeMinutes = $state(4);
   let selectedGoalsLimit = $state(3);
   let selectedStadiumIndex = $state(0);
+  let showAdvancedSettings = $state(false);
   let isCreating = $state(false);
   let createError = $state<string | null>(null);
 
-  const CAPTCHA_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const CAPTCHA_NEON_PALETTE = ['#00e5ff', '#67e8f9', '#fbbf24', '#38bdf8', '#5eead4'] as const;
-
-  function generateCaptchaCode(): string {
-    let code = '';
-    for (let i = 0; i < 5; i++) {
-      code += CAPTCHA_ALPHABET[Math.floor(Math.random() * CAPTCHA_ALPHABET.length)];
-    }
-    return code;
-  }
-
-  let captchaCanvas = $state<HTMLCanvasElement | null>(null);
-  let captchaCode = $state(generateCaptchaCode());
-  let captchaInput = $state('');
+  const envSiteKey =
+    ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_RECAPTCHA_SITE_KEY ?? '').trim();
+  let recaptchaSiteKey = $state(envSiteKey || gameApp.signaling.recaptchaSiteKey || '');
+  let recaptchaHostEl = $state<HTMLDivElement | null>(null);
+  let recaptchaWidgetId = $state<number | null>(null);
+  let recaptchaToken = $state('');
+  let recaptchaLoadError = $state<string | null>(null);
   let captchaError = $state<string | null>(null);
+  let renderedSiteKey = '';
 
-  function drawCaptcha(canvas: HTMLCanvasElement, code: string) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const w = canvas.width;
-    const h = canvas.height;
-
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#060c17');
-    bg.addColorStop(1, '#0c1a2e');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle cyber grid
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.12)';
-    ctx.lineWidth = 1;
-    for (let x = 14; x < w; x += 14) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    for (let y = 12; y < h; y += 12) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-
-    // Interference waves
-    for (let i = 0; i < 3; i++) {
-      ctx.strokeStyle =
-        i === 0
-          ? 'rgba(0, 229, 255, 0.32)'
-          : i === 1
-            ? 'rgba(255, 215, 0, 0.24)'
-            : 'rgba(167, 139, 250, 0.28)';
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      const yStart = 8 + Math.random() * (h - 16);
-      const yEnd = 8 + Math.random() * (h - 16);
-      ctx.moveTo(0, yStart);
-      ctx.bezierCurveTo(
-        w * 0.33,
-        4 + Math.random() * (h - 8),
-        w * 0.66,
-        4 + Math.random() * (h - 8),
-        w,
-        yEnd
-      );
-      ctx.stroke();
-    }
-
-    // Interference noise dots
-    for (let i = 0; i < 32; i++) {
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(0, 229, 255, 0.45)' : 'rgba(148, 163, 184, 0.35)';
-      ctx.beginPath();
-      ctx.arc(Math.random() * w, Math.random() * h, 0.9 + Math.random() * 0.9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 5 distorted neon characters
-    ctx.font = '800 22px "JetBrains Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    for (let i = 0; i < code.length; i++) {
-      const char = code[i]!;
-      const x = 22 + i * 31 + (Math.random() * 5 - 2.5);
-      const y = h / 2 + (Math.random() * 8 - 4);
-      const angle = (Math.random() - 0.5) * 0.46;
-      const color = CAPTCHA_NEON_PALETTE[Math.floor(Math.random() * CAPTCHA_NEON_PALETTE.length)]!;
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 9;
-      ctx.fillStyle = color;
-      ctx.fillText(char, 0, 0);
-      ctx.restore();
-    }
+  function getGrecaptcha(): GrecaptchaApi | null {
+    if (typeof window === 'undefined') return null;
+    const g = (window as unknown as { grecaptcha?: GrecaptchaApi }).grecaptcha;
+    return g && typeof g.ready === 'function' ? g : null;
   }
 
-  function regenerateCaptcha(playClick = true) {
-    if (playClick) soundFX.playUIClick();
-    captchaCode = generateCaptchaCode();
+  function loadRecaptchaScript(): Promise<void> {
+    if (typeof document === 'undefined') return Promise.resolve();
+    if (getGrecaptcha()) return Promise.resolve();
+    const existing = document.querySelector<HTMLScriptElement>('script[data-legacyx-recaptcha="true"]');
+    if (existing) {
+      return new Promise((resolve, reject) => {
+        if (getGrecaptcha()) {
+          resolve();
+          return;
+        }
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('No se pudo cargar reCAPTCHA.')), {
+          once: true
+        });
+      });
+    }
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=es';
+      script.async = true;
+      script.defer = true;
+      script.dataset.legacyxRecaptcha = 'true';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('No se pudo cargar Google reCAPTCHA.'));
+      document.head.appendChild(script);
+    });
   }
 
-  $effect(() => {
-    if (captchaCanvas && captchaCode) {
-      drawCaptcha(captchaCanvas, captchaCode);
+  onMount(() => {
+    if (!recaptchaSiteKey && typeof fetch === 'function') {
+      void fetch('/api/config/public')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const key = typeof data?.recaptchaSiteKey === 'string' ? data.recaptchaSiteKey.trim() : '';
+          if (key) {
+            recaptchaSiteKey = key;
+            gameApp.signaling.recaptchaSiteKey = key;
+          }
+        })
+        .catch(() => {});
     }
   });
+
+  $effect(() => {
+    const key = recaptchaSiteKey.trim();
+    const hostEl = recaptchaHostEl;
+    if (!key || !hostEl || renderedSiteKey === key) return;
+    renderedSiteKey = key;
+    recaptchaLoadError = null;
+    let cancelled = false;
+
+    void loadRecaptchaScript()
+      .then(() => {
+        if (cancelled) return;
+        const g = getGrecaptcha();
+        if (!g) {
+          recaptchaLoadError = 'Google reCAPTCHA no disponible.';
+          return;
+        }
+        g.ready(() => {
+          if (cancelled || !recaptchaHostEl) return;
+          recaptchaHostEl.innerHTML = '';
+          recaptchaWidgetId = g.render(recaptchaHostEl, {
+            sitekey: key,
+            theme: gameUI.theme === 'light' ? 'light' : 'dark',
+            callback: (token: string) => {
+              recaptchaToken = token;
+              captchaError = null;
+            },
+            'expired-callback': () => {
+              recaptchaToken = '';
+              captchaError = 'El reCAPTCHA expiró. Márcalo de nuevo.';
+            },
+            'error-callback': () => {
+              recaptchaToken = '';
+              captchaError = 'Error al validar Google reCAPTCHA.';
+            }
+          });
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          recaptchaLoadError = err instanceof Error ? err.message : 'Error cargando Google reCAPTCHA.';
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  function resetRecaptchaWidget(): void {
+    recaptchaToken = '';
+    const g = getGrecaptcha();
+    if (g && recaptchaWidgetId !== null) {
+      try {
+        g.reset(recaptchaWidgetId);
+      } catch {
+        // Ignore reset failure
+      }
+    }
+  }
 
   const stadiums = [
     { id: 'mediano', name: 'Mediano', dims: '1200x540', desc: 'Campo Clásico Estándar 3v3' },
@@ -202,12 +227,10 @@
   }
 
   async function handleCreateRoom() {
-    const enteredCaptcha = captchaInput.trim().toUpperCase();
-    if (!enteredCaptcha || enteredCaptcha !== captchaCode) {
+    const activeSiteKey = recaptchaSiteKey.trim();
+    if (activeSiteKey && !recaptchaToken) {
       soundFX.playUIClick();
-      captchaError = 'Código de seguridad incorrecto. Inténtalo de nuevo.';
-      captchaInput = '';
-      regenerateCaptcha(false);
+      captchaError = 'Completa el reCAPTCHA ("No soy un robot") para crear la sala.';
       return;
     }
     captchaError = null;
@@ -232,7 +255,8 @@
         scoreLimit: selectedGoalsLimit,
         teamsLocked,
         allowCaptainKitSwitch,
-        roomType: effectiveRoomType
+        roomType: effectiveRoomType,
+        captchaToken: recaptchaToken || undefined
       });
       if (success) {
         gameUI.allowCaptainKitSwitch = allowCaptainKitSwitch;
@@ -240,9 +264,11 @@
         gameUI.activeModal = 'TEAM_SELECT';
       } else {
         createError = gameApp.lastJoinError || 'No se pudo crear la sala.';
+        resetRecaptchaWidget();
       }
     } catch {
       createError = 'Error al crear la sala.';
+      resetRecaptchaWidget();
     } finally {
       isCreating = false;
     }
@@ -391,21 +417,88 @@
             <div class="param-label-row">
               <span class="param-name">Límite de jugadores</span>
             </div>
-            <div class="stepper-box">
-              <button type="button" class="stepper-btn" onclick={decreasePlayers}>−</button>
-              <div class="stepper-display">
-                <span class="stepper-num">{playerCount}</span>
-                <span class="stepper-sub">Máximo 30 jugadores</span>
-              </div>
-              <button type="button" class="stepper-btn" onclick={increasePlayers}>+</button>
+          <div class="stepper-box">
+            <button type="button" class="stepper-btn" onclick={decreasePlayers}>−</button>
+            <div class="stepper-display">
+              <span class="stepper-num">{playerCount}</span>
+              <span class="stepper-sub">Máximo 30 jugadores</span>
+            </div>
+            <button type="button" class="stepper-btn" onclick={increasePlayers}>+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+      <!-- RIGHT COLUMN: ESTADIO -->
+      <div class="config-column">
+        <div class="column-header">
+          <span class="column-title">TERRENO DE JUEGO</span>
+        </div>
+
+        <div class="stadium-section">
+          <div class="param-label-row">
+            <span class="param-name">Escoger estadio</span>
+          </div>
+
+          <div
+            class="stadium-preview-box"
+            tabindex="0"
+            role="button"
+            onmouseenter={() => soundFX.playUIHover()}
+            onclick={() => {
+              soundFX.playUIClick();
+              gameUI.openModal('STADIUM_SELECTOR');
+            }}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                soundFX.playUIClick();
+                gameUI.openModal('STADIUM_SELECTOR');
+              }
+            }}
+            title="Click para cambiar de estadio"
+          >
+            <StadiumPreviewCanvas stadiumId={activePreviewStadiumId} />
+
+            <div class="stadium-overlay">
+              <span class="stadium-name">{gameUI.activeStadiumName || stadiums[selectedStadiumIndex]!.name}</span>
+              <span class="stadium-action-text">Click para cambiar de estadio</span>
             </div>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div class="section-divider"></div>
+    <!-- DESPLEGABLE: MÁS AJUSTES DE SALA -->
+    <section class="advanced-section" aria-label="Más ajustes de sala">
+      <button
+        type="button"
+        class="advanced-toggle-btn"
+        aria-expanded={showAdvancedSettings}
+        onclick={() => {
+          soundFX.playUIClick();
+          showAdvancedSettings = !showAdvancedSettings;
+        }}
+      >
+        <span class="adv-left">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00e5ff" stroke-width="2" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+          </svg>
+          <span class="adv-title">Más ajustes de sala</span>
+          <span class="adv-summary-pill">
+            {formatTimeLimit(selectedTimeMinutes)} · {formatGoalsLimit(selectedGoalsLimit)} · {isPublic ? 'Pública' : 'Privada'}
+          </span>
+        </span>
+        <span class="adv-chevron" class:is-open={showAdvancedSettings} aria-hidden="true">▾</span>
+      </button>
 
-        <!-- Mostrar en lista pública -->
-        <div class="config-section">
+      {#if showAdvancedSettings}
+        <div class="advanced-panel">
           <div class="param-row">
             <div class="toggle-row">
               <div class="label-with-tooltip">
@@ -441,200 +534,123 @@
               </label>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- RIGHT COLUMN -->
-      <div class="config-column right-panel-scroll">
-        <div class="column-header">
-          <span class="column-title">REGLAS DE PARTIDO</span>
-        </div>
-
-        <div class="rules-grid">
-          <!-- Tiempo (0 a 15) -->
-          <div class="rule-select-box" title="Tiempo de partido">
-            <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9"></circle>
-              <polyline points="12 7 12 12 15 15"></polyline>
-            </svg>
-            <select class="rule-select" value={selectedTimeMinutes} onchange={handleTimeChange}>
-              {#each Array.from({ length: 16 }, (_, i) => i) as t}
-                <option value={t}>{formatTimeLimit(t)}</option>
-              {/each}
-            </select>
-            <span class="rule-arrow">▾</span>
-          </div>
-
-          <!-- Goles (0 a 15) -->
-          <div class="rule-select-box" title="Límite de goles">
-            <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9"></circle>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-            <select class="rule-select" value={selectedGoalsLimit} onchange={handleGoalsChange}>
-              {#each Array.from({ length: 16 }, (_, i) => i) as g}
-                <option value={g}>{formatGoalsLimit(g)}</option>
-              {/each}
-            </select>
-            <span class="rule-arrow">▾</span>
-          </div>
-
-          <!-- Bloquear Equipos -->
-          <button
-            type="button"
-            class="rule-btn lock-teams-btn"
-            class:active-locked={teamsLocked}
-            onclick={() => {
-              soundFX.playUIClick();
-              teamsLocked = !teamsLocked;
-            }}
-          >
-            <span class="lock-label">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
-                <rect x="3" y="11" width="18" height="11" rx="2"></rect>
-                {#if teamsLocked}
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                {:else}
-                  <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
-                {/if}
+          <div class="rules-grid">
+            <div class="rule-select-box" title="Tiempo de partido">
+              <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15 15"></polyline>
               </svg>
-              <span>{teamsLocked ? 'Equipos Bloq.' : 'Equipos Libres'}</span>
-            </span>
-            <span class="lock-tag">{teamsLocked ? 'SOLO ADMINS' : 'TODOS'}</span>
-          </button>
-
-          <!-- Bloquear Kits -->
-          <button
-            type="button"
-            class="rule-btn lock-teams-btn"
-            class:active-locked={!allowCaptainKitSwitch}
-            onclick={() => {
-              soundFX.playUIClick();
-              allowCaptainKitSwitch = !allowCaptainKitSwitch;
-            }}
-          >
-            <span class="lock-label">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
-              </svg>
-              <span>{allowCaptainKitSwitch ? 'Kits Libres' : 'Kits Bloq.'}</span>
-            </span>
-            <span class="lock-tag">{allowCaptainKitSwitch ? 'CAPITANES' : 'BLOQUEADO'}</span>
-          </button>
-
-          <!-- Modifiers -->
-          <button
-            type="button"
-            class="rule-btn highlight"
-            onclick={() => gameUI.openModal('PHYSICS_MODIFIERS')}
-          >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
-              <line x1="4" y1="21" x2="4" y2="14"></line>
-              <line x1="4" y1="10" x2="4" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12" y2="3"></line>
-              <line x1="20" y1="21" x2="20" y2="16"></line>
-              <line x1="20" y1="12" x2="20" y2="3"></line>
-            </svg>
-            <span>Modifiers Físicos</span>
-          </button>
-        </div>
-
-        <!-- Previsualización Real de Estadio -->
-        <div class="stadium-section">
-          <div class="param-label-row">
-            <span class="param-name">Escoger estadio</span>
-          </div>
-
-          <div
-            class="stadium-preview-box"
-            tabindex="0"
-            role="button"
-            onmouseenter={() => soundFX.playUIHover()}
-            onclick={() => {
-              soundFX.playUIClick();
-              gameUI.openModal('STADIUM_SELECTOR');
-            }}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                soundFX.playUIClick();
-                gameUI.openModal('STADIUM_SELECTOR');
-              }
-            }}
-            title="Click para cambiar de estadio"
-          >
-            <StadiumPreviewCanvas stadiumId={activePreviewStadiumId} />
-
-            <div class="stadium-overlay">
-              <span class="stadium-name">{gameUI.activeStadiumName || stadiums[selectedStadiumIndex]!.name}</span>
-              <span class="stadium-action-text">Click para cambiar de estadio</span>
+              <select class="rule-select" value={selectedTimeMinutes} onchange={handleTimeChange}>
+                {#each Array.from({ length: 16 }, (_, i) => i) as t}
+                  <option value={t}>{formatTimeLimit(t)}</option>
+                {/each}
+              </select>
+              <span class="rule-arrow">▾</span>
             </div>
+
+            <div class="rule-select-box" title="Límite de goles">
+              <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <select class="rule-select" value={selectedGoalsLimit} onchange={handleGoalsChange}>
+                {#each Array.from({ length: 16 }, (_, i) => i) as g}
+                  <option value={g}>{formatGoalsLimit(g)}</option>
+                {/each}
+              </select>
+              <span class="rule-arrow">▾</span>
+            </div>
+
+            <button
+              type="button"
+              class="rule-btn lock-teams-btn"
+              class:active-locked={teamsLocked}
+              onclick={() => {
+                soundFX.playUIClick();
+                teamsLocked = !teamsLocked;
+              }}
+            >
+              <span class="lock-label">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                  {#if teamsLocked}
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  {:else}
+                    <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+                  {/if}
+                </svg>
+                <span>{teamsLocked ? 'Equipos Bloq.' : 'Equipos Libres'}</span>
+              </span>
+              <span class="lock-tag">{teamsLocked ? 'SOLO ADMINS' : 'TODOS'}</span>
+            </button>
+
+            <button
+              type="button"
+              class="rule-btn lock-teams-btn"
+              class:active-locked={!allowCaptainKitSwitch}
+              onclick={() => {
+                soundFX.playUIClick();
+                allowCaptainKitSwitch = !allowCaptainKitSwitch;
+              }}
+            >
+              <span class="lock-label">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+                </svg>
+                <span>{allowCaptainKitSwitch ? 'Kits Libres' : 'Kits Bloq.'}</span>
+              </span>
+              <span class="lock-tag">{allowCaptainKitSwitch ? 'CAPITANES' : 'BLOQUEADO'}</span>
+            </button>
+
+            <button
+              type="button"
+              class="rule-btn highlight"
+              onclick={() => gameUI.openModal('PHYSICS_MODIFIERS')}
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+              </svg>
+              <span>Modifiers Físicos</span>
+            </button>
           </div>
         </div>
-      </div>
-    </div>
+      {/if}
+    </section>
 
-    <section class="captcha-section" aria-label="Verificación de seguridad">
+    <section class="captcha-section" aria-label="Verificación de seguridad reCAPTCHA">
       <div class="captcha-header">
         <span class="captcha-title">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#00e5ff" stroke-width="2.2" aria-hidden="true">
             <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"></path>
             <path d="M9.5 12.5l1.8 1.8 3.5-3.8"></path>
           </svg>
-          <span>VERIFICACIÓN DE SEGURIDAD</span>
+          <span>VERIFICACIÓN GOOGLE RECAPTCHA V2</span>
         </span>
         <span class="captcha-badge">ANTI-BOT</span>
       </div>
 
-      <div class="captcha-controls-row">
-        <div class="captcha-visual-group">
-          <canvas
-            bind:this={captchaCanvas}
-            class="captcha-canvas"
-            width="168"
-            height="48"
-            aria-label="Código captcha visual"
-          ></canvas>
-          <button
-            type="button"
-            class="captcha-refresh-btn"
-            aria-label="Regenerar captcha"
-            title="Generar nuevo código"
-            onclick={() => regenerateCaptcha(true)}
-          >
-            ↻
-          </button>
+      {#if recaptchaSiteKey.trim()}
+        <div class="recaptcha-widget-row">
+          <div bind:this={recaptchaHostEl} class="recaptcha-box" data-testid="google-recaptcha-widget"></div>
         </div>
-
-        <div class="captcha-input-group">
-          <input
-            id="room-captcha-input"
-            type="text"
-            class="captcha-input"
-            class:has-error={Boolean(captchaError)}
-            maxlength="5"
-            autocomplete="off"
-            spellcheck={false}
-            placeholder="CÓDIGO"
-            bind:value={captchaInput}
-            oninput={() => {
-              if (captchaError) captchaError = null;
-            }}
-            onkeydown={(e) => {
-              if (e.key === 'Enter' && !isCreating) {
-                e.preventDefault();
-                void handleCreateRoom();
-              }
-            }}
-          />
+        {#if recaptchaLoadError}
+          <p class="captcha-error-text" role="alert">{recaptchaLoadError}</p>
+        {/if}
+      {:else}
+        <div class="recaptcha-dev-pill">
+          <span class="dev-dot" aria-hidden="true"></span>
+          <span>Google reCAPTCHA v2 en modo desarrollo local (configura RECAPTCHA_SITE_KEY / VITE_RECAPTCHA_SITE_KEY para producción).</span>
         </div>
-      </div>
+      {/if}
 
       {#if captchaError}
         <p class="captcha-error-text" role="alert">{captchaError}</p>
-      {:else}
-        <p class="captcha-helper-text">Introduce los 5 caracteres mostrados en la imagen para crear la sala.</p>
       {/if}
     </section>
 
@@ -1176,96 +1192,110 @@
     color: #7dd3fc;
   }
 
-  .captcha-controls-row {
+  .advanced-section {
+    background: #101827;
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .advanced-toggle-btn {
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    background: transparent;
+    color: #e2e8f0;
     display: flex;
     align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.14s ease;
   }
 
-  .captcha-visual-group {
-    display: inline-flex;
+  .advanced-toggle-btn:hover {
+    background: rgba(0, 229, 255, 0.06);
+  }
+
+  .adv-left {
+    display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
   }
 
-  .captcha-canvas {
-    width: 168px;
-    height: 48px;
-    border-radius: 6px;
-    border: 1px solid rgba(0, 229, 255, 0.42);
-    box-shadow: inset 0 0 12px rgba(0, 229, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.45);
-    display: block;
+  .adv-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    color: #c3f5ff;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .adv-summary-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #94a3b8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .adv-chevron {
+    color: #00e5ff;
+    font-size: 14px;
+    transition: transform 0.16s ease;
     flex-shrink: 0;
   }
 
-  .captcha-refresh-btn {
-    width: 40px;
-    height: 48px;
-    border-radius: 6px;
-    border: 1px solid rgba(0, 229, 255, 0.35);
-    background: #09111f;
-    color: #00e5ff;
-    font-size: 19px;
-    font-weight: 800;
-    line-height: 1;
-    display: inline-flex;
+  .adv-chevron.is-open {
+    transform: rotate(180deg);
+  }
+
+  .advanced-panel {
+    padding: 12px 14px 14px;
+    border-top: 1px solid rgba(0, 229, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #0b1322;
+  }
+
+  .recaptcha-widget-row {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.2s ease;
+    justify-content: flex-start;
+    min-height: 78px;
   }
 
-  .captcha-refresh-btn:hover {
-    background: rgba(0, 229, 255, 0.16);
-    border-color: #00e5ff;
-    color: #ffffff;
-    box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+  .recaptcha-box {
+    min-height: 78px;
   }
 
-  .captcha-refresh-btn:active {
-    transform: rotate(90deg) scale(0.95);
-  }
-
-  .captcha-input-group {
-    flex: 1;
-    min-width: 150px;
-  }
-
-  .captcha-input {
-    width: 100%;
-    height: 48px;
-    padding: 0 14px;
-    background: #09101c;
-    border: 1px solid rgba(0, 229, 255, 0.35);
+  .recaptcha-dev-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
     border-radius: 6px;
-    color: #ffffff;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: 0.28em;
-    text-transform: uppercase;
-    text-align: center;
-    outline: none;
-    box-sizing: border-box;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .captcha-input:focus {
-    border-color: #00e5ff;
-    box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
-  }
-
-  .captcha-input.has-error {
-    border-color: #ff4757;
-    box-shadow: 0 0 12px rgba(255, 71, 87, 0.32);
-  }
-
-  .captcha-helper-text {
-    margin: 0;
+    background: rgba(0, 229, 255, 0.08);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    color: #bae6fd;
     font-size: 11px;
-    color: #8fa3bf;
     line-height: 1.35;
+  }
+
+  .dev-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    flex-shrink: 0;
   }
 
   .captcha-error-text {
@@ -1377,21 +1407,6 @@
     .captcha-section {
       padding: 8px 10px;
       gap: 6px;
-    }
-
-    .captcha-canvas {
-      width: 148px;
-      height: 42px;
-    }
-
-    .captcha-refresh-btn {
-      width: 40px;
-      height: 42px;
-    }
-
-    .captcha-input {
-      height: 42px;
-      font-size: 15px;
     }
 
     .launch-btn {

@@ -318,12 +318,16 @@ class ClubStore {
     }
   }
 
-  public resetForTests(): void {
+  public resetSession(): void {
     this.myClub = null;
     this.myRole = null;
     this.members = [];
     this.announcements = [];
     this.pendingInvites = [];
+  }
+
+  public resetForTests(): void {
+    this.resetSession();
   }
 }
 

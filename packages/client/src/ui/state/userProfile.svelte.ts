@@ -249,6 +249,26 @@ class UserProfileStore {
     assists: null,
     saves: null
   });
+  public activeSeasonId = $state<string>('preseason');
+  public activeSeasonName = $state<string>('PRE-TEMPORADA');
+  public seasonLeaderboardByCategory = $state<Record<LeaderboardCategory, LeaderboardEntry[]>>({
+    elo: [],
+    goals: [],
+    assists: [],
+    saves: []
+  });
+  public seasonLeaderboardLoadedByCategory = $state<Record<LeaderboardCategory, boolean>>({
+    elo: false,
+    goals: false,
+    assists: false,
+    saves: false
+  });
+  public personalSeasonRankByCategory = $state<Record<LeaderboardCategory, PersonalRankSummary | null>>({
+    elo: null,
+    goals: null,
+    assists: null,
+    saves: null
+  });
 
   public readonly canCreateRanked = $derived(
     !this.isGuest &&
@@ -291,6 +311,7 @@ class UserProfileStore {
     assists: 0,
     saves: 0
   };
+  private seasonLeaderboardInFlight: Partial<Record<LeaderboardCategory, Promise<void>>> = {};
   private leaderboardInFlight: Partial<Record<LeaderboardCategory, Promise<void>>> = {};
   private personalRankInFlightByCategory: Partial<
     Record<LeaderboardCategory, Promise<PersonalRankSummary | null>>
@@ -757,11 +778,8 @@ class UserProfileStore {
       progress: 0,
       claimed: false
     }));
-    this.equippedExplosionId = 'explosion_cyber_wave';
-    this.equippedBallId = 'classic';
-    this.equippedPitchId = 'pitch_cyber_default';
-    this.inventoryIds = [];
     this.personalRank = null;
+    this.personalSeasonRankByCategory = { elo: null, goals: null, assists: null, saves: null };
     this.authError = null;
     this.authNotice = null;
     this.persistSession();
@@ -797,6 +815,8 @@ class UserProfileStore {
     this.equippedPitchId = 'pitch_cyber_default';
     this.inventoryIds = [];
     this.personalRank = null;
+    this.personalRankByCategory = { elo: null, goals: null, assists: null, saves: null };
+    this.personalSeasonRankByCategory = { elo: null, goals: null, assists: null, saves: null };
     this.userReplays = [];
     this.authNotice = null;
     if (shouldPersist) {
@@ -1402,6 +1422,7 @@ class UserProfileStore {
 
     const run = (async () => {
       try {
+        void this.fetchSeasonLeaderboardSlice(category, force);
         if (this.serverLeaderboardApiAvailable !== false) {
           const apiRes = await this.tryServerApi(
             `/api/leaderboard?category=${encodeURIComponent(category)}&limit=50${
@@ -1538,11 +1559,7 @@ class UserProfileStore {
     if (!this.isAuthenticated || !this.id) {
       this.personalRankByCategory[category] = null;
       if (this.leaderboardCategory === category) {
-        this.equippedExplosionId = 'explosion_cyber_wave';
-    this.equippedBallId = 'classic';
-    this.equippedPitchId = 'pitch_cyber_default';
-    this.inventoryIds = [];
-    this.personalRank = null;
+        this.personalRank = null;
       }
       return null;
     }
@@ -1604,13 +1621,18 @@ class UserProfileStore {
     }
   }
 
-  private buildPersonalRankFromList(list: LeaderboardEntry[]): PersonalRankSummary | null {
+  private buildPersonalRankFromList(
+    list: LeaderboardEntry[],
+    syncGlobalElo: boolean = true
+  ): PersonalRankSummary | null {
     if (!this.isAuthenticated || !this.id) {
       return null;
     }
     const found = list.find((item) => item.playerId === this.id);
     if (found) {
-      this.elo = found.elo;
+      if (syncGlobalElo) {
+        this.elo = found.elo;
+      }
       return {
         position: found.position,
         elo: found.elo,
@@ -1626,6 +1648,133 @@ class UserProfileStore {
       assists: this.stats.assists,
       saves: this.stats.saves
     };
+  }
+
+  public async fetchSeasonLeaderboardSlice(
+    category: LeaderboardCategory = this.leaderboardCategory,
+    force: boolean = false
+  ): Promise<void> {
+    if (typeof fetch !== 'function') return;
+    if (this.seasonLeaderboardInFlight[category] && !force) {
+      return this.seasonLeaderboardInFlight[category];
+    }
+
+    const mapRows = (rows: any[]): LeaderboardEntry[] =>
+      rows
+        .filter((r: any) => r?.username && !/^inv_/i.test(String(r.username)))
+        .map((r: any) => ({
+          position: Number(r.position),
+          playerId: String(r.player_id ?? r.playerId),
+          username: String(r.username),
+          metricValue: Number(r.metric_value ?? r.metricValue ?? 0),
+          elo: Number(r.elo ?? 1000),
+          avatarUrl: r.avatar_url ?? r.avatarUrl ?? null,
+          avatarPresetId: r.avatar_preset_id ?? r.avatarPresetId ?? 'preset_cyber_01',
+          equippedFrameId: r.equipped_frame_id ?? r.equippedFrameId ?? 'frame_default',
+          equippedTagId: r.equipped_tag_id ?? r.equippedTagId ?? null,
+          level: r.level !== undefined ? Math.max(1, Number(r.level)) : 1,
+          prestige: r.prestige !== undefined ? Math.max(0, Number(r.prestige)) : 0
+        }));
+
+    const task = (async () => {
+      try {
+        if (this.serverLeaderboardApiAvailable !== false) {
+          const apiRes = await this.tryServerApi(
+            `/api/leaderboard?category=${encodeURIComponent(category)}&scope=season&seasonId=${encodeURIComponent(this.activeSeasonId)}&limit=50${
+              this.id ? `&playerId=${encodeURIComponent(this.id)}` : ''
+            }`
+          );
+          if (apiRes.handled && apiRes.ok) {
+            if (typeof apiRes.data?.season?.id === 'string' && apiRes.data.season.id) {
+              this.activeSeasonId = apiRes.data.season.id;
+            }
+            if (typeof apiRes.data?.season?.name === 'string' && apiRes.data.season.name) {
+              this.activeSeasonName = apiRes.data.season.name;
+            }
+            const rawRows = Array.isArray(apiRes.data?.entries ?? apiRes.data?.leaderboard)
+              ? (apiRes.data.entries ?? apiRes.data.leaderboard)
+              : [];
+            const mapped = mapRows(rawRows);
+            this.seasonLeaderboardByCategory[category] = mapped;
+            this.seasonLeaderboardLoadedByCategory[category] = true;
+            const pr = apiRes.data?.personalRank;
+            if (pr) {
+              this.personalSeasonRankByCategory[category] = {
+                position: Number(pr.position ?? pr.rank_position ?? 0),
+                elo: Number(pr.elo ?? 1000),
+                goals: Number(pr.goals ?? 0),
+                assists: Number(pr.assists ?? 0),
+                saves: Number(pr.saves ?? 0)
+              };
+            } else {
+              this.personalSeasonRankByCategory[category] = this.buildPersonalRankFromList(mapped, false);
+            }
+            return;
+          }
+        }
+
+        const lbPromise = fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard_v3`, {
+          method: 'POST',
+          headers: this.supabaseHeaders(this.jwt),
+          body: JSON.stringify({
+            p_category: category,
+            p_scope: 'season',
+            p_season_id: this.activeSeasonId,
+            p_limit: 50
+          })
+        }).then((r) => (r.ok ? r.json() : null));
+
+        const prPromise =
+          this.isAuthenticated && this.id
+            ? fetch(`${this.supabaseUrl}/rest/v1/rpc/get_player_rank_summary_v3`, {
+                method: 'POST',
+                headers: this.supabaseHeaders(this.jwt),
+                body: JSON.stringify({
+                  p_player_id: this.id,
+                  p_category: category,
+                  p_scope: 'season',
+                  p_season_id: this.activeSeasonId
+                })
+              }).then((r) => (r.ok ? r.json() : null))
+            : Promise.resolve(null);
+
+        const [rows, prData] = await Promise.all([lbPromise, prPromise]);
+        if (Array.isArray(rows)) {
+          const mapped = mapRows(rows);
+          if (typeof rows[0]?.season_id === 'string' && rows[0].season_id) {
+            this.activeSeasonId = rows[0].season_id;
+          }
+          if (typeof rows[0]?.season_name === 'string' && rows[0].season_name) {
+            this.activeSeasonName = rows[0].season_name;
+          }
+          this.seasonLeaderboardByCategory[category] = mapped;
+          this.seasonLeaderboardLoadedByCategory[category] = true;
+        }
+        const prRow = Array.isArray(prData) ? prData[0] : prData;
+        if (prRow && Number(prRow?.rank_position ?? prRow?.position ?? 0) > 0) {
+          this.personalSeasonRankByCategory[category] = {
+            position: Number(prRow.rank_position ?? prRow.position),
+            elo: Number(prRow.elo ?? 1000),
+            goals: Number(prRow.goals ?? 0),
+            assists: Number(prRow.assists ?? 0),
+            saves: Number(prRow.saves ?? 0)
+          };
+        } else {
+          this.personalSeasonRankByCategory[category] = this.buildPersonalRankFromList(
+            this.seasonLeaderboardByCategory[category],
+            false
+          );
+        }
+      } catch {
+        // Offline / pre-migration graceful fallback
+      } finally {
+        this.seasonLeaderboardLoadedByCategory[category] = true;
+        delete this.seasonLeaderboardInFlight[category];
+      }
+    })();
+
+    this.seasonLeaderboardInFlight[category] = task;
+    return task;
   }
 
   public async changeUsernameOnce(newName: string): Promise<boolean> {

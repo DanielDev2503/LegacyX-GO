@@ -46,7 +46,9 @@ describe('FSM Rules and Match Transitions', () => {
     expect(engine.fsm.redScore).toBe(1);
     expect(engine.fsm.blueScore).toBe(0);
 
-    // 3. Durante el estado GOAL (celebración activa 3.0s), los jugadores conservan movimiento fluido y el reloj permanece pausado
+    // 3. Durante el estado GOAL (celebración activa 3.0s), tras el pulso inicial de explosión los jugadores conservan movimiento fluido y el reloj permanece pausado
+    engine.step(emptyInputs);
+    p1.vel.set(0, 0);
     const p1OldX = p1.pos.x;
     const timerAtGoal = engine.fsm.matchTimer;
     const movingInputs = new Map<number, PlayerInput>();
