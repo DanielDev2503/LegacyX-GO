@@ -3,6 +3,7 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { musicPlayer } from '../../audio/MusicPlayer.svelte.js';
   import { matchRecorder } from '../../recorder/MatchRecorder.svelte.js';
   import MatchScoreboard, { type ScoreboardDesign } from '../components/MatchScoreboard.svelte';
   import KitPatternBadge from '../components/KitPatternBadge.svelte';
@@ -674,6 +675,16 @@
     };
   });
 
+  let isMusicMutedInHud = $derived(
+    !gameUI.settings.musicEnabled || !gameUI.settings.musicInMatch
+  );
+
+  function toggleMusic(event?: Event) {
+    blurHudControl(event);
+    soundFX.playUIClick();
+    musicPlayer.toggleMusicEnabled(true);
+  }
+
   function toggleAudio(event?: Event) {
     blurHudControl(event);
     soundFX.playUIClick();
@@ -997,6 +1008,24 @@
           {/if}
         </button>
       {/if}
+
+      <!-- 0.5. Silenciar / Activar Música -->
+      <button
+        type="button"
+        id="btn-music-toggle"
+        data-testid="hud-music-btn"
+        class="hud-action-btn"
+        class:is-muted={isMusicMutedInHud}
+        tabindex="-1"
+        title={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
+        aria-label={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
+        aria-pressed={isMusicMutedInHud}
+        onmouseenter={() => soundFX.playUIHover()}
+        onkeydown={preventHudButtonKeyActivation}
+        onclick={toggleMusic}
+      >
+        <LobbyIcons name={isMusicMutedInHud ? 'music_off' : 'music_on'} size={15} active={!isMusicMutedInHud} />
+      </button>
 
       <!-- 1. Silenciar / Audio Toggle -->
       <button
@@ -3598,7 +3627,7 @@
   }
 
   .hud-root.is-mobile .top-card-center {
-    transform: translateX(-50%) scale(0.68);
+    transform: translateX(-50%) scale(0.66);
     transform-origin: top center;
   }
 
@@ -3612,14 +3641,14 @@
   .hud-root.is-mobile .top-card-right {
     right: calc(8px + env(safe-area-inset-right, 0px));
     height: 36px;
-    padding: 0 0.28rem;
-    gap: 0.14rem;
+    padding: 0 0.24rem;
+    gap: 0.12rem;
   }
 
   .hud-root.is-mobile .hud-replay-btn,
   .hud-root.is-mobile .hud-action-btn {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.42rem;
+    height: 1.42rem;
   }
 
   .hud-root.is-mobile .hud-rec-btn {

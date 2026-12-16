@@ -736,7 +736,8 @@ export class GameApp {
           !resolved &&
           (msg?.code === 'RANKED_ROLE_REQUIRED' ||
             msg?.code === 'CAPTCHA_REQUIRED' ||
-            msg?.code === 'CAPTCHA_INVALID')
+            msg?.code === 'CAPTCHA_INVALID' ||
+            msg?.code === 'CAPTCHA_UNAVAILABLE')
         ) {
           resolved = true;
           clearTimeout(timeout);

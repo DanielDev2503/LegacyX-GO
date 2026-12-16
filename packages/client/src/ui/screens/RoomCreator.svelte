@@ -47,68 +47,106 @@
   let recaptchaLoadError = $state<string | null>(null);
   let captchaError = $state<string | null>(null);
   let renderedSiteKey = '';
+  let recaptchaAttemptNonce = $state(0);
+  let configFetchPromise: Promise<void> | null = null;
 
   function getGrecaptcha(): GrecaptchaApi | null {
     if (typeof window === 'undefined') return null;
     const g = (window as unknown as { grecaptcha?: GrecaptchaApi }).grecaptcha;
-    return g && typeof g.ready === 'function' ? g : null;
+    return g && typeof g.ready === 'function' && typeof g.render === 'function' ? g : null;
+  }
+
+  function waitForGrecaptchaReady(timeoutMs: number = 6000): Promise<void> {
+    if (getGrecaptcha()) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const startedAt = Date.now();
+      const poll = setInterval(() => {
+        if (getGrecaptcha()) {
+          clearInterval(poll);
+          resolve();
+          return;
+        }
+        if (Date.now() - startedAt >= timeoutMs) {
+          clearInterval(poll);
+          reject(new Error('Tiempo agotado cargando Google reCAPTCHA.'));
+        }
+      }, 80);
+    });
   }
 
   function loadRecaptchaScript(): Promise<void> {
     if (typeof document === 'undefined') return Promise.resolve();
     if (getGrecaptcha()) return Promise.resolve();
+
+    const win = window as unknown as { __legacyxRecaptchaOnLoad?: () => void };
     const existing = document.querySelector<HTMLScriptElement>('script[data-legacyx-recaptcha="true"]');
     if (existing) {
       if (existing.dataset.loadFailed === 'true') {
         existing.remove();
       } else {
-        return new Promise((resolve, reject) => {
-          if (getGrecaptcha()) {
-            resolve();
-            return;
-          }
-          existing.addEventListener('load', () => resolve(), { once: true });
-          existing.addEventListener(
-            'error',
-            () => {
-              existing.dataset.loadFailed = 'true';
-              existing.remove();
-              reject(new Error('No se pudo cargar Google reCAPTCHA.'));
-            },
-            { once: true }
-          );
-        });
+        return waitForGrecaptchaReady(6500);
       }
     }
+
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (err?: Error) => {
+        if (settled) return;
+        settled = true;
+        if (err) reject(err);
+        else resolve();
+      };
+
+      const prevCb = win.__legacyxRecaptchaOnLoad;
+      win.__legacyxRecaptchaOnLoad = () => {
+        prevCb?.();
+        if (getGrecaptcha()) {
+          done();
+        } else {
+          void waitForGrecaptchaReady(4000).then(() => done()).catch((e) => done(e));
+        }
+      };
+
       const script = document.createElement('script');
-      script.src = 'https://www.google.com/recaptcha/api.js?render=explicit&hl=es';
+      script.src =
+        'https://www.google.com/recaptcha/api.js?onload=__legacyxRecaptchaOnLoad&render=explicit&hl=es';
       script.async = true;
       script.defer = true;
       script.dataset.legacyxRecaptcha = 'true';
-      script.onload = () => resolve();
+      script.onload = () => {
+        if (getGrecaptcha()) {
+          done();
+        } else {
+          void waitForGrecaptchaReady(4500).then(() => done()).catch((e) => done(e));
+        }
+      };
       script.onerror = () => {
         script.dataset.loadFailed = 'true';
         script.remove();
-        reject(new Error('No se pudo cargar Google reCAPTCHA.'));
+        done(new Error('No se pudo cargar Google reCAPTCHA.'));
       };
       document.head.appendChild(script);
     });
   }
 
+  function refreshPublicConfig(): Promise<void> {
+    if (typeof fetch !== 'function') return Promise.resolve();
+    const p = fetch('/api/config/public')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const key = typeof data?.recaptchaSiteKey === 'string' ? data.recaptchaSiteKey.trim() : '';
+        if (key) {
+          recaptchaSiteKey = key;
+          gameApp.signaling.recaptchaSiteKey = key;
+        }
+      })
+      .catch(() => {});
+    configFetchPromise = p;
+    return p;
+  }
+
   onMount(() => {
-    if (!recaptchaSiteKey && typeof fetch === 'function') {
-      void fetch('/api/config/public')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          const key = typeof data?.recaptchaSiteKey === 'string' ? data.recaptchaSiteKey.trim() : '';
-          if (key) {
-            recaptchaSiteKey = key;
-            gameApp.signaling.recaptchaSiteKey = key;
-          }
-        })
-        .catch(() => {});
-    }
+    void refreshPublicConfig();
   });
 
   let recaptchaIframeLoaded = $state(false);
@@ -117,6 +155,7 @@
     const isOpen = showCaptchaModal;
     const key = recaptchaSiteKey.trim();
     const hostEl = recaptchaHostEl;
+    void recaptchaAttemptNonce;
     if (!isOpen) {
       renderedSiteKey = '';
       recaptchaWidgetId = null;
@@ -131,13 +170,13 @@
     const watchdog = setTimeout(() => {
       if (cancelled || !showCaptchaModal) return;
       const frame = recaptchaHostEl?.querySelector('iframe');
-      if (!frame || frame.clientHeight < 20) {
+      if (!frame) {
         recaptchaLoadError =
           'No se pudo mostrar Google reCAPTCHA (posible bloqueo de red o bloqueador de anuncios).';
       } else {
         recaptchaIframeLoaded = true;
       }
-    }, 4000);
+    }, 8000);
 
     void loadRecaptchaScript()
       .then(() => {
@@ -156,9 +195,9 @@
               theme: gameUI.theme === 'light' ? 'light' : 'dark',
               callback: (token: string) => {
                 recaptchaIframeLoaded = true;
+                recaptchaLoadError = null;
                 recaptchaToken = token;
                 captchaError = null;
-                showCaptchaModal = false;
                 void submitCreateRoom(token);
               },
               'expired-callback': () => {
@@ -172,9 +211,18 @@
             });
             const frame = recaptchaHostEl.querySelector('iframe');
             if (frame) {
-              frame.addEventListener('load', () => {
+              recaptchaLoadError = null;
+              if (frame.clientHeight >= 40) {
                 recaptchaIframeLoaded = true;
-              }, { once: true });
+              }
+              frame.addEventListener(
+                'load',
+                () => {
+                  recaptchaIframeLoaded = true;
+                  recaptchaLoadError = null;
+                },
+                { once: true }
+              );
             }
           } catch (err) {
             recaptchaLoadError =
@@ -201,6 +249,7 @@
     recaptchaIframeLoaded = false;
     recaptchaLoadError = null;
     captchaError = null;
+    recaptchaAttemptNonce += 1;
   }
 
   function closeCaptchaModal(): void {
@@ -293,11 +342,17 @@
     return val === 0 ? '0 (Sin límite)' : `${val} ${val === 1 ? 'gol' : 'goles'}`;
   }
 
-  function handleCreateRoom() {
+  async function handleCreateRoom() {
     if (isCreating) return;
     soundFX.playUIClick();
     createError = null;
     captchaError = null;
+    if (!recaptchaSiteKey.trim()) {
+      await (configFetchPromise ?? refreshPublicConfig());
+      if (!recaptchaSiteKey.trim() && gameApp.signaling.recaptchaSiteKey) {
+        recaptchaSiteKey = gameApp.signaling.recaptchaSiteKey.trim();
+      }
+    }
     const activeSiteKey = recaptchaSiteKey.trim();
     if (activeSiteKey && !recaptchaToken) {
       showCaptchaModal = true;
@@ -344,11 +399,18 @@
         gameUI.currentScreen = 'IN_GAME';
         gameUI.activeModal = 'TEAM_SELECT';
       } else {
-        createError = gameApp.lastJoinError || 'No se pudo crear la sala.';
+        const err = gameApp.lastJoinError || 'No se pudo crear la sala.';
+        createError = err;
+        if (showCaptchaModal) {
+          captchaError = err;
+        }
         resetRecaptchaWidget();
       }
     } catch {
       createError = 'Error al crear la sala.';
+      if (showCaptchaModal) {
+        captchaError = createError;
+      }
       resetRecaptchaWidget();
     } finally {
       isCreating = false;
@@ -1483,7 +1545,7 @@
   .rc-modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 35;
+    z-index: 120;
     background: rgba(3, 7, 15, 0.86);
     display: flex;
     align-items: center;

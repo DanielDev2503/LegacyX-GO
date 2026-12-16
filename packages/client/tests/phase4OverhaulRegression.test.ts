@@ -22,8 +22,10 @@ import ShopView from '../src/ui/components/ShopView.svelte';
 import LobbyRankingView from '../src/ui/components/LobbyRankingView.svelte';
 import LobbyReplaysView from '../src/ui/components/LobbyReplaysView.svelte';
 import UnifiedChat from '../src/ui/components/UnifiedChat.svelte';
+import LobbyTopBar from '../src/ui/components/LobbyTopBar.svelte';
 import RoomCreator from '../src/ui/screens/RoomCreator.svelte';
 import { gameUI } from '../src/ui/state/gameUI.svelte.js';
+import { musicPlayer } from '../src/audio/MusicPlayer.svelte.js';
 
 function readClientSrc(rel: string): string {
   return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
@@ -193,7 +195,9 @@ describe('Phase 4 Overhaul Regression Suite', () => {
     expect(hudSrc).toContain('chat-width-resize-handle');
 
     const teamSrc = readClientSrc('ui/modals/TeamSelectModal.svelte');
-    expect(teamSrc).toContain('<UnifiedChat hideChannelTabs={true} />');
+    expect(teamSrc).toContain('hideChannelTabs={true}');
+    expect(teamSrc).toContain('channelOverride={mobileChatTab}');
+    expect(teamSrc).toContain('chatStore.selectLobbyChannel(tab)');
     expect(teamSrc).toContain('z-index: 8');
     expect(teamSrc).toContain('line-clamp: 2');
 
@@ -203,6 +207,7 @@ describe('Phase 4 Overhaul Regression Suite', () => {
       'ui/components/LobbyReplaysView.svelte',
       'ui/components/ShopView.svelte',
       'ui/components/LobbyRankingView.svelte',
+      'ui/components/LobbyTopBar.svelte',
       'ui/components/UnifiedChat.svelte',
       'ui/screens/RoomCreator.svelte',
       'ui/hud/InGameHUD.svelte',
@@ -211,6 +216,47 @@ describe('Phase 4 Overhaul Regression Suite', () => {
       const src = readClientSrc(rel);
       expect(src).not.toContain('backdrop-filter');
       expect(src).not.toContain('export let ');
+    }
+  });
+
+  it('supports channelOverride in UnifiedChat, mobile min-height reset in Training, and music mute buttons in Lobby & HUD', () => {
+    const uGlobal = render(UnifiedChat, { props: { hideChannelTabs: true, channelOverride: 'global' } });
+    expect(uGlobal.body).toContain('uc-region-bar');
+    const uClub = render(UnifiedChat, { props: { hideChannelTabs: true, channelOverride: 'club' } });
+    expect(uClub.body).toContain('Chat de Club');
+    const uDm = render(UnifiedChat, { props: { hideChannelTabs: true, channelOverride: 'dm' } });
+    expect(uDm.body).toContain('Lista de conversaciones privadas');
+
+    const trSrc = readClientSrc('ui/components/LobbyTrainingView.svelte');
+    expect(trSrc).toContain('min-height: 0;');
+
+    const creatorSrc = readClientSrc('ui/screens/RoomCreator.svelte');
+    expect(creatorSrc).toContain('refreshPublicConfig()');
+    expect(creatorSrc).toContain('recaptchaAttemptNonce += 1');
+    expect(creatorSrc).toContain('__legacyxRecaptchaOnLoad');
+
+    const topBar = render(LobbyTopBar, { props: { onGoCreateAccount: () => {} } });
+    expect(topBar.body).toContain('data-testid="topbar-music-btn"');
+    const hudSrc = readClientSrc('ui/hud/InGameHUD.svelte');
+    expect(hudSrc).toContain('data-testid="hud-music-btn"');
+
+    const prevEnabled = gameUI.settings.musicEnabled;
+    const prevInMatch = gameUI.settings.musicInMatch;
+    try {
+      gameUI.settings.musicEnabled = true;
+      gameUI.settings.musicInMatch = true;
+      expect(musicPlayer.isMusicMutedForContext(false)).toBe(false);
+      const afterMute = musicPlayer.toggleMusicEnabled(false);
+      expect(afterMute).toBe(false);
+      expect(gameUI.settings.musicEnabled).toBe(false);
+      expect(musicPlayer.isMusicMutedForContext(false)).toBe(true);
+      const afterUnmute = musicPlayer.toggleMusicEnabled(true);
+      expect(afterUnmute).toBe(true);
+      expect(gameUI.settings.musicEnabled).toBe(true);
+      expect(gameUI.settings.musicInMatch).toBe(true);
+    } finally {
+      gameUI.settings.musicEnabled = prevEnabled;
+      gameUI.settings.musicInMatch = prevInMatch;
     }
   });
 });

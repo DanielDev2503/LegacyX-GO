@@ -103,6 +103,7 @@
     mobileChatTab = tab;
     if (tab !== 'room') {
       chatStore.selectInGameChannel(tab);
+      chatStore.selectLobbyChannel(tab);
     }
   }
 
@@ -117,6 +118,7 @@
         chatStore.activeInGameChannel === 'dm'
           ? chatStore.activeInGameChannel
           : 'global';
+      chatStore.selectLobbyChannel(mobileChatTab);
     }
     goToSlide(requested as 0 | 1 | 2 | 3);
   });
@@ -2286,7 +2288,10 @@
               </form>
             {:else}
               <div class="mobile-unified-chat-host">
-                <UnifiedChat hideChannelTabs={true} />
+                <UnifiedChat
+                  hideChannelTabs={true}
+                  channelOverride={mobileChatTab}
+                />
               </div>
             {/if}
           </div>

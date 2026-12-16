@@ -71,8 +71,19 @@ export async function verifyRecaptchaToken(
       };
     }
 
-    const payload = (await res.json()) as { success?: boolean };
+    const payload = (await res.json()) as { success?: boolean; 'error-codes'?: string[] };
     if (!payload?.success) {
+      const errorCodes = Array.isArray(payload?.['error-codes']) ? payload['error-codes'] : [];
+      if (errorCodes.length > 0) {
+        console.warn('[RecaptchaService] siteverify rejected:', errorCodes.join(', '));
+      }
+      if (errorCodes.includes('invalid-input-secret') || errorCodes.includes('missing-input-secret')) {
+        return {
+          ok: false,
+          code: 'CAPTCHA_UNAVAILABLE',
+          error: 'La clave secreta de Google reCAPTCHA en el servidor no es válida.'
+        };
+      }
       return {
         ok: false,
         code: 'CAPTCHA_INVALID',

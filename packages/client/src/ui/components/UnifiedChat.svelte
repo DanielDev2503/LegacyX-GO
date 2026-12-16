@@ -11,9 +11,12 @@
 
   interface Props {
     hideChannelTabs?: boolean;
+    channelOverride?: 'global' | 'club' | 'dm';
   }
 
-  let { hideChannelTabs = false }: Props = $props();
+  let { hideChannelTabs = false, channelOverride }: Props = $props();
+
+  const activeChannel = $derived(channelOverride ?? chatStore.activeLobbyChannel);
 
   let draft = $state('');
   let dmSearch = $state('');
@@ -73,7 +76,7 @@
     e.preventDefault();
     const res = chatStore.dispatchMultichannelInput(
       draft,
-      chatStore.activeLobbyChannel,
+      activeChannel,
       (txt) => chatStore.sendGlobalMessage(txt)
     );
     if (res.ok) {
@@ -158,7 +161,7 @@
     </div>
   {/if}
 
-  {#if chatStore.activeLobbyChannel === 'global'}
+  {#if activeChannel === 'global'}
     <div class="uc-region-bar">
       <span class="uc-region-label">Canales</span>
       <div class="uc-region-pills">
@@ -262,7 +265,7 @@
         {slowCooldownSec > 0 ? `${slowCooldownSec}s` : 'Enviar'}
       </button>
     </form>
-  {:else if chatStore.activeLobbyChannel === 'club'}
+  {:else if activeChannel === 'club'}
     {#if !clubStore.myClub}
       <div class="uc-empty-box">
         <strong>Chat de Club</strong>

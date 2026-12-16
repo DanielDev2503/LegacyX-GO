@@ -5,6 +5,7 @@
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { musicPlayer } from '../../audio/MusicPlayer.svelte.js';
   import { tooltip } from '../actions/tooltip.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
@@ -43,6 +44,7 @@
       presenceStore.pendingCount +
       clubStore.pendingInvites.length
   );
+  const isMusicMuted = $derived(!gameUI.settings.musicEnabled);
 
   function closeSideDrawers() {
     chatStore.toggleMobileDrawer(false);
@@ -92,6 +94,11 @@
     chatStore.toggleMobileDrawer(false);
     presenceStore.openDrawer(false);
     gameUI.openInboxDrawer(next);
+  }
+
+  function handleToggleMusic() {
+    soundFX.playUIClick();
+    musicPlayer.toggleMusicEnabled(false);
   }
 
   function handleOpenSettings() {
@@ -249,6 +256,19 @@
       {#if isOfficialUser && inboxBadgeCount > 0}
         <span class="util-badge">{inboxBadgeCount > 9 ? '9+' : inboxBadgeCount}</span>
       {/if}
+    </button>
+
+    <button
+      type="button"
+      class="util-icon-btn"
+      class:is-muted-music={isMusicMuted}
+      data-testid="topbar-music-btn"
+      aria-label={isMusicMuted ? 'Activar música' : 'Silenciar música'}
+      aria-pressed={isMusicMuted}
+      use:tooltip={isMusicMuted ? 'Activar música' : 'Silenciar música'}
+      onclick={handleToggleMusic}
+    >
+      <LobbyIcons name={isMusicMuted ? 'music_off' : 'music_on'} size={isCompactTopBar ? 18 : 20} active={!isMusicMuted} />
     </button>
 
     <button
@@ -537,6 +557,12 @@
     background: rgba(0, 229, 255, 0.15);
   }
 
+  .util-icon-btn.is-muted-music {
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.14);
+  }
+
   .util-badge {
     position: absolute;
     top: -3px;
@@ -634,14 +660,14 @@
     }
 
     .hud-utils {
-      gap: 5px;
-      padding: 6px 8px 5px 10px;
+      gap: 4px;
+      padding: 5px 6px 5px 8px;
       border-bottom-left-radius: 14px;
     }
 
     .util-icon-btn {
-      width: 34px;
-      height: 34px;
+      width: 31px;
+      height: 31px;
       border-radius: 8px;
       touch-action: manipulation;
     }

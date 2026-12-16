@@ -221,6 +221,31 @@ class MusicPlayerManager {
     this.isPlaying = false;
   }
 
+  public isMusicMutedForContext(isMatchActive: boolean = this.lastMatchActive): boolean {
+    if (gameUI.settings.isMuted || !gameUI.settings.musicEnabled) return true;
+    if (isMatchActive && !gameUI.settings.musicInMatch) return true;
+    return false;
+  }
+
+  public toggleMusicEnabled(isMatchActive: boolean = gameUI.currentScreen === 'IN_GAME'): boolean {
+    const currentlyMuted = this.isMusicMutedForContext(isMatchActive);
+    if (currentlyMuted) {
+      gameUI.settings.musicEnabled = true;
+      if (isMatchActive) {
+        gameUI.settings.musicInMatch = true;
+      }
+      gameUI.saveSettings();
+      this.syncVolume(isMatchActive);
+      void this.play(this.currentTrackIndex);
+      return true;
+    }
+
+    gameUI.settings.musicEnabled = false;
+    gameUI.saveSettings();
+    this.pause();
+    return false;
+  }
+
   public async togglePlay(): Promise<void> {
     if (this.isPlaying) {
       this.pause();

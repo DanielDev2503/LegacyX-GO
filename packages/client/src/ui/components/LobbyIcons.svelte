@@ -3,6 +3,8 @@
     | 'chat'
     | 'friends'
     | 'inbox'
+    | 'music_on'
+    | 'music_off'
     | 'settings'
     | 'inventory'
     | 'replays'
@@ -87,6 +89,15 @@
     <polyline points="3.6,6.4 12,13.4 20.4,6.4" />
     <line x1="3.6" y1="17.5" x2="8.8" y2="12.4" />
     <line x1="20.4" y1="17.5" x2="15.2" y2="12.4" />
+  {:else if name === 'music_on'}
+    <path d="M9 17.5V6.5l10-2v11" />
+    <circle cx="6.8" cy="17.5" r="2.4" fill="currentColor" fill-opacity={active ? 0.36 : 0.16} />
+    <circle cx="16.8" cy="15.5" r="2.4" fill="currentColor" fill-opacity={active ? 0.36 : 0.16} />
+  {:else if name === 'music_off'}
+    <path d="M9 14V6.5l10-2v9" stroke-opacity="0.6" />
+    <circle cx="6.8" cy="17.5" r="2.2" stroke-opacity="0.65" />
+    <circle cx="16.8" cy="15.5" r="2.2" stroke-opacity="0.65" />
+    <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" />
   {:else if name === 'settings'}
     <!-- Engranaje suave Lucide idéntico al HUD del partido -->
     <circle cx="12" cy="12" r="3" />

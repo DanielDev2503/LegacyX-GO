@@ -685,36 +685,56 @@
 
   @media (max-width: 960px) and (max-height: 540px), (max-width: 760px) {
     .training-view {
-      padding: 0.5rem 0.65rem;
-      gap: 0.45rem;
-    }
-
-    .tr-title {
-      font-size: 1.05rem;
-    }
-
-    .hub-grid {
-      gap: 0.55rem;
-    }
-
-    .hub-card {
-      padding: 0.68rem 0.8rem;
+      padding: 0.45rem 0.6rem;
       gap: 0.4rem;
     }
 
+    .hub-wrap {
+      gap: 0.4rem;
+    }
+
+    .tr-kicker {
+      display: none;
+    }
+
+    .tr-title {
+      font-size: 1.02rem;
+    }
+
+    .hub-grid {
+      gap: 0.45rem;
+      align-items: stretch;
+      overflow-y: auto;
+    }
+
+    .hub-card {
+      min-height: 0;
+      max-height: none;
+      height: 100%;
+      padding: 0.55rem 0.72rem;
+      gap: 0.34rem;
+      justify-content: space-between;
+      border-radius: 12px;
+    }
+
+    .badge-pill {
+      font-size: 0.56rem;
+      padding: 0.16rem 0.44rem;
+    }
+
     .hub-card-copy h3 {
-      font-size: 0.98rem;
-      margin-bottom: 0.2rem;
+      font-size: 0.9rem;
+      margin-bottom: 0.14rem;
     }
 
     .hub-card-copy p {
-      font-size: 0.72rem;
-      line-height: 1.28;
+      font-size: 0.67rem;
+      line-height: 1.24;
     }
 
     .hub-card-cta {
-      padding: 0.34rem 0.64rem;
-      font-size: 0.72rem;
+      padding: 0.28rem 0.56rem;
+      font-size: 0.68rem;
     }
 
     .cfg-grid {
@@ -765,6 +785,17 @@
     .tr-start-btn {
       padding: 0.5rem 0.75rem;
       font-size: 0.78rem;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hub-grid {
+      grid-template-columns: 1fr;
+      align-content: start;
+    }
+
+    .hub-card {
+      height: auto;
     }
   }
 </style>
