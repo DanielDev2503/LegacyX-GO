@@ -917,12 +917,19 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const stadium = String(msg.stadiumId || msg.stadium || config.stadiumId || config.stadium || 'mediano');
             const maxPlayers = Math.max(2, Math.min(MAX_ROOM_PLAYERS, Number(msg.maxPlayers ?? config.maxPlayers ?? 12)));
             const password = String(msg.password || config.password || '');
+            const isPublic = msg.isPublic !== false && config.isPublic !== false;
             const isDedicated = Boolean(msg.isDedicated ?? config.isDedicated);
             const requestedRoomType: RoomCategory =
               (msg.roomType || config.roomType) === 'ranked' ? 'ranked' : 'casual';
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : undefined;
 
-            if (!isDedicated) {
+            const dedicatedSecret = String(process.env.DEDICATED_ROOM_SECRET || '').trim();
+            const trustedDedicatedWorker =
+              isDedicated &&
+              (!process.env.RECAPTCHA_SECRET_KEY ||
+                (dedicatedSecret ? msg.dedicatedSecret === dedicatedSecret : process.env.NODE_ENV !== 'production'));
+
+            if (!trustedDedicatedWorker) {
               const captchaToken =
                 typeof msg.captchaToken === 'string'
                   ? msg.captchaToken
@@ -973,7 +980,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               stadiumId: stadium,
               maxPlayers,
               password: password || undefined,
-              isDedicated,
+              isPublic,
+              isDedicated: trustedDedicatedWorker,
               roomType: requestedRoomType,
               countryCode,
               hostPingMs: ws.rttMs ?? 24,

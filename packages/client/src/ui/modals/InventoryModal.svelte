@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { COMPACT_LOBBY_MEDIA_QUERY, gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { AVATAR_PRESETS } from '../config/avatarPresets.js';
@@ -64,6 +64,12 @@
     sync();
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
+  });
+
+  onMount(() => {
+    if (userProfile.isAuthenticated && !userProfile.isGuest) {
+      void userProfile.loadProgressionAndInventory();
+    }
   });
 
   function isOwnedItem(item: CosmeticItemDef): boolean {

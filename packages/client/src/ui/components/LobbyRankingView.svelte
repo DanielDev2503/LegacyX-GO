@@ -4,6 +4,7 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
+  import LobbyIcons, { type LobbyIconName } from './LobbyIcons.svelte';
 
   interface Props {
     onGoCreateAccount: () => void;
@@ -11,11 +12,16 @@
 
   let { onGoCreateAccount }: Props = $props();
 
-  const FILTER_CARDS: ReadonlyArray<{ id: LeaderboardCategory; label: string; unit: string }> = [
-    { id: 'elo', label: 'ELO', unit: 'ELO' },
-    { id: 'goals', label: 'Gol', unit: 'GOL' },
-    { id: 'assists', label: 'Asist', unit: 'ASIST' },
-    { id: 'saves', label: 'Atajad', unit: 'ATAJ' }
+  const FILTER_CARDS: ReadonlyArray<{
+    id: LeaderboardCategory;
+    label: string;
+    unit: string;
+    icon: LobbyIconName;
+  }> = [
+    { id: 'elo', label: 'ELO', unit: 'ELO', icon: 'trophy_elo' },
+    { id: 'goals', label: 'Goles', unit: 'GOL', icon: 'ball_goals' },
+    { id: 'assists', label: 'Asistencias', unit: 'ASIST', icon: 'boot_assists' },
+    { id: 'saves', label: 'Atajadas', unit: 'ATAJ', icon: 'glove_saves' }
   ];
 
   const activeCategory = $derived(userProfile.leaderboardCategory);
@@ -95,9 +101,9 @@
             onclick={(e) => inspectPlayer(slot.entry!, e)}
           >
             {#if slot.rank === 1}
-              <svg class="podium-crown" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-                <path d="M3 18h18v2H3v-2zm0-2l2-9 4.5 4L12 4l2.5 7L19 7l2 9H3z" />
-              </svg>
+              <span class="podium-crown" aria-hidden="true">
+                <LobbyIcons name="crown" size={16} active={true} />
+              </span>
             {/if}
             <span class="step-rank">#{slot.rank}</span>
             <AvatarWithFrame
@@ -128,7 +134,7 @@
           <div class="rank-skeleton-row"></div>
         {/each}
       {:else if seasonEntries.length === 0}
-        <div class="empty-note">Sin registros en {userProfile.activeSeasonName} todavía.</div>
+        <div class="empty-note">Juega partidas Clasificatorias (Ranked) en JUGAR para aparecer aquí.</div>
       {:else if seasonRestEntries.length === 0}
         <div class="empty-note">Más jugadores aparecerán a partir del puesto #4.</div>
       {:else}
@@ -161,7 +167,7 @@
     <div class="rank-panel filter-card">
       <div class="filter-head">
         <span class="filter-season-pill">{userProfile.activeSeasonName}</span>
-        <span class="filter-sub">FILTRO GLOBAL</span>
+        <span class="filter-sub">AMBOS RANKINGS</span>
       </div>
       <div class="filter-grid-2x2" role="tablist" aria-label="Categorías del Ranking">
         {#each FILTER_CARDS as tab (tab.id)}
@@ -173,7 +179,8 @@
             class:is-active={activeCategory === tab.id}
             onclick={() => selectCategory(tab.id)}
           >
-            {tab.label}
+            <LobbyIcons name={tab.icon} size={15} active={activeCategory === tab.id} />
+            <span>{tab.label}</span>
           </button>
         {/each}
       </div>
@@ -227,7 +234,7 @@
           <div class="rank-skeleton-row"></div>
         {/each}
       {:else if allTimeEntries.length === 0}
-        <div class="empty-note">Sin partidas Ranked registradas todavía.</div>
+        <div class="empty-note">Juega partidas Clasificatorias (Ranked) en JUGAR para aparecer aquí.</div>
       {:else}
         {#each allTimeEntries as entry (entry.playerId)}
           <button
@@ -239,7 +246,9 @@
           >
             <span class="row-pos">
               {#if entry.position === 1}
-                <span class="mini-crown" aria-hidden="true">👑</span>
+                <span class="mini-crown" aria-hidden="true">
+                  <LobbyIcons name="crown" size={13} active={true} />
+                </span>
               {/if}
               #{entry.position}
             </span>
@@ -275,7 +284,7 @@
 <style>
   .ranking-sketch-root {
     display: grid;
-    grid-template-columns: minmax(0, 1.32fr) minmax(175px, 0.72fr) minmax(0, 1.05fr);
+    grid-template-columns: minmax(0, 1.28fr) minmax(196px, 0.78fr) minmax(0, 1.02fr);
     gap: 10px;
     height: 100%;
     min-height: 0;
@@ -484,10 +493,11 @@
   }
 
   .filter-season-pill {
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     font-weight: 900;
     color: #facc15;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
   }
 
   .filter-sub {
@@ -504,14 +514,20 @@
   }
 
   .filter-tile-btn {
-    padding: 9px 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 6px;
     border-radius: 8px;
     border: 1px solid rgba(148, 163, 184, 0.25);
     background: #060b14;
     color: #94a3b8;
-    font-size: 0.78rem;
-    font-weight: 900;
+    font-size: 0.74rem;
+    font-weight: 800;
     cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
     transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
   }
 
@@ -523,6 +539,9 @@
 
   .me-season-card {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
     justify-content: center;
     align-items: center;
     text-align: center;
@@ -532,7 +551,10 @@
   .me-head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-width: 100%;
   }
 
   .me-pos-badge {
@@ -541,13 +563,14 @@
     background: rgba(0, 229, 255, 0.16);
     color: #00e5ff;
     font-weight: 900;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
   }
 
   .me-yo-tag {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 800;
     color: #94a3b8;
+    white-space: nowrap;
   }
 
   .me-identity {
@@ -555,6 +578,8 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .me-copy {
@@ -562,10 +587,16 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .me-copy strong {
-    font-size: 0.84rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.82rem;
     color: #f8fafc;
   }
 
@@ -641,12 +672,12 @@
   }
 
   @media (max-width: 960px) {
-    .ranking-sketch-root {
-      grid-template-columns: minmax(0, 1.15fr) minmax(150px, 0.7fr) minmax(0, 1fr);
-      gap: 6px;
-    }
     .rank-panel {
-      padding: 7px 8px;
+      padding: 6px 7px;
+      gap: 4px;
+    }
+    .ranking-sketch-root {
+      grid-template-columns: minmax(0, 1.06fr) minmax(186px, 0.86fr) minmax(0, 0.96fr);
       gap: 5px;
     }
     .panel-title {
@@ -671,8 +702,26 @@
       font-size: 0.62rem;
     }
     .filter-tile-btn {
-      padding: 6px 4px;
-      font-size: 0.7rem;
+      padding: 4px 3px;
+      font-size: 0.61rem;
+      gap: 2px;
+    }
+    .me-season-card {
+      padding: 6px 6px;
+      gap: 3px;
+    }
+    .me-pos-badge {
+      font-size: 0.74rem;
+      padding: 1px 6px;
+    }
+    .me-yo-tag {
+      font-size: 0.62rem;
+    }
+    .me-copy strong {
+      font-size: 0.74rem;
+    }
+    .me-metric-big {
+      font-size: 0.82rem;
     }
   }
 

@@ -2224,12 +2224,20 @@ class UserProfileStore {
         headers: this.supabaseHeaders(token),
         body: JSON.stringify({ p_cosmetic_id: cleanId })
       });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        const result = Array.isArray(data) ? data[0] : data;
-        if (result && result.success === false) {
-          return { ok: false, error: String(result.error || 'No se pudo equipar.') };
-        }
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => null);
+        return {
+          ok: false,
+          error: String(errPayload?.message || errPayload?.error || `Error ${res.status} equipando cosmético.`)
+        };
+      }
+      const data = await res.json().catch(() => null);
+      const result = Array.isArray(data) ? data[0] : data;
+      if (result && result.success === false) {
+        return { ok: false, error: String(result.error || 'No se pudo equipar.') };
+      }
+      if (cleanId !== 'tag_none' && !this.inventoryIds.includes(cleanId)) {
+        this.inventoryIds = [...this.inventoryIds, cleanId];
       }
     } catch {
       // Optimistic local fallback if RPC unreachable in offline tests
@@ -2359,7 +2367,7 @@ class UserProfileStore {
 
     const storagePath = `${this.id}/avatar.webp`;
     try {
-      const uploadRes = await fetch(`${this.supabaseUrl}/storage/v1/object/avatars/${storagePath}`, {
+      let uploadRes = await fetch(`${this.supabaseUrl}/storage/v1/object/avatars/${storagePath}`, {
         method: 'POST',
         headers: {
           apikey: this.supabaseKey,
@@ -2371,8 +2379,21 @@ class UserProfileStore {
       });
 
       if (!uploadRes.ok) {
+        uploadRes = await fetch(`${this.supabaseUrl}/storage/v1/object/avatars/${storagePath}`, {
+          method: 'PUT',
+          headers: {
+            apikey: this.supabaseKey,
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'image/webp',
+            'x-upsert': 'true'
+          },
+          body: webpBlob
+        });
+      }
+
+      if (!uploadRes.ok) {
         const err = await uploadRes.json().catch(() => ({}));
-        return { ok: false, error: String(err?.message || 'Error al subir la imagen a Storage.') };
+        return { ok: false, error: String(err?.message || err?.error || 'Error al subir la imagen a Storage.') };
       }
 
       const publicUrl = `${this.supabaseUrl}/storage/v1/object/public/avatars/${storagePath}?v=${Date.now()}`;
@@ -2382,12 +2403,17 @@ class UserProfileStore {
         body: JSON.stringify({ p_avatar_url: publicUrl })
       });
 
-      if (rpcRes.ok) {
-        const raw = await rpcRes.json().catch(() => null);
-        const result = Array.isArray(raw) ? raw[0] : raw;
-        if (result && result.success === false) {
-          return { ok: false, error: String(result.error || 'No se pudo actualizar el avatar.') };
-        }
+      if (!rpcRes.ok) {
+        const errPayload = await rpcRes.json().catch(() => ({}));
+        return {
+          ok: false,
+          error: String(errPayload?.message || errPayload?.error || `Error ${rpcRes.status} guardando metadata del avatar.`)
+        };
+      }
+      const raw = await rpcRes.json().catch(() => null);
+      const result = Array.isArray(raw) ? raw[0] : raw;
+      if (result && result.success === false) {
+        return { ok: false, error: String(result.error || 'No se pudo actualizar el avatar.') };
       }
 
       this.avatarUrl = publicUrl;

@@ -28,6 +28,41 @@ export const CHAT_COOLDOWN_MS = 1500;
 export const PENDING_INVITE_STORAGE_KEY = 'legacyx_pending_invite_room';
 
 export type ScreenType = 'GATEKEEPER' | 'LOBBY' | 'ROOM_CREATOR' | 'IN_GAME';
+export type PracticeFormatId = 'solo' | '1v1' | '2v2' | '3v3' | '4v4' | '5v5' | '7v7' | '11v11';
+
+export interface PracticeSetupOptions {
+  stadiumId: string;
+  scoreLimit: number;
+  timeLimitMinutes: number;
+  format: PracticeFormatId;
+  botDifficulty: 'easy' | 'medium' | 'hard';
+}
+
+export interface PracticeProfileSnapshot {
+  id: string | null;
+  isGuest: boolean;
+  avatarUrl: string | null;
+  avatarPresetId: string;
+  frameId: string;
+  tagId: string | null;
+  level: number;
+  prestige: number;
+  turboSkinId: string;
+  magnusSkinId: string;
+  goalExplosionId: string;
+}
+
+export const PRACTICE_FORMAT_TEAM_SIZE: Record<PracticeFormatId, number> = {
+  solo: 0,
+  '1v1': 1,
+  '2v2': 2,
+  '3v3': 3,
+  '4v4': 4,
+  '5v5': 5,
+  '7v7': 7,
+  '11v11': 11
+};
+
 export type LobbyTabType =
   | 'training'
   | 'replays'
@@ -46,7 +81,7 @@ export const LOBBY_TABS: ReadonlyArray<{
   tier: 'raised' | 'base' | 'hero';
 }> = [
   { id: 'training', label: 'Entrenamiento', shortLabel: 'Entrenar', kind: 'text', tier: 'raised' },
-  { id: 'replays', label: 'Replays', shortLabel: 'Replays', kind: 'icon', tier: 'base' },
+  { id: 'replays', label: 'Repeticiones', shortLabel: 'Repeticiones', kind: 'icon', tier: 'base' },
   { id: 'shop', label: 'Tienda', shortLabel: 'Tienda', kind: 'icon', tier: 'base' },
   { id: 'missions', label: 'Misiones', shortLabel: 'Misiones', kind: 'icon', tier: 'base' },
   { id: 'ranking', label: 'Ranking', shortLabel: 'Ranking', kind: 'icon', tier: 'base' },
@@ -1281,6 +1316,8 @@ class GameUIStore {
   public signaling: SignalingClient | null = null;
   public createRoomTeamsLocked = $state<boolean>(false);
   public isPracticeMode = $state<boolean>(false);
+  public isTutorialMode = $state<boolean>(false);
+  public practiceSetup = $state<PracticeSetupOptions | null>(null);
   public roomType = $state<'casual' | 'ranked'>('casual');
   public lobbyError = $state<string | null>(null);
   public isFocusingBall = $state<boolean>(false);
@@ -1382,9 +1419,14 @@ class GameUIStore {
   public activeSettingsTab = $state<SettingsTabType>('controls');
   public activeControlsSubTab = $state<'keyboard' | 'gamepad' | 'touch'>('keyboard');
   private _authReader = $state<(() => boolean) | null>(null);
+  private _profileReader: (() => PracticeProfileSnapshot) | null = null;
 
   public setAuthStatusReader(reader: () => boolean): void {
     this._authReader = reader;
+  }
+
+  public setProfileSnapshotReader(reader: () => PracticeProfileSnapshot): void {
+    this._profileReader = reader;
   }
 
   public get isAuthenticatedUser(): boolean {
@@ -1619,8 +1661,9 @@ class GameUIStore {
   public pingSampleCount = $state(0);
   public avgPingMs = $state(0);
 
-  // Chat State (Responsive & Dynamic Height)
+  // Chat State (Responsive & Dynamic Width/Height)
   public chatHeight = $state(160);
+  public chatWidth = $state(340);
   public isChatFocused = $state(false);
   public chatMessages = $state<ChatEntry[]>([]);
 
@@ -1742,6 +1785,7 @@ class GameUIStore {
   // Callbacks for Engine / Worker / Netcode integration
   public onModifiersChanged: ((modifiers: PhysicsModifiers) => void) | null = null;
   public onStartPracticeMode: (() => void) | null = null;
+  public onStartTutorialMode: (() => void) | null = null;
   public onStadiumChanged: ((stadiumId: string) => void) | null = null;
   public onTogglePause: (() => void) | null = null;
   public onSkipGoalReplay: (() => void) | null = null;
@@ -2045,10 +2089,16 @@ class GameUIStore {
     return outfield[0] ?? 'MC';
   }
 
-  public addBotToTeam(team: 'red' | 'blue', difficulty: 'easy' | 'medium' | 'hard' = 'medium'): boolean {
+  public addBotToTeam(
+    team: 'red' | 'blue',
+    difficulty: 'easy' | 'medium' | 'hard' = 'medium',
+    silent: boolean = false
+  ): boolean {
     if (!this.isPracticeMode && this.roomType === 'ranked') return false;
     if (!this.isPracticeMode && !this.isHost) return false;
-    soundFX.playUIClick();
+    if (!silent) {
+      soundFX.playUIClick();
+    }
     if (this.isPracticeMode) {
       const nextId = Math.max(1, ...this.rosterPlayers.map((p) => p.id)) + 1;
       const maxOrder = Math.max(0, ...this.rosterPlayers.map((p) => p.teamOrder ?? p.id));
@@ -2157,6 +2207,23 @@ class GameUIStore {
       .then((mod) => {
         if (mod?.userProfile && !this._authReader) {
           this._authReader = () => Boolean(mod.userProfile.isAuthenticated && !mod.userProfile.isGuest);
+        }
+        if (mod?.userProfile && !this._profileReader) {
+          this._profileReader = () => ({
+            id: mod.userProfile.id || null,
+            isGuest: Boolean(mod.userProfile.isGuest),
+            avatarUrl: mod.userProfile.isGuest ? null : mod.userProfile.avatarUrl,
+            avatarPresetId: mod.userProfile.avatarPresetId || 'preset_cyber_01',
+            frameId: mod.userProfile.isGuest
+              ? 'frame_default'
+              : (mod.userProfile.equippedFrameId || 'frame_default'),
+            tagId: mod.userProfile.isGuest ? null : (mod.userProfile.equippedTagId ?? null),
+            level: mod.userProfile.isGuest ? 1 : mod.userProfile.level,
+            prestige: mod.userProfile.isGuest ? 0 : mod.userProfile.prestige,
+            turboSkinId: mod.userProfile.equippedTurboId || 'turbo_classic',
+            magnusSkinId: mod.userProfile.equippedMagnusId || 'magnus_cyan',
+            goalExplosionId: mod.userProfile.equippedExplosionId || 'explosion_cyber_wave'
+          });
         }
       })
       .catch(() => {});
@@ -3235,6 +3302,8 @@ class GameUIStore {
   public leaveRoom(): void {
     soundFX.playUIClick();
     this.isPracticeMode = false;
+    this.isTutorialMode = false;
+    this.practiceSetup = null;
     this.roomType = 'casual';
     this.onLeaveRoom?.();
     this.clearModalStack();
@@ -3959,6 +4028,8 @@ class GameUIStore {
     this.localIsDashing = false;
     this.localIsTurbo = false;
     this.isPracticeMode = false;
+    this.isTutorialMode = false;
+    this.practiceSetup = null;
     this.chatMessages = [];
     this.players = [];
     this.rosterPlayers = [];
@@ -4014,18 +4085,130 @@ class GameUIStore {
     soundFX.playUIClick();
     this.lobbyError = null;
     this.isPracticeMode = false;
+    this.isTutorialMode = false;
+    this.practiceSetup = null;
     this.roomType = room.roomType === 'ranked' ? 'ranked' : 'casual';
     this.activeRoom = room;
     this.activeStadiumName = room.stadium;
     this.navigateTo('IN_GAME');
   }
 
-  public enterPracticeMode(stadiumId: string = 'mediano'): void {
+  private buildLocalPracticePlayer(): RosterPlayer {
+    const social = this._profileReader?.();
+    const nickname = this.nickname || 'Jugador';
+    return {
+      id: 1,
+      peerId: 'local',
+      accountId: social?.id ?? null,
+      nickname,
+      name: nickname,
+      team: 'red',
+      position: 'MC',
+      teamOrder: 1,
+      number: 10,
+      isAdmin: true,
+      isHost: true,
+      isGuest: social?.isGuest ?? false,
+      avatar: this.avatarValue || nickname.slice(0, 2).toUpperCase() || '1',
+      avatarType: this.avatarMode || 'letters',
+      avatarUrl: social?.avatarUrl ?? null,
+      avatarPresetId: social?.avatarPresetId ?? 'preset_cyber_01',
+      frameId: social?.frameId ?? 'frame_default',
+      tagId: social?.tagId ?? null,
+      level: social?.level ?? 1,
+      prestige: social?.prestige ?? 0,
+      turboSkinId: social?.turboSkinId ?? 'turbo_classic',
+      magnusSkinId: social?.magnusSkinId ?? 'magnus_cyan',
+      goalExplosionId: social?.goalExplosionId ?? 'explosion_cyber_wave',
+      kit: { ...this.effectiveLocalKit },
+      localKit: { ...this.effectiveLocalKit },
+      visitorKit: { ...this.effectiveVisitorKit },
+      ping: 0
+    };
+  }
+
+  public enterPracticeMode(opts: string | PracticeSetupOptions = 'mediano'): void {
+    soundFX.playUIClick();
+    const normalized: PracticeSetupOptions =
+      typeof opts === 'string'
+        ? {
+            stadiumId: opts || 'mediano',
+            scoreLimit: 0,
+            timeLimitMinutes: 0,
+            format: 'solo',
+            botDifficulty: 'medium'
+          }
+        : {
+            stadiumId: opts.stadiumId || 'mediano',
+            scoreLimit: Math.max(0, Math.min(20, Math.round(opts.scoreLimit || 0))),
+            timeLimitMinutes: Math.max(0, Math.min(30, Number(opts.timeLimitMinutes || 0))),
+            format: opts.format || 'solo',
+            botDifficulty: opts.botDifficulty || 'medium'
+          };
+
+    this.lobbyError = null;
+    this.isPracticeMode = true;
+    this.isTutorialMode = false;
+    this.practiceSetup = normalized;
+    this.roomType = 'casual';
+    this.teamsLocked = false;
+    this.allowCaptainKitSwitch = false;
+    this.modifiers.matchTimeMinutes = normalized.timeLimitMinutes;
+    this.modifiers.timeLimit = normalized.timeLimitMinutes;
+    this.modifiers.goalLimit = normalized.scoreLimit;
+    this.modifiers.scoreLimit = normalized.scoreLimit;
+    this.fsmPhase = 'STOPPED';
+    this.matchPhase = 0;
+    this.selectStadium(normalized.stadiumId as StadiumPresetKey);
+    const chosenStadiumLabel = this.activeStadiumName || 'Mediano (3v3)';
+    const perTeam = PRACTICE_FORMAT_TEAM_SIZE[normalized.format] ?? 0;
+    this.activeRoom = {
+      id: 'LOCAL-PRACTICE',
+      name: normalized.format === 'solo' ? 'Práctica Libre' : `Práctica ${normalized.format.toUpperCase()}`,
+      playersCount: 1,
+      maxPlayers: Math.max(1, perTeam * 2 || 1),
+      ping: 0,
+      roomType: 'casual',
+      isPrivate: false,
+      stadium: chosenStadiumLabel,
+      timeLimit: normalized.timeLimitMinutes,
+      scoreLimit: normalized.scoreLimit
+    };
+    this.resetTelemetry();
+    this.fsmPhase = 'PLAYING';
+    this.matchPhase = 2;
+    this.previousMatchPhase = 2;
+    this.hasJoinedInitialSync = true;
+    this.isHost = true;
+    this.isAdmin = true;
+    this.localPlayerId = 1;
+    this.activeGoalScorerId = null;
+
+    this.rosterPlayers = [this.buildLocalPracticePlayer()];
+    if (perTeam > 0) {
+      for (let i = 1; i < perTeam; i++) {
+        this.addBotToTeam('red', normalized.botDifficulty, true);
+      }
+      for (let i = 0; i < perTeam; i++) {
+        this.addBotToTeam('blue', normalized.botDifficulty, true);
+      }
+    }
+    this.players = this.rosterPlayers;
+
+    this.clearModalStack();
+    this.navigateTo('IN_GAME');
+    this.closeOverlay();
+    this.onStartPracticeMode?.();
+  }
+
+  public enterTutorialMode(): void {
     soundFX.playUIClick();
     this.lobbyError = null;
     this.isPracticeMode = true;
+    this.isTutorialMode = true;
+    this.practiceSetup = null;
     this.roomType = 'casual';
-    this.teamsLocked = false;
+    this.teamsLocked = true;
     this.allowCaptainKitSwitch = false;
     this.modifiers.matchTimeMinutes = 0;
     this.modifiers.timeLimit = 0;
@@ -4033,17 +4216,16 @@ class GameUIStore {
     this.modifiers.scoreLimit = 0;
     this.fsmPhase = 'STOPPED';
     this.matchPhase = 0;
-    this.selectStadium((stadiumId || 'mediano') as StadiumPresetKey);
-    const chosenStadiumLabel = this.activeStadiumName || 'Mediano (3v3)';
+    this.selectStadium('mediano' as StadiumPresetKey);
     this.activeRoom = {
-      id: 'LOCAL-PRACTICE',
-      name: 'Entrenamiento Táctico',
+      id: 'LOCAL-TUTORIAL',
+      name: 'Tutorial Interactivo',
       playersCount: 1,
       maxPlayers: 1,
       ping: 0,
       roomType: 'casual',
       isPrivate: false,
-      stadium: chosenStadiumLabel,
+      stadium: 'Mediano (3v3)',
       timeLimit: 0,
       scoreLimit: 0
     };
@@ -4055,43 +4237,13 @@ class GameUIStore {
     this.isHost = true;
     this.isAdmin = true;
     this.localPlayerId = 1;
-
     this.activeGoalScorerId = null;
-    const profile = {
-      nickname: this.nickname || 'Jugador',
-      avatar: this.avatarValue || '1',
-      avatarType: this.avatarMode || 'letters',
-      kit: { ...this.effectiveLocalKit },
-      localKit: { ...this.effectiveLocalKit },
-      visitorKit: { ...this.effectiveVisitorKit }
-    };
-
-    const localPlayer: RosterPlayer = {
-      id: 1,
-      peerId: 'local',
-      nickname: profile.nickname,
-      name: profile.nickname,
-      team: 'red',
-      position: 'MC',
-      teamOrder: 1,
-      number: 10,
-      isAdmin: true,
-      isHost: true,
-      avatar: profile.avatar,
-      avatarType: profile.avatarType,
-      kit: profile.kit,
-      localKit: profile.localKit,
-      visitorKit: profile.visitorKit,
-      ping: 0
-    };
-
-    this.rosterPlayers = [localPlayer];
+    this.rosterPlayers = [this.buildLocalPracticePlayer()];
+    this.players = this.rosterPlayers;
     this.clearModalStack();
     this.navigateTo('IN_GAME');
     this.closeOverlay();
-    if (this.onStartPracticeMode) {
-      this.onStartPracticeMode();
-    }
+    this.onStartTutorialMode?.();
   }
 
   public createRoomAndLaunch(
@@ -4108,6 +4260,8 @@ class GameUIStore {
     soundFX.playUIClick();
     this.lobbyError = null;
     this.isPracticeMode = false;
+    this.isTutorialMode = false;
+    this.practiceSetup = null;
     this.roomType = roomType;
     this.teamsLocked = teamsLocked;
     const clampedMax = Math.max(2, Math.min(30, Math.round(maxPlayers || 12)));

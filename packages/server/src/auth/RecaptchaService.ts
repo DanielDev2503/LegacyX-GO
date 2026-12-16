@@ -30,6 +30,13 @@ export async function verifyRecaptchaToken(
 
   const secret = String(process.env.RECAPTCHA_SECRET_KEY || '').trim();
   if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      return {
+        ok: false,
+        code: 'CAPTCHA_UNAVAILABLE',
+        error: 'Verificación de seguridad reCAPTCHA no configurada en producción.'
+      };
+    }
     // Entorno local / pruebas sin secret configurada: permite crear sala sin bloquear desarrollo
     return { ok: true, skipped: true };
   }

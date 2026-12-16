@@ -118,6 +118,9 @@
   );
 
   let minimapHitBox = $derived.by(() => {
+    if (gameUI.isTutorialMode) {
+      return { width: 144, height: Math.round(144 * 0.48) };
+    }
     const sz = gameUI.settings.minimapSize;
     const width =
       sz === 'small' || sz === 160 ? 160 : sz === 'large' || sz === 280 || sz === 240 ? 280 : 200;
@@ -464,56 +467,58 @@
   <!-- 3. BOTTOM-RIGHT: ACTION CLUSTER                           -->
   <!-- ========================================================= -->
   <div class="mobile-action-cluster">
-    <!-- A) EMOTES BUTTON (Above-Left of Patear) + RADIAL FAN POPUP -->
-    <div
-      class="action-node node-emotes"
-      class:is-editable={isEditorActive}
-      style="transform: translate3d({emotesOffset.x}px, {emotesOffset.y}px, 0) scale({hudScale});"
-    >
-      {#if isEmoteMenuOpen && !isEditorActive}
-        <div class="emote-radial-fan" role="menu" aria-label="Menú radial de emotes">
-          {#each emoteItems as item, idx (item.trigger)}
-            {@const pos = getEmoteFanOffset(idx, emoteItems.length)}
-            <button
-              type="button"
-              class="emote-fan-item"
-              class:is-hovered={hoveredEmoteIndex === idx}
-              data-emote-index={idx}
-              style="transform: translate3d({pos.x}px, {pos.y}px, 0);"
-              onpointerdown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                mobileTouchController.selectEmoteByIndex(idx);
-              }}
-              aria-label={`Emote ${item.trigger} ${item.emoji}`}
-            >
-              <span class="fan-emoji">{item.emoji}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-
-      <button
-        type="button"
-        bind:this={emotesBtnEl}
-        class="touch-btn btn-emotes"
-        class:is-open={isEmoteMenuOpen}
-        aria-label="Emotes"
-        onpointerdown={(e) => onActionPointerDown('emotes', 'emotes', e)}
-        onpointermove={(e) => onActionPointerMove('emotes', e)}
-        onpointerup={onActionPointerUp}
-        onpointercancel={onActionPointerUp}
+    <!-- A) EMOTES BUTTON (Oculto en Tutorial en cancha) -->
+    {#if !gameUI.isTutorialMode}
+      <div
+        class="action-node node-emotes"
+        class:is-editable={isEditorActive}
+        style="transform: translate3d({emotesOffset.x}px, {emotesOffset.y}px, 0) scale({hudScale});"
       >
-        <span class="btn-icon-emoji" aria-hidden="true">😊</span>
-        <span class="btn-sub-label">Emotes</span>
-      </button>
+        {#if isEmoteMenuOpen && !isEditorActive}
+          <div class="emote-radial-fan" role="menu" aria-label="Menú radial de emotes">
+            {#each emoteItems as item, idx (item.trigger)}
+              {@const pos = getEmoteFanOffset(idx, emoteItems.length)}
+              <button
+                type="button"
+                class="emote-fan-item"
+                class:is-hovered={hoveredEmoteIndex === idx}
+                data-emote-index={idx}
+                style="transform: translate3d({pos.x}px, {pos.y}px, 0);"
+                onpointerdown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  mobileTouchController.selectEmoteByIndex(idx);
+                }}
+                aria-label={`Emote ${item.trigger} ${item.emoji}`}
+              >
+                <span class="fan-emoji">{item.emoji}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
 
-      {#if emoteAuthWarning}
-        <div class="emote-auth-toast" role="alert">
-          <span>🔒 {emoteAuthWarning}</span>
-        </div>
-      {/if}
-    </div>
+        <button
+          type="button"
+          bind:this={emotesBtnEl}
+          class="touch-btn btn-emotes"
+          class:is-open={isEmoteMenuOpen}
+          aria-label="Emotes"
+          onpointerdown={(e) => onActionPointerDown('emotes', 'emotes', e)}
+          onpointermove={(e) => onActionPointerMove('emotes', e)}
+          onpointerup={onActionPointerUp}
+          onpointercancel={onActionPointerUp}
+        >
+          <span class="btn-icon-emoji" aria-hidden="true">😊</span>
+          <span class="btn-sub-label">Emotes</span>
+        </button>
+
+        {#if emoteAuthWarning}
+          <div class="emote-auth-toast" role="alert">
+            <span>🔒 {emoteAuthWarning}</span>
+          </div>
+        {/if}
+      </div>
+    {/if}
 
     <!-- B) TURBO BUTTON (Above-Right of Patear, with Stamina Arc & Slide to Patear) -->
     <div

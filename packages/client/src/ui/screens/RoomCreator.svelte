@@ -34,6 +34,7 @@
   let selectedGoalsLimit = $state(3);
   let selectedStadiumIndex = $state(0);
   let showAdvancedSettings = $state(false);
+  let showCaptchaModal = $state(false);
   let isCreating = $state(false);
   let createError = $state<string | null>(null);
 
@@ -58,16 +59,26 @@
     if (getGrecaptcha()) return Promise.resolve();
     const existing = document.querySelector<HTMLScriptElement>('script[data-legacyx-recaptcha="true"]');
     if (existing) {
-      return new Promise((resolve, reject) => {
-        if (getGrecaptcha()) {
-          resolve();
-          return;
-        }
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener('error', () => reject(new Error('No se pudo cargar reCAPTCHA.')), {
-          once: true
+      if (existing.dataset.loadFailed === 'true') {
+        existing.remove();
+      } else {
+        return new Promise((resolve, reject) => {
+          if (getGrecaptcha()) {
+            resolve();
+            return;
+          }
+          existing.addEventListener('load', () => resolve(), { once: true });
+          existing.addEventListener(
+            'error',
+            () => {
+              existing.dataset.loadFailed = 'true';
+              existing.remove();
+              reject(new Error('No se pudo cargar Google reCAPTCHA.'));
+            },
+            { once: true }
+          );
         });
-      });
+      }
     }
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -76,7 +87,11 @@
       script.defer = true;
       script.dataset.legacyxRecaptcha = 'true';
       script.onload = () => resolve();
-      script.onerror = () => reject(new Error('No se pudo cargar Google reCAPTCHA.'));
+      script.onerror = () => {
+        script.dataset.loadFailed = 'true';
+        script.remove();
+        reject(new Error('No se pudo cargar Google reCAPTCHA.'));
+      };
       document.head.appendChild(script);
     });
   }
@@ -96,13 +111,33 @@
     }
   });
 
+  let recaptchaIframeLoaded = $state(false);
+
   $effect(() => {
+    const isOpen = showCaptchaModal;
     const key = recaptchaSiteKey.trim();
     const hostEl = recaptchaHostEl;
+    if (!isOpen) {
+      renderedSiteKey = '';
+      recaptchaWidgetId = null;
+      recaptchaIframeLoaded = false;
+      return;
+    }
     if (!key || !hostEl || renderedSiteKey === key) return;
     renderedSiteKey = key;
     recaptchaLoadError = null;
+    recaptchaIframeLoaded = false;
     let cancelled = false;
+    const watchdog = setTimeout(() => {
+      if (cancelled || !showCaptchaModal) return;
+      const frame = recaptchaHostEl?.querySelector('iframe');
+      if (!frame || frame.clientHeight < 20) {
+        recaptchaLoadError =
+          'No se pudo mostrar Google reCAPTCHA (posible bloqueo de red o bloqueador de anuncios).';
+      } else {
+        recaptchaIframeLoaded = true;
+      }
+    }, 4000);
 
     void loadRecaptchaScript()
       .then(() => {
@@ -113,24 +148,38 @@
           return;
         }
         g.ready(() => {
-          if (cancelled || !recaptchaHostEl) return;
-          recaptchaHostEl.innerHTML = '';
-          recaptchaWidgetId = g.render(recaptchaHostEl, {
-            sitekey: key,
-            theme: gameUI.theme === 'light' ? 'light' : 'dark',
-            callback: (token: string) => {
-              recaptchaToken = token;
-              captchaError = null;
-            },
-            'expired-callback': () => {
-              recaptchaToken = '';
-              captchaError = 'El reCAPTCHA expiró. Márcalo de nuevo.';
-            },
-            'error-callback': () => {
-              recaptchaToken = '';
-              captchaError = 'Error al validar Google reCAPTCHA.';
+          if (cancelled || !recaptchaHostEl || !showCaptchaModal) return;
+          try {
+            recaptchaHostEl.innerHTML = '';
+            recaptchaWidgetId = g.render(recaptchaHostEl, {
+              sitekey: key,
+              theme: gameUI.theme === 'light' ? 'light' : 'dark',
+              callback: (token: string) => {
+                recaptchaIframeLoaded = true;
+                recaptchaToken = token;
+                captchaError = null;
+                showCaptchaModal = false;
+                void submitCreateRoom(token);
+              },
+              'expired-callback': () => {
+                recaptchaToken = '';
+                captchaError = 'El reCAPTCHA expiró. Márcalo de nuevo.';
+              },
+              'error-callback': () => {
+                recaptchaToken = '';
+                captchaError = 'Error al validar Google reCAPTCHA.';
+              }
+            });
+            const frame = recaptchaHostEl.querySelector('iframe');
+            if (frame) {
+              frame.addEventListener('load', () => {
+                recaptchaIframeLoaded = true;
+              }, { once: true });
             }
-          });
+          } catch (err) {
+            recaptchaLoadError =
+              err instanceof Error ? err.message : 'Error inicializando Google reCAPTCHA.';
+          }
         });
       })
       .catch((err) => {
@@ -141,8 +190,26 @@
 
     return () => {
       cancelled = true;
+      clearTimeout(watchdog);
     };
   });
+
+  function retryRecaptchaWidget(): void {
+    soundFX.playUIClick();
+    renderedSiteKey = '';
+    recaptchaWidgetId = null;
+    recaptchaIframeLoaded = false;
+    recaptchaLoadError = null;
+    captchaError = null;
+  }
+
+  function closeCaptchaModal(): void {
+    soundFX.playUIClick();
+    showCaptchaModal = false;
+    renderedSiteKey = '';
+    recaptchaWidgetId = null;
+    recaptchaToken = '';
+  }
 
   function resetRecaptchaWidget(): void {
     recaptchaToken = '';
@@ -226,18 +293,31 @@
     return val === 0 ? '0 (Sin límite)' : `${val} ${val === 1 ? 'gol' : 'goles'}`;
   }
 
-  async function handleCreateRoom() {
+  function handleCreateRoom() {
+    if (isCreating) return;
+    soundFX.playUIClick();
+    createError = null;
+    captchaError = null;
     const activeSiteKey = recaptchaSiteKey.trim();
     if (activeSiteKey && !recaptchaToken) {
-      soundFX.playUIClick();
+      showCaptchaModal = true;
+      return;
+    }
+    void submitCreateRoom(recaptchaToken);
+  }
+
+  async function submitCreateRoom(tokenOverride: string = recaptchaToken) {
+    if (isCreating) return;
+    const activeSiteKey = recaptchaSiteKey.trim();
+    if (activeSiteKey && !tokenOverride) {
       captchaError = 'Completa el reCAPTCHA ("No soy un robot") para crear la sala.';
+      showCaptchaModal = true;
       return;
     }
     captchaError = null;
 
     isCreating = true;
     createError = null;
-    soundFX.playUIClick();
     const activeStadium =
       gameUI.selectedStadiumId || gameUI.activeStadiumName || stadiums[selectedStadiumIndex]!.id;
     const effectiveRoomType = userProfile.canCreateRanked ? roomType : 'casual';
@@ -256,9 +336,10 @@
         teamsLocked,
         allowCaptainKitSwitch,
         roomType: effectiveRoomType,
-        captchaToken: recaptchaToken || undefined
+        captchaToken: tokenOverride || undefined
       });
       if (success) {
+        showCaptchaModal = false;
         gameUI.allowCaptainKitSwitch = allowCaptainKitSwitch;
         gameUI.currentScreen = 'IN_GAME';
         gameUI.activeModal = 'TEAM_SELECT';
@@ -358,6 +439,9 @@
               <span>Clasificatoria (Ranked)</span>
             </button>
           </div>
+          {#if !userProfile.canCreateRanked}
+            <span class="ranked-lock-hint">Clasificatoria requiere cuenta con rol autorizado</span>
+          {/if}
         </div>
 
         <div class="section-divider"></div>
@@ -415,7 +499,7 @@
         <div class="config-section">
           <div class="param-row">
             <div class="param-label-row">
-              <span class="param-name">Límite de jugadores</span>
+              <span class="param-name">Límite de jugadores <small class="param-sub">(con suplentes)</small></span>
             </div>
           <div class="stepper-box">
             <button type="button" class="stepper-btn" onclick={decreasePlayers}>−</button>
@@ -466,39 +550,84 @@
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- DESPLEGABLE: MÁS AJUSTES DE SALA -->
-    <section class="advanced-section" aria-label="Más ajustes de sala">
-      <button
-        type="button"
-        class="advanced-toggle-btn"
-        aria-expanded={showAdvancedSettings}
-        onclick={() => {
-          soundFX.playUIClick();
-          showAdvancedSettings = !showAdvancedSettings;
-        }}
-      >
-        <span class="adv-left">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00e5ff" stroke-width="2" aria-hidden="true">
-            <line x1="4" y1="21" x2="4" y2="14"></line>
-            <line x1="4" y1="10" x2="4" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12" y2="3"></line>
-            <line x1="20" y1="21" x2="20" y2="16"></line>
-            <line x1="20" y1="12" x2="20" y2="3"></line>
-          </svg>
-          <span class="adv-title">Más ajustes de sala</span>
+        <button
+          type="button"
+          class="advanced-toggle-btn"
+          data-testid="btn-room-advanced-modal"
+          aria-expanded={showAdvancedSettings}
+          onclick={() => {
+            soundFX.playUIClick();
+            showAdvancedSettings = true;
+          }}
+        >
+          <span class="adv-left">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00e5ff" stroke-width="2" aria-hidden="true">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+            </svg>
+            <span class="adv-title">Más ajustes de sala</span>
+          </span>
           <span class="adv-summary-pill">
             {formatTimeLimit(selectedTimeMinutes)} · {formatGoalsLimit(selectedGoalsLimit)} · {isPublic ? 'Pública' : 'Privada'}
           </span>
-        </span>
-        <span class="adv-chevron" class:is-open={showAdvancedSettings} aria-hidden="true">▾</span>
-      </button>
+          <span class="adv-chevron" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </div>
 
-      {#if showAdvancedSettings}
-        <div class="advanced-panel">
+    <div class="footer-cta">
+      <button
+        type="button"
+        class="launch-btn"
+        data-testid="btn-launch-create-room"
+        disabled={isCreating}
+        onmouseenter={() => soundFX.playUIHover()}
+        onclick={handleCreateRoom}
+      >
+        <span>{isCreating ? 'CREANDO...' : roomType === 'ranked' ? 'CREAR SALA CLASIFICATORIA' : 'CREAR SALA'}</span>
+      </button>
+    </div>
+  </main>
+
+  {#if showAdvancedSettings}
+    <div
+      class="rc-modal-backdrop"
+      role="presentation"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) showAdvancedSettings = false;
+      }}
+    >
+      <div
+        class="rc-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Más ajustes de sala"
+        data-testid="room-advanced-modal"
+      >
+        <header class="rc-modal-head">
+          <div class="rc-modal-title-wrap">
+            <span class="rc-modal-kicker">CONFIGURACIÓN AVANZADA</span>
+            <h3>Más ajustes de sala</h3>
+          </div>
+          <button
+            type="button"
+            class="rc-modal-close"
+            aria-label="Cerrar ajustes avanzados"
+            onclick={() => {
+              soundFX.playUIClick();
+              showAdvancedSettings = false;
+            }}
+          >
+            ✕
+          </button>
+        </header>
+
+        <div class="rc-modal-body">
           <div class="param-row">
             <div class="toggle-row">
               <div class="label-with-tooltip">
@@ -606,7 +735,10 @@
             <button
               type="button"
               class="rule-btn highlight"
-              onclick={() => gameUI.openModal('PHYSICS_MODIFIERS')}
+              onclick={() => {
+                showAdvancedSettings = false;
+                gameUI.openModal('PHYSICS_MODIFIERS');
+              }}
             >
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
                 <line x1="4" y1="21" x2="4" y2="14"></line>
@@ -620,52 +752,101 @@
             </button>
           </div>
         </div>
-      {/if}
-    </section>
 
-    <section class="captcha-section" aria-label="Verificación de seguridad reCAPTCHA">
-      <div class="captcha-header">
-        <span class="captcha-title">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#00e5ff" stroke-width="2.2" aria-hidden="true">
-            <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"></path>
-            <path d="M9.5 12.5l1.8 1.8 3.5-3.8"></path>
-          </svg>
-          <span>VERIFICACIÓN GOOGLE RECAPTCHA V2</span>
-        </span>
-        <span class="captcha-badge">ANTI-BOT</span>
+        <footer class="rc-modal-foot">
+          <button
+            type="button"
+            class="rc-done-btn"
+            onclick={() => {
+              soundFX.playUIClick();
+              showAdvancedSettings = false;
+            }}
+          >
+            Guardar ajustes
+          </button>
+        </footer>
       </div>
-
-      {#if recaptchaSiteKey.trim()}
-        <div class="recaptcha-widget-row">
-          <div bind:this={recaptchaHostEl} class="recaptcha-box" data-testid="google-recaptcha-widget"></div>
-        </div>
-        {#if recaptchaLoadError}
-          <p class="captcha-error-text" role="alert">{recaptchaLoadError}</p>
-        {/if}
-      {:else}
-        <div class="recaptcha-dev-pill">
-          <span class="dev-dot" aria-hidden="true"></span>
-          <span>Google reCAPTCHA v2 en modo desarrollo local (configura RECAPTCHA_SITE_KEY / VITE_RECAPTCHA_SITE_KEY para producción).</span>
-        </div>
-      {/if}
-
-      {#if captchaError}
-        <p class="captcha-error-text" role="alert">{captchaError}</p>
-      {/if}
-    </section>
-
-    <div class="footer-cta">
-      <button
-        type="button"
-        class="launch-btn"
-        disabled={isCreating}
-        onmouseenter={() => soundFX.playUIHover()}
-        onclick={handleCreateRoom}
-      >
-        <span>{isCreating ? 'CREANDO...' : roomType === 'ranked' ? 'CREAR SALA CLASIFICATORIA' : 'CREAR SALA'}</span>
-      </button>
     </div>
-  </main>
+  {/if}
+
+  {#if showCaptchaModal}
+    <div
+      class="rc-modal-backdrop"
+      role="presentation"
+      onclick={(e) => {
+        if (e.target === e.currentTarget && !isCreating) closeCaptchaModal();
+      }}
+    >
+      <div
+        class="rc-modal-card is-captcha"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Verificación Google reCAPTCHA v2"
+        data-testid="room-captcha-modal"
+      >
+        <header class="rc-modal-head">
+          <div class="rc-modal-title-wrap">
+            <span class="rc-modal-kicker">VERIFICACIÓN DE SEGURIDAD</span>
+            <h3>Completa Google reCAPTCHA</h3>
+          </div>
+          <button
+            type="button"
+            class="rc-modal-close"
+            disabled={isCreating}
+            aria-label="Cancelar verificación"
+            onclick={closeCaptchaModal}
+          >
+            ✕
+          </button>
+        </header>
+
+        <div class="rc-modal-body is-center">
+          {#if recaptchaSiteKey.trim()}
+            <div class="recaptcha-widget-row">
+              {#if !recaptchaIframeLoaded && !recaptchaLoadError}
+                <span class="recaptcha-loading-note">Cargando casilla de seguridad de Google...</span>
+              {/if}
+              <div bind:this={recaptchaHostEl} class="recaptcha-box" data-testid="google-recaptcha-widget"></div>
+            </div>
+            {#if recaptchaLoadError}
+              <p class="captcha-error-text" role="alert">{recaptchaLoadError}</p>
+              <button type="button" class="rc-retry-btn" onclick={retryRecaptchaWidget}>
+                Reintentar casilla reCAPTCHA
+              </button>
+            {/if}
+          {:else}
+            <div class="recaptcha-dev-pill">
+              <span class="dev-dot" aria-hidden="true"></span>
+              <span>Google reCAPTCHA v2 en modo desarrollo local.</span>
+            </div>
+          {/if}
+
+          {#if captchaError}
+            <p class="captcha-error-text" role="alert">{captchaError}</p>
+          {/if}
+        </div>
+
+        <footer class="rc-modal-foot is-split">
+          <button
+            type="button"
+            class="rc-cancel-btn"
+            disabled={isCreating}
+            onclick={closeCaptchaModal}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="rc-done-btn"
+            disabled={isCreating || (Boolean(recaptchaSiteKey.trim()) && !recaptchaToken)}
+            onclick={() => submitCreateRoom(recaptchaToken)}
+          >
+            {isCreating ? 'Creando...' : 'Abrir Sala'}
+          </button>
+        </footer>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -1152,53 +1333,6 @@
     color: #00e5ff;
   }
 
-  .captcha-section {
-    background: #101827;
-    border: 1px solid rgba(0, 229, 255, 0.24);
-    border-radius: 8px;
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-
-  .captcha-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .captcha-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #00e5ff;
-  }
-
-  .captcha-badge {
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgba(0, 229, 255, 0.1);
-    border: 1px solid rgba(0, 229, 255, 0.3);
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    color: #7dd3fc;
-  }
-
-  .advanced-section {
-    background: #101827;
-    border: 1px solid rgba(0, 229, 255, 0.22);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
   .advanced-toggle-btn {
     width: 100%;
     padding: 10px 14px;
@@ -1246,31 +1380,19 @@
     font-weight: 600;
   }
 
-  .adv-chevron {
-    color: #00e5ff;
-    font-size: 14px;
-    transition: transform 0.16s ease;
-    flex-shrink: 0;
-  }
-
-  .adv-chevron.is-open {
-    transform: rotate(180deg);
-  }
-
-  .advanced-panel {
-    padding: 12px 14px 14px;
-    border-top: 1px solid rgba(0, 229, 255, 0.16);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    background: #0b1322;
-  }
-
   .recaptcha-widget-row {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
+    gap: 6px;
     min-height: 78px;
+  }
+
+  .recaptcha-loading-note {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #94a3b8;
   }
 
   .recaptcha-box {
@@ -1306,6 +1428,36 @@
     line-height: 1.35;
   }
 
+  .ranked-lock-hint {
+    font-size: 0.68rem;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
+  .param-sub {
+    font-size: 0.68rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .adv-chevron {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #00e5ff;
+    margin-left: 4px;
+  }
+
+  .rc-retry-btn {
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    background: rgba(0, 229, 255, 0.14);
+    color: #00e5ff;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
   .footer-cta {
     display: flex;
   }
@@ -1328,103 +1480,244 @@
     filter: brightness(1.1);
   }
 
-  /* ===== Mobile Landscape & Touch Adaptation ===== */
-  @media (max-height: 520px), (max-width: 960px) {
+  .rc-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgba(3, 7, 15, 0.86);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .rc-modal-card {
+    width: min(460px, 100%);
+    max-height: 92dvh;
+    background: rgba(10, 16, 28, 0.98);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #f8fafc;
+    box-shadow: 0 20px 56px rgba(0, 0, 0, 0.78);
+    overflow-y: auto;
+  }
+
+  .rc-modal-card.is-captcha {
+    width: min(390px, 100%);
+    border-color: rgba(0, 229, 255, 0.6);
+  }
+
+  .rc-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .rc-modal-kicker {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #00e5ff;
+  }
+
+  .rc-modal-head h3 {
+    margin: 2px 0 0;
+    font-size: 0.96rem;
+    font-weight: 900;
+  }
+
+  .rc-modal-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: rgba(15, 23, 42, 0.92);
+    color: #cbd5e1;
+    cursor: pointer;
+    font-weight: 800;
+  }
+
+  .rc-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rc-modal-body.is-center {
+    align-items: center;
+    text-align: center;
+    padding: 6px 0;
+  }
+
+  .rc-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .rc-modal-foot.is-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rc-done-btn,
+  .rc-cancel-btn {
+    padding: 9px 14px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  .rc-done-btn {
+    background: linear-gradient(135deg, #00e5ff, #10b981);
+    color: #04101a;
+  }
+
+  .rc-done-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .rc-cancel-btn {
+    background: rgba(15, 23, 42, 0.92);
+    border-color: rgba(148, 163, 184, 0.3);
+    color: #cbd5e1;
+  }
+
+  /* ===== Mobile Landscape & Touch Adaptation (Fit 100% on 667x375 without scroll) ===== */
+  @media (max-height: 540px), (max-width: 960px) {
     .creator-root {
-      padding: max(8px, env(safe-area-inset-top, 8px)) max(12px, env(safe-area-inset-right, 12px))
-        max(10px, env(safe-area-inset-bottom, 10px)) max(12px, env(safe-area-inset-left, 12px));
-      gap: 8px;
-      justify-content: flex-start;
-      overflow-y: auto;
-      touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
+      padding: max(4px, env(safe-area-inset-top, 4px)) max(8px, env(safe-area-inset-right, 8px))
+        max(4px, env(safe-area-inset-bottom, 4px)) max(8px, env(safe-area-inset-left, 8px));
+      gap: 4px;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .top-header {
+      margin: 0;
     }
 
     .nav-pill-btn {
-      padding: 0.35rem 0.75rem;
-      font-size: 0.75rem;
+      padding: 0.24rem 0.62rem;
+      font-size: 0.72rem;
     }
 
     .creator-card {
-      width: min(98vw, 860px);
-      max-height: none;
-      overflow-y: visible;
-      padding: 10px 12px;
-      margin: 0 auto 10px auto;
-      gap: 8px;
-      touch-action: pan-y;
-      -webkit-overflow-scrolling: touch;
+      width: min(98vw, 760px);
+      max-height: calc(100dvh - 42px);
+      overflow-y: auto;
+      padding: 7px 10px;
+      margin: 0 auto;
+      gap: 5px;
+    }
+
+    .ranked-lock-hint,
+    .param-sub {
+      display: none;
     }
 
     .config-column {
-      padding: 8px 10px;
-      gap: 7px;
-      touch-action: pan-y;
+      padding: 6px 8px;
+      gap: 5px;
+    }
+
+    .column-header,
+    .card-subtitle,
+    .section-divider,
+    .stepper-sub,
+    .stadium-action-text {
+      display: none;
     }
 
     .card-header {
-      padding-bottom: 6px;
+      padding-bottom: 3px;
     }
 
     .accent-bar {
-      height: 20px;
+      height: 16px;
     }
 
     .card-title {
-      font-size: 14.5px;
+      font-size: 13px;
     }
 
-    .card-subtitle {
+    .columns-grid {
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 7px;
+    }
+
+    .config-section {
+      gap: 4px;
+    }
+
+    .block-label,
+    .param-name,
+    .toggle-label {
       font-size: 10.5px;
     }
 
-    .columns-grid {
-      gap: 8px;
-    }
-
     .type-btn {
-      height: 38px;
-      font-size: 11.5px;
+      height: 28px;
+      font-size: 11px;
     }
 
     .styled-input,
-    .styled-sub-input,
-    .rule-select-box {
-      height: 40px;
-      font-size: 12.5px;
+    .styled-sub-input {
+      height: 28px;
+      padding: 0 8px;
+      font-size: 11.5px;
     }
 
-    .rule-btn {
-      height: 40px;
-      padding: 4px 10px;
+    .stepper-box {
+      padding: 2px 6px;
+      height: 30px;
+    }
+
+    .stepper-btn {
+      width: 24px;
+      height: 24px;
+      font-size: 13px;
+    }
+
+    .stepper-num {
+      font-size: 13px;
     }
 
     .stadium-preview-box {
-      height: 102px;
+      height: 82px;
     }
 
-    .captcha-section {
-      padding: 8px 10px;
-      gap: 6px;
+    .advanced-toggle-btn {
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+
+    .adv-summary-pill {
+      display: none;
     }
 
     .launch-btn {
-      min-height: 44px;
-      height: 44px;
-      font-size: 13px;
+      min-height: 34px;
+      height: 34px;
+      font-size: 12px;
     }
   }
 
-  @media (max-height: 520px) and (orientation: landscape) and (min-width: 560px) {
+  @media (max-width: 560px) {
     .columns-grid {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
     }
-  }
-
-  @media (max-width: 600px) {
     .stadium-preview-box {
-      height: 94px;
+      height: 76px;
     }
     .rules-grid {
       grid-template-columns: 1fr;

@@ -26,6 +26,13 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
+  import LobbyIcons, { type LobbyIconName } from './LobbyIcons.svelte';
+
+  interface Props {
+    onGoCreateAccount?: () => void;
+  }
+
+  let { onGoCreateAccount }: Props = $props();
 
   let activeCategory = $state<CosmeticCategory>('turbo');
   let selectedItemId = $state<string>('turbo_lightning');
@@ -48,15 +55,15 @@
   let rafId = 0;
   let lastAnimatedCanvasId: string | null = null;
 
-  const CATEGORIES: ReadonlyArray<{ id: CosmeticCategory; label: string }> = [
-    { id: 'frame', label: 'Marcos' },
-    { id: 'tag', label: 'Etiquetas' },
-    { id: 'avatar_preset', label: 'Avatares' },
-    { id: 'ball', label: 'Balones' },
-    { id: 'turbo', label: 'Turbo' },
-    { id: 'magnus', label: 'Curva / Magnus' },
-    { id: 'goal_explosion', label: 'Explosiones' },
-    { id: 'pitch', label: 'Canchas' }
+  const CATEGORIES: ReadonlyArray<{ id: CosmeticCategory; label: string; icon: LobbyIconName }> = [
+    { id: 'frame', label: 'Marcos', icon: 'cat_frame' },
+    { id: 'tag', label: 'Etiquetas', icon: 'cat_tag' },
+    { id: 'avatar_preset', label: 'Avatares', icon: 'cat_avatar' },
+    { id: 'ball', label: 'Balones', icon: 'cat_ball' },
+    { id: 'turbo', label: 'Turbo', icon: 'cat_turbo' },
+    { id: 'magnus', label: 'Magnus', icon: 'cat_magnus' },
+    { id: 'goal_explosion', label: 'Explosiones', icon: 'cat_explosion' },
+    { id: 'pitch', label: 'Canchas', icon: 'cat_pitch' }
   ];
 
   const PITCH_SIZES: readonly ('1v1' | '3v3' | '7v7' | '11v11')[] = ['1v1', '3v3', '7v7', '11v11'];
@@ -328,12 +335,12 @@
 
 <section class="shop-view" aria-label="Tienda de cosméticos">
   <header class="shop-header">
-    <div>
+    <div class="shop-head-left">
       <span class="shop-kicker">CATÁLOGO ZERO PAY-TO-WIN</span>
       <h2 class="shop-title">TIENDA LEGACY</h2>
     </div>
-    <div class="shop-right-meta">
-      {#if activeCategory === 'pitch'}
+    {#if activeCategory === 'pitch'}
+      <div class="shop-right-meta">
         <div class="pitch-size-pills" role="group" aria-label="Tamaño de vista previa de cancha">
           {#each PITCH_SIZES as sz (sz)}
             <button
@@ -347,151 +354,168 @@
             >{sz.toUpperCase()}</button>
           {/each}
         </div>
-      {/if}
-      <div class="shop-balance-pill">
-        <span>Créditos Legacy:</span>
-        <strong>◈ {userProfile.coins}</strong>
       </div>
-    </div>
+    {/if}
   </header>
-
-  <div class="shop-cats" role="tablist" aria-label="Categorías de tienda">
-    {#each CATEGORIES as cat (cat.id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeCategory === cat.id}
-        class="shop-cat-btn"
-        class:is-active={activeCategory === cat.id}
-        onclick={() => selectCategory(cat.id)}
-      >
-        {cat.label}
-      </button>
-    {/each}
-  </div>
 
   {#if feedback}
     <div class="shop-feedback" class:is-ok={feedback.ok} role="status">{feedback.msg}</div>
   {/if}
 
-  <div class="shop-card-grid custom-scrollbar">
-    {#each categoryItems as item (item.id)}
-      {@const owned = isItemOwned(item)}
-      {@const equipped = isItemEquipped(item)}
-      {@const rm = getRarityMeta(item.rarity)}
-      {@const isSelected = selectedItemId === item.id}
-      {@const isActivePreview = isSelected || hoveredItemId === item.id}
-      <div
-        class="shop-inline-card"
-        class:is-selected={isSelected}
-        class:is-equipped={equipped}
-        style:--item-accent={item.accentColor}
-        role="button"
-        tabindex="0"
-        onmouseenter={() => {
-          hoveredItemId = item.id;
-        }}
-        onmouseleave={() => {
-          if (hoveredItemId === item.id) hoveredItemId = null;
-        }}
-        onclick={() => {
-          soundFX.playUIClick();
-          selectedItemId = item.id;
-        }}
-        onkeydown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
+  <div class="shop-body">
+    <div class="shop-sidebar custom-scrollbar" role="tablist" aria-label="Categorías de tienda" aria-orientation="vertical">
+      {#each CATEGORIES as cat (cat.id)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCategory === cat.id}
+          class="shop-cat-btn"
+          class:is-active={activeCategory === cat.id}
+          onclick={() => selectCategory(cat.id)}
+        >
+          <LobbyIcons name={cat.icon} size={16} active={activeCategory === cat.id} />
+          <span>{cat.label}</span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="shop-card-grid custom-scrollbar">
+      {#each categoryItems as item (item.id)}
+        {@const owned = isItemOwned(item)}
+        {@const equipped = isItemEquipped(item)}
+        {@const rm = getRarityMeta(item.rarity)}
+        {@const isSelected = selectedItemId === item.id}
+        {@const isActivePreview = isSelected || hoveredItemId === item.id}
+        <div
+          class="shop-inline-card"
+          class:is-selected={isSelected}
+          class:is-equipped={equipped}
+          style:--item-accent={item.accentColor}
+          role="button"
+          tabindex="0"
+          onmouseenter={() => {
+            hoveredItemId = item.id;
+          }}
+          onmouseleave={() => {
+            if (hoveredItemId === item.id) hoveredItemId = null;
+          }}
+          onclick={() => {
             soundFX.playUIClick();
             selectedItemId = item.id;
-          }
-        }}
-      >
-        <div class="card-head">
-          <span class="rarity-dot" style:color={rm.color}>{rm.label.toUpperCase()}</span>
-          {#if equipped}
-            <span class="state-chip is-eq">Equipado ✓</span>
-          {:else if owned}
-            <span class="state-chip is-owned">En propiedad</span>
-          {:else if item.unlockSource === 'shop'}
-            <span class="state-chip is-price">◈ {item.priceCoins}</span>
-          {:else}
-            <span class="state-chip is-lock">{item.requirementLabel || 'Por logro'}</span>
-          {/if}
-        </div>
+          }}
+          onkeydown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              soundFX.playUIClick();
+              selectedItemId = item.id;
+            }
+          }}
+        >
+          <div class="card-head">
+            <span class="rarity-dot" style:color={rm.color}>{rm.label.toUpperCase()}</span>
+            {#if equipped}
+              <span class="state-chip is-eq">Equipado ✓</span>
+            {:else if owned}
+              <span class="state-chip is-owned">En propiedad</span>
+            {:else if item.unlockSource === 'shop'}
+              <span class="state-chip is-price">◈ {item.priceCoins}</span>
+            {:else}
+              <span class="state-chip is-lock">{item.requirementLabel || 'Por logro'}</span>
+            {/if}
+          </div>
 
-        <div class="card-preview-stage">
-          {#if item.category === 'frame' || item.category === 'tag' || item.category === 'avatar_preset'}
-            <div class="card-identity-stage">
-              <AvatarWithFrame
-                avatarUrl={item.category === 'avatar_preset' ? null : userProfile.avatarUrl}
-                avatarPresetId={item.category === 'avatar_preset' ? item.id : userProfile.avatarPresetId}
-                fallbackText={userProfile.username || 'LX'}
-                frameId={item.category === 'frame' ? item.id : userProfile.equippedFrameId}
-                level={userProfile.level}
-                prestige={userProfile.prestige}
-                animate={isActivePreview}
-                size="md"
-                showLevelBadge={false}
-              />
-              {#if item.category === 'tag'}
-                <PlayerTagBadge tagId={item.id} animate={isActivePreview} />
-              {/if}
-            </div>
-          {:else}
-            <canvas
-              use:registerCardCanvas={{ item, pitchSize: previewPitchSize, theme: gameUI.theme }}
-              width="210"
-              height="112"
-              class="card-canvas"
-            ></canvas>
-          {/if}
-        </div>
+          <div class="card-preview-stage">
+            {#if item.category === 'frame' || item.category === 'tag' || item.category === 'avatar_preset'}
+              <div class="card-identity-stage">
+                <AvatarWithFrame
+                  avatarUrl={item.category === 'avatar_preset' ? null : userProfile.avatarUrl}
+                  avatarPresetId={item.category === 'avatar_preset' ? item.id : userProfile.avatarPresetId}
+                  fallbackText={userProfile.username || 'LX'}
+                  frameId={item.category === 'frame' ? item.id : userProfile.equippedFrameId}
+                  level={userProfile.level}
+                  prestige={userProfile.prestige}
+                  animate={isActivePreview}
+                  size="sm"
+                  showLevelBadge={false}
+                />
+                {#if item.category === 'tag'}
+                  <PlayerTagBadge tagId={item.id} animate={isActivePreview} />
+                {/if}
+              </div>
+            {:else}
+              <canvas
+                use:registerCardCanvas={{ item, pitchSize: previewPitchSize, theme: gameUI.theme }}
+                width="200"
+                height="96"
+                class="card-canvas"
+              ></canvas>
+            {/if}
+          </div>
 
-        <div class="card-copy">
-          <strong class="item-name">{item.name}</strong>
-          <p class="item-desc">{item.description}</p>
-        </div>
+          <div class="card-copy">
+            <strong class="item-name">{item.name}</strong>
+            {#if item.author}
+              <span class="item-author">Autor: {item.author}</span>
+            {/if}
+          </div>
 
-        <div class="card-footer">
-          {#if equipped}
-            <span class="card-status-done">Equipado ✓</span>
-          {:else if owned}
-            <button
-              type="button"
-              class="shop-btn equip"
-              onclick={(e) => {
-                e.stopPropagation();
-                void equipItem(item);
-              }}
-            >
-              Equipar
-            </button>
-          {:else if item.unlockSource === 'shop'}
-            <button
-              type="button"
-              class="shop-btn buy"
-              disabled={userProfile.isGuest || userProfile.coins < item.priceCoins}
-              onclick={(e) => {
-                e.stopPropagation();
-                soundFX.playUIClick();
-                selectedItemId = item.id;
-                confirmingItem = item;
-              }}
-            >
+          <div class="card-footer">
+            {#if equipped}
+              <span class="card-status-done">Equipado ✓</span>
+            {:else if owned}
+              <button
+                type="button"
+                class="shop-btn equip"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  void equipItem(item);
+                }}
+              >
+                Equipar
+              </button>
+            {:else if item.unlockSource === 'shop'}
               {#if userProfile.isGuest}
-                Solo cuentas
-              {:else if userProfile.coins < item.priceCoins}
-                Faltan ◈ {item.priceCoins - userProfile.coins}
+                <button
+                  type="button"
+                  class="shop-btn buy"
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    soundFX.playUIClick();
+                    if (onGoCreateAccount) {
+                      onGoCreateAccount();
+                    } else {
+                      gameUI.navigateTo('GATEKEEPER');
+                    }
+                  }}
+                >
+                  Iniciar sesión
+                </button>
               {:else}
-                Comprar ◈ {item.priceCoins}
+                <button
+                  type="button"
+                  class="shop-btn buy"
+                  disabled={userProfile.coins < item.priceCoins}
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    soundFX.playUIClick();
+                    selectedItemId = item.id;
+                    confirmingItem = item;
+                  }}
+                >
+                  {#if userProfile.coins < item.priceCoins}
+                    Faltan ◈ {item.priceCoins - userProfile.coins}
+                  {:else}
+                    Comprar ◈ {item.priceCoins}
+                  {/if}
+                </button>
               {/if}
-            </button>
-          {:else}
-            <span class="card-unlock-req">{item.requirementLabel || 'Por logro'}</span>
-          {/if}
+            {:else}
+              <span class="card-unlock-req">{item.requirementLabel || 'Por logro'}</span>
+            {/if}
+          </div>
         </div>
-      </div>
-    {/each}
+      {/each}
+    </div>
   </div>
 
   {#if confirmingItem}
@@ -606,39 +630,47 @@
     color: #00e5ff;
   }
 
-  .shop-balance-pill {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    padding: 6px 12px;
-    border-radius: 9px;
-    background: rgba(250, 204, 21, 0.14);
-    border: 1px solid rgba(250, 204, 21, 0.4);
-    font-size: 0.8rem;
-    color: #cbd5e1;
+  .shop-body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 158px minmax(0, 1fr);
+    gap: 10px;
+    overflow: hidden;
   }
 
-  .shop-balance-pill strong {
-    color: #fde047;
-    font-size: 0.92rem;
-  }
-
-  .shop-cats {
+  .shop-sidebar {
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
-    flex-shrink: 0;
+    padding: 8px;
+    border-radius: 12px;
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.2);
   }
 
   .shop-cat-btn {
-    padding: 7px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: rgba(10, 16, 26, 0.95);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(15, 23, 42, 0.85);
     color: #94a3b8;
     font-size: 0.76rem;
     font-weight: 800;
     cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  }
+
+  .shop-cat-btn:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #e2e8f0;
   }
 
   .shop-cat-btn.is-active {
@@ -669,8 +701,8 @@
     min-height: 0;
     overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     align-content: start;
     padding-right: 4px;
   }
@@ -679,12 +711,13 @@
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(148, 163, 184, 0.22);
     border-top: 3px solid var(--item-accent, #00e5ff);
-    border-radius: 12px;
-    padding: 10px;
+    border-radius: 11px;
+    padding: 8px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     cursor: pointer;
+    min-width: 0;
     transition: border-color 0.14s ease, transform 0.14s ease;
   }
 
@@ -731,8 +764,8 @@
   }
 
   .card-preview-stage {
-    height: 112px;
-    border-radius: 9px;
+    height: 94px;
+    border-radius: 8px;
     background: #060a12;
     border: 1px solid rgba(148, 163, 184, 0.18);
     display: flex;
@@ -746,8 +779,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 6px;
+    gap: 6px;
+    padding: 4px;
   }
 
   .card-canvas {
@@ -760,27 +793,24 @@
   .card-copy {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     flex: 1;
     min-height: 0;
   }
 
   .item-name {
     color: #f8fafc;
-    font-size: 0.84rem;
+    font-size: 0.78rem;
     font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .item-desc {
-    margin: 0;
-    color: #94a3b8;
-    font-size: 0.72rem;
-    line-height: 1.32;
-    display: -webkit-box;
-    line-clamp: 2;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  .item-author {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #86efac;
   }
 
   .card-footer {
@@ -925,29 +955,45 @@
       margin: 0;
       font-size: 0.88rem;
     }
-    .shop-balance-pill {
-      padding: 4px 8px;
-      font-size: 0.72rem;
+    .shop-body {
+      grid-template-columns: 126px minmax(0, 1fr);
+      gap: 6px;
     }
-    .shop-cats {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      touch-action: pan-x;
+    .shop-sidebar {
+      padding: 5px;
+      gap: 4px;
     }
     .shop-cat-btn {
-      min-height: 32px;
-      padding: 5px 10px;
-      font-size: 0.72rem;
-      flex-shrink: 0;
-      white-space: nowrap;
+      padding: 6px 7px;
+      font-size: 0.67rem;
+      gap: 5px;
     }
     .shop-card-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 7px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .shop-inline-card {
+      padding: 6px;
+      gap: 4px;
+    }
+    .card-head {
+      font-size: 0.56rem;
+    }
+    .state-chip {
+      padding: 1px 5px;
+      font-size: 0.56rem;
     }
     .card-preview-stage {
-      height: 88px;
+      height: 66px;
+    }
+    .item-name {
+      font-size: 0.7rem;
+    }
+    .shop-btn,
+    .card-status-done,
+    .card-unlock-req {
+      padding: 5px 6px;
+      font-size: 0.66rem;
     }
   }
 </style>

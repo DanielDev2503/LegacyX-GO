@@ -613,7 +613,7 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     applyReplayRendererConfig(renderer, replay, 0);
     expect(renderer.theme).toBe('light');
     expect(renderer.discRenderer.ballSkin).toBe('wc2022');
-    expect(renderer.minimapEnabled).toBe(true);
+    expect(renderer.minimapEnabled).toBe(false);
     expect(renderer.minimapOpacity).toBe(0.72);
     expect(renderer.minimapSize).toBe(220);
     expect(renderer.minimapCameraFrustum).toBe(false);

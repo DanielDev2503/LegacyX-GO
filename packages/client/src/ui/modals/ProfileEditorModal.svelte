@@ -27,15 +27,26 @@
   let discMode = $state<'letters' | 'emoji'>(gameUI.avatarMode || 'letters');
   let discValue = $state(gameUI.avatarValue || gameUI.nickname.slice(0, 2).toUpperCase());
 
+  let nowTick = $state<number>(Date.now());
+
   const uploadGate = $derived(
     canUploadCustomAvatar({
       isGuest: userProfile.isGuest,
       isVerified: userProfile.isVerified,
       level: userProfile.level,
       prestige: userProfile.prestige,
-      avatarUpdatedAt: userProfile.avatarUpdatedAt
+      avatarUpdatedAt: userProfile.avatarUpdatedAt,
+      nowMs: nowTick
     })
   );
+
+  $effect(() => {
+    if (uploadGate.allowed || !uploadGate.nextAllowedAtMs) return;
+    const timer = setInterval(() => {
+      nowTick = Date.now();
+    }, 1000);
+    return () => clearInterval(timer);
+  });
 
   function drawCropPreview() {
     if (!cropCanvas || !loadedImage) return;
@@ -71,6 +82,7 @@
   function handleFileSelected(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
     errorMsg = null;
     statusMsg = null;
@@ -180,7 +192,7 @@
           frameId={userProfile.isGuest ? 'frame_default' : userProfile.equippedFrameId}
           level={userProfile.isGuest ? 1 : userProfile.level}
           prestige={userProfile.isGuest ? 0 : userProfile.prestige}
-          size="lg"
+          size="md"
           showLevelBadge={true}
         />
         <div class="pe-id-meta">
@@ -219,7 +231,7 @@
       {#if activeTab === 'avatar'}
         <section class="pe-section">
           <div class="section-head">
-            <h4>Foto Personalizada (WebP 256×256 · máx. 150 KB)</h4>
+            <h4>Foto Personalizada (PNG, JPG o WebP · se ajusta automático)</h4>
             {#if !uploadGate.allowed}
               <span class="gate-pill" title={uploadGate.reason}>{uploadGate.reason}</span>
             {/if}
@@ -234,6 +246,19 @@
               />
               <span>Elegir imagen</span>
             </label>
+            {#if userProfile.isGuest}
+              <button
+                type="button"
+                class="primary-btn"
+                onclick={() => {
+                  soundFX.playUIClick();
+                  gameUI.closeModal();
+                  gameUI.navigateTo('GATEKEEPER');
+                }}
+              >
+                Iniciar sesión / Crear cuenta
+              </button>
+            {/if}
             {#if loadedImage}
               <canvas bind:this={cropCanvas} width="256" height="256" class="crop-preview"></canvas>
               <div class="crop-controls">
@@ -381,8 +406,8 @@
   }
 
   .profile-editor-modal {
-    width: min(740px, 100%);
-    max-height: min(86vh, 720px);
+    width: min(760px, 100%);
+    max-height: min(90dvh, 720px);
     background: rgba(10, 16, 26, 0.98);
     border: 1px solid rgba(0, 229, 255, 0.45);
     border-radius: 12px;
@@ -398,40 +423,41 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 18px;
+    padding: 9px 14px;
     background: #080e18;
     border-bottom: 1px solid rgba(0, 229, 255, 0.2);
+    flex-shrink: 0;
   }
 
   .pe-identity {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 10px;
   }
 
   .pe-name-line {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
   }
 
   .pe-name-line h3 {
     margin: 0;
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 1.05rem;
+    font-size: 0.96rem;
     color: #ffffff;
   }
 
   .pe-sub {
-    margin: 4px 0 0;
-    font-size: 0.78rem;
+    margin: 2px 0 0;
+    font-size: 0.72rem;
     color: #94a3b8;
   }
 
   .close-btn {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: #161c26;
@@ -442,20 +468,21 @@
   .pe-tabs {
     display: flex;
     gap: 6px;
-    padding: 10px 18px;
+    padding: 7px 14px;
     background: #0e141e;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex-wrap: wrap;
+    flex-shrink: 0;
   }
 
   .pe-tab {
-    padding: 6px 12px;
+    padding: 5px 10px;
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: #161c26;
     color: #bac9cc;
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: 0.74rem;
+    font-weight: 700;
     cursor: pointer;
   }
 
@@ -466,10 +493,11 @@
   }
 
   .pe-alert {
-    margin: 10px 18px 0;
-    padding: 8px 12px;
+    margin: 6px 14px 0;
+    padding: 6px 10px;
     border-radius: 6px;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
+    flex-shrink: 0;
   }
 
   .pe-alert.is-error {
@@ -488,15 +516,15 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 16px 18px;
+    padding: 10px 14px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 10px;
   }
 
   .pe-section h4 {
-    margin: 0 0 10px;
-    font-size: 0.85rem;
+    margin: 0 0 7px;
+    font-size: 0.78rem;
     color: #c3f5ff;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -735,5 +763,32 @@
   .size-hint {
     font-size: 0.7rem;
     color: #94a3b8;
+  }
+
+  @media (max-width: 960px) and (max-height: 540px), (max-width: 760px) {
+    .profile-editor-backdrop {
+      padding: 6px;
+    }
+    .profile-editor-modal {
+      max-height: 96dvh;
+    }
+    .pe-header {
+      padding: 6px 10px;
+    }
+    .pe-tabs {
+      padding: 5px 10px;
+      gap: 4px;
+    }
+    .pe-tab {
+      padding: 4px 8px;
+      font-size: 0.7rem;
+    }
+    .pe-body {
+      padding: 8px 10px;
+      gap: 8px;
+    }
+    .pe-sub {
+      font-size: 0.66rem;
+    }
   }
 </style>

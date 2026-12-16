@@ -424,9 +424,9 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       expect(appSrc).toContain('isPower:');
       expect(appSrc).toContain('isCurve:');
 
-      // Item 27: guard Lobby/GATEKEEPER route transition so logout never bounces back to LOBBY
+      // Item 27: guard Lobby/GATEKEEPER route transition & keep ReplayViewerModal available
       expect(appSrc).toContain('didAutoRouteAuthenticatedBoot');
-      expect(appSrc).toMatch(/REPLAY_VIEWER.*userProfile\.isAuthenticated\s*&&\s*!userProfile\.isGuest/);
+      expect(appSrc).toContain('activeModal === \'REPLAY_VIEWER\'');
     });
   });
 

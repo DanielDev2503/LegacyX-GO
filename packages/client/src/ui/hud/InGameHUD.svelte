@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -8,6 +8,7 @@
   import KitPatternBadge from '../components/KitPatternBadge.svelte';
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
+  import LobbyIcons from '../components/LobbyIcons.svelte';
   import MobileControlsOverlay from './MobileControlsOverlay.svelte';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
@@ -83,9 +84,13 @@
   let isChatInputActive = $state(false);
   let chatInputEl = $state<HTMLInputElement | null>(null);
   let chatScrollEl = $state<HTMLDivElement | null>(null);
+  let chatContainerEl = $state<HTMLDivElement | null>(null);
   let telemetryEl = $state<HTMLElement | null>(null);
   let telemetryWidth = $state(140);
   let isResizingChat = $state(false);
+  let isResizingChatWidth = $state(false);
+  let hasCustomChatWidth = $state(false);
+  const canResizeChatOnPc = $derived(!gameUI.isMobileLayout && !gameUI.hasCoarsePointer);
   let isMobileChatOpen = $state(false);
   let unreadMobileMentions = $state(0);
   let mobilePreviewIds = $state<Array<string | number>>([]);
@@ -723,6 +728,7 @@
       roomName: gameUI.activeRoomName || 'Partida LegacyX-GO',
       roomType: gameUI.roomType === 'ranked' && !gameUI.isPracticeMode ? 'ranked' : 'casual',
       stadiumId: gameUI.selectedStadiumId || 'mediano',
+      timeLimitSeconds: gameUI.timeLimit * 60,
       redKit: (redActiveKit ?? gameUI.redTeamKit) as any,
       blueKit: (blueActiveKit ?? gameUI.blueTeamKit) as any,
       scoreboardDesign: gameUI.effectiveScoreboardDesign as any,
@@ -768,8 +774,20 @@
     });
   }
 
+  let activeResizeCleanup: (() => void) | null = null;
+
+  onDestroy(() => {
+    if (recAuthWarningTimer) {
+      clearTimeout(recAuthWarningTimer);
+      recAuthWarningTimer = null;
+    }
+    activeResizeCleanup?.();
+    activeResizeCleanup = null;
+  });
+
   function handleResizePointerDown(e: PointerEvent) {
     e.preventDefault();
+    activeResizeCleanup?.();
     isResizingChat = true;
     const startY = e.clientY;
     const startH = gameUI.chatHeight;
@@ -781,16 +799,48 @@
       gameUI.chatHeight = nextH;
     };
 
-    const onPointerUp = () => {
+    const cleanup = () => {
       isResizingChat = false;
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
+      if (activeResizeCleanup === cleanup) activeResizeCleanup = null;
     };
 
+    activeResizeCleanup = cleanup;
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
+  }
+
+  function handleWidthResizePointerDown(e: PointerEvent) {
+    if (!canResizeChatOnPc || typeof window === 'undefined') return;
+    e.preventDefault();
+    activeResizeCleanup?.();
+    isResizingChatWidth = true;
+    const startX = e.clientX;
+    const startW = chatContainerEl?.getBoundingClientRect().width || gameUI.chatWidth || 420;
+    const maxW = Math.max(320, window.innerWidth - 390);
+
+    const onPointerMove = (moveEv: PointerEvent) => {
+      if (!isResizingChatWidth) return;
+      const deltaX = moveEv.clientX - startX;
+      gameUI.chatWidth = Math.round(Math.max(280, Math.min(maxW, startW + deltaX)));
+      hasCustomChatWidth = true;
+    };
+
+    const cleanup = () => {
+      isResizingChatWidth = false;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
+      if (activeResizeCleanup === cleanup) activeResizeCleanup = null;
+    };
+
+    activeResizeCleanup = cleanup;
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
   }
 </script>
 
@@ -798,16 +848,19 @@
   <!-- ========================================== -->
   <!-- 1. TOP BAR: 3 CÁPSULAS FLOTANTES           -->
   <!-- ========================================== -->
+  {#if !gameUI.isTutorialMode}
   <div class="top-bar-container">
-    <!-- A) Cartucho Izquierdo: Nombre de Sala + Salir -->
-    <div class="top-card top-card-left" class:is-ranked={isRankedRoom}>
-      <div class="room-title-block">
-        {#if isRankedRoom}
-          <span class="room-ranked-tag">RANKED</span>
-        {/if}
-        <h1 class="room-title">
-          {gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}
-        </h1>
+    <!-- A) Cartucho Izquierdo: Nombre de Sala + Icono Salir independiente -->
+    <div class="top-left-cluster">
+      <div class="top-card top-card-left" class:is-ranked={isRankedRoom}>
+        <div class="room-title-block">
+          {#if isRankedRoom}
+            <span class="room-ranked-tag">RANKED</span>
+          {/if}
+          <h1 class="room-title">
+            {gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}
+          </h1>
+        </div>
       </div>
       <button
         type="button"
@@ -822,7 +875,7 @@
           gameUI.leaveRoom();
         }}
       >
-        Salir
+        <LobbyIcons name="exit_door" size={16} />
       </button>
     </div>
 
@@ -1028,6 +1081,7 @@
       </div>
     {/if}
   </div>
+  {/if}
 
   <!-- ========================================== -->
   <!-- 1.5 BANNERS DE PARTIDO CYBER-PITCH HUD     -->
@@ -1403,7 +1457,7 @@
   <!-- ========================================== -->
   <!-- 3. CHAT TÁCTICO FLOTANTE (ADAPTATIVO)      -->
   <!-- ========================================== -->
-  {#if gameUI.isMobileLayout && !isMobileChatOpen && gameUI.activeModal === 'NONE' && !gameUI.isHudEditorOpen}
+  {#if !gameUI.isTutorialMode && gameUI.isMobileLayout && !isMobileChatOpen && gameUI.activeModal === 'NONE' && !gameUI.isHudEditorOpen}
     <div class="mobile-chat-collapsed" aria-label="Chat contraído">
       <button
         type="button"
@@ -1445,11 +1499,13 @@
     </div>
   {/if}
 
-  {#if !gameUI.isMobileLayout || isMobileChatOpen}
+  {#if !gameUI.isTutorialMode && (!gameUI.isMobileLayout || isMobileChatOpen)}
     <div
+      bind:this={chatContainerEl}
       class="hud-chat-container"
       class:mobile-chat-expanded={gameUI.isMobileLayout && isMobileChatOpen}
-      style="--chat-opacity: {normalizedChatOpacity};"
+      class:is-resizing-width={isResizingChatWidth}
+      style="--chat-opacity: {normalizedChatOpacity};{canResizeChatOnPc && hasCustomChatWidth ? ` width: ${gameUI.chatWidth}px; right: auto;` : ''}"
     >
       {#if gameUI.isMobileLayout}
         <div class="mobile-chat-header">
@@ -1821,6 +1877,33 @@
           </svg>
         </button>
       </div>
+
+      {#if canResizeChatOnPc}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class="chat-width-resize-handle"
+          role="slider"
+          aria-label="Ajustar ancho del chat"
+          aria-valuenow={gameUI.chatWidth}
+          aria-valuemin={280}
+          aria-valuemax={720}
+          aria-orientation="horizontal"
+          tabindex="0"
+          title="Arrastra para ajustar el ancho del chat"
+          onpointerdown={handleWidthResizePointerDown}
+          onkeydown={(e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              gameUI.chatWidth = Math.min(720, gameUI.chatWidth + 16);
+              hasCustomChatWidth = true;
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              gameUI.chatWidth = Math.max(280, gameUI.chatWidth - 16);
+              hasCustomChatWidth = true;
+            }
+          }}
+        ></div>
+      {/if}
     </div>
   {/if}
 
@@ -1867,11 +1950,18 @@
     box-sizing: border-box;
   }
 
-  .top-card-left {
+  .top-left-cluster {
     position: fixed;
     top: 0;
     left: 16px;
     z-index: 40;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .top-card-left {
+    position: relative;
     height: 44px;
     padding: 0 1rem;
     display: flex;
@@ -2715,6 +2805,7 @@
     left: calc(var(--telemetry-width, 140px) + 28px);
     right: calc(var(--minimap-width, 220px) + 16px);
     width: auto;
+    max-width: calc(100vw - var(--telemetry-width, 140px) - var(--minimap-width, 220px) - 44px);
     height: var(--chat-height, 160px);
     z-index: 105;
     background: rgba(10, 16, 26, var(--chat-opacity, 0.95));
@@ -2725,6 +2816,27 @@
     flex-direction: column;
     overflow: visible;
     box-sizing: border-box;
+  }
+
+  .hud-chat-container.is-resizing-width {
+    user-select: none;
+  }
+
+  .chat-width-resize-handle {
+    position: absolute;
+    top: 12px;
+    bottom: 10px;
+    right: -4px;
+    width: 8px;
+    cursor: ew-resize;
+    border-radius: 0 0.75rem 0.75rem 0;
+    background: transparent;
+    transition: background 0.15s ease;
+  }
+
+  .chat-width-resize-handle:hover,
+  .hud-chat-container.is-resizing-width .chat-width-resize-handle {
+    background: rgba(0, 229, 255, 0.38);
   }
 
   .chat-resize-handle {
@@ -3163,19 +3275,27 @@
   }
 
   .hud-leave-room-btn {
-    padding: 0.2rem 0.5rem;
-    border-radius: 0.35rem;
-    border: 1px solid rgba(255, 71, 87, 0.5);
-    background: rgba(255, 71, 87, 0.14);
+    pointer-events: auto;
+    width: 40px;
+    height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0 0 8px 8px;
+    border: 1px solid rgba(255, 71, 87, 0.55);
+    border-top: 0;
+    background: rgba(16, 14, 24, 0.94);
     color: #ff8a96;
-    font-size: 0.68rem;
-    font-weight: 800;
     cursor: pointer;
     flex-shrink: 0;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
   }
 
   .hud-leave-room-btn:hover {
     background: #ff4757;
+    border-color: #ff6b81;
     color: #ffffff;
   }
 
@@ -3448,25 +3568,37 @@
   /* ========================================================= */
   /* MODO MÓVIL LANDSCAPE (LAYOUT COMPACTO + CHAT 2 ESTADOS)    */
   /* ========================================================= */
-  .hud-root.is-mobile .top-card-left {
+  .hud-root.is-mobile .top-left-cluster {
     left: calc(10px + env(safe-area-inset-left, 0px));
+    gap: 4px;
+    max-width: calc(50vw - 88px);
+  }
+
+  .hud-root.is-mobile .top-card-left {
+    position: relative;
+    left: auto;
     height: 36px;
-    padding: 0 0.48rem;
+    padding: 0 0.55rem;
     gap: 0.32rem;
-    max-width: calc(50vw - 110px);
+    max-width: calc(50vw - 128px);
     overflow: hidden;
   }
 
+  .hud-root.is-mobile .hud-leave-room-btn {
+    height: 36px;
+    width: 34px;
+  }
+
   .hud-root.is-mobile .room-title {
-    font-size: 0.7rem;
-    max-width: 78px;
+    font-size: 0.72rem;
+    max-width: 118px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .hud-root.is-mobile .top-card-center {
-    transform: translateX(-50%) scale(0.75);
+    transform: translateX(-50%) scale(0.68);
     transform-origin: top center;
   }
 
@@ -3480,20 +3612,20 @@
   .hud-root.is-mobile .top-card-right {
     right: calc(8px + env(safe-area-inset-right, 0px));
     height: 36px;
-    padding: 0 0.34rem;
-    gap: 0.2rem;
+    padding: 0 0.28rem;
+    gap: 0.14rem;
   }
 
   .hud-root.is-mobile .hud-replay-btn,
   .hud-root.is-mobile .hud-action-btn {
-    width: 1.65rem;
-    height: 1.65rem;
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   .hud-root.is-mobile .hud-rec-btn {
-    height: 1.65rem;
-    padding: 0 0.38rem;
-    font-size: 0.6rem;
+    height: 1.5rem;
+    padding: 0 0.32rem;
+    font-size: 0.58rem;
   }
 
   .hud-root.is-mobile .goal-replay-pill-bar {

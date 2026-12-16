@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
@@ -10,7 +10,6 @@
   import { gameApp } from '../../net/GameApp.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
   import CountryFlagSvg from '../components/CountryFlagSvg.svelte';
-  import TutorialModal from '../modals/TutorialModal.svelte';
   import LobbyTopBar from '../components/LobbyTopBar.svelte';
   import LobbyBottomDock from '../components/LobbyBottomDock.svelte';
   import LobbyTrainingView from '../components/LobbyTrainingView.svelte';
@@ -23,10 +22,7 @@
   import SocialDrawer from '../components/SocialDrawer.svelte';
   import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
-
-  let showTutorial = $state(false);
-  let checkedTutorialOnce = false;
-  const GUEST_TUTORIAL_SESSION_KEY = 'legacyx_tutorial_seen_guest_v1';
+  import LobbyIcons from '../components/LobbyIcons.svelte';
 
   let passwordInput = $state('');
   let passwordError = $state('');
@@ -36,6 +32,39 @@
   let roomFilterChip = $state<'all' | 'ranked' | 'open'>('all');
   let inspectedRoomId = $state<string | null>(null);
   let roomPreviewCanvas = $state<HTMLCanvasElement | null>(null);
+  let lobbyChatWidth = $state(420);
+  let isResizingLobbyChat = $state(false);
+  const canDragResizeLobbyChat = $derived(!gameUI.isMobileLayout && !gameUI.hasCoarsePointer);
+  let lobbyResizeCleanup: (() => void) | null = null;
+
+  onDestroy(() => {
+    lobbyResizeCleanup?.();
+    lobbyResizeCleanup = null;
+  });
+
+  function startLobbyChatResize(e: PointerEvent) {
+    if (!canDragResizeLobbyChat || typeof window === 'undefined') return;
+    e.preventDefault();
+    lobbyResizeCleanup?.();
+    isResizingLobbyChat = true;
+    const startX = e.clientX;
+    const startW = lobbyChatWidth;
+    const onMove = (ev: PointerEvent) => {
+      const delta = startX - ev.clientX;
+      lobbyChatWidth = Math.max(340, Math.min(640, startW + delta));
+    };
+    const cleanup = () => {
+      isResizingLobbyChat = false;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
+      if (lobbyResizeCleanup === cleanup) lobbyResizeCleanup = null;
+    };
+    lobbyResizeCleanup = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
+  }
 
   const visibleLobbyRooms = $derived.by(() => {
     const base = gameUI.filteredRooms;
@@ -84,21 +113,6 @@
     }
   }
 
-  function dismissTutorial() {
-    showTutorial = false;
-    if (typeof window !== 'undefined') {
-      try {
-        if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.id) {
-          localStorage.setItem(`legacyx_tutorial_seen_${userProfile.id}`, '1');
-        } else {
-          sessionStorage.setItem(GUEST_TUTORIAL_SESSION_KEY, '1');
-        }
-      } catch {
-        // Ignorar en entornos sin storage
-      }
-    }
-  }
-
   onMount(() => {
     chatStore.joinGlobalChat();
     if (!userProfile.isGuest && userProfile.isAuthenticated) {
@@ -119,25 +133,6 @@
     void userProfile.prefetchAllLeaderboards();
     userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory);
     autoProbeVisibleRooms();
-
-    if (!checkedTutorialOnce && typeof window !== 'undefined') {
-      checkedTutorialOnce = true;
-      try {
-        if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.id) {
-          const key = `legacyx_tutorial_seen_${userProfile.id}`;
-          if (!localStorage.getItem(key)) {
-            showTutorial = true;
-          }
-        } else {
-          const seen = Boolean(sessionStorage.getItem(GUEST_TUTORIAL_SESSION_KEY));
-          if (!seen) {
-            showTutorial = true;
-          }
-        }
-      } catch {
-        // Ignorar errores de storage
-      }
-    }
   });
 
   function getPingTier(pingMs: number): 'optimal' | 'good' | 'high' | 'pending' {
@@ -379,39 +374,48 @@
             </div>
 
             <div class="rooms-controls">
-              <input
-                type="search"
-                class="room-search-input"
-                placeholder="Buscar sala..."
-                value={searchDraft}
-                oninput={handleSearchInput}
-              />
+              <div class="room-search-wrap">
+                <span class="room-search-ico" aria-hidden="true">
+                  <LobbyIcons name="search" size={14} />
+                </span>
+                <input
+                  type="search"
+                  class="room-search-input"
+                  placeholder="Buscar sala..."
+                  value={searchDraft}
+                  oninput={handleSearchInput}
+                />
+              </div>
               <button
                 type="button"
                 class="toolbar-btn quick-play-btn"
                 title="Unirse a la mejor sala disponible"
                 onclick={handleQuickPlay}
               >
-                ⚡ Rápida
+                <LobbyIcons name="bolt" size={14} active={true} />
+                <span>Rápida</span>
               </button>
               <button
                 type="button"
                 class="toolbar-btn refresh-btn"
+                title="Actualizar salas"
                 aria-label="Actualizar salas"
                 onclick={handleRefreshRooms}
               >
-                <span class="refresh-ico" aria-hidden="true">↻</span>
+                <LobbyIcons name="refresh" size={14} />
                 <span class="refresh-lbl">Actualizar</span>
               </button>
               <button
                 type="button"
                 class="toolbar-btn create-room-btn"
+                title="Crear nueva sala"
                 onclick={() => {
                   soundFX.playUIClick();
                   gameUI.navigateTo('ROOM_CREATOR');
                 }}
               >
-                + Crear
+                <LobbyIcons name="plus" size={14} active={true} />
+                <span>Crear</span>
               </button>
             </div>
           </header>
@@ -462,7 +466,8 @@
                       gameUI.navigateTo('ROOM_CREATOR');
                     }}
                   >
-                    + Crear la primera sala
+                    <LobbyIcons name="plus" size={14} active={true} />
+                    <span>Crear la primera sala</span>
                   </button>
                   <button
                     type="button"
@@ -472,7 +477,8 @@
                       gameUI.activeLobbyTab = 'training';
                     }}
                   >
-                    Practicar en Entrenamiento
+                    <LobbyIcons name="training" size={14} active={true} />
+                    <span>Practicar en Entrenamiento</span>
                   </button>
                 </div>
               </div>
@@ -561,7 +567,8 @@
               class="insp-join-btn"
               onclick={() => handleJoinRoom(inspectedRoom)}
             >
-              Unirse a esta sala →
+              <LobbyIcons name="play_triangle" size={14} active={true} />
+              <span>Unirse a esta sala</span>
             </button>
           {:else}
             <p class="insp-idle-copy">
@@ -575,7 +582,8 @@
                 gameUI.navigateTo('ROOM_CREATOR');
               }}
             >
-              + Crear Sala Ahora
+              <LobbyIcons name="plus" size={14} active={true} />
+              <span>Crear Sala Ahora</span>
             </button>
           {/if}
 
@@ -584,15 +592,15 @@
             class="insp-tutorial-link"
             onclick={() => {
               soundFX.playUIClick();
-              showTutorial = true;
+              gameUI.enterTutorialMode();
             }}
           >
-            <span>? Guía rápida y controles</span>
+            <span>? Ir al Tutorial en cancha</span>
           </button>
         </aside>
       </div>
     {:else if gameUI.activeLobbyTab === 'training'}
-      <LobbyTrainingView onOpenTutorial={() => (showTutorial = true)} />
+      <LobbyTrainingView onOpenTutorial={() => gameUI.enterTutorialMode()} />
     {:else if gameUI.activeLobbyTab === 'campaign'}
       <LobbySoloModesView />
     {:else if gameUI.activeLobbyTab === 'missions'}
@@ -602,7 +610,7 @@
     {:else if gameUI.activeLobbyTab === 'replays'}
       <LobbyReplaysView />
     {:else if gameUI.activeLobbyTab === 'shop'}
-      <ShopView />
+      <ShopView onGoCreateAccount={goCreateAccount} />
     {:else if gameUI.activeLobbyTab === 'club'}
       <ClubView />
     {/if}
@@ -622,7 +630,23 @@
         if (e.target === e.currentTarget) chatStore.toggleMobileDrawer(false);
       }}
     >
-      <aside class="chat-drawer" aria-label="Chat multicanal de LegacyX">
+      <aside
+        class="chat-drawer"
+        class:is-resizing={isResizingLobbyChat}
+        style:width={canDragResizeLobbyChat ? `${lobbyChatWidth}px` : undefined}
+        aria-label="Chat multicanal de LegacyX"
+      >
+        {#if canDragResizeLobbyChat}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div
+            class="chat-drawer-resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Arrastra para ajustar el ancho del chat"
+            tabindex="0"
+            onpointerdown={startLobbyChatResize}
+          ></div>
+        {/if}
         <div class="drawer-head">
           <strong>CHAT LEGACYX</strong>
           <button
@@ -639,8 +663,6 @@
       </aside>
     </div>
   {/if}
-
-  <TutorialModal isOpen={showTutorial} onClose={dismissTutorial} />
 
   <!-- PASSWORD PROMPT MODAL -->
   {#if gameUI.activeModal === 'PASSWORD_PROMPT' && gameUI.pendingPasswordRoom}
@@ -851,8 +873,22 @@
     flex-wrap: wrap;
   }
 
+  .room-search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .room-search-ico {
+    position: absolute;
+    left: 9px;
+    color: #64748b;
+    display: inline-flex;
+    pointer-events: none;
+  }
+
   .room-search-input {
-    padding: 6px 10px;
+    padding: 6px 10px 6px 28px;
     border-radius: 8px;
     border: 1px solid rgba(148, 163, 184, 0.3);
     background: #0f172a;
@@ -1179,6 +1215,10 @@
     margin-top: auto;
     width: 100%;
     min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     border: none;
     border-radius: 9px;
     background: linear-gradient(135deg, #0ea5e9, #10b981);
@@ -1215,7 +1255,9 @@
   }
 
   .chat-drawer {
-    width: min(390px, 92vw);
+    position: relative;
+    width: min(420px, 92vw);
+    max-width: 94vw;
     height: 100%;
     height: 100dvh;
     max-height: 100dvh;
@@ -1226,6 +1268,26 @@
     flex-direction: column;
     padding: max(10px, var(--sat, 0px)) max(12px, var(--sar, 0px)) max(10px, var(--sab, 0px)) 12px;
     gap: 8px;
+  }
+
+  .chat-drawer.is-resizing {
+    user-select: none;
+  }
+
+  .chat-drawer-resize-handle {
+    position: absolute;
+    left: -4px;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: ew-resize;
+    background: transparent;
+    transition: background 0.14s ease;
+  }
+
+  .chat-drawer-resize-handle:hover,
+  .chat-drawer.is-resizing .chat-drawer-resize-handle {
+    background: rgba(56, 189, 248, 0.36);
   }
 
   .drawer-head {
@@ -1376,23 +1438,23 @@
   }
 
   @supports not selector(::-webkit-scrollbar) {
-    :global(.custom-scrollbar) {
+    .custom-scrollbar {
       scrollbar-width: thin;
       scrollbar-color: rgba(0, 229, 255, 0.35) transparent;
     }
   }
 
-  :global(.custom-scrollbar::-webkit-scrollbar) {
+  .custom-scrollbar::-webkit-scrollbar {
     width: 4px;
     height: 4px;
   }
 
-  :global(.custom-scrollbar::-webkit-scrollbar-thumb) {
+  .custom-scrollbar::-webkit-scrollbar-thumb {
     background: rgba(0, 229, 255, 0.35);
     border-radius: 999px;
   }
 
-  :global(.custom-scrollbar::-webkit-scrollbar-button) {
+  .custom-scrollbar::-webkit-scrollbar-button {
     display: none;
     width: 0;
     height: 0;

@@ -640,6 +640,24 @@ function cloneSnapshotForReplay(snap: GameStateSnapshot): GameStateSnapshot {
 const SAVED_CLOUD_NOTICE_TEXT =
   'Grabación guardada en tu cuenta. Ve al Visor de Repeticiones para verla o descargar el video.';
 
+let uniqueRecordingCounter = 0;
+
+export function buildUniqueRecordingName(
+  roomName: string,
+  scoreRed: number,
+  scoreBlue: number,
+  now: Date = new Date()
+): string {
+  uniqueRecordingCounter = (uniqueRecordingCounter + 1) % 1000;
+  const base = (roomName || 'Partida LegacyX-GO').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Partida';
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mo = String(now.getMonth() + 1).padStart(2, '0');
+  return `${base} ${scoreRed}-${scoreBlue} · ${dd}/${mo} ${hh}:${mm}:${ss}.${uniqueRecordingCounter}`.slice(0, 60);
+}
+
 class MatchRecorderStore {
   isRecording = $state(false);
   elapsedSeconds = $state(0);
@@ -1090,7 +1108,12 @@ class MatchRecorderStore {
     this.clearNoticeTimer();
 
     try {
-      await userProfile.uploadUserReplay(replayFile, replayFile.roomName);
+      const uniqueName = buildUniqueRecordingName(
+        replayFile.roomName,
+        replayFile.redScore,
+        replayFile.blueScore
+      );
+      await userProfile.uploadUserReplay(replayFile, uniqueName);
       this.savedCloudNotice = SAVED_CLOUD_NOTICE_TEXT;
       this.noticeTimeoutHandle = setTimeout(() => {
         this.savedCloudNotice = null;

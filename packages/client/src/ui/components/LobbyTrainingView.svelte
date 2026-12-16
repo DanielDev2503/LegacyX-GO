@@ -1,116 +1,86 @@
 <script lang="ts">
-  import { gameUI, formatKeybindCode } from '../state/gameUI.svelte.js';
+  import {
+    gameUI,
+    type PracticeFormatId,
+    type PracticeSetupOptions
+  } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
-  import { PITCH_CATALOG } from '../config/cosmeticsCatalog.js';
   import LobbyIcons from './LobbyIcons.svelte';
 
   interface Props {
-    onOpenTutorial: () => void;
+    onOpenTutorial?: () => void;
   }
 
   let { onOpenTutorial }: Props = $props();
 
+  type TrainingViewMode = 'hub' | 'practice_config';
+
   interface TrainingStadiumOption {
     id: string;
     label: string;
-    format: string;
     dims: string;
     aspectMode: '1v1' | '3v3' | '7v7' | '11v11';
-    note: string;
   }
 
   const STADIUM_OPTIONS: readonly TrainingStadiumOption[] = [
-    {
-      id: 'individual',
-      label: 'Individual',
-      format: '1v1',
-      dims: '800 × 380',
-      aspectMode: '1v1',
-      note: 'Duelo cerrado ideal para regates rápidos y definición.'
-    },
-    {
-      id: 'AF 3v3',
-      label: 'AF 3v3 Oficial',
-      format: '3v3',
-      dims: '840 × 400',
-      aspectMode: '3v3',
-      note: 'Cancha canónica competitiva para pase al hueco y rebote en muro.'
-    },
-    {
-      id: 'small',
-      label: 'Pequeño',
-      format: '2v2',
-      dims: '1000 × 460',
-      aspectMode: '3v3',
-      note: 'Ritmo ágil con ángulos de tiro medios.'
-    },
-    {
-      id: 'mediano',
-      label: 'Mediano',
-      format: '3v3 / 4v4',
-      dims: '1200 × 540',
-      aspectMode: '3v3',
-      note: 'Estándar equilibrado de LegacyX-GO para efecto Magnus y turbo.'
-    },
-    {
-      id: 'big',
-      label: 'Grande',
-      format: '4v4 / 5v5',
-      dims: '1600 × 720',
-      aspectMode: '7v7',
-      note: 'Amplia profundidad para pases largos y contraataques.'
-    },
-    {
-      id: '7v7',
-      label: 'Profesional',
-      format: '7v7',
-      dims: '2100 × 940',
-      aspectMode: '7v7',
-      note: 'Campo grande para rotación posicional y tiros de larga distancia.'
-    },
-    {
-      id: '11v11',
-      label: 'Mundialista',
-      format: '11v11',
-      dims: '2700 × 1200',
-      aspectMode: '11v11',
-      note: 'Escala monumental de campeonato para táctica completa.'
-    }
+    { id: 'individual', label: 'Individual', dims: '800×380', aspectMode: '1v1' },
+    { id: 'AF 3v3', label: 'Clásica 3v3', dims: '840×400', aspectMode: '3v3' },
+    { id: 'small', label: 'Pequeño', dims: '1000×460', aspectMode: '3v3' },
+    { id: 'mediano', label: 'Mediano', dims: '1200×540', aspectMode: '3v3' },
+    { id: 'big', label: 'Grande', dims: '1600×720', aspectMode: '7v7' },
+    { id: '7v7', label: 'Profesional', dims: '2100×940', aspectMode: '7v7' },
+    { id: '11v11', label: 'Mundialista', dims: '2700×1200', aspectMode: '11v11' }
   ];
 
+  const FORMAT_OPTIONS: ReadonlyArray<{ id: PracticeFormatId; label: string }> = [
+    { id: 'solo', label: 'Solo' },
+    { id: '1v1', label: '1v1' },
+    { id: '2v2', label: '2v2' },
+    { id: '3v3', label: '3v3' },
+    { id: '4v4', label: '4v4' },
+    { id: '5v5', label: '5v5' },
+    { id: '7v7', label: '7v7' },
+    { id: '11v11', label: '11v11' }
+  ];
+
+  const SCORE_LIMIT_OPTIONS = [0, 1, 3, 5, 7, 10] as const;
+  const TIME_LIMIT_OPTIONS = [0, 2, 3, 5, 7, 10] as const;
+  const DIFFICULTY_OPTIONS: ReadonlyArray<{
+    id: 'easy' | 'medium' | 'hard';
+    label: string;
+  }> = [
+    { id: 'easy', label: 'Fácil' },
+    { id: 'medium', label: 'Normal' },
+    { id: 'hard', label: 'Difícil' }
+  ];
+
+  let viewMode = $state<TrainingViewMode>('hub');
   let selectedStadiumId = $state<string>('mediano');
+  let selectedFormat = $state<PracticeFormatId>('3v3');
+  let selectedScoreLimit = $state<number>(0);
+  let selectedTimeLimit = $state<number>(0);
+  let selectedDifficulty = $state<'easy' | 'medium' | 'hard'>('medium');
   let previewCanvas = $state<HTMLCanvasElement | null>(null);
-  let rafId = 0;
 
   const selectedOption = $derived(
     STADIUM_OPTIONS.find((s) => s.id === selectedStadiumId) ?? STADIUM_OPTIONS[3]!
   );
 
-  const activePitchName = $derived(
-    PITCH_CATALOG.find((p) => p.id === gameUI.effectivePitchDesign)?.name || 'Cyber-Pitch Clásico'
+  const botDifficultyLabel = $derived(
+    DIFFICULTY_OPTIONS.find((d) => d.id === selectedDifficulty)?.label ?? 'Normal'
   );
 
-  const controlRows = $derived([
-    {
-      label: 'Mover',
-      keys: [
-        formatKeybindCode(gameUI.keybinds.up?.[0] || 'KeyW'),
-        formatKeybindCode(gameUI.keybinds.left?.[0] || 'KeyA'),
-        formatKeybindCode(gameUI.keybinds.down?.[0] || 'KeyS'),
-        formatKeybindCode(gameUI.keybinds.right?.[0] || 'KeyD')
-      ].join(' / ')
-    },
-    { label: 'Chutar', keys: formatKeybindCode(gameUI.keybinds.kick?.[0] || 'Space') },
-    { label: 'Turbo', keys: formatKeybindCode(gameUI.keybinds.turbo?.[0] || 'ShiftLeft') },
-    { label: 'Dash', keys: formatKeybindCode(gameUI.keybinds.dash?.[0] || 'ArrowUp') },
-    {
-      label: 'Curva Magnus',
-      keys: `${formatKeybindCode(gameUI.keybinds.curveLeft?.[0] || 'ArrowLeft')} / ${formatKeybindCode(gameUI.keybinds.curveRight?.[0] || 'ArrowRight')}`
-    }
-  ]);
+  const summaryLine = $derived.by(() => {
+    const fmt = selectedFormat === 'solo' ? 'Solo' : selectedFormat;
+    const goals = selectedScoreLimit === 0 ? 'Sin límite de goles' : `${selectedScoreLimit} goles`;
+    const mins = selectedTimeLimit === 0 ? 'Sin límite de tiempo' : `${selectedTimeLimit} min`;
+    const bots = selectedFormat === 'solo' ? 'Sin bots' : `Bots ${botDifficultyLabel}`;
+    return `${selectedOption.label} · ${fmt} · ${goals} · ${mins} · ${bots}`;
+  });
 
   $effect(() => {
+    if (viewMode !== 'practice_config') return;
     const canvas = previewCanvas;
     const design = gameUI.effectivePitchDesign as PitchDesignId;
     const aspectMode = selectedOption.aspectMode;
@@ -118,553 +88,683 @@
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
-    const drawLoop = (now: number) => {
-      renderPitchPreviewCanvas(
-        ctx,
-        canvas.width,
-        canvas.height,
-        design,
-        now * 0.001,
-        theme,
-        aspectMode
-      );
-      rafId = requestAnimationFrame(drawLoop);
-    };
-
-    drawLoop(typeof performance !== 'undefined' ? performance.now() : 0);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = 0;
-    };
+    renderPitchPreviewCanvas(ctx, canvas.width, canvas.height, design, 0, theme, aspectMode);
   });
 
-  function launchTraining() {
+  function openFreePracticeConfig() {
     soundFX.playUIClick();
-    gameUI.enterPracticeMode(selectedOption.id);
+    viewMode = 'practice_config';
+  }
+
+  function startEngineTutorial() {
+    soundFX.playUIClick();
+    if (typeof gameUI.enterTutorialMode === 'function') {
+      gameUI.enterTutorialMode();
+    } else {
+      onOpenTutorial?.();
+    }
+  }
+
+  function launchFreePractice() {
+    soundFX.playUIClick();
+    const setup: PracticeSetupOptions = {
+      stadiumId: selectedOption.id,
+      scoreLimit: selectedScoreLimit,
+      timeLimitMinutes: selectedTimeLimit,
+      format: selectedFormat,
+      botDifficulty: selectedDifficulty
+    };
+    gameUI.enterPracticeMode(setup);
   }
 </script>
 
 <section class="training-view" aria-label="Selector de entrenamiento">
-  <header class="tr-head">
-    <div class="tr-title-wrap">
-      <span class="tr-kicker">PRÁCTICA LIBRE · FÍSICA 60 HZ</span>
-      <h2 class="tr-title">ENTRENAMIENTO</h2>
-    </div>
-    <button
-      type="button"
-      class="tr-tutorial-btn"
-      data-testid="btn-open-tutorial"
-      onclick={() => {
-        soundFX.playUIClick();
-        onOpenTutorial();
-      }}
-    >
-      <span class="tut-q" aria-hidden="true">?</span>
-      <span>Tutorial y Controles</span>
-    </button>
-  </header>
-
-  <div class="tr-split">
-    <div class="tr-stadium-col custom-scrollbar">
-      <div class="tr-col-label">SELECCIONA TAMAÑO DE CANCHA</div>
-      <div class="tr-stadium-grid" role="radiogroup" aria-label="Tamaños de cancha para entrenamiento">
-        {#each STADIUM_OPTIONS as st (st.id)}
-          {@const active = selectedStadiumId === st.id}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={active}
-            class="tr-stadium-card"
-            class:is-active={active}
-            onclick={() => {
-              soundFX.playUIClick();
-              selectedStadiumId = st.id;
-            }}
-          >
-            <div class="st-top">
-              <strong>{st.label}</strong>
-              <span class="st-format">{st.format}</span>
-            </div>
-            <span class="st-dims">{st.dims}</span>
-          </button>
-        {/each}
-      </div>
-
-      <div class="tr-controls-panel">
-        <div class="tr-controls-head">
-          <span>CONTROLES ACTIVOS CONFIGURADOS</span>
-          <button
-            type="button"
-            class="tr-edit-keys-btn"
-            onclick={() => {
-              soundFX.playUIClick();
-              gameUI.activeSettingsTab = 'controls';
-              gameUI.openModal('SETTINGS');
-            }}
-          >
-            Editar en Ajustes →
-          </button>
+  {#if viewMode === 'hub'}
+    <div class="hub-wrap">
+      <header class="tr-head">
+        <div class="tr-title-wrap">
+          <span class="tr-kicker">MODO ENTRENAMIENTO · SIN RIESGO DE ELO</span>
+          <h2 class="tr-title">ENTRENAMIENTO</h2>
         </div>
-        <div class="tr-controls-chips">
-          {#each controlRows as row (row.label)}
-            <div class="tr-key-chip">
-              <span>{row.label}</span>
-              <strong>{row.keys}</strong>
-            </div>
-          {/each}
-        </div>
-      </div>
-    </div>
+      </header>
 
-    <aside class="tr-launch-col">
-      <div class="tr-preview-frame">
-        <canvas
-          bind:this={previewCanvas}
-          width="320"
-          height="200"
-          class="tr-preview-canvas"
-          aria-label={`Vista previa de cancha ${selectedOption.label}`}
-        ></canvas>
-        <div class="tr-preview-caption">
-          <div class="caption-top">
-            <strong>{selectedOption.label} ({selectedOption.format})</strong>
-            <span class="caption-skin">{activePitchName}</span>
+      <div class="hub-grid">
+        <button
+          type="button"
+          class="hub-card is-practice"
+          data-testid="card-free-practice"
+          onclick={openFreePracticeConfig}
+        >
+          <div class="hub-card-badge">
+            <LobbyIcons name="bot_practice" size={30} active={true} />
+            <span class="badge-pill">CON BOTS O SOLO</span>
           </div>
-          <span class="caption-note">{selectedOption.note}</span>
+          <div class="hub-card-copy">
+            <h3>Práctica Libre</h3>
+            <p>
+              Elige tamaño de cancha, límite de goles, duración, formato desde Solo hasta 11v11 y
+              dificultad de bots.
+            </p>
+          </div>
+          <span class="hub-card-cta">Configurar y jugar →</span>
+        </button>
+
+        <button
+          type="button"
+          class="hub-card is-tutorial"
+          data-testid="btn-start-engine-tutorial"
+          onclick={startEngineTutorial}
+        >
+          <div class="hub-card-badge">
+            <LobbyIcons name="tutorial_target" size={30} active={true} />
+            <span class="badge-pill is-gold">RECOMENDADO · EN CANCHA</span>
+          </div>
+          <div class="hub-card-copy">
+            <h3>Tutorial</h3>
+            <p>
+              Sala interactiva dentro del motor de juego con objetivos reales para moverte, patear,
+              usar turbo, hacer dash y aplicar curva Magnus.
+            </p>
+          </div>
+          <span class="hub-card-cta">Entrar al Tutorial →</span>
+        </button>
+      </div>
+    </div>
+  {:else}
+    <header class="cfg-head">
+      <div class="cfg-head-left">
+        <button
+          type="button"
+          class="cfg-back-btn"
+          data-testid="btn-practice-back"
+          onclick={() => {
+            soundFX.playUIClick();
+            viewMode = 'hub';
+          }}
+        >
+          ← Volver
+        </button>
+        <div class="tr-title-wrap">
+          <span class="tr-kicker">ENTRENAMIENTO PERSONALIZADO</span>
+          <h2 class="tr-title is-sm">PRÁCTICA LIBRE</h2>
         </div>
       </div>
 
       <button
         type="button"
-        class="tr-start-btn"
-        data-testid="btn-start-training"
-        onclick={launchTraining}
+        class="tr-edit-keys-btn"
+        onclick={() => {
+          soundFX.playUIClick();
+          gameUI.activeSettingsTab = 'controls';
+          gameUI.openModal('SETTINGS');
+        }}
       >
-        <LobbyIcons name="training" size={18} active={true} />
-        <span>Iniciar Entrenamiento</span>
+        <LobbyIcons name="settings" size={14} />
+        <span>Controles</span>
       </button>
-    </aside>
-  </div>
+    </header>
+
+    <div class="cfg-grid">
+      <div class="cfg-controls custom-scrollbar">
+        <div class="cfg-block">
+          <span class="cfg-label">TAMAÑO DE CANCHA</span>
+          <div class="chip-row" role="radiogroup" aria-label="Tamaño de cancha">
+            {#each STADIUM_OPTIONS as st (st.id)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={selectedStadiumId === st.id}
+                class="cfg-chip"
+                class:is-active={selectedStadiumId === st.id}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  selectedStadiumId = st.id;
+                }}
+              >
+                <span>{st.label}</span>
+                <small>{st.dims}</small>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="cfg-block">
+          <span class="cfg-label">FORMATO DE EQUIPOS (SOLO O CON BOTS)</span>
+          <div class="chip-row" role="radiogroup" aria-label="Formato de práctica">
+            {#each FORMAT_OPTIONS as fmt (fmt.id)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={selectedFormat === fmt.id}
+                class="cfg-chip is-compact"
+                class:is-active={selectedFormat === fmt.id}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  selectedFormat = fmt.id;
+                }}
+              >
+                {fmt.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div class="cfg-triple">
+          <div class="cfg-block">
+            <span class="cfg-label">GOLES LÍMITE</span>
+            <div class="chip-row" role="radiogroup" aria-label="Cantidad de goles">
+              {#each SCORE_LIMIT_OPTIONS as g (g)}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedScoreLimit === g}
+                  class="cfg-chip is-compact"
+                  class:is-active={selectedScoreLimit === g}
+                  onclick={() => {
+                    soundFX.playUIClick();
+                    selectedScoreLimit = g;
+                  }}
+                >
+                  {g === 0 ? '∞' : g}
+                </button>
+              {/each}
+            </div>
+          </div>
+
+          <div class="cfg-block">
+            <span class="cfg-label">DURACIÓN</span>
+            <div class="chip-row" role="radiogroup" aria-label="Duración de práctica">
+              {#each TIME_LIMIT_OPTIONS as m (m)}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedTimeLimit === m}
+                  class="cfg-chip is-compact"
+                  class:is-active={selectedTimeLimit === m}
+                  onclick={() => {
+                    soundFX.playUIClick();
+                    selectedTimeLimit = m;
+                  }}
+                >
+                  {m === 0 ? '∞' : `${m}m`}
+                </button>
+              {/each}
+            </div>
+          </div>
+
+          <div class="cfg-block" class:is-muted={selectedFormat === 'solo'}>
+            <span class="cfg-label">DIFICULTAD BOTS</span>
+            <div class="chip-row" role="radiogroup" aria-label="Dificultad de bots">
+              {#each DIFFICULTY_OPTIONS as diff (diff.id)}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedDifficulty === diff.id}
+                  disabled={selectedFormat === 'solo'}
+                  class="cfg-chip is-compact"
+                  class:is-active={selectedDifficulty === diff.id && selectedFormat !== 'solo'}
+                  onclick={() => {
+                    soundFX.playUIClick();
+                    selectedDifficulty = diff.id;
+                  }}
+                >
+                  {diff.label}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="cfg-aside">
+        <div class="tr-preview-frame">
+          <canvas
+            bind:this={previewCanvas}
+            width="300"
+            height="172"
+            class="tr-preview-canvas"
+            aria-label={`Vista previa de cancha ${selectedOption.label}`}
+          ></canvas>
+          <div class="cfg-summary">{summaryLine}</div>
+        </div>
+
+        <button
+          type="button"
+          class="tr-start-btn"
+          data-testid="btn-start-training"
+          onclick={launchFreePractice}
+        >
+          <LobbyIcons name="play_triangle" size={16} active={true} />
+          <span>Iniciar Práctica</span>
+        </button>
+      </aside>
+    </div>
+  {/if}
 </section>
 
 <style>
   .training-view {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
     height: 100%;
     min-height: 0;
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.24);
-    border-radius: 12px;
-    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 0.85rem 1rem;
     box-sizing: border-box;
+    background: var(--lobby-surface-panel, rgba(10, 16, 26, 0.94));
+    border: 1px solid rgba(56, 189, 248, 0.16);
+    border-radius: 16px;
+    overflow: hidden;
   }
 
-  .tr-head {
+  .hub-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .tr-head,
+  .cfg-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 0.75rem;
     flex-shrink: 0;
   }
 
+  .cfg-head-left {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  .tr-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
   .tr-kicker {
-    display: block;
-    font-family: 'Rajdhani', 'Inter', system-ui, sans-serif;
-    font-size: 0.74rem;
+    font-size: 0.66rem;
     font-weight: 800;
-    letter-spacing: 0.06em;
-    color: #10b981;
+    letter-spacing: 0.1em;
+    color: #38bdf8;
+    text-transform: uppercase;
   }
 
   .tr-title {
-    margin: 1px 0 0;
-    font-family: 'Teko', 'Orbitron', sans-serif;
-    font-size: 1.55rem;
-    line-height: 0.95;
-    color: #f8fafc;
-  }
-
-  .tr-tutorial-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(56, 189, 248, 0.36);
-    background: rgba(15, 23, 42, 0.9);
-    color: #7dd3fc;
-    font-size: 0.78rem;
-    font-weight: 800;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-
-  .tr-tutorial-btn:hover {
-    border-color: #00e5ff;
-    color: #f8fafc;
-    background: rgba(0, 229, 255, 0.14);
-  }
-
-  .tut-q {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: rgba(0, 229, 255, 0.18);
-    border: 1px solid rgba(0, 229, 255, 0.45);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.72rem;
+    margin: 0;
+    font-size: 1.35rem;
     font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #f8fafc;
+    line-height: 1.05;
   }
 
-  .tr-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 360px);
-    gap: 12px;
+  .tr-title.is-sm {
+    font-size: 1.1rem;
+  }
+
+  .hub-grid {
     flex: 1;
     min-height: 0;
-  }
-
-  .tr-stadium-col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-height: 0;
-    overflow-y: auto;
-    touch-action: pan-y;
-    padding-right: 4px;
-  }
-
-  .tr-col-label {
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    color: #94a3b8;
-  }
-
-  .tr-stadium-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    align-items: center;
   }
 
-  .tr-stadium-card {
+  .hub-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 12px 13px;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    color: #f8fafc;
+    justify-content: space-between;
+    min-height: 240px;
+    max-height: 360px;
+    height: 100%;
+    gap: 1rem;
+    padding: 1.3rem 1.35rem;
     text-align: left;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
-    touch-action: manipulation;
-  }
-
-  .tr-stadium-card:hover {
-    border-color: rgba(56, 189, 248, 0.55);
-  }
-
-  .tr-stadium-card.is-active {
-    border-color: #10b981;
-    background: linear-gradient(145deg, rgba(16, 185, 129, 0.2), rgba(15, 23, 42, 0.95));
-  }
-
-  .st-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-
-  .st-top strong {
-    font-size: 0.88rem;
+    border-radius: 16px;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    background: linear-gradient(155deg, rgba(14, 24, 40, 0.96), rgba(9, 15, 25, 0.98));
     color: #f8fafc;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
   }
 
-  .st-format {
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #34d399;
-    background: rgba(16, 185, 129, 0.14);
-    border: 1px solid rgba(16, 185, 129, 0.34);
-    border-radius: 5px;
-    padding: 1px 6px;
-    white-space: nowrap;
+  .hub-card.is-tutorial {
+    border-color: rgba(250, 204, 21, 0.34);
+    background: linear-gradient(155deg, rgba(28, 22, 12, 0.94), rgba(10, 16, 26, 0.98));
   }
 
-  .st-dims {
-    font-size: 0.76rem;
-    font-family: 'Rajdhani', 'Inter', system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    color: #94a3b8;
+  .hub-card:hover {
+    transform: translateY(-2px);
+    border-color: #38bdf8;
   }
 
-  .tr-controls-panel {
-    margin-top: auto;
-    background: rgba(6, 11, 20, 0.86);
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: 10px;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .hub-card.is-tutorial:hover {
+    border-color: #facc15;
   }
 
-  .tr-controls-head {
+  .hub-card-badge {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #7dd3fc;
-    letter-spacing: 0.05em;
-  }
-
-  .tr-edit-keys-btn {
-    border: none;
-    background: transparent;
+    gap: 0.6rem;
     color: #38bdf8;
-    font-size: 0.72rem;
+  }
+
+  .hub-card.is-tutorial .hub-card-badge {
+    color: #facc15;
+  }
+
+  .badge-pill {
+    font-size: 0.65rem;
     font-weight: 800;
-    cursor: pointer;
-    padding: 0;
+    letter-spacing: 0.08em;
+    padding: 0.24rem 0.55rem;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.36);
+    color: #bae6fd;
   }
 
-  .tr-controls-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+  .badge-pill.is-gold {
+    background: rgba(250, 204, 21, 0.14);
+    border-color: rgba(250, 204, 21, 0.42);
+    color: #fef08a;
   }
 
-  .tr-key-chip {
+  .hub-card-copy h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+  }
+
+  .hub-card-copy p {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: #cbd5e1;
+  }
+
+  .hub-card-cta {
+    align-self: flex-start;
+    padding: 0.48rem 0.88rem;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #e0f2fe;
+  }
+
+  .hub-card.is-tutorial .hub-card-cta {
+    background: rgba(250, 204, 21, 0.18);
+    border-color: rgba(250, 204, 21, 0.48);
+    color: #fef08a;
+  }
+
+  .cfg-back-btn,
+  .tr-edit-keys-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 9px;
-    border-radius: 7px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    font-size: 0.72rem;
+    gap: 0.35rem;
+    padding: 0.4rem 0.72rem;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .cfg-back-btn:hover,
+  .tr-edit-keys-btn:hover {
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+
+  .cfg-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.8fr);
+    gap: 0.85rem;
+    overflow: hidden;
+  }
+
+  .cfg-controls {
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding-right: 0.25rem;
+  }
+
+  .cfg-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.34rem;
+    background: rgba(15, 23, 42, 0.62);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .cfg-block.is-muted {
+    opacity: 0.52;
+  }
+
+  .cfg-label {
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
     color: #94a3b8;
   }
 
-  .tr-key-chip strong {
-    color: #f8fafc;
-    font-family: 'Rajdhani', 'Inter', system-ui, sans-serif;
-    font-weight: 800;
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.34rem;
   }
 
-  .tr-launch-col {
+  .cfg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.62rem;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(9, 14, 24, 0.9);
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+  }
+
+  .cfg-chip small {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #64748b;
+  }
+
+  .cfg-chip.is-compact {
+    padding: 0.28rem 0.56rem;
+    font-size: 0.74rem;
+  }
+
+  .cfg-chip.is-active {
+    background: rgba(14, 165, 233, 0.22);
+    border-color: #38bdf8;
+    color: #f0f9ff;
+  }
+
+  .cfg-chip.is-active small {
+    color: #bae6fd;
+  }
+
+  .cfg-chip:disabled {
+    cursor: not-allowed;
+  }
+
+  .cfg-triple {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .cfg-aside {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 10px;
-    background: rgba(6, 11, 20, 0.92);
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: 10px;
-    padding: 12px;
+    gap: 0.65rem;
     min-height: 0;
   }
 
   .tr-preview-frame {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    min-height: 0;
-    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    background: rgba(9, 15, 26, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 12px;
+    padding: 0.55rem;
   }
 
   .tr-preview-canvas {
     width: 100%;
-    max-width: 336px;
     height: auto;
-    aspect-ratio: 320 / 200;
-    border-radius: 9px;
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    background: #050811;
+    max-height: 180px;
+    border-radius: 8px;
     display: block;
+    object-fit: cover;
   }
 
-  .tr-preview-caption {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .caption-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .caption-top strong {
-    font-size: 0.88rem;
-    color: #f8fafc;
-  }
-
-  .caption-skin {
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    border-radius: 5px;
-    padding: 1px 6px;
-  }
-
-  .caption-note {
+  .cfg-summary {
     font-size: 0.74rem;
-    line-height: 1.38;
-    color: #94a3b8;
+    font-weight: 700;
+    color: #bae6fd;
+    text-align: center;
+    line-height: 1.3;
   }
 
   .tr-start-btn {
-    width: 100%;
-    min-height: 44px;
-    border: none;
-    border-radius: 9px;
-    background: linear-gradient(135deg, #10b981, #00e5ff);
-    color: #03150e;
-    font-size: 0.9rem;
-    font-weight: 900;
-    letter-spacing: 0.03em;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.72rem 1rem;
+    border-radius: 11px;
+    border: 1px solid rgba(52, 211, 153, 0.75);
+    background: linear-gradient(135deg, #10b981, #0ea5e9);
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
     cursor: pointer;
-    touch-action: manipulation;
+    flex-shrink: 0;
   }
 
   .tr-start-btn:hover {
     filter: brightness(1.06);
   }
 
-  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+  @media (max-width: 960px) and (max-height: 540px), (max-width: 760px) {
     .training-view {
-      padding: 6px 9px;
-      gap: 4px;
-    }
-
-    .tr-kicker {
-      font-size: 0.62rem;
+      padding: 0.5rem 0.65rem;
+      gap: 0.45rem;
     }
 
     .tr-title {
-      font-size: 1.06rem;
-      line-height: 1.05;
+      font-size: 1.05rem;
     }
 
-    .tr-tutorial-btn {
-      min-height: 26px;
-      padding: 0 9px;
-      font-size: 0.68rem;
+    .hub-grid {
+      gap: 0.55rem;
     }
 
-    .tr-split {
-      grid-template-columns: minmax(0, 1.48fr) minmax(190px, 224px);
-      gap: 8px;
+    .hub-card {
+      padding: 0.68rem 0.8rem;
+      gap: 0.4rem;
     }
 
-    .tr-stadium-col {
-      gap: 3px;
-      padding-right: 0;
+    .hub-card-copy h3 {
+      font-size: 0.98rem;
+      margin-bottom: 0.2rem;
     }
 
-    .tr-col-label {
-      font-size: 0.6rem;
+    .hub-card-copy p {
+      font-size: 0.72rem;
+      line-height: 1.28;
     }
 
-    .tr-stadium-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 4px;
+    .hub-card-cta {
+      padding: 0.34rem 0.64rem;
+      font-size: 0.72rem;
     }
 
-    .tr-stadium-card {
-      padding: 4px 7px;
-      gap: 2px;
-      border-radius: 7px;
+    .cfg-grid {
+      grid-template-columns: minmax(0, 1.7fr) minmax(160px, 0.72fr);
+      gap: 0.45rem;
     }
 
-    .st-top {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: nowrap;
-      gap: 4px;
+    .cfg-controls {
+      gap: 0.28rem;
     }
 
-    .st-top strong {
-      font-size: 0.68rem;
-      line-height: 1.1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
+    .cfg-block {
+      padding: 0.26rem 0.4rem;
+      gap: 0.18rem;
     }
 
-    .st-format {
+    .cfg-label {
       font-size: 0.56rem;
-      padding: 0 4px;
-      flex-shrink: 0;
     }
 
-    .st-dims {
-      font-size: 0.64rem;
+    .cfg-chip {
+      padding: 0.17rem 0.38rem;
+      font-size: 0.63rem;
     }
 
-    .tr-controls-panel {
+    .cfg-chip.is-compact {
+      padding: 0.16rem 0.34rem;
+      font-size: 0.62rem;
+    }
+
+    .cfg-chip small {
       display: none;
     }
 
-    .tr-launch-col {
-      padding: 6px 8px;
-      gap: 5px;
-    }
-
-    .tr-preview-frame {
-      gap: 5px;
+    .cfg-triple {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.28rem;
     }
 
     .tr-preview-canvas {
-      max-height: 98px;
-      width: auto;
+      max-height: 76px;
     }
 
-    .caption-top strong {
-      font-size: 0.74rem;
-    }
-
-    .caption-skin {
-      display: none;
-    }
-
-    .caption-note {
+    .cfg-summary {
       font-size: 0.66rem;
-      line-height: 1.25;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
 
     .tr-start-btn {
-      min-height: 34px;
-      font-size: 0.76rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.78rem;
     }
   }
 </style>

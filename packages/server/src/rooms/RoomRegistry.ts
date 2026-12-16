@@ -20,6 +20,7 @@ export interface Room {
   currentPlayers: number;
   hasPassword: boolean;
   passwordHash: string | null; // "salt:hash" (scrypt), nunca la contraseña en claro
+  isPublic: boolean;
   isLocked: boolean;
   isDedicated?: boolean;
   roomType: RoomCategory;
@@ -83,6 +84,7 @@ export class RoomRegistry {
       stadiumId: string;
       maxPlayers: number;
       password?: string;
+      isPublic?: boolean;
       isDedicated?: boolean;
       roomType?: RoomCategory;
       countryCode?: string;
@@ -113,6 +115,7 @@ export class RoomRegistry {
       currentPlayers: 1,
       hasPassword: Boolean(opts.password),
       passwordHash: opts.password ? hashPassword(opts.password) : null,
+      isPublic: opts.isPublic !== false,
       isLocked: false,
       isDedicated: Boolean(opts.isDedicated),
       roomType: opts.roomType === 'ranked' ? 'ranked' : 'casual',
@@ -181,7 +184,9 @@ export class RoomRegistry {
       return { ok: false, code: 'INVALID_PASSWORD' };
     }
     room.guests.add(peerId);
-    room.currentPlayers = room.guests.size + 1;
+    if (!room.isDedicated) {
+      room.currentPlayers = room.guests.size + 1;
+    }
     this.peerToRoom.set(peerId, roomId);
     return { ok: true, room };
   }
@@ -204,7 +209,9 @@ export class RoomRegistry {
     }
 
     room.guests.delete(peerId);
-    room.currentPlayers = room.guests.size + 1;
+    if (!room.isDedicated) {
+      room.currentPlayers = room.guests.size + 1;
+    }
     return { room, notify: [room.hostPeerId], destroyed: false };
   }
 
@@ -436,7 +443,7 @@ export class RoomRegistry {
       this.purgeInactiveRooms(activePeerIds);
     }
     return [...this.rooms.values()]
-      .filter((r) => !r.isLocked && r.hostDisconnectedAt == null)
+      .filter((r) => !r.isLocked && r.isPublic !== false && r.hostDisconnectedAt == null)
       .map(
         ({
           id,
@@ -445,6 +452,7 @@ export class RoomRegistry {
           maxPlayers,
           currentPlayers,
           hasPassword,
+          isPublic,
           isLocked,
           isDedicated,
           roomType,
@@ -461,7 +469,8 @@ export class RoomRegistry {
           playerCount: currentPlayers,
           playersCount: currentPlayers,
           hasPassword,
-          isPrivate: hasPassword,
+          isPublic,
+          isPrivate: hasPassword || isPublic === false,
           isLocked,
           isDedicated,
           roomType,

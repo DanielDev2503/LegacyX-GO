@@ -147,7 +147,7 @@
                 <span class="acc-no-tag">Sin etiqueta</span>
               {/if}
             {:else}
-              <span class="acc-guest-sub">Modo Invitado · Toca para avatar</span>
+              <span class="acc-guest-sub">Invitado · Editar perfil</span>
             {/if}
           </div>
         </div>
@@ -584,7 +584,7 @@
     }
 
     .capsule-identity {
-      width: clamp(112px, 22vw, 165px);
+      width: clamp(132px, 27vw, 190px);
       gap: 2px;
     }
 

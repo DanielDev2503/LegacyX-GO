@@ -31,7 +31,7 @@ export const CASUAL_DAILY_CAPS = {
 } as const;
 
 export const AVATAR_UPLOAD_MIN_LEVEL = 3;
-export const AVATAR_UPLOAD_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+export const AVATAR_UPLOAD_COOLDOWN_MS = 15 * 1000;
 export const AVATAR_MAX_BYTES = 153_600; // 150 KB
 
 export function xpRequiredForLevel(level: number): number {
@@ -187,10 +187,10 @@ export function canUploadCustomAvatar(opts: {
     const now = opts.nowMs ?? Date.now();
     if (Number.isFinite(updatedMs) && updatedMs + AVATAR_UPLOAD_COOLDOWN_MS > now) {
       const nextAllowedAtMs = updatedMs + AVATAR_UPLOAD_COOLDOWN_MS;
-      const hoursLeft = Math.max(1, Math.ceil((nextAllowedAtMs - now) / (60 * 60 * 1000)));
+      const secsLeft = Math.max(1, Math.ceil((nextAllowedAtMs - now) / 1000));
       return {
         allowed: false,
-        reason: `Podrás cambiar tu foto personalizada nuevamente en ~${hoursLeft} h (cooldown de 24h).`,
+        reason: `Espera ${secsLeft} s antes de cambiar tu foto de nuevo.`,
         nextAllowedAtMs
       };
     }

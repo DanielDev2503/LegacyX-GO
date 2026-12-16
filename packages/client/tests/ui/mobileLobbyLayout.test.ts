@@ -79,7 +79,8 @@ describe('Unified Lobby Redesign (Sketch-Faithful TopBar + Beveled BottomDock + 
     expect(topBarSrc).not.toContain('Región y latencia');
 
     const trainingSrc = readClientFile('ui/components/LobbyTrainingView.svelte');
-    expect(trainingSrc).toContain('data-testid="btn-open-tutorial"');
+    expect(trainingSrc).toContain('data-testid="btn-start-engine-tutorial"');
+    expect(trainingSrc).toContain('data-testid="card-free-practice"');
 
     const lobbySrc = readClientFile('ui/screens/Lobby.svelte');
     expect(lobbySrc).toContain('<LobbyBottomDock />');
@@ -89,7 +90,7 @@ describe('Unified Lobby Redesign (Sketch-Faithful TopBar + Beveled BottomDock + 
 
     const shopSrc = readClientFile('ui/components/ShopView.svelte');
     expect(shopSrc).not.toContain('@media (max-width: 900px)');
-    expect(shopSrc).toContain('repeat(2, minmax(0, 1fr))');
+    expect(shopSrc).toContain('repeat(3, minmax(0, 1fr))');
     expect(shopSrc).toContain('shop-inline-card');
     expect(shopSrc).toContain('registerCardCanvas');
 

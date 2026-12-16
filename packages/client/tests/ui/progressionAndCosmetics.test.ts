@@ -134,7 +134,7 @@ describe('Phase 1 Progression, XP Curve, Daily Caps, Unlocks & Cosmetics', () =>
     ).toBe(false);
 
     const now = Date.now();
-    const recentIso = new Date(now - 2 * 60 * 60 * 1000).toISOString();
+    const recentIso = new Date(now - 5 * 1000).toISOString();
     expect(
       canUploadCustomAvatar({
         isGuest: false,

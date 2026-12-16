@@ -118,18 +118,17 @@ export function normalizeReplayMinimapSize(raw: unknown, fallback: number = 190)
 export function isReplayTimerWarning(
   matchTimer: number,
   phase: number,
-  isGoldenGoal: boolean
+  isGoldenGoal: boolean,
+  timeLimitSeconds: number = 0
 ): boolean {
-  return (
-    matchTimer > 0 &&
-    matchTimer <= 30 &&
-    !isGoldenGoal &&
-    (phase === MatchPhase.PLAYING ||
-      phase === MatchPhase.KICKOFF ||
-      phase === MatchPhase.GOAL ||
-      phase === MatchPhase.START_COUNTDOWN ||
-      phase === MatchPhase.RESUME_COUNTDOWN)
-  );
+  if (!(typeof timeLimitSeconds === 'number' && Number.isFinite(timeLimitSeconds) && timeLimitSeconds > 0)) {
+    return false;
+  }
+  if (isGoldenGoal || phase !== MatchPhase.PLAYING) {
+    return false;
+  }
+  const remaining = Math.max(0, Math.round(timeLimitSeconds) - Math.max(0, Math.floor(matchTimer)));
+  return remaining > 0 && remaining <= 30;
 }
 
 export function computeReplayEffectiveZoom(
@@ -329,7 +328,7 @@ export function applyReplayRendererConfig(
   const ballMode: 'texture' | 'color' = v3?.ballMode === 'color' ? 'color' : 'texture';
   const ballSkin: LxrBallSkin = v3?.ballSkin || 'classic';
   const ballCustomColor = v3?.ballCustomColor || '#ffffff';
-  const minimapEnabled = v3 ? v3.minimapEnabled !== false : true;
+  const minimapEnabled = false;
   const minimapOpacity = normalizeReplayOpacity(v3?.minimapOpacity, 0.65);
   const minimapSize = normalizeReplayMinimapSize(v3?.minimapSize, 190);
   const minimapCameraFrustum = v3 ? v3.minimapCameraFrustum !== false : true;
@@ -731,7 +730,7 @@ export function deriveReplayHudTimelineState(
     redKit,
     blueKit,
     chatOpacity: normalizeReplayOpacity(v3?.chatOpacity, 0.95),
-    minimapEnabled: v3 ? v3.minimapEnabled !== false : true,
+    minimapEnabled: false,
     minimapOpacity: normalizeReplayOpacity(v3?.minimapOpacity, 0.6),
     minimapSize: normalizeReplayMinimapSize(v3?.minimapSize, 190),
     minimapCameraFrustum: v3 ? v3.minimapCameraFrustum !== false : true,
@@ -741,7 +740,12 @@ export function deriveReplayHudTimelineState(
     activeEmotes,
     ...(activeModifiers.ballRadius !== undefined ? { ballRadius: activeModifiers.ballRadius } : {}),
     ...(activeModifiers.playerRadius !== undefined ? { playerRadius: activeModifiers.playerRadius } : {}),
-    isWarning30s: isReplayTimerWarning(matchTimer, phase, isGoldenGoal),
+    isWarning30s: isReplayTimerWarning(
+      matchTimer,
+      phase,
+      isGoldenGoal,
+      v3?.timeLimitSeconds ?? v2?.timeLimitSeconds ?? 0
+    ),
     isGoalReplay,
     showExtendedHud: isV3
   };
@@ -914,8 +918,10 @@ function drawRoomCard(
 function drawGoldenGoalEmblem(ctx: CanvasRenderingContext2D, ballX: number, ballY: number): void {
   const ballR = 13;
   ctx.save();
-  ctx.shadowColor = 'rgba(250, 204, 21, 0.92)';
-  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(ballX, ballY, ballR + 4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+  ctx.fill();
   ctx.beginPath();
   ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
   ctx.fillStyle = '#FACC15';
@@ -1790,12 +1796,15 @@ function drawWc2026Scoreboard(
   const drawTeamDot = (cx: number, color: string) => {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 6;
+    ctx.arc(cx, cy, dotR + 2.5, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.28;
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
     ctx.stroke();
@@ -1885,14 +1894,23 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, state: ReplayHudOverlaySt
   const design: LxrScoreboardDesign = state.scoreboardDesign || 'original';
   const centerX = REPLAY_STAGE_WIDTH / 2;
   const top = 8;
-  const isWarning = isReplayTimerWarning(state.matchTimer, state.phase, state.isGoldenGoal);
+  const isWarning = isReplayTimerWarning(
+    state.matchTimer,
+    state.phase,
+    state.isGoldenGoal,
+    state.timeLimitSeconds ?? 0
+  );
   const pulse = 0.55 + 0.45 * Math.sin(state.currentTimeSec * 7.5);
   const clockStr = formatClock(state.matchTimer);
 
   ctx.save();
   if (isWarning) {
-    ctx.shadowColor = `rgba(239, 68, 68, ${0.45 + pulse * 0.45})`;
-    ctx.shadowBlur = 16;
+    const warnBarW = design === 'original' ? 336 : 368;
+    const warnBarH = design === 'original' ? 44 : 46;
+    drawRoundedRect(ctx, centerX - warnBarW / 2 - 4, top - 4, warnBarW + 8, warnBarH + 8, 15);
+    ctx.strokeStyle = `rgba(239, 68, 68, ${0.28 + pulse * 0.3})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
 
   if (design === 'original') {
@@ -1908,7 +1926,6 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, state: ReplayHudOverlaySt
       ? `rgba(248, 113, 113, ${0.55 + pulse * 0.45})`
       : 'rgba(148, 163, 184, 0.28)';
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
     // Red pattern chip
     drawPatternFilledRoundedRect(ctx, left + 8, top + 7, 108, 30, 8, state.redKit, state.redColor);
@@ -2697,8 +2714,9 @@ function buildCleanWebmFilename(roomName?: string, mimeType = 'video/webm'): str
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 32);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const ext = mimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
-  return `${cleanBase || 'legacyx-replay'}.${ext}`;
+  return `${cleanBase || 'legacyx-replay'}-${stamp}.${ext}`;
 }
 
 interface ResolvedWebCodecsExportConfig {

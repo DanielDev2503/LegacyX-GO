@@ -23,7 +23,6 @@
     getActiveReplayKitsAtTime,
     getVisibleReplayChat,
     isReplayTimerWarning,
-    normalizeReplayMinimapSize,
     REPLAY_STAGE_HEIGHT,
     REPLAY_STAGE_WIDTH,
     resolveReplayOverlayView,
@@ -101,7 +100,13 @@
   const hudPhase = $derived(timelineHud?.phase ?? currentFrameSnapshot?.phase ?? 2);
   const hudIsGoldenGoal = $derived(timelineHud?.isGoldenGoal ?? Boolean(currentFrameSnapshot?.isGoldenGoal));
   const hudIsWarning = $derived(
-    timelineHud?.isWarning30s ?? isReplayTimerWarning(hudMatchTimer, hudPhase, hudIsGoldenGoal)
+    timelineHud?.isWarning30s ??
+      isReplayTimerWarning(
+        hudMatchTimer,
+        hudPhase,
+        hudIsGoldenGoal,
+        timelineHud?.timeLimitSeconds ?? activeCamMeta?.timeLimitSeconds ?? 0
+      )
   );
   const hudRedScore = $derived(timelineHud?.redScore ?? currentFrameSnapshot?.redScore ?? activeReplay?.redScore ?? 0);
   const hudBlueScore = $derived(timelineHud?.blueScore ?? currentFrameSnapshot?.blueScore ?? activeReplay?.blueScore ?? 0);
@@ -404,8 +409,7 @@
       const followId = camMeta?.recordingPlayerId ?? null;
       let lastKitSig = JSON.stringify(getActiveReplayKitsAtTime(replay, currentTimeSec));
 
-      const baseMinimapPx = normalizeReplayMinimapSize(v3?.minimapSize, 175);
-
+      renderer.minimapEnabled = false;
       let effectiveZoom = computeReplayEffectiveZoom(recordedZoom, recordedW, recordedH, stageWidth, stageHeight);
 
       const syncSize = () => {
@@ -414,15 +418,7 @@
           stageWidth = Math.round(rect.width);
           stageHeight = Math.round(rect.height);
           renderer.resize(stageWidth, stageHeight);
-          const stageScale = Math.min(1, stageWidth / REPLAY_STAGE_WIDTH);
-          const scaledMinimap = Math.max(
-            64,
-            Math.min(Math.round(stageWidth * 0.22), Math.round(baseMinimapPx * stageScale))
-          );
-          renderer.minimapSize = scaledMinimap;
-          (renderer as unknown as {
-            minimapRenderer?: { setSettings?: (s: { minimapSize: number }) => void };
-          }).minimapRenderer?.setSettings?.({ minimapSize: scaledMinimap });
+          renderer.minimapEnabled = false;
           effectiveZoom = computeReplayEffectiveZoom(
             recordedZoom,
             recordedW,

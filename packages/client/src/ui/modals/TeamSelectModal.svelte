@@ -12,6 +12,7 @@
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
+  import LobbyIcons from '../components/LobbyIcons.svelte';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
@@ -1284,15 +1285,18 @@
           <!-- Cabecera + Mini Tarjeta Goles/Minutos -->
           <header class="modal-header">
             <div class="room-identity">
-              <h2 class="room-title">{gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}</h2>
+              <div class="room-title-slot">
+                <h2 class="room-title">{gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}</h2>
+              </div>
               <button
                 type="button"
                 class="btn-title-leave"
                 data-testid="btn-team-modal-leave-title"
                 onclick={handleLeave}
                 title="Salir de la sala"
+                aria-label="Salir de la sala"
               >
-                Salir
+                <LobbyIcons name="exit_door" size={15} />
               </button>
               <span class="header-divider">|</span>
               {#if gameUI.isPracticeMode}
@@ -2282,7 +2286,7 @@
               </form>
             {:else}
               <div class="mobile-unified-chat-host">
-                <UnifiedChat />
+                <UnifiedChat hideChannelTabs={true} />
               </div>
             {/if}
           </div>
@@ -2639,20 +2643,28 @@
   .room-identity {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-width: 0;
     flex: 1;
   }
 
+  .room-title-slot {
+    min-width: 0;
+    max-width: 280px;
+    padding: 0.16rem 0.45rem;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+  }
+
   .room-title {
     font-family: 'Space Grotesk', system-ui, sans-serif;
-    font-size: 1rem;
+    font-size: 0.96rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     color: #ffffff;
     text-transform: uppercase;
     margin: 0;
-    max-width: 280px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2660,18 +2672,18 @@
 
   .btn-title-leave {
     flex-shrink: 0;
-    padding: 0.22rem 0.56rem;
-    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
     border: 1px solid rgba(239, 68, 68, 0.55);
     background: rgba(220, 38, 38, 0.2);
     color: #fca5a5;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
 
   .btn-title-leave:hover {
@@ -3246,23 +3258,28 @@
     position: absolute;
     top: -6px;
     right: -6px;
+    z-index: 8;
+    pointer-events: none;
     font-size: 0.65rem;
     line-height: 1;
   }
 
   .token-captain-c {
     position: absolute;
-    bottom: -3px;
-    right: -4px;
-    width: 14px;
-    height: 14px;
+    top: -6px;
+    left: -6px;
+    z-index: 8;
+    pointer-events: none;
+    width: 15px;
+    height: 15px;
     border-radius: 999px;
-    font-size: 0.56rem;
+    font-size: 0.58rem;
     font-weight: 900;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 1px solid rgba(0, 0, 0, 0.85);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
   }
 
   .token-nickname {
@@ -3337,9 +3354,9 @@
 
   .bench-seat-slot {
     position: relative;
-    min-width: 68px;
-    width: 72px;
-    min-height: 76px;
+    min-width: 78px;
+    width: 82px;
+    min-height: 82px;
     flex-shrink: 0;
     border-radius: 0.45rem;
     background: rgba(19, 28, 44, 0.92);
@@ -3349,9 +3366,15 @@
     align-items: center;
     justify-content: center;
     gap: 0.24rem;
-    padding: 11px 4px 6px;
+    padding: 11px 5px 6px;
     box-sizing: border-box;
     overflow: visible;
+  }
+
+  .banquillo-chairs-grid.broadcast-chairs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 0.4rem;
   }
 
   .banquillo-chairs-grid.broadcast-chairs .bench-seat-slot {
@@ -3398,22 +3421,29 @@
     position: absolute;
     top: -5px;
     right: -5px;
+    z-index: 8;
+    pointer-events: none;
     font-size: 0.58rem;
     line-height: 1;
   }
 
   .seat-player-name {
     font-family: 'Chivo', system-ui, sans-serif;
-    font-size: 0.65rem;
+    font-size: 0.66rem;
     font-weight: 700;
     line-height: 1.15;
     color: #f1f5f9;
     width: 100%;
     max-width: 100%;
     padding: 0 2px;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
     text-align: center;
   }
 
@@ -4487,8 +4517,8 @@
     }
 
     .banquillo-chairs-grid.broadcast-chairs {
-      grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
-      gap: 0.28rem;
+      grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+      gap: 0.3rem;
     }
 
     .bench-seat-slot,
@@ -4496,9 +4526,9 @@
       min-width: 0;
       width: 100%;
       height: auto;
-      min-height: 60px;
-      padding: 8px 3px 4px;
-      gap: 0.14rem;
+      min-height: 66px;
+      padding: 8px 4px 5px;
+      gap: 0.16rem;
     }
 
     .pitch-lineup-workspace.broadcast-3col {

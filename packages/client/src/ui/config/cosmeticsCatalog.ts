@@ -26,6 +26,7 @@ export interface CosmeticItemDef {
   tagLabel?: string;
   explosionPhysics?: 'radial_push' | 'black_hole' | 'seismic_pulse';
   ballSkin?: string;
+  author?: string;
 }
 
 export const RARITY_META: Record<CosmeticRarity, { label: string; color: string; bg: string; border: string }> = {
@@ -597,7 +598,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     priceCoins: 0,
     unlockSource: 'free',
     accentColor: '#4ade80',
-    secondaryColor: '#f9a8d4'
+    secondaryColor: '#f9a8d4',
+    author: 'Paowet'
   },
   {
     id: 'pitch_urban_street',

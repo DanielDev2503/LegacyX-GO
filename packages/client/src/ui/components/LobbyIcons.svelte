@@ -12,7 +12,33 @@
     | 'club'
     | 'training'
     | 'campaign'
-    | 'play';
+    | 'play'
+    | 'search'
+    | 'bolt'
+    | 'refresh'
+    | 'plus'
+    | 'upload'
+    | 'download'
+    | 'edit'
+    | 'trash'
+    | 'play_triangle'
+    | 'trophy_elo'
+    | 'ball_goals'
+    | 'boot_assists'
+    | 'glove_saves'
+    | 'crown'
+    | 'exit_door'
+    | 'sliders'
+    | 'bot_practice'
+    | 'tutorial_target'
+    | 'cat_frame'
+    | 'cat_tag'
+    | 'cat_avatar'
+    | 'cat_ball'
+    | 'cat_turbo'
+    | 'cat_magnus'
+    | 'cat_explosion'
+    | 'cat_pitch';
 
   interface Props {
     name: LobbyIconName;
@@ -131,6 +157,112 @@
     <!-- Estandarte / copa de campaña -->
     <polygon points="5,4 19,4 19,19.5 12,15.2 5,19.5" fill="currentColor" fill-opacity={active ? 0.26 : 0.11} />
     <polygon points="12,7.2 13.4,10 16.5,10.4 14.2,12.5 14.8,15.5 12,14 9.2,15.5 9.8,12.5 7.5,10.4 10.6,10" fill="currentColor" fill-opacity="0.35" />
+  {:else if name === 'search'}
+    <circle cx="10.5" cy="10.5" r="6" fill="currentColor" fill-opacity={active ? 0.2 : 0.06} />
+    <line x1="15" y1="15" x2="20.2" y2="20.2" />
+  {:else if name === 'bolt'}
+    <polygon points="13.2,2.5 5.8,13 11.4,13 10.4,21.5 18.2,10.8 12.6,10.8" fill="currentColor" fill-opacity={active ? 0.32 : 0.14} />
+  {:else if name === 'refresh'}
+    <path d="M20 7.5a8.5 8.5 0 0 0-14.8-2.3L3.5 7" />
+    <polyline points="3.5,3.2 3.5,7 7.3,7" />
+    <path d="M4 16.5a8.5 8.5 0 0 0 14.8 2.3l1.7-1.8" />
+    <polyline points="20.5,20.8 20.5,17 16.7,17" />
+  {:else if name === 'plus'}
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  {:else if name === 'upload'}
+    <path d="M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+    <polyline points="7.5,9.5 12,5 16.5,9.5" />
+    <line x1="12" y1="5" x2="12" y2="15.5" />
+  {:else if name === 'download'}
+    <path d="M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" />
+    <polyline points="7.5,10.5 12,15 16.5,10.5" />
+    <line x1="12" y1="4.5" x2="12" y2="15" />
+  {:else if name === 'edit'}
+    <path d="M4 16.8V20h3.2L18.4 8.8l-3.2-3.2L4 16.8z" fill="currentColor" fill-opacity={active ? 0.24 : 0.1} />
+    <line x1="13.8" y1="7" x2="17" y2="10.2" />
+  {:else if name === 'trash'}
+    <polyline points="4.5,6.5 19.5,6.5" />
+    <path d="M9.5 6.5V4.4h5v2.1" />
+    <polygon points="6.2,6.5 17.8,6.5 16.8,19.8 7.2,19.8" fill="currentColor" fill-opacity={active ? 0.22 : 0.08} />
+    <line x1="10.2" y1="10.2" x2="10.2" y2="16.2" />
+    <line x1="13.8" y1="10.2" x2="13.8" y2="16.2" />
+  {:else if name === 'play_triangle'}
+    <polygon points="7,4.8 19.2,12 7,19.2" fill="currentColor" fill-opacity="0.88" />
+  {:else if name === 'trophy_elo'}
+    <path d="M7 4h10v5.5a5 5 0 0 1-10 0V4z" fill="currentColor" fill-opacity={active ? 0.3 : 0.14} />
+    <path d="M7 5.5H4.2v2.2c0 1.5 1.2 2.7 2.8 2.7" />
+    <path d="M17 5.5h2.8v2.2c0 1.5-1.2 2.7-2.8 2.7" />
+    <line x1="12" y1="14.5" x2="12" y2="18.5" />
+    <polygon points="8,18.5 16,18.5 17.4,20.8 6.6,20.8" fill="currentColor" fill-opacity="0.28" />
+  {:else if name === 'ball_goals'}
+    <circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity={active ? 0.24 : 0.1} />
+    <polygon points="12,8.4 15.2,10.7 14,14.4 10,14.4 8.8,10.7" fill="currentColor" fill-opacity="0.45" />
+    <line x1="12" y1="3.6" x2="12" y2="8.4" />
+    <line x1="15.2" y1="10.7" x2="19.8" y2="9.2" />
+    <line x1="8.8" y1="10.7" x2="4.2" y2="9.2" />
+    <line x1="14" y1="14.4" x2="16.8" y2="18.6" />
+    <line x1="10" y1="14.4" x2="7.2" y2="18.6" />
+  {:else if name === 'boot_assists'}
+    <path d="M4.5 15.5V9.5l3.8 1.5L11 7.2l2.4 2.5 5.2 2.2c1.2.5 1.9 1.3 1.9 2.6v1H4.5z" fill="currentColor" fill-opacity={active ? 0.28 : 0.12} />
+    <line x1="6.5" y1="18.2" x2="6.5" y2="16" />
+    <line x1="11.5" y1="18.2" x2="11.5" y2="16" />
+    <line x1="16.8" y1="18.2" x2="16.8" y2="16" />
+  {:else if name === 'glove_saves'}
+    <path d="M7.2 14.5V7.8a1.2 1.2 0 0 1 2.4 0v3.2V5.4a1.2 1.2 0 0 1 2.4 0v5.6V6a1.2 1.2 0 0 1 2.4 0v5.2V8.2a1.2 1.2 0 0 1 2.4 0v6.8c0 2.9-2.1 5-5 5H11c-2.6 0-4.4-1.6-4.8-4l-.6-3.2a1.2 1.2 0 0 1 2.2-.8z" fill="currentColor" fill-opacity={active ? 0.26 : 0.12} />
+  {:else if name === 'crown'}
+    <path d="M3.5 18.2h17v1.8h-17v-1.8zm0-2l2.1-8.8 4.2 3.8L12 4.8l2.2 6.4 4.2-3.8 2.1 8.8H3.5z" fill="currentColor" fill-opacity={active ? 0.42 : 0.2} />
+  {:else if name === 'exit_door'}
+    <path d="M10 4.5H5.8A1.8 1.8 0 0 0 4 6.3v11.4a1.8 1.8 0 0 0 1.8 1.8H10" />
+    <polyline points="15,8 19.5,12 15,16" />
+    <line x1="9.2" y1="12" x2="19" y2="12" />
+  {:else if name === 'sliders'}
+    <line x1="4" y1="7" x2="20" y2="7" />
+    <circle cx="9" cy="7" r="2.2" fill="currentColor" fill-opacity="0.3" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <circle cx="15.5" cy="12" r="2.2" fill="currentColor" fill-opacity="0.3" />
+    <line x1="4" y1="17" x2="20" y2="17" />
+    <circle cx="11" cy="17" r="2.2" fill="currentColor" fill-opacity="0.3" />
+  {:else if name === 'bot_practice'}
+    <rect x="3.5" y="4.5" width="17" height="12.5" rx="2.2" fill="currentColor" fill-opacity={active ? 0.24 : 0.1} />
+    <line x1="12" y1="4.5" x2="12" y2="17" stroke-opacity="0.55" />
+    <circle cx="8.2" cy="10.8" r="1.8" fill="currentColor" fill-opacity="0.45" />
+    <circle cx="15.8" cy="10.8" r="1.8" />
+    <line x1="7.5" y1="20" x2="16.5" y2="20" />
+  {:else if name === 'tutorial_target'}
+    <circle cx="12" cy="12" r="8.2" fill="currentColor" fill-opacity={active ? 0.2 : 0.08} />
+    <circle cx="12" cy="12" r="4.5" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    <line x1="12" y1="2.8" x2="12" y2="5.5" />
+    <line x1="12" y1="18.5" x2="12" y2="21.2" />
+    <line x1="2.8" y1="12" x2="5.5" y2="12" />
+    <line x1="18.5" y1="12" x2="21.2" y2="12" />
+  {:else if name === 'cat_frame'}
+    <polygon points="12,3 20.5,7.8 20.5,16.2 12,21 3.5,16.2 3.5,7.8" fill="currentColor" fill-opacity={active ? 0.24 : 0.1} />
+    <circle cx="12" cy="12" r="4.2" />
+  {:else if name === 'cat_tag'}
+    <path d="M4 12.2V5.5h6.7l8.8 8.8-6.7 6.7L4 12.2z" fill="currentColor" fill-opacity={active ? 0.24 : 0.1} />
+    <circle cx="8.2" cy="9.2" r="1.3" fill="currentColor" />
+  {:else if name === 'cat_avatar'}
+    <circle cx="12" cy="8.5" r="3.4" fill="currentColor" fill-opacity={active ? 0.26 : 0.12} />
+    <path d="M5.5 19.2c1.1-3.3 3.4-5 6.5-5s5.4 1.7 6.5 5" />
+  {:else if name === 'cat_ball'}
+    <circle cx="12" cy="12" r="8.2" fill="currentColor" fill-opacity={active ? 0.24 : 0.1} />
+    <polygon points="12,8.5 15,10.8 13.8,14.2 10.2,14.2 9,10.8" />
+  {:else if name === 'cat_turbo'}
+    <polygon points="13.5,3 6,13 11.4,13 10.2,21 18,10.5 12.6,10.5" fill="currentColor" fill-opacity={active ? 0.3 : 0.12} />
+  {:else if name === 'cat_magnus'}
+    <path d="M4.5 17.5c2.2-6.8 6.8-10.2 14-10.5" />
+    <polyline points="14.5,4.2 18.8,7 15.2,10.6" />
+    <circle cx="6.2" cy="17.5" r="2.2" fill="currentColor" fill-opacity="0.32" />
+  {:else if name === 'cat_explosion'}
+    <polygon points="12,3 14.4,8.2 20,6.8 16.2,11.6 21,15.5 15.2,16 14.5,21 11.5,16.5 6,19 8.4,13.8 3.5,10.8 9,9.2" fill="currentColor" fill-opacity={active ? 0.28 : 0.12} />
+  {:else if name === 'cat_pitch'}
+    <rect x="3" y="5" width="18" height="14" rx="1.6" fill="currentColor" fill-opacity={active ? 0.22 : 0.08} />
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <circle cx="12" cy="12" r="2.8" />
+    <rect x="3" y="8.8" width="3" height="6.4" />
+    <rect x="18" y="8.8" width="3" height="6.4" />
   {:else}
     <!-- Play / Estadio táctico + flecha de acción -->
     <rect x="2.8" y="4.8" width="18.4" height="14.4" rx="2.4" fill="currentColor" fill-opacity={active ? 0.22 : 0.1} />

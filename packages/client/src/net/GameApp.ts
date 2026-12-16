@@ -1,7 +1,12 @@
 import { SignalingClient, sharedSignaling } from './SignalingClient.js';
 import { NetworkHost, type PlayerInfo } from './NetworkHost.js';
 import { NetworkClient } from './NetworkClient.js';
-import { gameUI, type RosterPlayer, type ChatEntry } from '../ui/state/gameUI.svelte.js';
+import {
+  gameUI,
+  PRACTICE_FORMAT_TEAM_SIZE,
+  type RosterPlayer,
+  type ChatEntry
+} from '../ui/state/gameUI.svelte.js';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
 import { playerCardStore } from '../ui/state/playerCardStore.svelte.js';
 import { chatStore } from '../ui/state/ChatStore.svelte.js';
@@ -1336,7 +1341,10 @@ export class GameApp {
         gameUI.modifiers.matchTimeMinutes = state.timeLimit;
         gameUI.modifiers.timeLimit = state.timeLimit;
       }
-      if (typeof state.scoreLimit === 'number') gameUI.modifiers.goalLimit = state.scoreLimit;
+      if (typeof state.scoreLimit === 'number') {
+        gameUI.modifiers.goalLimit = state.scoreLimit;
+        gameUI.modifiers.scoreLimit = state.scoreLimit;
+      }
       if (typeof state.matchPhase === 'number') {
         if (state.matchPhase === 0) {
           gameUI.matchTimeFormatted = '00:00';
@@ -1458,33 +1466,88 @@ export class GameApp {
   }
 
   public setupPracticeMode(): void {
+    const savedSetup = gameUI.practiceSetup ? { ...gameUI.practiceSetup } : null;
+    const savedTutorial = gameUI.isTutorialMode;
     this.teardownNetworkSession();
     this.isHost = true;
     gameUI.resetRoomSession();
     gameUI.isPracticeMode = true;
+    gameUI.isTutorialMode = savedTutorial;
+    gameUI.practiceSetup = savedSetup;
     presenceStore.broadcastPresence('training');
     const profile = this.getLocalProfile();
     gameUI.localPlayerId = 1;
     gameUI.isHost = true;
     gameUI.isAdmin = true;
+
+    const perTeam =
+      !savedTutorial && savedSetup ? (PRACTICE_FORMAT_TEAM_SIZE[savedSetup.format] ?? 0) : 0;
+
+    if (savedSetup && !savedTutorial) {
+      gameUI.modifiers.matchTimeMinutes = savedSetup.timeLimitMinutes;
+      gameUI.modifiers.timeLimit = savedSetup.timeLimitMinutes;
+      gameUI.modifiers.goalLimit = savedSetup.scoreLimit;
+      gameUI.modifiers.scoreLimit = savedSetup.scoreLimit;
+      gameUI.selectStadium(savedSetup.stadiumId as any);
+      gameUI.activeRoom = {
+        id: 'LOCAL-PRACTICE',
+        name:
+          savedSetup.format === 'solo'
+            ? 'Práctica Libre'
+            : `Práctica ${savedSetup.format.toUpperCase()}`,
+        playersCount: 1,
+        maxPlayers: Math.max(1, perTeam * 2 || 1),
+        ping: 0,
+        roomType: 'casual',
+        isPrivate: false,
+        stadium: gameUI.activeStadiumName || savedSetup.stadiumId,
+        timeLimit: savedSetup.timeLimitMinutes,
+        scoreLimit: savedSetup.scoreLimit
+      };
+    }
+
     gameUI.rosterPlayers = [
       {
         id: 1,
         peerId: 'local',
+        accountId: userProfile.id || null,
         nickname: profile.nickname,
         name: profile.nickname,
         team: 'red',
-        number: 1,
+        position: 'MC',
+        teamOrder: 1,
+        number: 10,
         isAdmin: true,
         isHost: true,
+        isGuest: userProfile.isGuest,
         avatar: profile.avatar,
         avatarType: profile.avatarType,
+        avatarUrl: profile.avatarUrl,
+        avatarPresetId: profile.avatarPresetId,
+        frameId: profile.frameId,
+        tagId: profile.tagId,
+        level: profile.level,
+        prestige: profile.prestige,
+        turboSkinId: profile.turboSkinId,
+        magnusSkinId: profile.magnusSkinId,
+        goalExplosionId: profile.goalExplosionId,
+        goalExplosionPhysics: profile.goalExplosionPhysics,
         kit: profile.kit,
         localKit: profile.localKit,
         visitorKit: profile.visitorKit,
         ping: 0
       }
     ];
+
+    if (savedSetup && !savedTutorial && perTeam > 0) {
+      for (let i = 1; i < perTeam; i++) {
+        gameUI.addBotToTeam('red', savedSetup.botDifficulty, true);
+      }
+      for (let i = 0; i < perTeam; i++) {
+        gameUI.addBotToTeam('blue', savedSetup.botDifficulty, true);
+      }
+    }
+
     gameUI.players = gameUI.rosterPlayers;
   }
 
@@ -1497,6 +1560,8 @@ export class GameApp {
     this.hostEngine = null;
     this.clearRemoteInputTracking();
     gameUI.isPracticeMode = false;
+    gameUI.isTutorialMode = false;
+    gameUI.practiceSetup = null;
     gameUI.activeRoom = null;
     gameUI.isHost = true;
     gameUI.isAdmin = true;

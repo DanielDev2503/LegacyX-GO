@@ -47,6 +47,50 @@ export interface GameRendererOptions {
   theme?: 'dark' | 'light';
 }
 
+export interface TutorialOverlayRing {
+  x: number;
+  y: number;
+  radius: number;
+  label: string;
+  state: 'done' | 'active' | 'pending';
+}
+
+export interface TutorialOverlayBarrier {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+export interface TutorialOverlayGate {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+}
+
+export interface TutorialOverlayCurveArrow {
+  x1: number;
+  y1: number;
+  cx: number;
+  cy: number;
+  x2: number;
+  y2: number;
+}
+
+export interface TutorialWorldOverlay {
+  rings?: readonly TutorialOverlayRing[];
+  barriers?: readonly TutorialOverlayBarrier[];
+  gate?: TutorialOverlayGate | null;
+  curveArrow?: TutorialOverlayCurveArrow | null;
+  highlightRightGoal?: boolean;
+  pulseTime?: number;
+}
+
+const TUTORIAL_CURVE_DASH = [8, 6];
+const TUTORIAL_SOLID_DASH: number[] = [];
+
 export class GameRenderer {
   public readonly canvas: HTMLCanvasElement;
   public readonly ctx: CanvasRenderingContext2D;
@@ -64,6 +108,7 @@ export class GameRenderer {
   public stadium: Stadium;
   public playerInfos: Map<number, PlayerVisualInfo> = new Map();
   public floatingScores: FloatingScoreText[] = [];
+  public tutorialOverlay: TutorialWorldOverlay | null = null;
   public goalNets: GoalNet[] | null = null;
   private localGoalNets: GoalNet[] = [];
 
@@ -876,10 +921,13 @@ export class GameRenderer {
     // 1. Pitch
     this.stadiumRenderer.renderPitch(ctx, this.stadium, dt);
 
-    // 2. GoalNets
+    // 2. GoalNets & Optional Tutorial World Guides (Rings, Gates, Physical Barriers)
     const activeNets = this.goalNets ?? this.localGoalNets;
     for (let i = 0; i < activeNets.length; i++) {
       activeNets[i]!.render(ctx);
+    }
+    if (this.tutorialOverlay !== null) {
+      this.renderTutorialOverlay(ctx, this.tutorialOverlay);
     }
 
     // 3. VFX Under-Layer (Turbo, Estelas Magnus y ondas expansivas de suelo por debajo del jugador)
@@ -938,6 +986,109 @@ export class GameRenderer {
     }
 
     ctx.restore();
+  }
+
+  private renderTutorialOverlay(ctx: CanvasRenderingContext2D, ov: TutorialWorldOverlay): void {
+    const pulse = 0.5 + 0.5 * Math.sin((ov.pulseTime ?? 0) * 5);
+
+    if (ov.highlightRightGoal) {
+      const hw = this.stadium.halfWidth;
+      const gh = this.stadium.goalHalfHeight;
+      ctx.save();
+      ctx.fillStyle = `rgba(0, 229, 255, ${(0.08 + pulse * 0.08).toFixed(3)})`;
+      ctx.fillRect(hw, -gh, 36, gh * 2);
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(hw, -gh, 36, gh * 2);
+      ctx.restore();
+    }
+
+    if (ov.gate) {
+      const g = ov.gate;
+      ctx.save();
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+      ctx.fillRect(g.x, g.y, g.w, g.h);
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = '#86efac';
+      ctx.font = '800 13px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(g.label, g.x + g.w * 0.5, g.y + g.h * 0.5);
+      ctx.restore();
+    }
+
+    if (ov.rings) {
+      for (let i = 0; i < ov.rings.length; i++) {
+        const ring = ov.rings[i]!;
+        const r = ring.state === 'active' ? ring.radius + pulse * 5 : ring.radius;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
+        ctx.fillStyle =
+          ring.state === 'done'
+            ? 'rgba(34, 197, 94, 0.22)'
+            : ring.state === 'active'
+              ? 'rgba(0, 229, 255, 0.2)'
+              : 'rgba(148, 163, 184, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle =
+          ring.state === 'done'
+            ? '#4ade80'
+            : ring.state === 'active'
+              ? '#00e5ff'
+              : 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = ring.state === 'active' ? 3 : 1.5;
+        ctx.stroke();
+        ctx.fillStyle = ring.state === 'done' ? '#86efac' : '#f8fafc';
+        ctx.font = '800 14px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ring.state === 'done' ? '✓' : ring.label, ring.x, ring.y);
+        ctx.restore();
+      }
+    }
+
+    if (ov.curveArrow) {
+      const a = ov.curveArrow;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash(TUTORIAL_CURVE_DASH);
+      ctx.beginPath();
+      ctx.moveTo(a.x1, a.y1);
+      ctx.quadraticCurveTo(a.cx, a.cy, a.x2, a.y2);
+      ctx.stroke();
+      ctx.setLineDash(TUTORIAL_SOLID_DASH);
+      ctx.restore();
+    }
+
+    if (ov.barriers) {
+      for (let i = 0; i < ov.barriers.length; i++) {
+        const b = ov.barriers[i]!;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(b.x1, b.y1, 7, 0, Math.PI * 2);
+        ctx.arc(b.x2, b.y2, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
   }
 
   private renderSingleSnapshot(
@@ -1055,8 +1206,8 @@ export class GameRenderer {
             d.radius || this.discRenderer.playerRadius
           );
         } else if (d.team === 0 && (d.isSpinActive || Math.abs(d.spin ?? 0) > 0.001)) {
-          const ownerInfo =
-            this.lastMagnusOwnerId != null ? this.playerInfos.get(this.lastMagnusOwnerId) : undefined;
+          const explicitOwnerId = (d.inputMask ?? 0) > 0 ? d.inputMask! : this.lastMagnusOwnerId;
+          const ownerInfo = explicitOwnerId != null ? this.playerInfos.get(explicitOwnerId) : undefined;
           this.vfxRegistry.emitMagnus(
             d.x,
             d.y,
@@ -1064,7 +1215,7 @@ export class GameRenderer {
             d.vy || 0,
             d.spin ?? 0,
             ownerInfo?.magnusSkinId || 'magnus_cyan',
-            this.lastMagnusOwnerId,
+            explicitOwnerId,
             localDiscId ?? undefined
           );
         }

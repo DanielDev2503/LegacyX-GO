@@ -133,6 +133,7 @@ function legacyMediaPlugin(): Plugin {
 }
 
 export default defineConfig({
+  envDir: REPO_ROOT,
   plugins: [svelte(), legacyMediaPlugin()],
   server: {
     proxy: {

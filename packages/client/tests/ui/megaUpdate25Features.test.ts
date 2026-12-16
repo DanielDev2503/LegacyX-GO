@@ -111,7 +111,8 @@ describe('Mega Update 25 Features Verification', () => {
     gameUI.activeLobbyTab = 'training';
     const lobby = render(Lobby);
     expect(lobby.body).not.toContain('lobby-community-footer');
-    expect(lobby.body).toContain('data-testid="btn-open-tutorial"');
+    expect(lobby.body).toContain('data-testid="btn-start-engine-tutorial"');
+    expect(lobby.body).toContain('data-testid="card-free-practice"');
     gameUI.activeLobbyTab = 'play';
 
     const tutorial = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });

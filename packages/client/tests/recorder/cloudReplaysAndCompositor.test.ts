@@ -817,13 +817,14 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
     });
 
     it('renders room card, scoreboard, 30s pulse, Golden Goal metallic gold ball emblem (no card/text), chat & speed-only GOAL banner on Canvas 2D', () => {
-      const { ctx, fillTexts, shadowColors, roundRectCalls } = makeMockCanvas2dContext();
+      const { ctx, fillTexts, strokeStyles, roundRectCalls } = makeMockCanvas2dContext();
       renderReplayHudOverlay(
         ctx,
         {
           roomName: 'Torneo Nocturno',
           phase: MatchPhase.PLAYING,
-          matchTimer: 24,
+          matchTimer: 156,
+          timeLimitSeconds: 180,
           redScore: 3,
           blueScore: 2,
           isGoldenGoal: false,
@@ -848,14 +849,14 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       );
 
       expect(fillTexts.some((t) => t.includes('Torneo Nocturno'))).toBe(true);
-      expect(fillTexts.some((t) => t.includes('00:24'))).toBe(true);
+      expect(fillTexts.some((t) => t.includes('02:36'))).toBe(true);
       expect(fillTexts.some((t) => t.includes('Ace (Asist: Wing)'))).toBe(true);
       expect(fillTexts.some((t) => t.includes('128 km/h'))).toBe(true);
       expect(fillTexts.some((t) => t.includes('POTENTE'))).toBe(false);
       expect(fillTexts.some((t) => t.includes('EFECTO'))).toBe(false);
       expect(fillTexts.some((t) => t.includes('Buen pase'))).toBe(true);
-      // 30s red warning scoreboard pulse remains active
-      expect(shadowColors.some((c) => c.includes('239, 68, 68'))).toBe(true);
+      // 30s red warning scoreboard pulse remains active (without ctx.shadowBlur)
+      expect(strokeStyles.some((c) => typeof c === 'string' && c.includes('239, 68, 68'))).toBe(true);
       expect(roundRectCalls.some(([, , w, h]) => w === 480 && h === 116)).toBe(true);
 
       // GOAL banner with isPower/isCurve and no positive speedKmh omits badge row cleanly
@@ -922,7 +923,11 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       );
       expect(gg.fillStyles).toContain('#451A03');
       expect(gg.strokeStyles).toContain('#854D0E');
-      expect(gg.shadowColors.some((c) => c.includes('250, 204, 21') || c.includes('251, 191, 36'))).toBe(true);
+      expect(
+        gg.fillStyles.some(
+          (c) => typeof c === 'string' && (c.includes('250, 204, 21') || c.includes('251, 191, 36'))
+        )
+      ).toBe(true);
     });
 
     it('renders golden soccer ball SVG without GOL DE ORO card/text in ScoreboardHUD while keeping victory text', () => {

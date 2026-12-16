@@ -75,6 +75,8 @@
   import PlayerCardPopover from './ui/components/PlayerCardPopover.svelte';
   import ProfileEditorModal from './ui/modals/ProfileEditorModal.svelte';
   import InventoryModal from './ui/modals/InventoryModal.svelte';
+  import TutorialHudOverlay from './ui/hud/TutorialHudOverlay.svelte';
+  import { engineTutorialController } from './game/EngineTutorialController.svelte.js';
   import { playerCardStore } from './ui/state/playerCardStore.svelte.js';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import {
@@ -569,7 +571,7 @@
         }
       }
       for (const id of Array.from(engine.players.keys())) {
-        if (!activeIds.has(id)) {
+        if (!activeIds.has(id) && !(gameUI.isTutorialMode && engineTutorialController.isTutorialNpc(id))) {
           engine.removePlayer(id);
         }
       }
@@ -860,6 +862,7 @@
     }
 
     gameUI.onStartPracticeMode = () => {
+      engineTutorialController.stop();
       gameApp.setupPracticeMode();
       sharedSimSync?.reset();
       sharedSimSync = null;
@@ -882,6 +885,34 @@
       renderedStadiumId = stadiumId;
       rendererInstance?.setStadium(createStadium(stadiumId));
       activatePracticeEngine(engine);
+    };
+
+    gameUI.onStartTutorialMode = () => {
+      engineTutorialController.stop();
+      gameApp.setupPracticeMode();
+      sharedSimSync?.reset();
+      sharedSimSync = null;
+      lastGuestSyncStadiumId = '';
+      lastGuestSyncPracticeMode = false;
+      lastGuestSyncScoreLimit = -1;
+      lastGuestSyncTimeLimitMinutes = -1;
+      lastRecordedBannerSig = '';
+      if (!engine) {
+        engine = new EngineInstance('mediano');
+        testEngine = engine;
+        engine.applyModifiers(gameUI.physicsModifiers);
+        wireHostEngineEvents(engine);
+      }
+      gameApp.attachHostEngine(engine);
+      engine.isPracticeMode = true;
+      engine.loadStadium('mediano');
+      hostStadiumId = 'mediano';
+      renderedStadiumId = 'mediano';
+      rendererInstance?.setStadium(createStadium('mediano'));
+      activatePracticeEngine(engine);
+      if (rendererInstance) {
+        engineTutorialController.start(engine, rendererInstance, gameUI.localPlayerId);
+      }
     };
 
     gameUI.onTeamChanged = (playerId: number, team: 'red' | 'blue' | 'spectator') => {
@@ -1004,16 +1035,19 @@
     };
 
     gameApp.onGoalExplosionReceived = (gx, gy, expId, phys, scorerId) => {
-      sharedSimSync?.simWorld?.triggerGoalExplosion(gx, gy, phys, expId, scorerId);
+      const isReplayEcho = gameUI.matchPhase === MatchPhase.GOAL_REPLAY;
+      if (!isReplayEcho) {
+        sharedSimSync?.simWorld?.triggerGoalExplosion(gx, gy, phys, expId, scorerId);
+        musicPlayer.duckForGoal(2200);
+        matchRecorder.recordGoalExplosion({
+          x: gx,
+          y: gy,
+          skinId: expId || 'explosion_cyber_wave',
+          scorerPlayerId: scorerId ?? null
+        });
+      }
       rendererInstance?.triggerGoalExplosion(gx, gy, expId, scorerId, gameUI.localPlayerId);
       soundFX.playGoalExplosion(expId);
-      musicPlayer.duckForGoal(2200);
-      matchRecorder.recordGoalExplosion({
-        x: gx,
-        y: gy,
-        skinId: expId || 'explosion_cyber_wave',
-        scorerPlayerId: scorerId ?? null
-      });
     };
 
     // Conectar eventos del motor al sintetizador procedural Web Audio API, Screen Shake y Red P2P
@@ -1089,8 +1123,8 @@
         const scorerRosterMeta =
           scorerId !== null ? gameUI.rosterPlayers.find((rp) => rp.id === scorerId) : undefined;
 
-        // Si el gol no concluyó el partido (fase 3: GOAL), desplegar Banner de Gol (3.0s)
-        if (hostEngine.fsm.state === MatchPhase.GOAL) {
+        // Si el gol no concluyó el partido (fase 3: GOAL) y no estamos en tutorial, desplegar Banner de Gol (3.0s)
+        if (hostEngine.fsm.state === MatchPhase.GOAL && !gameUI.isTutorialMode) {
           setAndBroadcastBanner({
             kind: 'GOAL',
             scoringTeam: payload?.scoringTeam ?? 'red',
@@ -1227,6 +1261,28 @@
         }
       });
 
+      hostEngine.on('goal_replay_explosion', (payload: any) => {
+        if (!payload) return;
+        const expId = String(payload.goalExplosionId || 'explosion_cyber_wave');
+        const phys =
+          payload.goalExplosionPhysics === 'black_hole' || payload.goalExplosionPhysics === 'seismic_pulse'
+            ? payload.goalExplosionPhysics
+            : 'radial_push';
+        const gx = Number(payload.goalX ?? 0);
+        const gy = Number(payload.goalY ?? 0);
+        const scorerForFx = typeof payload.scorerId === 'number' ? payload.scorerId : null;
+        rendererInstance?.triggerGoalExplosion(gx, gy, expId, scorerForFx, gameUI.localPlayerId);
+        soundFX.playGoalExplosion(expId);
+        gameApp.networkHost?.broadcastGoalExplosion({
+          goalX: gx,
+          goalY: gy,
+          explosionId: expId,
+          physicsType: phys,
+          scorerPlayerId: scorerForFx,
+          isOwnGoal: Boolean(payload.isOwnGoal)
+        });
+      });
+
       hostEngine.on('match_end', ({ winner, stats, mvp }: any) => {
         soundFX.playWhistle('fulltime');
         gameApp.networkHost?.broadcastGameFx('fulltime');
@@ -1302,6 +1358,9 @@
     renderer.isMobileLayout = gameUI.isMobileLayout;
     mobileTouchController.setMinimapRenderer(renderer.minimapRenderer);
     renderer.setTeamKits(gameUI.redCaptainKit, gameUI.blueCaptainKit);
+    if (gameUI.isTutorialMode && engine) {
+      engineTutorialController.start(engine, renderer, gameUI.localPlayerId);
+    }
 
     let measuredChatWidth = 0;
     let measuredChatHeight = gameUI.chatHeight;
@@ -1997,10 +2056,16 @@
         hostSimulationInputs.clear();
         hostSimulationInputs.set(gameUI.localPlayerId, localPkt);
         gameApp.popRemoteInputsForTick(hostSimulationInputs);
+        if (gameUI.isTutorialMode) {
+          engineTutorialController.beforePhysicsTick(hostSimulationInputs, gameUI.localPlayerId);
+        }
 
         prevSnapshot = currSnapshot;
         engine.step(hostSimulationInputs);
         gameApp.consumeRemoteImpulses();
+        if (gameUI.isTutorialMode) {
+          engineTutorialController.afterPhysicsTick(1 / 60);
+        }
         currSnapshot = engine.getState();
 
         // Broadcast snapshot autoritativo a todos los peers conectados reutilizando buffer por tamaño
@@ -2195,7 +2260,13 @@
       // Sincronizar ajustes reactivos del minimapa y chat en el renderer
       const sz = gameUI.settings.minimapSize;
       const minimapPxWidth =
-        sz === 'small' || sz === 160 ? 160 : sz === 'large' || sz === 280 || sz === 240 ? 280 : 220;
+        gameUI.isTutorialMode && gameUI.isMobileLayout
+          ? 144
+          : sz === 'small' || sz === 160
+            ? 160
+            : sz === 'large' || sz === 280 || sz === 240
+              ? 280
+              : 220;
       renderer.minimapEnabled = gameUI.settings.minimapEnabled !== false;
       renderer.minimapOpacity = (gameUI.settings.minimapOpacity ?? 60) / 100;
       renderer.minimapSize = minimapPxWidth;
@@ -2629,6 +2700,7 @@
       window.removeEventListener('blur', onWindowBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focusin', onFocusIn);
+      engineTutorialController.stop();
       renderer.destroy();
       rendererInstance = null;
       gameApp.attachHostEngine(null);
@@ -2663,6 +2735,18 @@
         <RoomCreator />
       {:else if gameUI.currentScreen === 'IN_GAME'}
         <InGameHUD />
+        {#if gameUI.isTutorialMode}
+          <TutorialHudOverlay
+            onExit={() => {
+              engineTutorialController.stop();
+              gameUI.leaveRoom();
+            }}
+            onGoPractice={() => {
+              engineTutorialController.stop();
+              gameUI.enterPracticeMode('mediano');
+            }}
+          />
+        {/if}
       {/if}
 
       <!-- Modales canónicos -->
@@ -2677,7 +2761,7 @@
           <SettingsModal />
         {:else if gameUI.activeModal === 'KEYBINDS' || gameUI.activeModal === 'keybinds'}
           <KeybindModal />
-        {:else if (gameUI.activeModal === 'REPLAY_VIEWER' || gameUI.activeModal === 'replayViewer') && userProfile.isAuthenticated && !userProfile.isGuest}
+        {:else if gameUI.activeModal === 'REPLAY_VIEWER' || gameUI.activeModal === 'replayViewer'}
           <ReplayViewerModal />
         {/if}
       {/if}

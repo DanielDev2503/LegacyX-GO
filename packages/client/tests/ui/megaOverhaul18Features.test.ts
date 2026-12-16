@@ -462,7 +462,8 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     gameUI.activeLobbyTab = 'training';
     const { html: lobbyHtml } = render(Lobby);
     expect(lobbyHtml).not.toContain('data-testid="lobby-community-footer"');
-    expect(lobbyHtml).toContain('data-testid="btn-open-tutorial"');
+    expect(lobbyHtml).toContain('data-testid="btn-start-engine-tutorial"');
+    expect(lobbyHtml).toContain('data-testid="card-free-practice"');
     gameUI.activeLobbyTab = 'play';
 
     gameUI.activeSettingsTab = 'social';

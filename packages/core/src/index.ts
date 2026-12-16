@@ -203,6 +203,7 @@ export function pingCore(): string {
 
 export type GameEvent =
   | 'goal'
+  | 'goal_replay_explosion'
   | 'kick'
   | 'post_hit'
   | 'wall_hit'
@@ -246,6 +247,7 @@ export interface GoalBannerDetails {
   goalY?: number;
   goalExplosionId?: string;
   goalExplosionPhysics?: GoalExplosionPhysicsType;
+  wasKicked?: boolean;
 }
 
 interface EngineDashState {
@@ -312,6 +314,16 @@ export class EngineInstance {
   private goalReplayClip: GameStateSnapshot[] = [];
   private goalReplayCursor: number = 0;
   private goalReplayPostTicksRemaining: number = 0;
+  private goalReplayGoalFrameIndex: number = -1;
+  private goalReplayExplosionMeta: {
+    goalX: number;
+    goalY: number;
+    goalExplosionId: string;
+    goalExplosionPhysics: GoalExplosionPhysicsType;
+    scorerId: number | null;
+    isOwnGoal: boolean;
+  } | null = null;
+  private tutorialSegments: Segment[] = [];
   private replayPrevBallX: number | null = null;
   private replayPrevBallY: number | null = null;
   private replayNetBall: NetBall = {
@@ -788,6 +800,7 @@ export class EngineInstance {
       this.playerPositions.delete(id);
       this.playerRuntime.delete(id);
     }
+    this.playerNames.delete(id);
     this.botConfigs.delete(id);
     this.playerLoadouts.delete(id);
   }
@@ -974,6 +987,8 @@ export class EngineInstance {
     this.goalReplayClip = [];
     this.goalReplayCursor = 0;
     this.goalReplayPostTicksRemaining = 0;
+    this.goalReplayGoalFrameIndex = -1;
+    this.goalReplayExplosionMeta = null;
     this.replayPrevBallX = null;
     this.replayPrevBallY = null;
     this.world.resetNets(false);
@@ -1435,6 +1450,13 @@ export class EngineInstance {
       this.goalReplayCursor++;
       const frameIdx = Math.min(this.goalReplayCursor, this.goalReplayClip.length - 1);
       this.applyReplayFrame(this.goalReplayClip[frameIdx]!, true);
+      if (
+        this.goalReplayExplosionMeta &&
+        this.goalReplayGoalFrameIndex >= 0 &&
+        this.goalReplayCursor === this.goalReplayGoalFrameIndex
+      ) {
+        this.emit('goal_replay_explosion', { ...this.goalReplayExplosionMeta });
+      }
     }
 
     if (!isReplay) {
@@ -1814,6 +1836,12 @@ export class EngineInstance {
     const goalExplosionPhysics: GoalExplosionPhysicsType =
       !isOwnGoal && scorerLoadout?.goalExplosionPhysics ? scorerLoadout.goalExplosionPhysics : 'radial_push';
 
+    const wasKicked =
+      scorerId !== null &&
+      this.touchHistory.some(
+        (entry) => entry.playerId === scorerId && entry.isKick && this.currentTick - entry.tick <= 180
+      );
+
     this.lastGoalScorerId = scorerId;
     this.lastGoalDetails = {
       scoringTeam,
@@ -1826,7 +1854,8 @@ export class EngineInstance {
       goalX,
       goalY,
       goalExplosionId,
-      goalExplosionPhysics
+      goalExplosionPhysics,
+      wasKicked
     };
 
     this.touchHistory = [];
@@ -1851,6 +1880,15 @@ export class EngineInstance {
       this.goalReplayClip = this.preGoalRingBuffer.slice(-180);
       this.goalReplayPostTicksRemaining = 60;
       this.goalReplayCursor = 0;
+      this.goalReplayGoalFrameIndex = Math.max(1, this.goalReplayClip.length);
+      this.goalReplayExplosionMeta = {
+        goalX,
+        goalY,
+        goalExplosionId,
+        goalExplosionPhysics,
+        scorerId,
+        isOwnGoal
+      };
     }
   }
 
@@ -1896,6 +1934,8 @@ export class EngineInstance {
     this.goalReplayClip = [];
     this.goalReplayCursor = 0;
     this.goalReplayPostTicksRemaining = 0;
+    this.goalReplayGoalFrameIndex = -1;
+    this.goalReplayExplosionMeta = null;
     this.frozenVictoryStats = null;
     this.frozenVictoryMvp = null;
     this.preNetCrossingSpeed = 0;
@@ -1931,6 +1971,8 @@ export class EngineInstance {
       } else if (!isReplayFrame) {
         target.isCurvingAllowed = false;
         target.magnusTimer = 0;
+        target.magnusControllerId = null;
+        target.lastKickerId = null;
       }
     } else {
       if (d.stamina !== undefined) target.stamina = d.stamina;
@@ -2240,7 +2282,52 @@ export class EngineInstance {
     }
   }
 
+  public setTutorialSegments(segments: Segment[]): void {
+    this.clearTutorialSegments();
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      if (!seg) continue;
+      this.tutorialSegments.push(seg);
+      this.world.addSegment(seg);
+    }
+  }
+
+  public clearTutorialSegments(): void {
+    for (let i = 0; i < this.tutorialSegments.length; i++) {
+      this.world.removeSegment(this.tutorialSegments[i]!);
+    }
+    this.tutorialSegments.length = 0;
+  }
+
+  public getTutorialSegments(): readonly Segment[] {
+    return this.tutorialSegments;
+  }
+
+  public resetPlayerDashState(playerId: number): void {
+    const rt = this.playerRuntime.get(playerId);
+    if (rt) {
+      rt.ticksRemaining = 0;
+      rt.cooldownTimer = 0;
+      rt.slowdownTimer = 0;
+      rt.dirX = 0;
+      rt.dirY = 0;
+    }
+    const p = this.players.get(playerId);
+    if (p) {
+      p.isDashing = false;
+    }
+  }
+
+  public isPlayerDashing(playerId: number): boolean {
+    const rt = this.playerRuntime.get(playerId);
+    const p = this.players.get(playerId);
+    return Boolean((rt && rt.ticksRemaining > 0) || p?.isDashing);
+  }
+
   public loadStadium(stadiumId: string): void {
+    this.clearTutorialSegments();
+    this.goalReplayExplosionMeta = null;
+    this.goalReplayGoalFrameIndex = -1;
     this.stadium = createStadium(stadiumId);
     this.world.loadStadium(this.stadium);
     this.resetPositions();

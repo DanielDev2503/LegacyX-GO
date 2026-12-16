@@ -93,10 +93,10 @@ describe('Lobby Redesign V2 — Sketch Layout, Practice Selector, Inventory, Inb
     const { body: trainingHtml } = render(LobbyTrainingView, {
       props: { onOpenTutorial: vi.fn() }
     });
-    expect(trainingHtml).toContain('data-testid="btn-open-tutorial"');
-    expect(trainingHtml).toContain('data-testid="btn-start-training"');
-    expect(trainingHtml).toContain('AF 3v3 Oficial');
-    expect(trainingHtml).toContain('Mundialista');
+    expect(trainingHtml).toContain('data-testid="card-free-practice"');
+    expect(trainingHtml).toContain('data-testid="btn-start-engine-tutorial"');
+    expect(trainingHtml).toContain('Práctica Libre');
+    expect(trainingHtml).toContain('Tutorial');
 
     const { body: missionsHtml } = render(LobbyMissionsView, {
       props: { onGoCreateAccount: vi.fn() }
