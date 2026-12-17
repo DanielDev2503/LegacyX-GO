@@ -237,6 +237,8 @@ export function isLegalRoute(pathname: string): boolean {
 export function isKnownAppRoute(pathname: string): boolean {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/';
   if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
+  const lower = clean.toLowerCase();
+  if (lower === '/delete-account' || lower === '/eliminar-cuenta') return true;
   if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
   return isLegalRoute(clean);
 }

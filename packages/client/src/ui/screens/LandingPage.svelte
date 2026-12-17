@@ -97,7 +97,8 @@
           </ul>
           <p class="auth-privacy-note">
             No accedemos a tus contactos, archivos ni calendario. Puedes eliminar tu cuenta permanentemente en cualquier
-            momento desde <strong>Ajustes &gt; Cuenta</strong> o escribiendo a
+            momento desde <a href="/delete-account">la página de eliminación de cuenta</a>, en
+            <strong>Ajustes &gt; Cuenta</strong> o escribiendo a
             <a href={`mailto:${LEGAL_OPERATOR.supportEmail}`}>{LEGAL_OPERATOR.supportEmail}</a>. Más información en la
             <a href="/legal/privacy">Política de Privacidad</a>.
           </p>
@@ -111,6 +112,7 @@
       <a href="/legal/privacy">Política de Privacidad</a>
       <a href="/legal/terms">Condiciones del Servicio</a>
       <a href="/legal">Centro legal</a>
+      <a href="/delete-account">Eliminar cuenta</a>
       <a href={`mailto:${LEGAL_OPERATOR.supportEmail}`}>{LEGAL_OPERATOR.supportEmail}</a>
     </div>
     <p class="footer-copy">© 2026 {LEGAL_OPERATOR.appName} · {LEGAL_OPERATOR.owner}</p>

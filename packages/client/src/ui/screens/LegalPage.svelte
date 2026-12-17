@@ -133,6 +133,14 @@
               </button>
             </div>
           </section>
+        {:else if activeDoc.id === 'rights'}
+          <section class="delete-cta-box">
+            <div>
+              <h3>Enlace directo de eliminación de cuenta</h3>
+              <p>Inicia sesión y elimina tu cuenta y datos asociados al instante desde nuestra herramienta oficial.</p>
+            </div>
+            <a href="/delete-account" class="delete-account-link">Ir a Eliminar mi cuenta permanentemente →</a>
+          </section>
         {/if}
       </div>
 
@@ -400,6 +408,44 @@
     font-weight: 800;
     font-size: 0.8rem;
     cursor: pointer;
+  }
+
+  .delete-cta-box {
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 0.65rem;
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+  }
+
+  .delete-cta-box h3 {
+    margin: 0 0 0.25rem 0;
+    font-size: 0.94rem;
+    color: #fca5a5;
+  }
+
+  .delete-cta-box p {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #cbd5e1;
+  }
+
+  .delete-account-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 0.95rem;
+    border-radius: 0.45rem;
+    background: #dc2626;
+    border: 1px solid rgba(248, 113, 113, 0.6);
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.82rem;
   }
 
   .reader-footer {

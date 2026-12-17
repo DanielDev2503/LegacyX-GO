@@ -1,6 +1,6 @@
 import { isLegalRoute } from '../legal/legalContent.js';
 
-export type AppView = 'landing' | 'play' | 'legal' | 'notFound';
+export type AppView = 'landing' | 'play' | 'legal' | 'deleteAccount' | 'notFound';
 
 export interface AppRouteResolution {
   view: AppView;
@@ -8,6 +8,12 @@ export interface AppRouteResolution {
 }
 
 export const PLAY_PATH = '/play';
+export const DELETE_ACCOUNT_PATH = '/delete-account';
+
+export function isDeleteAccountRoute(pathname: string): boolean {
+  const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+  return clean === '/delete-account' || clean === '/eliminar-cuenta';
+}
 
 const DEEP_LINK_QUERY_KEYS = ['room', 'code', 'error', 'error_description', 'legal', 'support'] as const;
 
@@ -58,6 +64,10 @@ export function resolveAppRoute(
 
   if (isLegalRoute(clean)) {
     return { view: 'legal', redirectTo: null };
+  }
+
+  if (isDeleteAccountRoute(clean)) {
+    return { view: 'deleteAccount', redirectTo: null };
   }
 
   if (embedded) {

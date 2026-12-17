@@ -79,6 +79,8 @@ function isKnownServerRoute(pathname: string): boolean {
   if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
   const lower = clean.toLowerCase();
   return (
+    lower === '/delete-account' ||
+    lower === '/eliminar-cuenta' ||
     lower === '/legal' ||
     /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(lower)
   );

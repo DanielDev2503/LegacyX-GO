@@ -69,6 +69,7 @@
   import LegalModal from './ui/modals/LegalModal.svelte';
   import LandingPage from './ui/screens/LandingPage.svelte';
   import LegalPage from './ui/screens/LegalPage.svelte';
+  import DeleteAccountPage from './ui/screens/DeleteAccountPage.svelte';
   import NotFoundPage from './ui/screens/NotFoundPage.svelte';
   import IntroVideoOverlay from './ui/components/IntroVideoOverlay.svelte';
   import GlobalTooltip from './ui/components/GlobalTooltip.svelte';
@@ -340,6 +341,16 @@
     // Sincronizar retorno OAuth y entrada automática al Lobby una única vez al arrancar con sesión activa
     if (typeof window !== 'undefined' && window.location.hash?.includes('access_token=')) {
       void userProfile.handleOAuthRedirect().then(() => {
+        try {
+          const postOAuth = window.sessionStorage?.getItem('legacyx_post_oauth_path');
+          if (postOAuth === '/delete-account' || postOAuth === '/eliminar-cuenta') {
+            window.sessionStorage.removeItem('legacyx_post_oauth_path');
+            navigateTo('/delete-account');
+            return;
+          }
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
         const invite = gameUI.extractRoomIdFromLocation();
         if (invite && !gameUI.pendingInviteRoomId) {
           gameUI.pendingInviteRoomId = invite;
@@ -2714,6 +2725,8 @@
     <LandingPage />
   {:else if appView === 'legal'}
     <LegalPage initialDoc={legalDoc} />
+  {:else if appView === 'deleteAccount'}
+    <DeleteAccountPage />
   {:else if appView === 'notFound'}
     <NotFoundPage pathname={currentPath} />
   {:else}

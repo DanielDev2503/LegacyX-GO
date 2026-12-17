@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveAppRoute } from '../../src/routing/appRoutes.js';
 import LandingPage from '../../src/ui/screens/LandingPage.svelte';
 import LegalPage from '../../src/ui/screens/LegalPage.svelte';
+import DeleteAccountPage from '../../src/ui/screens/DeleteAccountPage.svelte';
 
 const CLIENT_ROOT = resolve(__dirname, '../..');
 
@@ -46,11 +47,16 @@ describe('Landing & /play routing', () => {
     expect(resolveAppRoute('/play/', '', '', false)).toEqual({ view: 'play', redirectTo: null });
     expect(resolveAppRoute('/room/ABC123', '', '', false)).toEqual({ view: 'play', redirectTo: null });
     expect(resolveAppRoute('/legal/terms', '', '', false)).toEqual({ view: 'legal', redirectTo: null });
+    expect(resolveAppRoute('/delete-account', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/delete-account/', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/eliminar-cuenta', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
     expect(resolveAppRoute('/nope', '', '', false)).toEqual({ view: 'notFound', redirectTo: null });
 
     expect(resolveAppRoute('/', '', '', true)).toEqual({ view: 'play', redirectTo: null });
     expect(resolveAppRoute('/C:/x/index.html', '', '', true)).toEqual({ view: 'play', redirectTo: null });
     expect(resolveAppRoute('/legal', '', '', true)).toEqual({ view: 'legal', redirectTo: null });
+    expect(resolveAppRoute('/delete-account', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/eliminar-cuenta', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
   });
 
   it('renders LandingPage with brand, /play CTA, visible #about Google disclosure, and legal links', () => {
@@ -63,6 +69,7 @@ describe('Landing & /play routing', () => {
     expect(body).toContain('Política de Privacidad');
     expect(body).toContain('href="/legal/terms"');
     expect(body).toContain('Condiciones del Servicio');
+    expect(body).toContain('href="/delete-account"');
     expect(body).toContain('id="about"');
     expect(body).toContain('Google');
   });
@@ -92,5 +99,21 @@ describe('Landing & /play routing', () => {
 
     const serverIndexTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/index.ts'), 'utf8');
     expect(serverIndexTs).toContain("'/play'");
+    expect(serverIndexTs).toContain("'/delete-account'");
+    expect(serverIndexTs).toContain("'/eliminar-cuenta'");
+  });
+
+  it('renders DeleteAccountPage with deletion disclosure, login/Google OAuth flow, and links from Legal rights doc', () => {
+    const { body } = render(DeleteAccountPage);
+    expect(body).toContain('Eliminar mi cuenta de LegacyX-GO');
+    expect(body).toContain('delete-login-identifier');
+    expect(body).toContain('delete-login-password');
+    expect(body).toContain('delete-google-login-btn');
+    expect(body).toContain('soporte@legacyxgo.com');
+    expect(body).toContain('href="/"');
+    expect(body).toContain('href="/play"');
+
+    const rightsPage = render(LegalPage, { props: { initialDoc: 'rights' } });
+    expect(rightsPage.body).toContain('href="/delete-account"');
   });
 });
