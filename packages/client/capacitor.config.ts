@@ -46,22 +46,29 @@ const config: CapacitorConfig = {
   appId: 'com.legacyx.go',
   appName: 'LegacyX-GO',
   webDir: 'dist',
-  backgroundColor: '#0b0e14',
+  backgroundColor: '#050811',
   server: {
     androidScheme: 'https',
     cleartext: false
   },
   android: {
     captureInput: true,
-    backgroundColor: '#0b0e14'
+    backgroundColor: '#050811'
   },
   ios: {
     contentInset: 'never',
     scrollEnabled: false,
     allowsLinkPreview: false,
-    backgroundColor: '#0b0e14'
+    backgroundColor: '#050811'
   },
   plugins: {
+    SplashScreen: {
+      backgroundColor: '#050811',
+      launchAutoHide: true,
+      showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: true
+    },
     ScreenOrientation: {
       orientation: 'landscape'
     },

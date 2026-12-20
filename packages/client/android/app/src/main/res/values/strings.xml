@@ -4,4 +4,6 @@
     <string name="title_activity_main">LegacyX-GO</string>
     <string name="package_name">com.legacyx.go</string>
     <string name="custom_url_scheme">com.legacyx.go</string>
+    <!-- Official Google AdMob Android Test App ID (replace in Phase 2 after approval) -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

@@ -5,10 +5,13 @@
   let { onFinish }: { onFinish: () => void } = $props();
 
   const FALLBACK_INTRO_URL = '/media/intro/Neon_lines_drawing_sports_arena_5df3ac64_1080p.mp4';
+  const DARK_POSTER_SVG =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Crect width='1' height='1' fill='%2302050b'/%3E%3C/svg%3E";
 
   let videoEl = $state<HTMLVideoElement | null>(null);
   let introUrl = $state<string>(FALLBACK_INTRO_URL);
   let isFinished = $state<boolean>(false);
+  let isVideoReady = $state<boolean>(false);
 
   function finishIntro() {
     if (isFinished) return;
@@ -32,11 +35,12 @@
     };
     window.addEventListener('keydown', handleKeyDown);
 
+    // Avoid blocking app startup if the video buffers slowly (> 1.2s)
     const safetyTimeout = window.setTimeout(() => {
-      if (active && (!videoEl || videoEl.readyState === 0)) {
+      if (active && (!videoEl || videoEl.readyState < 2)) {
         finishIntro();
       }
-    }, 3500);
+    }, 1200);
 
     const startPlayback = async () => {
       try {
@@ -59,7 +63,6 @@
         videoEl.volume = gameUI.settings.isMuted ? 0 : Math.max(0, Math.min(1, gameUI.settings.masterVolume));
         await videoEl.play();
       } catch {
-        // Fallback only if browser policy blocks unmuted autoplay before any gesture
         try {
           if (!videoEl) return;
           videoEl.muted = true;
@@ -93,13 +96,29 @@
   <video
     bind:this={videoEl}
     src={introUrl}
+    poster={DARK_POSTER_SVG}
     class="intro-video"
+    class:is-ready={isVideoReady}
     autoplay
     playsinline
     preload="auto"
+    onloadeddata={() => (isVideoReady = true)}
+    onplaying={() => (isVideoReady = true)}
     onended={finishIntro}
     onerror={finishIntro}
   ></video>
+
+  <button
+    type="button"
+    class="intro-skip-pill"
+    aria-label="Saltar"
+    onclick={(e) => {
+      e.stopPropagation();
+      finishIntro();
+    }}
+  >
+    Saltar
+  </button>
 </div>
 
 <style>
@@ -121,5 +140,37 @@
     object-fit: cover;
     display: block;
     background: #02050b;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .intro-video.is-ready {
+    opacity: 1;
+  }
+
+  .intro-video::-webkit-media-controls,
+  .intro-video::-webkit-media-controls-panel,
+  .intro-video::-webkit-media-controls-play-button,
+  .intro-video::-webkit-media-controls-start-playback-button,
+  .intro-video::-webkit-media-controls-enclosure {
+    display: none !important;
+    -webkit-appearance: none;
+    opacity: 0 !important;
+  }
+
+  .intro-skip-pill {
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right, 18px));
+    bottom: max(18px, env(safe-area-inset-bottom, 18px));
+    z-index: 9501;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(5, 8, 17, 0.72);
+    color: #e2e8f0;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 </style>
