@@ -109,7 +109,7 @@ describe('Mobile HUD & App Wiring (Phase 5)', () => {
       expect(result.js.code.length).toBeGreaterThan(100);
     }
 
-    const appSrc = readClientFile('App.svelte');
+    const appSrc = readClientFile('ui/PlayShell.svelte');
     expect(appSrc).toContain('mobileTouchController.setMinimapRenderer');
     expect(appSrc).toContain('mobileTouchController.sampleInput');
     expect(appSrc).toContain('mobileTouchController.resetAll');

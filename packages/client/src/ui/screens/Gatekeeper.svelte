@@ -9,6 +9,11 @@
   import { EMOJI_CATALOG } from '../utils/constants.js';
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
   import { CONSENT_STORAGE_KEY, getLegalHref } from '../../legal/legalContent.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import type { SupportedLocale } from '../../routing/appRoutes.js';
+
+  const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
+  const gkCopy = $derived(i18nState.t.gatekeeper);
 
   let acceptedLegalTerms = $state(false);
   if (typeof localStorage !== 'undefined') {
@@ -249,7 +254,19 @@
         <h1 class="game-title">
           <span>LEGACY</span><span class="cyan-accent">X</span><span>-GO</span>
         </h1>
-        <p class="game-subtitle">FÚTBOL COMPETITIVO 2D · FÍSICA DETERMINISTA 60 HZ · P2P WEBRTC</p>
+        <p class="game-subtitle">{gkCopy.subtitle}</p>
+      </div>
+      <div class="gk-lang-switch" role="group" aria-label="Language switcher">
+        {#each LOCALES as loc (loc)}
+          <button
+            type="button"
+            class="gk-lang-btn"
+            class:is-active={i18nState.locale === loc}
+            onclick={() => i18nState.setLocale(loc)}
+          >
+            {loc.toUpperCase()}
+          </button>
+        {/each}
       </div>
     </header>
 
@@ -273,16 +290,16 @@
       </div>
     {/if}
 
-    <!-- Panel Dual Dividido -->
+    <!-- Panel Dual Dividido (Invitado primero para fricción cero) -->
     <main class="dual-grid">
       <!-- SECCIÓN 1: ENTRAR CON TU CUENTA -->
       <section class="panel-card account-panel">
         <div class="panel-heading">
           <div class="heading-left">
             <span class="accent-pill cyan"></span>
-            <h2 class="panel-title">ENTRAR CON TU CUENTA</h2>
+            <h2 class="panel-title">{gkCopy.accountTitle}</h2>
           </div>
-          <span class="competitive-tag">RANKED & ELO</span>
+          <span class="competitive-tag">{gkCopy.accountTag}</span>
         </div>
 
         <!-- Beneficios Competitivos con Iconos SVG Cyber-Pitch -->
@@ -410,7 +427,7 @@
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
               </svg>
-              <span>CONTINUAR CON GOOGLE</span>
+              <span>{gkCopy.googleBtn}</span>
             </button>
             <div class="oauth-divider">
               <span class="divider-line"></span>
@@ -576,14 +593,14 @@
         {/if}
       </section>
 
-      <!-- SECCIÓN 2: JUGAR COMO INVITADO -->
+      <!-- SECCIÓN 2: JUGAR COMO INVITADO (priorizada visualmente) -->
       <section class="panel-card guest-panel">
         <div class="panel-heading">
           <div class="heading-left">
             <span class="accent-pill amber"></span>
-            <h2 class="panel-title">JUGAR COMO INVITADO</h2>
+            <h2 class="panel-title">{gkCopy.guestTitle}</h2>
           </div>
-          <span class="guest-prefix-chip">{guestPreviewName}</span>
+          <span class="guest-prefix-chip">{gkCopy.guestBadge}</span>
         </div>
 
         <!-- Aviso Claro en Ámbar -->
@@ -593,14 +610,14 @@
             <line x1="12" y1="9" x2="12" y2="13"></line>
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
           </svg>
-          <p>Entrarás como invitado. No se guardará tu progreso, estadísticas ni puntuaciones en el ranking.</p>
+          <p>{gkCopy.guestWarning}</p>
         </div>
 
         <div class="guest-form">
           <div class="field-block">
             <div class="label-split">
-              <label class="field-label" for="guest-nick-input">NICKNAME DE INVITADO</label>
-              <span class="hint-mono">Prefijo fijo: inv_</span>
+              <label class="field-label" for="guest-nick-input">{gkCopy.guestNickLabel}</label>
+              <span class="hint-mono">{guestPreviewName}</span>
             </div>
             <div class="prefixed-input-row">
               <span class="immutable-prefix">inv_</span>
@@ -683,7 +700,7 @@
             onmouseenter={() => isGuestNameValid && soundFX.playUIHover()}
             onclick={handleEnterAsGuest}
           >
-            <span>ENTRAR COMO {guestPreviewName}</span>
+            <span>{gkCopy.guestPlayPrefix} {guestPreviewName}</span>
             <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
               <path
                 fill-rule="evenodd"
@@ -731,9 +748,39 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 14px;
     padding: 4px 8px 0;
     flex-shrink: 0;
+  }
+
+  .gk-lang-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(5, 8, 17, 0.9);
+  }
+
+  .gk-lang-btn {
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    min-width: 28px;
+    min-height: 26px;
+    padding: 0 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #94a3b8;
+    cursor: pointer;
+  }
+
+  .gk-lang-btn.is-active {
+    background: rgba(0, 229, 255, 0.18);
+    color: #00e5ff;
   }
 
   .logo-badge {
@@ -850,9 +897,17 @@
 
   .dual-grid {
     display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
+    grid-template-columns: 0.94fr 1.06fr;
     gap: 18px;
     align-items: stretch;
+  }
+
+  .guest-panel {
+    order: -1;
+  }
+
+  .account-panel {
+    order: 1;
   }
 
   @media (max-width: 840px) {

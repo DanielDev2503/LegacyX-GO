@@ -8,3 +8,5 @@ _raw_export/
 *.log
 *.tsbuildinfo
 .DS_Store
+release-keys/
+builds/

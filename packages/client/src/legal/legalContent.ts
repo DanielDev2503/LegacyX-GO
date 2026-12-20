@@ -3,12 +3,12 @@ import type { LegalDocId } from '../ui/state/gameUI.svelte.js';
 export const LEGAL_OPERATOR = {
   appName: 'LegacyX-GO',
   domain: 'legacyxgo.com',
-  appUrl: 'https://legacyxgo.com',
-  legalBaseUrl: 'https://legacyxgo.com/legal',
+  appUrl: 'https://www.legacyxgo.com',
+  legalBaseUrl: 'https://www.legacyxgo.com/legal',
   owner: 'Daniel Sanchez',
   country: 'Colombia',
   supportEmail: 'soporte@legacyxgo.com',
-  lastUpdated: '2026-11-22',
+  lastUpdated: '2026-12-20',
   discordInvite: 'https://discord.gg/VBg4fqdY4N'
 } as const;
 
@@ -67,6 +67,14 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
         paragraphs: [
           'Puedes acceder a tu perfil, rectificar preferencias, solicitar copia portátil o eliminar permanentemente tu cuenta oficial en cualquier momento desde Ajustes > Cuenta > "Eliminar mi cuenta" o escribiendo a soporte@legacyxgo.com.',
           'Conservamos tus datos mientras tu cuenta permanezca activa. Al solicitar la eliminación definitiva, borramos tu usuario de autenticación, perfil, estadísticas en rankings y archivos de replay asociados.'
+        ]
+      },
+      {
+        heading: '6. Publicidad de Terceros (Google AdSense y Google AdMob)',
+        paragraphs: [
+          'Para mantener LegacyX-GO gratuito, podemos mostrar anuncios proporcionados por Google AdSense (versión Web) y Google AdMob (aplicación Android). Nunca mostramos anuncios intrusivos dentro de un partido en curso.',
+          'Estos proveedores pueden utilizar cookies, almacenamiento local o identificadores publicitarios del dispositivo (como el Android Advertising ID / AAID) para mostrar anuncios relevantes o no personalizados, limitar la frecuencia y prevenir el fraude. Los anuncios recompensados son 100% opcionales y otorgan Créditos Legacy únicamente tras completar la visualización.',
+          'Puedes gestionar o desactivar la personalización de anuncios de Google en https://adssettings.google.com o desde los ajustes de privacidad de tu navegador o dispositivo Android.'
         ]
       }
     ]
@@ -160,10 +168,10 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
         ]
       },
       {
-        heading: '2. Ausencia de Rastreadores Publicitarios',
+        heading: '2. Cookies y Tecnologías de Publicidad (Lobby)',
         paragraphs: [
-          'No utilizamos cookies de seguimiento publicitario, píxeles de remarketing ni perfiles de comportamiento entre sitios web.',
-          'Puedes limpiar estos datos en cualquier momento desde la configuración de tu navegador/dispositivo o al cerrar y restablecer tu sesión local.'
+          'No ejecutamos rastreadores publicitarios dentro de las partidas activas. En las vistas públicas y en el Lobby, Google AdSense / Google AdMob pueden emplear cookies o identificadores técnicos publicitarios para entregar anuncios y medir su frecuencia conforme a su política de privacidad.',
+          'Puedes limpiar estos datos o restringir cookies de terceros en cualquier momento desde la configuración de tu navegador/dispositivo o en https://adssettings.google.com.'
         ]
       }
     ]
@@ -238,6 +246,19 @@ export function isKnownAppRoute(pathname: string): boolean {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/';
   if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
   const lower = clean.toLowerCase();
+  if (
+    lower === '/en' ||
+    lower === '/pt' ||
+    lower === '/juegos-como-haxball' ||
+    lower === '/futbol-online-con-amigos' ||
+    lower === '/como-jugar' ||
+    lower === '/en/games-like-haxball' ||
+    lower === '/en/soccer-with-friends' ||
+    lower === '/en/how-to-play' ||
+    lower === '/pt/jogos-como-haxball'
+  ) {
+    return true;
+  }
   if (lower === '/delete-account' || lower === '/eliminar-cuenta') return true;
   if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
   return isLegalRoute(clean);

@@ -1,6 +1,8 @@
 import { isLegalRoute } from '../legal/legalContent.js';
 
-export type AppView = 'landing' | 'play' | 'legal' | 'deleteAccount' | 'notFound';
+export type AppView = 'landing' | 'seoPage' | 'play' | 'legal' | 'deleteAccount' | 'notFound';
+export type SupportedLocale = 'es' | 'en' | 'pt';
+export type SeoGuideSlug = 'haxball' | 'friends' | 'howto';
 
 export interface AppRouteResolution {
   view: AppView;
@@ -10,9 +12,73 @@ export interface AppRouteResolution {
 export const PLAY_PATH = '/play';
 export const DELETE_ACCOUNT_PATH = '/delete-account';
 
+const SEO_GUIDE_PATHS: Record<string, { slug: SeoGuideSlug; locale: SupportedLocale }> = {
+  '/juegos-como-haxball': { slug: 'haxball', locale: 'es' },
+  '/futbol-online-con-amigos': { slug: 'friends', locale: 'es' },
+  '/como-jugar': { slug: 'howto', locale: 'es' },
+  '/en/games-like-haxball': { slug: 'haxball', locale: 'en' },
+  '/en/soccer-with-friends': { slug: 'friends', locale: 'en' },
+  '/en/how-to-play': { slug: 'howto', locale: 'en' },
+  '/pt/jogos-como-haxball': { slug: 'haxball', locale: 'pt' }
+};
+
+export function normalizeAppPath(pathname: string): string {
+  const clean = (pathname || '/').replace(/\/+$/, '');
+  return clean || '/';
+}
+
 export function isDeleteAccountRoute(pathname: string): boolean {
-  const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+  const clean = normalizeAppPath(pathname).toLowerCase();
   return clean === '/delete-account' || clean === '/eliminar-cuenta';
+}
+
+export function resolveSeoGuideFromPath(
+  pathname: string
+): { slug: SeoGuideSlug; locale: SupportedLocale } | null {
+  const clean = normalizeAppPath(pathname).toLowerCase();
+  return SEO_GUIDE_PATHS[clean] ?? null;
+}
+
+export function resolveLocaleFromPath(pathname: string): SupportedLocale | null {
+  const clean = normalizeAppPath(pathname).toLowerCase();
+  if (clean === '/en' || clean.startsWith('/en/')) return 'en';
+  if (clean === '/pt' || clean.startsWith('/pt/')) return 'pt';
+  if (
+    clean === '/' ||
+    clean === '/index.html' ||
+    clean === '/juegos-como-haxball' ||
+    clean === '/futbol-online-con-amigos' ||
+    clean === '/como-jugar'
+  ) {
+    return 'es';
+  }
+  return null;
+}
+
+export function getLocalizedPath(
+  target: { kind: 'landing' } | { kind: 'seo'; slug: SeoGuideSlug },
+  locale: SupportedLocale
+): string {
+  if (target.kind === 'landing') {
+    if (locale === 'en') return '/en/';
+    if (locale === 'pt') return '/pt/';
+    return '/';
+  }
+
+  switch (target.slug) {
+    case 'haxball':
+      if (locale === 'en') return '/en/games-like-haxball';
+      if (locale === 'pt') return '/pt/jogos-como-haxball';
+      return '/juegos-como-haxball';
+    case 'friends':
+      if (locale === 'en') return '/en/soccer-with-friends';
+      if (locale === 'pt') return '/pt/';
+      return '/futbol-online-con-amigos';
+    case 'howto':
+      if (locale === 'en') return '/en/how-to-play';
+      if (locale === 'pt') return '/pt/';
+      return '/como-jugar';
+  }
 }
 
 const DEEP_LINK_QUERY_KEYS = ['room', 'code', 'error', 'error_description', 'legal', 'support'] as const;
@@ -60,7 +126,8 @@ export function resolveAppRoute(
   hash = '',
   embedded = false
 ): AppRouteResolution {
-  const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+  const clean = normalizeAppPath(pathname);
+  const lower = clean.toLowerCase();
 
   if (isLegalRoute(clean)) {
     return { view: 'legal', redirectTo: null };
@@ -74,11 +141,15 @@ export function resolveAppRoute(
     return { view: 'play', redirectTo: null };
   }
 
-  if (clean === '/' || clean === '/index.html') {
+  if (clean === '/' || clean === '/index.html' || lower === '/en' || lower === '/pt') {
     if (hasPlayDeepLinkParams(search, hash)) {
       return { view: 'play', redirectTo: `${PLAY_PATH}${search}${hash}` };
     }
     return { view: 'landing', redirectTo: null };
+  }
+
+  if (SEO_GUIDE_PATHS[lower]) {
+    return { view: 'seoPage', redirectTo: null };
   }
 
   if (clean === PLAY_PATH || /^\/room\/[A-Za-z0-9_-]+$/.test(clean)) {

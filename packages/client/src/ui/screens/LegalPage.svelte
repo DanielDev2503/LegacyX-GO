@@ -64,7 +64,7 @@
   <header class="legal-topbar">
     <div class="brand-area">
       <a href="/" class="legal-home-link">
-        <img src="/logo.webp" alt="Logo de LegacyX-GO" width="32" height="32" />
+        <img src="/icons/logo-72.webp" alt="Logo de LegacyX-GO" width="32" height="32" decoding="async" />
         <span>LegacyX-GO</span>
       </a>
       <div class="brand-meta">

@@ -116,7 +116,7 @@ describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
     expect(chatBoxSrc).toContain('height: 26px;');
     expect(chatBoxSrc).not.toContain('backdrop-filter: blur');
 
-    const appSrc = readClientFile('App.svelte');
+    const appSrc = readClientFile('ui/PlayShell.svelte');
     expect(appSrc).toContain("chatStore.activeInGameChannel === 'room'");
   });
 });

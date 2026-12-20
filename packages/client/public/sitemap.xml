@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <!-- Home cluster (ES / EN / PT) -->
+  <url>
+    <loc>https://www.legacyxgo.com/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/" />
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/" />
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/pt/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/" />
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+
+  <!-- HaxBall alternatives cluster -->
+  <url>
+    <loc>https://www.legacyxgo.com/juegos-como-haxball</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/juegos-como-haxball" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/games-like-haxball" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/jogos-como-haxball" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/juegos-como-haxball" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/games-like-haxball</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/juegos-como-haxball" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/games-like-haxball" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/jogos-como-haxball" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/juegos-como-haxball" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/pt/jogos-como-haxball</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/juegos-como-haxball" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/games-like-haxball" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/jogos-como-haxball" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/juegos-como-haxball" />
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Play soccer with friends cluster -->
+  <url>
+    <loc>https://www.legacyxgo.com/futbol-online-con-amigos</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/soccer-with-friends" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/soccer-with-friends</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/soccer-with-friends" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- How to play cluster -->
+  <url>
+    <loc>https://www.legacyxgo.com/como-jugar</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/como-jugar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/como-jugar" />
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/how-to-play</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/como-jugar" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/how-to-play" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/como-jugar" />
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- Game & Legal -->
+  <url>
+    <loc>https://www.legacyxgo.com/play</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/legal/privacy</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/legal/terms</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/legal/legal</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/legal/cookies</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/legal/rights</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/delete-account</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+  </url>
+</urlset>

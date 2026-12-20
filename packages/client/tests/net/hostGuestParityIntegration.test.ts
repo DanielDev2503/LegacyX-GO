@@ -376,7 +376,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
 
   describe('Items 4, 5, 6, 7, 16-27: App.svelte parity wiring', () => {
     it('wires non-sticky turbo input flush, own-only score events without canvas floating text, chatBounds, teamKits, recorder metadata/chat/banner, copy-chat, goal speed & logout guard', () => {
-      const appSrc = readClientFile('App.svelte');
+      const appSrc = readClientFile('ui/PlayShell.svelte');
 
       // Item 4: flush zero/non-turbo input on blur, visibilitychange, focusin, modal opening
       expect(appSrc).toContain('visibilitychange');
@@ -530,7 +530,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       expect(gameUI.pingMs).toBe(0);
       expect(gameUI.avgPingMs).toBe(0);
 
-      const appSrc = readClientFile('App.svelte');
+      const appSrc = readClientFile('ui/PlayShell.svelte');
       expect(appSrc).toContain('gameUI.recordTelemetrySample(gameUI.isHost ? 0 : gameUI.pingMs');
       netClient.disconnect();
     });
@@ -641,7 +641,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       expect(gameUI.pingMs).toBe(0);
 
       // App.svelte activates practice EngineInstance, maps Guest localPlayerId fallback, preserves stats on stopMatch when actions occurred
-      const appSrc = readClientFile('App.svelte');
+      const appSrc = readClientFile('ui/PlayShell.svelte');
       expect(appSrc).toContain('classifyScoreEvent(ev)');
       expect(appSrc).toContain('gameApp.networkClient?.localPlayerId');
       expect(appSrc).toContain('activatePracticeEngine');
@@ -872,7 +872,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       gameUI.handleMatchPhaseTransition(MatchPhase.STOP);
       expect(gameUI.activeGoalScorerId).toBeNull();
 
-      const appSrc = readClientFile('App.svelte');
+      const appSrc = readClientFile('ui/PlayShell.svelte');
       expect(appSrc).toContain('gameApp.attachHostEngine(engine)');
       expect(appSrc).toContain('MatchPhase.GOAL_REPLAY');
       expect(appSrc).toContain('gameApp.skipGoalReplay(');
@@ -925,7 +925,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       sync.setExtrapolationMs(gameUI.effectiveExtrapolationMs);
       expect(sync.extrapolationMs).toBe(gameUI.effectiveExtrapolationMs);
 
-      const appSrc = readClientFile('App.svelte');
+      const appSrc = readClientFile('ui/PlayShell.svelte');
       expect(appSrc).not.toContain('applyPredictiveRenderSeparation(');
       expect(appSrc).not.toContain('ClientPredictionReconciler');
       expect(appSrc).not.toContain('jitterBuffer');
@@ -999,7 +999,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       expect(clip.hudEvents.some((e) => e.type === 'score_event')).toBe(true);
       expect(clip.hudEvents.some((e) => e.type === 'ui_overlay')).toBe(true);
 
-      const appSrc = readClientFile('App.svelte');
+      const appSrc = readClientFile('ui/PlayShell.svelte');
       expect(appSrc).toContain('gameUI.onHudStateChange =');
       expect(appSrc).toContain('matchRecorder.recordTelemetry(');
       expect(appSrc).toContain('matchRecorder.recordScoreEvent(');
@@ -1062,7 +1062,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
           )
         ).toBe(true);
 
-        const appSrc = readClientFile('App.svelte');
+        const appSrc = readClientFile('ui/PlayShell.svelte');
         expect(appSrc).toContain('matchRecorder.recordEmote(playerId, emoji, 2200)');
         expect(appSrc).toContain('ballRadius: gameUI.physicsModifiers.ballRadius');
         expect(appSrc).toContain('playerRadius: gameUI.physicsModifiers.playerRadius');

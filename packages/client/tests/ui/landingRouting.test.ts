@@ -98,9 +98,11 @@ describe('Landing & /play routing', () => {
     expect(userProfileTs).toMatch(/loginWithGoogle[\s\S]*?PLAY_PATH/);
 
     const serverIndexTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/index.ts'), 'utf8');
-    expect(serverIndexTs).toContain("'/play'");
-    expect(serverIndexTs).toContain("'/delete-account'");
-    expect(serverIndexTs).toContain("'/eliminar-cuenta'");
+    const serverRoutesTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/seo/routeMetadata.ts'), 'utf8');
+    expect(serverIndexTs).toContain('isKnownServerRoute');
+    expect(serverRoutesTs).toContain("'/play'");
+    expect(serverRoutesTs).toContain("'/delete-account'");
+    expect(serverRoutesTs).toContain("'/eliminar-cuenta'");
   });
 
   it('renders DeleteAccountPage with deletion disclosure, login/Google OAuth flow, and links from Legal rights doc', () => {

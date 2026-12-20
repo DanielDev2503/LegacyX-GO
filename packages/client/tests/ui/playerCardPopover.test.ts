@@ -132,7 +132,7 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
     expect(popoverSrc).toContain('gameUI.matchPhase !== 0 && playerCardStore.visible');
     expect(popoverSrc).not.toContain('backdrop-filter: blur');
 
-    const appSrc = readClientFile('App.svelte');
+    const appSrc = readClientFile('ui/PlayShell.svelte');
     expect(appSrc).toContain('<PlayerCardPopover />');
     expect(appSrc).toContain('<ProfileEditorModal />');
   });

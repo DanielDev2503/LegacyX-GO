@@ -1,0 +1,212 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { createHttpServer, registry } from '../src/index.js';
+import { DedicatedHost } from '../src/headless/DedicatedHost.js';
+
+function requestRaw(
+  port: number,
+  urlPath: string,
+  headers: Record<string, string> = {}
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path: urlPath,
+        method: 'GET',
+        headers
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks)
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot DedicatedHost', () => {
+  let tmpDir: string;
+  let server: http.Server;
+  let port: number;
+  let createdRoomId: string | null = null;
+
+  beforeAll(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacyx-seo-test-'));
+    const assetsDir = path.join(tmpDir, 'assets');
+    fs.mkdirSync(assetsDir, { recursive: true });
+
+    const html = `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Default Title</title>
+    <meta name="description" content="Default desc" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.legacyxgo.com/" />
+    <!-- hreflang-start --><!-- hreflang-end -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Default OG" />
+    <meta property="og:description" content="Default OG desc" />
+    <meta property="og:url" content="https://www.legacyxgo.com/" />
+    <meta property="og:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
+    <meta property="og:locale" content="es_ES" />
+    <meta name="twitter:title" content="Default TW" />
+    <meta name="twitter:description" content="Default TW desc" />
+    <meta name="twitter:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
+    <script type="application/ld+json" id="ld-json-primary">{}</script>
+  </head>
+  <body><h1>LegacyX-GO</h1>${'<!-- padding -->'.repeat(40)}</body>
+</html>`;
+
+    fs.writeFileSync(path.join(tmpDir, 'index.html'), html, 'utf8');
+    fs.writeFileSync(path.join(assetsDir, 'bundle.js'), `console.log("ok");\n`.repeat(60), 'utf8');
+    fs.writeFileSync(path.join(tmpDir, 'sample.png'), Buffer.alloc(1024, 7));
+
+    const room = registry.createRoom('host-seo-test', {
+      name: 'Torneo Nocturno 3v3',
+      stadiumId: 'mediano',
+      maxPlayers: 6,
+      roomType: 'ranked'
+    });
+    createdRoomId = room.id;
+
+    server = createHttpServer(tmpDir);
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', () => {
+        const addr = server.address();
+        port = typeof addr === 'object' && addr ? addr.port : 0;
+        resolve();
+      });
+    });
+  });
+
+  afterAll(async () => {
+    if (createdRoomId) {
+      registry.removeRoom(createdRoomId);
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('redirects apex legacyxgo.com to https://www.legacyxgo.com with 301 while keeping localhost intact', async () => {
+    const apex = await requestRaw(port, '/juegos-como-haxball?ref=test', {
+      Host: 'legacyxgo.com'
+    });
+    expect(apex.status).toBe(301);
+    expect(apex.headers.location).toBe('https://www.legacyxgo.com/juegos-como-haxball?ref=test');
+
+    const local = await requestRaw(port, '/', {
+      Host: `localhost:${port}`
+    });
+    expect(local.status).toBe(200);
+  });
+
+  it('serves Brotli (br) and Gzip (gzip) compression for text assets with Vary: Accept-Encoding', async () => {
+    const brRes = await requestRaw(port, '/assets/bundle.js', {
+      'Accept-Encoding': 'br, gzip'
+    });
+    expect(brRes.status).toBe(200);
+    expect(brRes.headers['content-encoding']).toBe('br');
+    expect(brRes.headers['vary']).toMatch(/accept-encoding/i);
+    expect(brRes.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    const decodedBr = zlib.brotliDecompressSync(brRes.body).toString('utf8');
+    expect(decodedBr).toContain('console.log("ok");');
+
+    const gzRes = await requestRaw(port, '/assets/bundle.js', {
+      'Accept-Encoding': 'gzip'
+    });
+    expect(gzRes.status).toBe(200);
+    expect(gzRes.headers['content-encoding']).toBe('gzip');
+    expect(zlib.gunzipSync(gzRes.body).toString('utf8')).toContain('console.log("ok");');
+  });
+
+  it('does not compress binary images and sets cache headers + ETag', async () => {
+    const res = await requestRaw(port, '/sample.png', {
+      'Accept-Encoding': 'br, gzip'
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-encoding']).toBeUndefined();
+    expect(res.headers['cache-control']).toBe('public, max-age=604800');
+    expect(res.headers['etag']).toBeTruthy();
+    expect(res.body.length).toBe(1024);
+
+    const notMod = await requestRaw(port, '/sample.png', {
+      'If-None-Match': String(res.headers['etag'])
+    });
+    expect(notMod.status).toBe(304);
+  });
+
+  it('injects localized SEO metadata, hreflang, dynamic /room/:id OG tags, and returns 404 on unknown routes', async () => {
+    const rootRes = await requestRaw(port, '/');
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.body.toString('utf8')).toContain('"@type":"FAQPage"');
+
+    const enRes = await requestRaw(port, '/en/');
+    expect(enRes.status).toBe(200);
+    const enHtml = enRes.body.toString('utf8');
+    expect(enHtml).toContain('<html lang="en">');
+    expect(enHtml).toContain('https://www.legacyxgo.com/en/');
+    expect(enHtml).toContain('hreflang="pt"');
+    expect(enHtml).toContain('"@type":"FAQPage"');
+
+    const ptRes = await requestRaw(port, '/pt/jogos-como-haxball');
+    expect(ptRes.status).toBe(200);
+    expect(ptRes.body.toString('utf8')).toContain('Jogos Parecidos com HaxBall');
+
+    const esGuide = await requestRaw(port, '/juegos-como-haxball');
+    expect(esGuide.status).toBe(200);
+    expect(esGuide.body.toString('utf8')).toContain('Juegos como HaxBall');
+
+    const enGuide = await requestRaw(port, '/en/games-like-haxball');
+    expect(enGuide.status).toBe(200);
+    expect(enGuide.body.toString('utf8')).toContain('Best Games Like HaxBall');
+
+    const roomRes = await requestRaw(port, `/room/${createdRoomId}`);
+    expect(roomRes.status).toBe(200);
+    const roomHtml = roomRes.body.toString('utf8');
+    expect(roomHtml).toContain('Torneo Nocturno 3v3');
+    expect(roomHtml).toContain('Únete a esta partida en 1 clic sin descargar');
+
+    const missing = await requestRaw(port, '/esta-ruta-no-existe-123');
+    expect(missing.status).toBe(404);
+    expect(missing.body.toString('utf8')).toContain('noindex, nofollow');
+  });
+
+  it('DedicatedHost spawns bots per team, yields slots on human join, and restores bots on disconnect', () => {
+    const host = new DedicatedHost({
+      roomName: 'Bot Arena Test',
+      stadiumId: 'mediano',
+      maxPlayers: 6,
+      targetPlayersPerTeam: 2,
+      botDifficulty: 'medium'
+    });
+
+    expect(host.getBotCount()).toBe(4);
+
+    host.registerPlayer('human-1');
+    expect(host.getBotCount()).toBe(3);
+
+    host.registerPlayer('human-2');
+    expect(host.getBotCount()).toBe(2);
+
+    host.unregisterPlayer('human-1');
+    expect(host.getBotCount()).toBe(3);
+
+    host.unregisterPlayer('human-2');
+    expect(host.getBotCount()).toBe(4);
+  });
+});

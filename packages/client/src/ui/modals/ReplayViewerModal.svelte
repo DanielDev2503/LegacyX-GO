@@ -286,18 +286,25 @@
     }
   }
 
-  async function runWebmExport(replay: LxrReplayFile, rowId: string): Promise<void> {
+  async function runWebmExport(
+    replay: LxrReplayFile,
+    rowId: string,
+    aspect: '16:9' | '9:16' = '16:9'
+  ): Promise<void> {
     exportingReplayId = rowId;
     exportProgress = 0;
     loadError = null;
-    statusMessage = 'Renderizando video WebM con HUD 16:9...';
+    statusMessage =
+      aspect === '9:16'
+        ? 'Renderizando clip vertical 9:16 (TikTok / Reels / Shorts)...'
+        : 'Renderizando video WebM con HUD 16:9...';
     try {
       const result = await exportReplayToWebm(
         replay,
         (pct) => {
           exportProgress = pct;
         },
-        { followRecorder: true }
+        { followRecorder: aspect === '16:9', aspect }
       );
       triggerWebmDownload(result);
       statusMessage = `Video listo: ${result.filename}`;
@@ -716,8 +723,8 @@
             type="button"
             class="cyber-btn accent"
             disabled={Boolean(exportingReplayId)}
-            title="Exportar video .webm"
-            onclick={() => runWebmExport(activeReplay, 'player-export')}
+            title="Exportar video .webm 16:9"
+            onclick={() => runWebmExport(activeReplay, 'player-export', '16:9')}
           >
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -728,6 +735,21 @@
               {exportingReplayId === 'player-export'
                 ? `${exportProgress}%`
                 : 'Video .webm'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="cyber-btn accent"
+            disabled={Boolean(exportingReplayId)}
+            title="Exportar clip vertical 9:16 para TikTok / Reels / Shorts"
+            data-testid="btn-export-9x16"
+            onclick={() => runWebmExport(activeReplay, 'player-export-9x16', '9:16')}
+          >
+            <span>
+              {exportingReplayId === 'player-export-9x16'
+                ? `${exportProgress}%`
+                : '9:16 Shorts'}
             </span>
           </button>
         {:else if viewMode === 'list' && userProfile.isAuthenticated}

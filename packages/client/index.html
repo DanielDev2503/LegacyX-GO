@@ -2,20 +2,85 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0b0e14" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>LegacyX-GO</title>
-    <meta name="description" content="LegacyX-GO: fútbol multijugador 2D en tiempo real para navegador y móvil. Juega como invitado o inicia sesión con Google para guardar tu perfil, ranking y replays." />
-    <!-- Tríada Tipográfica Oficial Cyber-Pitch HUD -->
+    <title>LegacyX-GO — Juego de Fútbol 2D Multijugador Online Gratis (PC y Móvil)</title>
+    <meta name="description" content="Juega LegacyX-GO gratis online sin descargar: fútbol 2D multijugador en tiempo real con física a 60 Hz, efecto Magnus, salas P2P, ranking ELO y controles para PC y móvil." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.legacyxgo.com/" />
+    <!-- hreflang-start -->
+    <link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
+    <link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
+    <link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
+    <link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/" />
+    <!-- hreflang-end -->
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LegacyX-GO" />
+    <meta property="og:title" content="LegacyX-GO — Juego de Fútbol 2D Multijugador Online Gratis (PC y Móvil)" />
+    <meta property="og:description" content="Juega LegacyX-GO gratis online sin descargar: fútbol 2D multijugador en tiempo real con física a 60 Hz, efecto Magnus, salas P2P, ranking ELO y controles para PC y móvil." />
+    <meta property="og:url" content="https://www.legacyxgo.com/" />
+    <meta property="og:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="es_ES" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="LegacyX-GO — Juego de Fútbol 2D Multijugador Online Gratis (PC y Móvil)" />
+    <meta name="twitter:description" content="Fútbol 2D multijugador en tiempo real sin descargar. Efecto Magnus, turbo, dash, salas P2P y controles táctiles para PC y móvil." />
+    <meta name="twitter:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json" id="ld-json-primary">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "LegacyX-GO",
+        "url": "https://www.legacyxgo.com/",
+        "image": "https://www.legacyxgo.com/og-legacyxgo.png",
+        "description": "Juego de fútbol 2D multijugador online gratis en tiempo real para PC y móvil con física determinista a 60 Hz, efecto Magnus, salas P2P WebRTC y ranking ELO.",
+        "genre": "Sports / Arcade Soccer",
+        "applicationCategory": "Game",
+        "operatingSystem": "Web, Android",
+        "playMode": "MultiPlayer",
+        "inLanguage": ["es", "en", "pt"],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+    <!-- Tríada Tipográfica Oficial Cyber-Pitch HUD (no bloqueante) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+
+    <!-- Google AdSense Verification -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9584137317826819"
-     crossorigin="anonymous"></script>
+      crossorigin="anonymous"></script>
+
     <style>
       :root {
         --sat: env(safe-area-inset-top, 0px);
@@ -36,7 +101,7 @@
         -webkit-user-select: none;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
-        background-color: #0b0e14;
+        background-color: #050811;
       }
       #app {
         width: 100%;
@@ -55,7 +120,7 @@
         line-height: 1.6;
       }
       #app > .seo-fallback h1 {
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: 'Space Grotesk', system-ui, sans-serif;
         color: #ffffff;
         margin-top: 0;
       }
@@ -71,10 +136,13 @@
       <div class="seo-fallback">
         <h1>LegacyX-GO</h1>
         <p>
-          LegacyX-GO es un juego de fútbol multijugador 2D en tiempo real para navegador y móvil. Puedes jugar como invitado sin registro o iniciar sesión con Google de forma opcional únicamente para autenticar tu cuenta, gestionar tu perfil de jugador, guardar estadísticas y ranking ELO, y almacenar replays en la nube.
+          LegacyX-GO es un juego de fútbol multijugador 2D en tiempo real para navegador y móvil con física determinista a 60 Hz, efecto Magnus, salas P2P WebRTC y controles táctiles nativos. Puedes jugar como invitado sin registro o iniciar sesión con Google de forma opcional únicamente para autenticar tu cuenta, gestionar tu perfil de jugador, guardar estadísticas y ranking ELO, y almacenar replays en la nube.
         </p>
         <p>
           <a href="/play">Jugar a LegacyX-GO</a>
+          <a href="/juegos-como-haxball">Juegos como HaxBall</a>
+          <a href="/futbol-online-con-amigos">Fútbol online con amigos</a>
+          <a href="/como-jugar">Cómo jugar</a>
           <a href="/legal/privacy">Política de Privacidad</a>
           <a href="/legal/terms">Condiciones del Servicio</a>
         </p>

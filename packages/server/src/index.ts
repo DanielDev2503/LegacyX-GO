@@ -1,11 +1,18 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupSignalingServer, registry, notifyUserSocket } from './signalingServer.js';
 import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
+import {
+  CANONICAL_ORIGIN,
+  isKnownServerRoute,
+  resolveRouteSeoMeta,
+  injectRouteMetadata
+} from './seo/routeMetadata.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,7 +31,12 @@ const MIME_TYPES: Record<string, string> = {
   '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
@@ -38,6 +50,97 @@ const MIME_TYPES: Record<string, string> = {
   '.webm': 'video/webm',
   '.woff2': 'font/woff2'
 };
+
+const COMPRESSIBLE_EXTS = new Set([
+  '.html',
+  '.js',
+  '.css',
+  '.json',
+  '.svg',
+  '.xml',
+  '.txt',
+  '.webmanifest'
+]);
+
+const staticCompressedCache = new Map<string, { br: Buffer; gz: Buffer; etag: string }>();
+
+function pickEncoding(acceptEncodingHeader: string | string[] | undefined): 'br' | 'gzip' | null {
+  const raw = Array.isArray(acceptEncodingHeader)
+    ? acceptEncodingHeader.join(',')
+    : (acceptEncodingHeader || '');
+  const lower = raw.toLowerCase();
+  if (lower.includes('br')) return 'br';
+  if (lower.includes('gzip')) return 'gzip';
+  return null;
+}
+
+function sendCompressed(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  status: number,
+  headers: Record<string, string>,
+  rawBuffer: Buffer,
+  ext: string,
+  cacheKey?: string
+): void {
+  const compressible = COMPRESSIBLE_EXTS.has(ext) && rawBuffer.length >= 256;
+  const enc = compressible ? pickEncoding(req.headers['accept-encoding']) : null;
+
+  if (!enc) {
+    res.writeHead(status, {
+      ...headers,
+      ...(compressible ? { Vary: 'Accept-Encoding' } : {}),
+      'Content-Length': String(rawBuffer.length)
+    });
+    res.end(rawBuffer);
+    return;
+  }
+
+  let payload: Buffer;
+  if (cacheKey) {
+    let cached = staticCompressedCache.get(cacheKey);
+    if (!cached) {
+      cached = {
+        br: zlib.brotliCompressSync(rawBuffer, {
+          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 }
+        }),
+        gz: zlib.gzipSync(rawBuffer, { level: 6 }),
+        etag: headers['ETag'] || ''
+      };
+      if (staticCompressedCache.size > 150) {
+        staticCompressedCache.clear();
+      }
+      staticCompressedCache.set(cacheKey, cached);
+    }
+    payload = enc === 'br' ? cached.br : cached.gz;
+  } else {
+    payload =
+      enc === 'br'
+        ? zlib.brotliCompressSync(rawBuffer, {
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 }
+          })
+        : zlib.gzipSync(rawBuffer, { level: 6 });
+  }
+
+  res.writeHead(status, {
+    ...headers,
+    'Content-Encoding': enc,
+    Vary: 'Accept-Encoding',
+    'Content-Length': String(payload.length)
+  });
+  res.end(payload);
+}
+
+function applySecurityHeaders(req: http.IncomingMessage, headers: Record<string, string>): void {
+  headers['X-Content-Type-Options'] = 'nosniff';
+  headers['X-Frame-Options'] = 'SAMEORIGIN';
+  headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
+  headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups';
+  const fwdProto = req.headers['x-forwarded-proto'];
+  if (fwdProto === 'https' || (Array.isArray(fwdProto) && fwdProto.includes('https'))) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
+}
 
 const INTRO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogg']);
 const MUSIC_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac']);
@@ -71,19 +174,6 @@ function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefi
   } catch {
     return [];
   }
-}
-
-function isKnownServerRoute(pathname: string): boolean {
-  const clean = (pathname || '/').replace(/\/+$/, '') || '/';
-  if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
-  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
-  const lower = clean.toLowerCase();
-  return (
-    lower === '/delete-account' ||
-    lower === '/eliminar-cuenta' ||
-    lower === '/legal' ||
-    /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(lower)
-  );
 }
 
 function serveMediaWithRange(
@@ -199,6 +289,16 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
     if (!req.url) {
       res.writeHead(400);
       return res.end('Bad Request');
+    }
+
+    // Canonical 301 redirect: legacyxgo.com (apex) -> https://www.legacyxgo.com
+    const rawHost = String(req.headers.host || '').split(':')[0].toLowerCase();
+    if (rawHost === 'legacyxgo.com') {
+      res.writeHead(301, {
+        Location: `${CANONICAL_ORIGIN}${req.url}`,
+        'Cache-Control': 'public, max-age=3600'
+      });
+      return res.end();
     }
 
     if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) {
@@ -552,15 +652,66 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
       const headers: Record<string, string> = {
         'Content-Type': contentType
       };
+      applySecurityHeaders(req, headers);
 
       if (ext === '.html') {
-        headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-      } else if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
-        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+        headers['Cache-Control'] = 'no-cache, must-revalidate';
+        const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
+          const r = registry.getRoomById(roomId);
+          if (!r) return undefined;
+          return {
+            id: r.id,
+            name: r.name,
+            stadiumId: r.stadiumId,
+            currentPlayers: r.currentPlayers,
+            maxPlayers: r.maxPlayers,
+            roomType: r.roomType
+          };
+        });
+        const injectedHtml = injectRouteMetadata(data.toString('utf8'), routeMeta);
+        return sendCompressed(
+          req,
+          res,
+          isUnknownRoute ? 404 : 200,
+          headers,
+          Buffer.from(injectedHtml, 'utf8'),
+          ext
+        );
       }
 
-      res.writeHead(isUnknownRoute ? 404 : 200, headers);
-      res.end(data);
+      let statMtimeMs = 0;
+      try {
+        const st = fs.statSync(normalizedFilePath);
+        statMtimeMs = Math.floor(st.mtimeMs);
+        const etag = `W/"${st.size}-${statMtimeMs}"`;
+        headers['ETag'] = etag;
+        if (req.headers['if-none-match'] === etag) {
+          res.writeHead(304, headers);
+          return res.end();
+        }
+      } catch {
+        // Ignore stat error
+      }
+
+      if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
+        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      } else if (
+        ext === '.webp' ||
+        ext === '.png' ||
+        ext === '.jpg' ||
+        ext === '.jpeg' ||
+        ext === '.svg' ||
+        ext === '.ico' ||
+        ext === '.webmanifest' ||
+        ext === '.txt' ||
+        ext === '.xml' ||
+        ext === '.woff2'
+      ) {
+        headers['Cache-Control'] = 'public, max-age=604800';
+      }
+
+      const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
+      sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
     });
   });
 }
@@ -593,6 +744,7 @@ export function startSignalingServer(port: number = PORT, customHttpServer?: htt
 }
 
 export { registry };
+export { isKnownServerRoute, injectRouteMetadata, resolveRouteSeoMeta } from './seo/routeMetadata.js';
 export {
   authService,
   AuthService,

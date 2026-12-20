@@ -155,18 +155,25 @@
     }
   }
 
-  async function exportCloudWebm(row: UserReplayRow) {
+  async function exportCloudWebm(row: UserReplayRow, aspect: '16:9' | '9:16' = '16:9') {
     if (busyId) return;
     soundFX.playUIClick();
     busyId = row.id;
     exportProgress = 0;
     actionError = null;
-    actionStatus = `Preparando descarga de "${row.name}"...`;
+    actionStatus =
+      aspect === '9:16'
+        ? `Preparando clip 9:16 de "${row.name}"...`
+        : `Preparando descarga de "${row.name}"...`;
     try {
       const replay = await userProfile.downloadUserReplay(row.storage_path);
-      const res = await exportReplayToWebm(replay, (pct) => {
-        exportProgress = pct;
-      });
+      const res = await exportReplayToWebm(
+        replay,
+        (pct) => {
+          exportProgress = pct;
+        },
+        { aspect }
+      );
       triggerWebmDownload(res);
       actionStatus = `Descarga lista: ${res.filename}`;
     } catch (err) {
@@ -455,9 +462,20 @@
                 title="Descargar"
                 aria-label={`Descargar ${row.name}`}
                 disabled={busyId !== null}
-                onclick={() => exportCloudWebm(row)}
+                onclick={() => exportCloudWebm(row, '16:9')}
               >
                 <LobbyIcons name="download" size={16} />
+              </button>
+
+              <button
+                type="button"
+                class="rep-mini-btn"
+                title="Exportar clip vertical 9:16 para TikTok/Reels/Shorts"
+                aria-label={`Exportar ${row.name} en 9:16`}
+                disabled={busyId !== null}
+                onclick={() => exportCloudWebm(row, '9:16')}
+              >
+                9:16
               </button>
 
               {#if confirmDeleteId === row.id}

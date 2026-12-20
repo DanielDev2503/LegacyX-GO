@@ -24,6 +24,9 @@ import type {
 
 export const REPLAY_STAGE_WIDTH = 1280;
 export const REPLAY_STAGE_HEIGHT = 720;
+export const REPLAY_VERTICAL_WIDTH = 720;
+export const REPLAY_VERTICAL_HEIGHT = 1280;
+export type ReplayExportAspect = '16:9' | '9:16';
 export const EXPORT_FIXED_FPS = 60;
 const EXPORT_FIXED_DT_SEC = 1 / EXPORT_FIXED_FPS;
 const SCORE_EVENT_DURATION_SEC = 2.6;
@@ -2597,6 +2600,52 @@ function applyReplayDiscRadii(
   };
 }
 
+function renderVerticalWatermark(
+  ctx: CanvasRenderingContext2D,
+  hudState: ReplayHudOverlayState,
+  stageWidth: number,
+  stageHeight: number
+): void {
+  ctx.save();
+  // Top compact scoreboard badge for 9:16 Shorts/Reels/TikTok
+  const sbW = Math.min(stageWidth - 48, 380);
+  const sbH = 54;
+  const sbX = (stageWidth - sbW) / 2;
+  const sbY = 64;
+  drawRoundedRect(ctx, sbX, sbY, sbW, sbH, 14);
+  ctx.fillStyle = 'rgba(5, 8, 17, 0.88)';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+  ctx.stroke();
+
+  const scoreText = `${hudState.redAcronym || 'RED'}  ${hudState.redScore} - ${hudState.blueScore}  ${hudState.blueAcronym || 'BLUE'}`;
+  ctx.font = '800 22px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(scoreText, stageWidth / 2, sbY + sbH / 2);
+
+  // Bottom clean watermark pill above TikTok/Reels safe area
+  const wmW = 230;
+  const wmH = 42;
+  const wmX = (stageWidth - wmW) / 2;
+  const wmY = stageHeight - 130;
+  drawRoundedRect(ctx, wmX, wmY, wmW, wmH, 21);
+  ctx.fillStyle = 'rgba(5, 8, 17, 0.84)';
+  ctx.fill();
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)';
+  ctx.stroke();
+
+  ctx.font = '800 18px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#00e5ff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('legacyxgo.com', stageWidth / 2, wmY + wmH / 2);
+  ctx.restore();
+}
+
 function renderSingleExportFrame(
   renderer: GameRenderer,
   ctx: CanvasRenderingContext2D,
@@ -2608,7 +2657,10 @@ function renderSingleExportFrame(
   effZoom: number,
   followPlayerId: number | null,
   lastKitSigRef: { value: string },
-  firedExplosionKeys?: Set<string>
+  firedExplosionKeys?: Set<string>,
+  stageWidth: number = REPLAY_STAGE_WIDTH,
+  stageHeight: number = REPLAY_STAGE_HEIGHT,
+  isVertical: boolean = false
 ): void {
   const activeKits = getActiveReplayKitsAtTime(replay, currentTimeSec);
   const kitSig = JSON.stringify(activeKits);
@@ -2695,20 +2747,28 @@ function renderSingleExportFrame(
     renderer.render(renderSnap0, renderSnap1, alpha, followPlayerId ?? undefined);
   }
 
-  const dprScaleX = ctx.canvas.width / REPLAY_STAGE_WIDTH;
-  const dprScaleY = ctx.canvas.height / REPLAY_STAGE_HEIGHT;
+  const dprScaleX = ctx.canvas.width / stageWidth;
+  const dprScaleY = ctx.canvas.height / stageHeight;
   ctx.save();
   ctx.setTransform(dprScaleX, 0, 0, dprScaleY, 0, 0);
-  renderReplayHudOverlay(
-    ctx,
-    hudState,
-    REPLAY_STAGE_WIDTH,
-    REPLAY_STAGE_HEIGHT
-  );
+  if (isVertical) {
+    renderVerticalWatermark(ctx, hudState, stageWidth, stageHeight);
+  } else {
+    renderReplayHudOverlay(
+      ctx,
+      hudState,
+      stageWidth,
+      stageHeight
+    );
+  }
   ctx.restore();
 }
 
-function buildCleanWebmFilename(roomName?: string, mimeType = 'video/webm'): string {
+function buildCleanWebmFilename(
+  roomName?: string,
+  mimeType = 'video/webm',
+  aspect: ReplayExportAspect = '16:9'
+): string {
   const cleanBase = (roomName || 'legacyx-replay')
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
@@ -2716,7 +2776,8 @@ function buildCleanWebmFilename(roomName?: string, mimeType = 'video/webm'): str
     .slice(0, 32);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const ext = mimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
-  return `${cleanBase || 'legacyx-replay'}-${stamp}.${ext}`;
+  const suffix = aspect === '9:16' ? '-9x16' : '';
+  return `${cleanBase || 'legacyx-replay'}${suffix}-${stamp}.${ext}`;
 }
 
 interface ResolvedWebCodecsExportConfig {
@@ -2779,11 +2840,15 @@ async function exportReplayWithWebCodecs(
   followPlayerId: number | null,
   lastKitSigRef: { value: string },
   webCodecs: ResolvedWebCodecsExportConfig,
+  stageWidth: number,
+  stageHeight: number,
+  aspect: ReplayExportAspect,
   onProgress?: (pct: number) => void
 ): Promise<WebmExportResult> {
+  const isVertical = aspect === '9:16';
   const muxer = new WebmMuxer({
-    width: REPLAY_STAGE_WIDTH,
-    height: REPLAY_STAGE_HEIGHT,
+    width: stageWidth,
+    height: stageHeight,
     fps: EXPORT_FIXED_FPS,
     codec: webCodecs.muxCodec
   });
@@ -2827,7 +2892,10 @@ async function exportReplayWithWebCodecs(
         effZoom,
         followPlayerId,
         lastKitSigRef,
-        firedExplosionKeys
+        firedExplosionKeys,
+        stageWidth,
+        stageHeight,
+        isVertical
       );
 
       const timestampUs = Math.round((frameIndex * 1_000_000) / EXPORT_FIXED_FPS);
@@ -2854,7 +2922,7 @@ async function exportReplayWithWebCodecs(
     onProgress?.(100);
     return {
       blob,
-      filename: buildCleanWebmFilename(replay.roomName),
+      filename: buildCleanWebmFilename(replay.roomName, webCodecs.mimeType, aspect),
       mimeType: webCodecs.mimeType
     };
   } finally {
@@ -2876,8 +2944,12 @@ async function exportReplayWithMediaRecorder(
   effZoom: number,
   followPlayerId: number | null,
   lastKitSigRef: { value: string },
+  stageWidth: number,
+  stageHeight: number,
+  aspect: ReplayExportAspect,
   onProgress?: (pct: number) => void
 ): Promise<WebmExportResult> {
+  const isVertical = aspect === '9:16';
   if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
     throw new Error('Tu navegador no soporta captura de canvas a video WebM.');
   }
@@ -2904,7 +2976,7 @@ async function exportReplayWithMediaRecorder(
       const blob = new Blob(chunks, { type: outMime });
       resolve({
         blob,
-        filename: buildCleanWebmFilename(replay.roomName, outMime),
+        filename: buildCleanWebmFilename(replay.roomName, outMime, aspect),
         mimeType: outMime
       });
     };
@@ -2927,7 +2999,10 @@ async function exportReplayWithMediaRecorder(
       effZoom,
       followPlayerId,
       lastKitSigRef,
-      firedExplosionKeys
+      firedExplosionKeys,
+      stageWidth,
+      stageHeight,
+      isVertical
     );
 
     recorder.start(250);
@@ -2948,7 +3023,10 @@ async function exportReplayWithMediaRecorder(
         effZoom,
         followPlayerId,
         lastKitSigRef,
-        firedExplosionKeys
+        firedExplosionKeys,
+        stageWidth,
+        stageHeight,
+        isVertical
       );
       videoTrack?.requestFrame?.();
       onProgress?.(Math.min(99, Math.round((frameIndex / totalFrames) * 100)));
@@ -2974,7 +3052,7 @@ async function exportReplayWithMediaRecorder(
 export async function exportReplayToWebm(
   replay: LxrReplayFile,
   onProgress?: (pct: number) => void,
-  options?: { followRecorder?: boolean }
+  options?: { followRecorder?: boolean; aspect?: ReplayExportAspect }
 ): Promise<WebmExportResult> {
   if (!replay || !Array.isArray(replay.frames) || replay.frames.length === 0) {
     throw new Error('La repetición no contiene frames reproducibles.');
@@ -2983,9 +3061,14 @@ export async function exportReplayToWebm(
     throw new Error('La exportación a video WebM no es compatible en este entorno.');
   }
 
+  const aspect: ReplayExportAspect = options?.aspect === '9:16' ? '9:16' : '16:9';
+  const isVertical = aspect === '9:16';
+  const stageWidth = isVertical ? REPLAY_VERTICAL_WIDTH : REPLAY_STAGE_WIDTH;
+  const stageHeight = isVertical ? REPLAY_VERTICAL_HEIGHT : REPLAY_STAGE_HEIGHT;
+
   const webCodecs = await pickSupportedWebCodecsConfig(
-    REPLAY_STAGE_WIDTH,
-    REPLAY_STAGE_HEIGHT,
+    stageWidth,
+    stageHeight,
     EXPORT_FIXED_FPS
   );
   if (!webCodecs && typeof MediaRecorder === 'undefined') {
@@ -2993,10 +3076,10 @@ export async function exportReplayToWebm(
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = REPLAY_STAGE_WIDTH;
-  canvas.height = REPLAY_STAGE_HEIGHT;
-  canvas.style.width = `${REPLAY_STAGE_WIDTH}px`;
-  canvas.style.height = `${REPLAY_STAGE_HEIGHT}px`;
+  canvas.width = stageWidth;
+  canvas.height = stageHeight;
+  canvas.style.width = `${stageWidth}px`;
+  canvas.style.height = `${stageHeight}px`;
 
   if (!webCodecs && typeof canvas.captureStream !== 'function') {
     throw new Error('Tu navegador no soporta captura de canvas a video WebM.');
@@ -3026,21 +3109,22 @@ export async function exportReplayToWebm(
 
   try {
     applyReplayRendererConfig(renderer, replay, 0);
-    renderer.resize(REPLAY_STAGE_WIDTH, REPLAY_STAGE_HEIGHT);
+    renderer.resize(stageWidth, stageHeight);
 
     const camMeta = v3 ?? v2;
-    const effZoom = computeReplayEffectiveZoom(
+    const baseZoom = computeReplayEffectiveZoom(
       camMeta?.cameraZoom ?? 1,
       camMeta?.viewportWidth ?? REPLAY_STAGE_WIDTH,
       camMeta?.viewportHeight ?? REPLAY_STAGE_HEIGHT,
-      REPLAY_STAGE_WIDTH,
-      REPLAY_STAGE_HEIGHT
+      stageWidth,
+      stageHeight
     );
+    const effZoom = isVertical ? Math.max(0.95, Math.min(1.55, baseZoom * 1.45)) : baseZoom;
     const followPlayerId =
-      options?.followRecorder !== false && camMeta?.recordingPlayerId != null
+      !isVertical && options?.followRecorder !== false && camMeta?.recordingPlayerId != null
         ? camMeta.recordingPlayerId
         : null;
-    renderer.focusBallOnly = followPlayerId == null;
+    renderer.focusBallOnly = isVertical || followPlayerId == null;
 
     const totalDuration = Math.max(
       0.5,
@@ -3061,6 +3145,9 @@ export async function exportReplayToWebm(
         followPlayerId,
         lastKitSigRef,
         webCodecs,
+        stageWidth,
+        stageHeight,
+        aspect,
         onProgress
       );
     }
@@ -3075,6 +3162,9 @@ export async function exportReplayToWebm(
       effZoom,
       followPlayerId,
       lastKitSigRef,
+      stageWidth,
+      stageHeight,
+      aspect,
       onProgress
     );
   } finally {

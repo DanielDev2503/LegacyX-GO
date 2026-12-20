@@ -60,6 +60,8 @@ export interface DedicatedHostConfig {
   maxPlayers: number;
   autoBalance: boolean;
   autoRestartDelayMs: number;
+  targetPlayersPerTeam?: number;
+  botDifficulty?: 'easy' | 'medium' | 'hard';
   modifiers: DedicatedPhysicsModifiers;
 }
 
@@ -71,6 +73,8 @@ export const DEFAULT_DEDICATED_CONFIG: DedicatedHostConfig = {
   maxPlayers: 6,
   autoBalance: true,
   autoRestartDelayMs: 5000,
+  targetPlayersPerTeam: 0,
+  botDifficulty: 'medium',
   modifiers: {
     ...DEFAULT_PHYSICS_MODIFIERS,
     staminaRegenMoving: true,
@@ -93,6 +97,7 @@ export class DedicatedHost {
   private tickInterval: NodeJS.Timeout | null = null;
   private restartTimeout: NodeJS.Timeout | null = null;
   private peerToIdMap = new Map<string, number>();
+  private botPlayerIds = new Set<number>();
   private nextPlayerId: number = 1;
   private pendingInputs = new Map<number, PlayerInput>();
 
@@ -101,6 +106,7 @@ export class DedicatedHost {
       ...DEFAULT_DEDICATED_CONFIG,
       ...partialConfig,
       modifiers: {
+        ...DEFAULT_PHYSICS_MODIFIERS,
         ...DEFAULT_DEDICATED_CONFIG.modifiers,
         ...(partialConfig?.modifiers ?? {})
       }
@@ -112,6 +118,61 @@ export class DedicatedHost {
     });
 
     this.setupEngineHooks();
+    if ((this.config.targetPlayersPerTeam ?? 0) > 0) {
+      this.syncBotRoster();
+    }
+  }
+
+  public getBotCount(): number {
+    return this.botPlayerIds.size;
+  }
+
+  public syncBotRoster(): void {
+    const targetPerTeam = Math.max(0, Math.floor(this.config.targetPlayersPerTeam ?? 0));
+    const difficulty = this.config.botDifficulty ?? 'medium';
+    const positions: Array<'GK' | 'DFC' | 'ST' | 'MC'> = ['GK', 'ST', 'DFC', 'MC'];
+
+    for (const team of ['red', 'blue'] as const) {
+      const teamBots: number[] = [];
+      let humans = 0;
+      for (const [pid, t] of this.engine.playerTeams.entries()) {
+        if (t !== team) continue;
+        if (this.botPlayerIds.has(pid)) {
+          teamBots.push(pid);
+        } else {
+          humans++;
+        }
+      }
+
+      // Add bots to fill empty slots
+      while (humans + teamBots.length < targetPerTeam) {
+        const botId = this.nextPlayerId++;
+        const pos = positions[teamBots.length % positions.length]!;
+        this.engine.addPlayer(botId, team);
+        this.engine.setPlayerPosition(botId, pos);
+        this.engine.playerNames.set(botId, `Bot_${team === 'red' ? 'R' : 'B'}${botId}`);
+        this.engine.setBot(botId, {
+          id: botId,
+          team,
+          position: pos,
+          difficulty
+        });
+        this.botPlayerIds.add(botId);
+        teamBots.push(botId);
+      }
+
+      // Yield bot slots seamlessly when human players join
+      while (humans + teamBots.length > targetPerTeam && teamBots.length > 0) {
+        const dropId = teamBots.pop()!;
+        this.engine.setBot(dropId, null);
+        this.engine.removePlayer(dropId);
+        this.botPlayerIds.delete(dropId);
+      }
+    }
+
+    if (targetPerTeam > 0 && this.engine.fsm.state === MatchPhase.STOP) {
+      this.engine.startMatch();
+    }
   }
 
   private setupEngineHooks(): void {
@@ -241,10 +302,11 @@ export class DedicatedHost {
     playerId = this.nextPlayerId++;
     this.peerToIdMap.set(peerId, playerId);
 
-    // Contar miembros por equipo para balanceo automático
+    // Contar miembros HUMANOS por equipo para balanceo automático
     let redCount = 0;
     let blueCount = 0;
-    for (const team of this.engine.playerTeams.values()) {
+    for (const [pid, team] of this.engine.playerTeams.entries()) {
+      if (this.botPlayerIds.has(pid)) continue;
       if (team === 'red') redCount++;
       if (team === 'blue') blueCount++;
     }
@@ -254,8 +316,9 @@ export class DedicatedHost {
 
     console.log(`[DedicatedHost] Jugador ${peerId} (ID: ${playerId}) asignado al equipo ${assignedTeam.toUpperCase()} (Rojo: ${assignedTeam === 'red' ? redCount + 1 : redCount}, Azul: ${assignedTeam === 'blue' ? blueCount + 1 : blueCount})`);
 
-    // Iniciar partido si estábamos en STOP y hay al menos un jugador
-    if (this.engine.fsm.state === MatchPhase.STOP) {
+    if ((this.config.targetPlayersPerTeam ?? 0) > 0) {
+      this.syncBotRoster();
+    } else if (this.engine.fsm.state === MatchPhase.STOP) {
       console.log('[DedicatedHost] Iniciando primer partido...');
       this.engine.startMatch();
     }
@@ -273,6 +336,9 @@ export class DedicatedHost {
       this.peerToIdMap.delete(peerId);
       this.pendingInputs.delete(playerId);
       console.log(`[DedicatedHost] Jugador ${peerId} (ID: ${playerId}) eliminado de la simulación.`);
+      if ((this.config.targetPlayersPerTeam ?? 0) > 0) {
+        this.syncBotRoster();
+      }
     }
   }
 
@@ -478,6 +544,13 @@ function parseCliArgs(): Partial<DedicatedHostConfig> {
       result.maxPlayers = parseInt(args[++i], 10);
     } else if (arg === '--signaling' && i + 1 < args.length) {
       result.signalingUrl = args[++i];
+    } else if (arg === '--bots-per-team' && i + 1 < args.length) {
+      result.targetPlayersPerTeam = Math.max(0, parseInt(args[++i], 10) || 0);
+    } else if (arg === '--bot-difficulty' && i + 1 < args.length) {
+      const diff = args[++i];
+      if (diff === 'easy' || diff === 'medium' || diff === 'hard') {
+        result.botDifficulty = diff;
+      }
     }
   }
 

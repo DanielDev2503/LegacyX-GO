@@ -23,6 +23,8 @@
   import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
   import LobbyIcons from '../components/LobbyIcons.svelte';
+  import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
+  import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
 
   let passwordInput = $state('');
   let passwordError = $state('');
@@ -420,44 +422,64 @@
             </div>
           </header>
 
-          <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={roomFilterChip === 'all'}
-              class="rf-chip"
-              class:is-active={roomFilterChip === 'all'}
-              onclick={() => (roomFilterChip = 'all')}
-            >
-              Todas ({gameUI.filteredRooms.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={roomFilterChip === 'ranked'}
-              class="rf-chip"
-              class:is-active={roomFilterChip === 'ranked'}
-              onclick={() => (roomFilterChip = 'ranked')}
-            >
-              Ranked
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={roomFilterChip === 'open'}
-              class="rf-chip"
-              class:is-active={roomFilterChip === 'open'}
-              onclick={() => (roomFilterChip = 'open')}
-            >
-              Abiertas
-            </button>
-          </div>
+            <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roomFilterChip === 'all'}
+                class="rf-chip"
+                class:is-active={roomFilterChip === 'all'}
+                onclick={() => (roomFilterChip = 'all')}
+              >
+                Todas ({gameUI.filteredRooms.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roomFilterChip === 'ranked'}
+                class="rf-chip"
+                class:is-active={roomFilterChip === 'ranked'}
+                onclick={() => (roomFilterChip = 'ranked')}
+              >
+                Ranked
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roomFilterChip === 'open'}
+                class="rf-chip"
+                class:is-active={roomFilterChip === 'open'}
+                onclick={() => (roomFilterChip = 'open')}
+              >
+                Abiertas
+              </button>
+              <div class="mobile-reward-slot">
+                <RewardedCoinsButton onGoCreateAccount={goCreateAccount} compact={true} />
+              </div>
+            </div>
 
           <div class="rooms-list custom-scrollbar">
             {#if visibleLobbyRooms.length === 0}
               <div class="rooms-empty">
                 <p>No hay salas activas con ese filtro ahora mismo.</p>
                 <div class="empty-ctas">
+                  <button
+                    type="button"
+                    class="toolbar-btn quick-play-btn"
+                    onclick={() => {
+                      soundFX.playUIClick();
+                      gameUI.enterPracticeMode({
+                        stadiumId: 'mediano',
+                        scoreLimit: 3,
+                        timeLimitMinutes: 3,
+                        format: '3v3',
+                        botDifficulty: 'medium'
+                      });
+                    }}
+                  >
+                    <LobbyIcons name="bolt" size={14} active={true} />
+                    <span>Jugar 3v3 vs Bots ahora</span>
+                  </button>
                   <button
                     type="button"
                     class="toolbar-btn create-room-btn"
@@ -471,7 +493,7 @@
                   </button>
                   <button
                     type="button"
-                    class="toolbar-btn quick-play-btn"
+                    class="toolbar-btn"
                     onclick={() => {
                       soundFX.playUIClick();
                       gameUI.activeLobbyTab = 'training';
@@ -597,7 +619,11 @@
           >
             <span>? Ir al Tutorial en cancha</span>
           </button>
+
+          <RewardedCoinsButton onGoCreateAccount={goCreateAccount} />
         </aside>
+
+        <SidebarAdSlot />
       </div>
     {:else if gameUI.activeLobbyTab === 'training'}
       <LobbyTrainingView onOpenTutorial={() => gameUI.enterTutorialMode()} />
@@ -831,6 +857,12 @@
     gap: 12px;
   }
 
+  @media (min-width: 1280px) {
+    .play-split-shell {
+      grid-template-columns: minmax(0, 1fr) 310px 168px;
+    }
+  }
+
   .hero-rooms-tile {
     background: rgba(10, 16, 28, 0.93);
     border: 1px solid rgba(56, 189, 248, 0.28);
@@ -928,6 +960,17 @@
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
+  }
+
+  .mobile-reward-slot {
+    margin-left: auto;
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    .mobile-reward-slot {
+      display: inline-flex;
+    }
   }
 
   .rf-chip {
