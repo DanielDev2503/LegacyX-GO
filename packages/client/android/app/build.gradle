@@ -33,7 +33,13 @@ android {
         }
     }
     buildTypes {
+        debug {
+            manifestPlaceholders = [admobAppId: "ca-app-pub-3940256099942544~3347511713"]
+        }
         release {
+            manifestPlaceholders = [
+                admobAppId: (project.findProperty("ADMOB_APP_ID") ?: System.getenv("ADMOB_APP_ID") ?: "ca-app-pub-9584137317826819~5690759922")
+            ]
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }

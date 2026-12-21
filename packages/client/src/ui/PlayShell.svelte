@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { initAnalytics, trackAnalyticsEvent } from '../analytics/ga4.js';
   import {
     EngineInstance,
     MatchPhase,
@@ -295,6 +296,7 @@
     if (typeof window !== 'undefined' && window.location.hash?.includes('access_token=')) {
       void userProfile.handleOAuthRedirect().then(() => {
         try {
+          window.sessionStorage?.removeItem('legacyx_ga_auth_mode');
           const postOAuth = window.sessionStorage?.getItem('legacyx_post_oauth_path');
           if (postOAuth === '/delete-account' || postOAuth === '/eliminar-cuenta') {
             window.sessionStorage.removeItem('legacyx_post_oauth_path');
@@ -304,6 +306,8 @@
         } catch {
           // Ignore sessionStorage restrictions
         }
+        initAnalytics();
+        trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'google' });
         const invite = gameUI.extractRoomIdFromLocation();
         if (invite && !gameUI.pendingInviteRoomId) {
           gameUI.pendingInviteRoomId = invite;
@@ -311,6 +315,15 @@
       });
     } else if (!didAutoRouteAuthenticatedBoot && isLoggedAccount && gameUI.currentScreen === 'GATEKEEPER') {
       didAutoRouteAuthenticatedBoot = true;
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google') {
+          window.sessionStorage.removeItem('legacyx_ga_auth_mode');
+          initAnalytics();
+          trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'google' });
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
       const invite = gameUI.extractRoomIdFromLocation();
       if (invite && !gameUI.pendingInviteRoomId) {
         gameUI.pendingInviteRoomId = invite;

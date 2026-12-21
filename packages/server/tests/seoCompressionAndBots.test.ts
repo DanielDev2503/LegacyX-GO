@@ -153,7 +153,11 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
   it('injects localized SEO metadata, hreflang, dynamic /room/:id OG tags, and returns 404 on unknown routes', async () => {
     const rootRes = await requestRaw(port, '/');
     expect(rootRes.status).toBe(200);
-    expect(rootRes.body.toString('utf8')).toContain('"@type":"FAQPage"');
+    const rootHtml = rootRes.body.toString('utf8');
+    expect(rootHtml).toContain('"@type":"FAQPage"');
+    expect(rootHtml).toContain('https://www.instagram.com/legacyxgo/');
+    expect(rootHtml).toContain('https://www.tiktok.com/@legacyxgo');
+    expect(rootHtml).toContain('https://discord.gg/VBg4fqdY4N');
 
     const enRes = await requestRaw(port, '/en/');
     expect(enRes.status).toBe(200);

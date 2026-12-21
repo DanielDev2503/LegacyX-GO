@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import {
     getLocalizedPath,
     type SeoGuideSlug,
     type SupportedLocale
   } from '../../routing/appRoutes.js';
   import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
+  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
 
   let {
     slug = 'haxball',
@@ -13,6 +15,14 @@
     slug?: SeoGuideSlug;
     locale?: SupportedLocale;
   } = $props();
+
+  onMount(() => {
+    initAnalytics();
+  });
+
+  function trackGuidePlay(source: string): void {
+    trackAnalyticsEvent('play_click', { source: `seo_${slug}_${source}`, locale });
+  }
 
   const PLAY_LABEL = $derived(
     locale === 'en' ? 'PLAY NOW — Free in 1 click' : locale === 'pt' ? 'JOGAR AGORA — Grátis em 1 clique' : 'JUGAR AHORA — Gratis en 1 clic'
@@ -138,7 +148,7 @@
           </a>
         {/each}
       </div>
-      <a href="/play" class="nav-cta">{locale === 'en' ? 'Play' : 'Jugar'}</a>
+      <a href="/play" class="nav-cta" onclick={() => trackGuidePlay('nav')}>{locale === 'en' ? 'Play' : 'Jugar'}</a>
     </nav>
   </header>
 
@@ -198,7 +208,7 @@
               ¿Listo para meter goles con efecto a 60 Hz? Entra sin registrarte.
             {/if}
           </p>
-          <a href="/play" class="cta-btn">{PLAY_LABEL}</a>
+          <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
         </div>
       </article>
     {:else if slug === 'friends'}
@@ -231,7 +241,7 @@
               ? 'Create your first room right now and share the link.'
               : 'Crea tu primera sala privada ahora y comparte el link en Discord o WhatsApp.'}
           </p>
-          <a href="/play" class="cta-btn">{PLAY_LABEL}</a>
+          <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
         </div>
       </article>
     {:else}
@@ -294,7 +304,7 @@
               ? 'Practice free inside the pitch or jump into a 3v3 bot match.'
               : 'Practica libremente en cancha o entra directo a un 3v3 contra bots.'}
           </p>
-          <a href="/play" class="cta-btn">{PLAY_LABEL}</a>
+          <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
         </div>
       </article>
     {/if}

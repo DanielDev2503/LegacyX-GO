@@ -10,6 +10,7 @@
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
   import { CONSENT_STORAGE_KEY, getLegalHref } from '../../legal/legalContent.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
+  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
   import type { SupportedLocale } from '../../routing/appRoutes.js';
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
@@ -87,6 +88,7 @@
     soundFX.playUIClick();
     const res = await userProfile.login(loginIdentifier, loginPassword);
     if (res.ok) {
+      trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'email' });
       gameUI.navigateTo('LOBBY');
     }
   }
@@ -159,6 +161,7 @@
       regPassword || loginPassword
     );
     if (res.ok) {
+      trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'email' });
       gameUI.navigateTo('LOBBY');
     }
   }
@@ -214,12 +217,24 @@
     const chosenAvatar =
       effectiveAvatar || guestRawName.trim().slice(0, 2).toUpperCase() || 'JG';
     userProfile.enterAsGuest(guestRawName, chosenAvatar, gameUI.avatarMode);
+    initAnalytics();
+    trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'guest' });
     gameUI.navigateTo('LOBBY');
   }
 
   function handleContinueLoggedAccount() {
     soundFX.ensureContext();
     soundFX.playUIClick();
+    let authMode: 'google' | 'email' = 'email';
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google') {
+        authMode = 'google';
+        window.sessionStorage.removeItem('legacyx_ga_auth_mode');
+      }
+    } catch {
+      // Ignore sessionStorage errors
+    }
+    trackAnalyticsEvent('gatekeeper_pass', { auth_mode: authMode });
     gameUI.setPlayerNickname(userProfile.username);
     gameUI.navigateTo('LOBBY');
   }
@@ -227,6 +242,13 @@
   function handleGoogleLogin() {
     soundFX.ensureContext();
     soundFX.playUIClick();
+    try {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage?.setItem('legacyx_ga_auth_mode', 'google');
+      }
+    } catch {
+      // Ignore sessionStorage errors
+    }
     gameUI.persistPendingInviteRoomId();
     userProfile.loginWithGoogle();
   }

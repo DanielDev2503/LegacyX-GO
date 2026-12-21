@@ -24,6 +24,17 @@ COPY packages/client ./packages/client
 COPY ["video intro", "./video intro"]
 COPY ["musica", "./musica"]
 
+# Build-time public client env vars injected by Railway
+ARG VITE_RECAPTCHA_SITE_KEY
+ARG VITE_STUN_URLS
+ARG VITE_GA4_MEASUREMENT_ID
+ARG VITE_AD_TEST_MODE
+ARG VITE_ADSENSE_CLIENT_ID
+ARG VITE_ADSENSE_SIDEBAR_SLOT
+ARG VITE_ADMOB_TEST_MODE
+ARG VITE_ADMOB_ANDROID_INTERSTITIAL_ID
+ARG VITE_ADMOB_ANDROID_REWARDED_ID
+
 # Compilar core primero y luego server (y cliente si aplica)
 RUN npm run build -w @legacyx/core
 RUN npm run build -w @legacyx/server

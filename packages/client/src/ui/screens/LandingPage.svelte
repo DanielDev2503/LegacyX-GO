@@ -1,13 +1,24 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { getLocalizedPath, type SupportedLocale } from '../../routing/appRoutes.js';
+  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
   import HeroPitchPreview from '../components/HeroPitchPreview.svelte';
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
   const copy = $derived(i18nState.t);
   const discordUrl = SOCIAL_LINKS.find((s) => s.id === 'discord')?.url ?? LEGAL_OPERATOR.discordInvite;
+
+  onMount(() => {
+    initAnalytics();
+    trackAnalyticsEvent('landing_view', { locale: i18nState.locale });
+  });
+
+  function trackPlayClick(source: string): void {
+    trackAnalyticsEvent('play_click', { source, locale: i18nState.locale });
+  }
 
   function scrollToAbout(event: MouseEvent): void {
     event.preventDefault();
@@ -62,7 +73,7 @@
         {/each}
       </div>
 
-      <a href="/play" class="nav-play">{copy.nav.play}</a>
+      <a href="/play" class="nav-play" onclick={() => trackPlayClick('landing_nav')}>{copy.nav.play}</a>
     </nav>
   </header>
 
@@ -73,7 +84,7 @@
         <h1 id="hero-title">{copy.hero.title}</h1>
         <p class="hero-subtitle">{copy.hero.subtitle}</p>
         <div class="hero-actions">
-          <a href="/play" class="cta-play">{copy.hero.ctaPrimary}</a>
+          <a href="/play" class="cta-play" onclick={() => trackPlayClick('landing_hero')}>{copy.hero.ctaPrimary}</a>
           <a href={discordUrl} target="_blank" rel="noopener noreferrer" class="cta-discord">
             {copy.hero.ctaDiscord}
           </a>

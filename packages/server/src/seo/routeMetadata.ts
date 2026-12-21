@@ -119,6 +119,12 @@ const LANDING_FAQS: Record<'es' | 'en' | 'pt', readonly FaqItem[]> = {
   ]
 };
 
+const OFFICIAL_SAME_AS: readonly string[] = [
+  'https://discord.gg/VBg4fqdY4N',
+  'https://www.instagram.com/legacyxgo/',
+  'https://www.tiktok.com/@legacyxgo'
+];
+
 function baseVideoGameJsonLd(url: string, description: string, inLanguage: string[]): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
@@ -132,6 +138,7 @@ function baseVideoGameJsonLd(url: string, description: string, inLanguage: strin
     operatingSystem: 'Web, Android',
     playMode: 'MultiPlayer',
     inLanguage,
+    sameAs: OFFICIAL_SAME_AS,
     offers: {
       '@type': 'Offer',
       price: '0',
@@ -157,6 +164,7 @@ function buildLandingJsonLd(
     operatingSystem: 'Web, Android',
     playMode: 'MultiPlayer',
     inLanguage,
+    sameAs: OFFICIAL_SAME_AS,
     offers: {
       '@type': 'Offer',
       price: '0',

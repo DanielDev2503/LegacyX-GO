@@ -30,9 +30,9 @@ export const SOCIAL_LINKS: readonly SocialLinkEntry[] = [
     id: 'instagram',
     label: 'Instagram',
     description: 'Clips destacados, resúmenes de torneos y actualizaciones visuales.',
-    cta: 'Próximamente',
-    badge: 'Muy pronto',
-    url: null,
+    cta: 'Seguir en Instagram',
+    badge: 'Activo',
+    url: 'https://www.instagram.com/legacyxgo/',
     accentColor: '#e1306c',
     iconKind: 'instagram'
   },
@@ -40,9 +40,9 @@ export const SOCIAL_LINKS: readonly SocialLinkEntry[] = [
     id: 'tiktok',
     label: 'TikTok',
     description: 'Jugadas virales, goles con efecto Magnus y tutoriales rápidos.',
-    cta: 'Próximamente',
-    badge: 'Muy pronto',
-    url: null,
+    cta: 'Seguir en TikTok',
+    badge: 'Activo',
+    url: 'https://www.tiktok.com/@legacyxgo',
     accentColor: '#00f2ea',
     iconKind: 'tiktok'
   }

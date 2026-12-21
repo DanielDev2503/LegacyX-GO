@@ -5,6 +5,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { soundFX } from '../../audio/SoundFX.js';
+import { trackAnalyticsEvent } from '../../analytics/ga4.js';
 import { sharedSignaling, type SignalingClient } from '../../net/SignalingClient.js';
 import {
   type GameplayConfig,
@@ -3609,6 +3610,11 @@ class GameUIStore {
       // Transición de inicio (0 -> != 0): cerrar el menú una única vez
       this.matchPhase = newPhase;
       this.previousMatchPhase = newPhase;
+      trackAnalyticsEvent('match_started', {
+        stadium_id: this.selectedStadiumId,
+        room_type: this.roomType,
+        is_practice: this.isPracticeMode
+      });
       if (this.isRoomPanelOpen) {
         this.clearModalStack();
         this.activeModal = 'NONE';
@@ -3622,6 +3628,11 @@ class GameUIStore {
       this.previousMatchPhase = newPhase;
       if (newPhase === 5) {
         this.hasCompletedMatch = true;
+        trackAnalyticsEvent('match_completed', {
+          stadium_id: this.selectedStadiumId,
+          room_type: this.roomType,
+          is_practice: this.isPracticeMode
+        });
         if (!this.isSecondaryOverlayOpen) {
           this.modalStack = [];
           this.activeModal = 'STATS';
