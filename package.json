@@ -9,6 +9,7 @@
     "dev:client": "npm run dev -w @legacyx/client",
     "dev:server": "npm run dev -w @legacyx/server",
     "build": "npm run build -w @legacyx/core && npm run build -w @legacyx/server && npm run build -w @legacyx/client --if-present",
+    "android:builds": "node scripts/build-android-packages.mjs",
     "check": "npm run check --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },

@@ -20,13 +20,8 @@ function readMeasurementId(overrideId?: string): string {
   if (typeof overrideId === 'string') {
     return overrideId.trim();
   }
-  try {
-    const env = (import.meta as unknown as { env?: Record<string, unknown> })?.env;
-    const raw = env?.VITE_GA4_MEASUREMENT_ID;
-    return typeof raw === 'string' ? raw.trim() : '';
-  } catch {
-    return '';
-  }
+  const raw = import.meta.env?.VITE_GA4_MEASUREMENT_ID;
+  return typeof raw === 'string' ? raw.trim() : '';
 }
 
 function getAnalyticsWindow(): AnalyticsWindow | null {

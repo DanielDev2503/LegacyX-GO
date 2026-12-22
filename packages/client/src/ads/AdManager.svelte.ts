@@ -53,36 +53,37 @@ export interface AdManagerDeps {
   showWebH5Ad?: (kind: 'interstitial' | 'rewarded') => Promise<boolean>;
 }
 
-function readMetaEnv(name: string, fallback: string): string {
-  try {
-    const env = (import.meta as unknown as { env?: Record<string, unknown> })?.env;
-    if (env && typeof env[name] === 'string' && String(env[name]).trim().length > 0) {
-      return String(env[name]).trim();
-    }
-  } catch {
-    // Outside Vite
+function nonEmpty(raw: unknown, fallback: string): string {
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    return raw.trim();
   }
   return fallback;
 }
 
 export function resolveAdEnvConfig(overrides?: Partial<AdEnvConfig>): AdEnvConfig {
-  const rawTest = readMetaEnv('VITE_AD_TEST_MODE', 'true').toLowerCase();
-  const rawAdmobTest = readMetaEnv('VITE_ADMOB_TEST_MODE', 'true').toLowerCase();
+  const rawTest = nonEmpty(import.meta.env?.VITE_AD_TEST_MODE, 'true').toLowerCase();
+  const rawAdmobTest = nonEmpty(import.meta.env?.VITE_ADMOB_TEST_MODE, 'true').toLowerCase();
   return {
     testMode: overrides?.testMode ?? rawTest !== 'false',
-    adsenseClientId: overrides?.adsenseClientId ?? readMetaEnv('VITE_ADSENSE_CLIENT_ID', DEFAULT_ADSENSE_CLIENT_ID),
-    adsenseSidebarSlot: overrides?.adsenseSidebarSlot ?? readMetaEnv('VITE_ADSENSE_SIDEBAR_SLOT', ''),
+    adsenseClientId:
+      overrides?.adsenseClientId ??
+      nonEmpty(import.meta.env?.VITE_ADSENSE_CLIENT_ID, DEFAULT_ADSENSE_CLIENT_ID),
+    adsenseSidebarSlot:
+      overrides?.adsenseSidebarSlot ??
+      nonEmpty(import.meta.env?.VITE_ADSENSE_SIDEBAR_SLOT, ''),
     admobTestMode: overrides?.admobTestMode ?? rawAdmobTest !== 'false',
     admobInterstitialId:
       overrides?.admobInterstitialId ??
-      readMetaEnv('VITE_ADMOB_ANDROID_INTERSTITIAL_ID', DEFAULT_ADMOB_TEST_INTERSTITIAL_ID),
+      nonEmpty(import.meta.env?.VITE_ADMOB_ANDROID_INTERSTITIAL_ID, DEFAULT_ADMOB_TEST_INTERSTITIAL_ID),
     admobRewardedId:
       overrides?.admobRewardedId ??
-      readMetaEnv('VITE_ADMOB_ANDROID_REWARDED_ID', DEFAULT_ADMOB_TEST_REWARDED_ID),
-    supabaseUrl: overrides?.supabaseUrl ?? readMetaEnv('VITE_SUPABASE_URL', DEFAULT_SUPABASE_URL),
+      nonEmpty(import.meta.env?.VITE_ADMOB_ANDROID_REWARDED_ID, DEFAULT_ADMOB_TEST_REWARDED_ID),
+    supabaseUrl:
+      overrides?.supabaseUrl ??
+      nonEmpty(import.meta.env?.VITE_SUPABASE_URL, DEFAULT_SUPABASE_URL),
     supabaseAnonKey:
       overrides?.supabaseAnonKey ??
-      readMetaEnv('VITE_SUPABASE_PUBLISHABLE_KEY', DEFAULT_SUPABASE_PUBLISHABLE_KEY)
+      nonEmpty(import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY, DEFAULT_SUPABASE_PUBLISHABLE_KEY)
   };
 }
 

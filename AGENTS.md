@@ -44,3 +44,10 @@ Arquitectura desacoplada en tres capas: Core Headless TS + Canvas 2D + Svelte 5 
 * **Reglas:**
   1. **Tests de Regresión Determinista:** Test suites que certifiquen la invariabilidad de cálculos matemáticos en ejecuciones prolongadas (e.g., benchmark de 3,600 ticks deterministas).
   2. **Auditoría Ponytail al Cerrar Fase:** Revisión estricta para eliminar código muerto, tipos superfluos y capas de abstracción no requeridas (YAGNI).
+
+### G. Empaquetado Android Automático (`builds/android/`)
+* **Regla Permanente:** Cada vez que se aplique un cambio al juego (`packages/core`, `packages/client`, assets, configuración nativa Android o `video intro`), ejecutar automáticamente **`npm run android:builds`** antes de cerrar la tarea para regenerar y sobrescribir:
+  * `builds/android/LegacyX-GO-release.aab` (firmado para Google Play Console)
+  * `builds/android/LegacyX-GO-release.apk` (firmado para instalación y pruebas directas)
+  * `builds/android/LegacyX-GO-debug.apk` (depuración con IDs de prueba oficiales de AdMob)
+* **Configuración de Red y Seguridad:** Embeber siempre `VITE_SIGNALING_URL=wss://www.legacyxgo.com` en builds Capacitor. **PROHIBIDO** hacer commit o exponer `builds/`, `release-keys/` o `keystore.properties`.
