@@ -1,5 +1,6 @@
 import { gameUI, type RosterPlayer } from './gameUI.svelte.js';
 import { userProfile } from './userProfile.svelte.js';
+import { resolveApiUrl } from '../../net/apiBase.js';
 
 export const PLAYER_CARD_CACHE_TTL_MS = 60_000;
 
@@ -290,7 +291,7 @@ class PlayerCardStore {
 
     // 1. Try local server endpoint
     try {
-      const apiRes = await fetch(`/api/players/${encodeURIComponent(accountId)}/card`);
+      const apiRes = await fetch(resolveApiUrl(`/api/players/${encodeURIComponent(accountId)}/card`));
       const ct = apiRes.headers.get('content-type') || '';
       if (apiRes.ok && ct.includes('application/json')) {
         const body = await apiRes.json();
@@ -404,7 +405,7 @@ class PlayerCardStore {
         details: details.trim().slice(0, 500)
       };
 
-      const res = await fetch('/api/reports', {
+      const res = await fetch(resolveApiUrl('/api/reports'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

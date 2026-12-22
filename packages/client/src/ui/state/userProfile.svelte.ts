@@ -7,6 +7,8 @@
 import { gameUI, type BallSkinType } from './gameUI.svelte.js';
 import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
+import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
+import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
 import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRecorder.svelte.js';
 import {
@@ -394,16 +396,135 @@ class UserProfileStore {
     }
   }
 
+  public getSupabaseUrl(): string {
+    return this.supabaseUrl;
+  }
+
   public loginWithGoogle(): void {
     if (typeof window === 'undefined') return;
+    let isNative = false;
+    try {
+      const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+      isNative = Boolean(cap?.isNativePlatform?.());
+    } catch {
+      isNative = false;
+    }
+
+    if (isNative) {
+      const bridgeStartUrl = `${getPublicWebOrigin()}${PLAY_PATH}?native_oauth=start`;
+      void openInAppBrowser(bridgeStartUrl).then((opened) => {
+        if (!opened) {
+          window.location.href = `${this.supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(`${getPublicWebOrigin()}${PLAY_PATH}`)}`;
+        }
+      });
+      return;
+    }
+
     const redirectUrl = isEmbeddedAppRuntime()
-      ? window.location.origin
+      ? `${getPublicWebOrigin()}${PLAY_PATH}`
       : `${window.location.origin}${PLAY_PATH}`;
     window.location.href = `${this.supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl)}`;
   }
 
+  private async completeOAuthSession(accessToken: string, refreshToken: string | null): Promise<boolean> {
+    const userRes = await fetch(`${this.supabaseUrl}/auth/v1/user`, {
+      headers: this.supabaseHeaders(accessToken)
+    });
+    if (!userRes.ok) return false;
+    const userData = await userRes.json();
+    const userId = userData?.id;
+    if (!userId) return false;
+
+    let profile: any = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const pRes = await fetch(
+        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=*`,
+        { headers: this.supabaseHeaders(accessToken) }
+      );
+      if (pRes.ok) {
+        const rows = await pRes.json();
+        profile = Array.isArray(rows) ? rows[0] : null;
+        if (profile) break;
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+
+    if (!profile) return false;
+
+    const rankRes = await fetch(
+      `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodeURIComponent(userId)}&select=*`,
+      { headers: this.supabaseHeaders(accessToken) }
+    );
+    const ranks = rankRes.ok ? await rankRes.json() : [];
+    const ranking = Array.isArray(ranks) ? ranks[0] : {};
+
+    this.applyServerProfilePayload({
+      profile,
+      ranking,
+      session: { access_token: accessToken, refresh_token: refreshToken }
+    });
+    void this.fetchLeaderboard(this.leaderboardCategory);
+    gameUI.navigateTo('LOBBY');
+    return true;
+  }
+
+  public async handleOAuthCallbackUrl(rawUrl: string): Promise<boolean> {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return false;
+    try {
+      this.isLoading = true;
+      this.authError = null;
+      const hashIdx = clean.indexOf('#');
+      const queryIdx = clean.indexOf('?');
+      const hashStr = hashIdx >= 0 ? clean.slice(hashIdx + 1) : '';
+      const queryStr =
+        queryIdx >= 0
+          ? clean.slice(queryIdx + 1, hashIdx >= 0 && hashIdx > queryIdx ? hashIdx : undefined)
+          : '';
+      const hashParams = new URLSearchParams(hashStr);
+      const queryParams = new URLSearchParams(queryStr);
+
+      const errMsg =
+        hashParams.get('error_description') ||
+        queryParams.get('error_description') ||
+        hashParams.get('error') ||
+        queryParams.get('error');
+      if (errMsg) {
+        this.authError = errMsg.replace(/\+/g, ' ');
+        return false;
+      }
+
+      const accessToken = hashParams.get('access_token') || queryParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token') || queryParams.get('refresh_token');
+      if (!accessToken) return false;
+
+      return await this.completeOAuthSession(accessToken, refreshToken);
+    } catch (err) {
+      console.warn('[userProfile] Error procesando callback OAuth nativo:', err);
+      return false;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
   public async handleOAuthRedirect(): Promise<boolean> {
     if (typeof window === 'undefined') return false;
+    // Defer to PlayShell's native Android OAuth bridge when returning inside Chrome Custom Tabs
+    try {
+      const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+      const isNative = Boolean(cap?.isNativePlatform?.());
+      if (!isNative) {
+        const hasSessionMarker = Boolean(window.sessionStorage?.getItem('legacyx_native_oauth_return'));
+        const hasCookieMarker = typeof document !== 'undefined' && document.cookie.includes('legacyx_native_oauth=1');
+        const params = new URLSearchParams(window.location.search || '');
+        const hasParamMarker = params.get('native_oauth') === '1' || params.get('native_oauth') === 'start';
+        if (hasSessionMarker || hasCookieMarker || hasParamMarker) {
+          return false;
+        }
+      }
+    } catch {
+      // Ignore storage/URL read issues
+    }
     const hash = window.location.hash;
     if (!hash || !hash.includes('access_token=')) {
       return false;
@@ -419,45 +540,7 @@ class UserProfileStore {
 
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
 
-      const userRes = await fetch(`${this.supabaseUrl}/auth/v1/user`, {
-        headers: this.supabaseHeaders(accessToken)
-      });
-      if (!userRes.ok) return false;
-      const userData = await userRes.json();
-      const userId = userData?.id;
-      if (!userId) return false;
-
-      let profile: any = null;
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const pRes = await fetch(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=*`,
-          { headers: this.supabaseHeaders(accessToken) }
-        );
-        if (pRes.ok) {
-          const rows = await pRes.json();
-          profile = Array.isArray(rows) ? rows[0] : null;
-          if (profile) break;
-        }
-        await new Promise((r) => setTimeout(r, 250));
-      }
-
-      if (!profile) return false;
-
-      const rankRes = await fetch(
-        `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodeURIComponent(userId)}&select=*`,
-        { headers: this.supabaseHeaders(accessToken) }
-      );
-      const ranks = rankRes.ok ? await rankRes.json() : [];
-      const ranking = Array.isArray(ranks) ? ranks[0] : {};
-
-      this.applyServerProfilePayload({
-        profile,
-        ranking,
-        session: { access_token: accessToken, refresh_token: refreshToken }
-      });
-      void this.fetchLeaderboard(this.leaderboardCategory);
-      gameUI.navigateTo('LOBBY');
-      return true;
+      return await this.completeOAuthSession(accessToken, refreshToken);
     } catch (err) {
       console.warn('[userProfile] Error procesando retorno OAuth:', err);
       return false;
@@ -954,7 +1037,7 @@ class UserProfileStore {
       return { handled: false, ok: false, status: 0, data: null };
     }
     try {
-      const res = await fetch(path, init);
+      const res = await fetch(resolveApiUrl(path), init);
       const contentType = res.headers.get('content-type') || '';
       if (res.status === 404 && !contentType.includes('application/json')) {
         return { handled: false, ok: false, status: 404, data: null };
@@ -2083,7 +2166,7 @@ class UserProfileStore {
           return { ok: false, error: String(result.error || 'No se pudo eliminar la cuenta.') };
         }
       } else {
-        const fallbackRes = await fetch('/api/auth/delete-account', {
+        const fallbackRes = await fetch(resolveApiUrl('/api/auth/delete-account'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -2299,7 +2382,7 @@ class UserProfileStore {
 
     try {
       let data: any = null;
-      const apiRes = await fetch('/api/shop/purchase', {
+      const apiRes = await fetch(resolveApiUrl('/api/shop/purchase'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

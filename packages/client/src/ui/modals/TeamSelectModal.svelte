@@ -46,6 +46,19 @@
   let canShowStats = $derived(
     gameUI.matchPhase === 0 && gameUI.hasCompletedMatch === true && gameUI.lastMatchStats !== null
   );
+  let mobileStatsTeam = $state<'red' | 'blue'>('red');
+  let mobileStatsLastKey = '';
+  $effect(() => {
+    const snap = gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
+      ? (gameUI.lastMatchStats as MatchStatsSnapshot)
+      : null;
+    if (!snap) return;
+    const key = `${snap.redScore}-${snap.blueScore}-${snap.matchDuration}-${gameUI.redTeamStats.length}-${gameUI.blueTeamStats.length}`;
+    if (key !== mobileStatsLastKey) {
+      mobileStatsLastKey = key;
+      mobileStatsTeam = snap.blueScore > snap.redScore ? 'blue' : 'red';
+    }
+  });
 
   // Ajustes de Sala es visible y deslizable siempre, PERO únicamente para Admins y Host
   let canSeeRoomSettings = $derived(gameUI.isAdmin || gameUI.isHost);
@@ -182,7 +195,7 @@
     if (!gameUI.isMobileLayout || e.touches.length !== 1) return;
     if (draggedPlayerId !== null || pointerDragPlayerId !== null) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('input, select, textarea, .room-slider, .player-slot-card, .pitch-player-token, .bench-seat-slot')) {
+    if (target?.closest('input, select, textarea, .room-slider, .player-slot-card, .pitch-player-token, .bench-seat-slot, .stats-mobile-team-tabs, .table-scroll-body')) {
       swipeTracking = false;
       return;
     }
@@ -987,6 +1000,7 @@
           {@const headerBg = team === 'red' ? redKitBg : blueKitBg}
           <div
             class="team-table-box {team}-box"
+            class:is-mobile-hidden={mobileStatsTeam !== team}
             style={team === 'red'
               ? `--captain-local-primary: ${primaryColor}; --captain-local-glow: ${primaryColor}40; --captain-local-tertiary: ${tertiaryColor};`
               : `--captain-visitor-primary: ${primaryColor}; --captain-visitor-glow: ${primaryColor}40; --captain-visitor-tertiary: ${tertiaryColor};`}
@@ -1176,6 +1190,45 @@
                 <span class="match-time-chip">{matchDurationFormatted}</span>
               </div>
             </header>
+
+            <div class="stats-mobile-team-tabs" role="tablist" aria-label="Seleccionar equipo de estadísticas">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileStatsTeam === 'red'}
+                class="sm-team-tab is-red"
+                class:is-active={mobileStatsTeam === 'red'}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  mobileStatsTeam = 'red';
+                }}
+              >
+                <span class="sm-tab-dot"></span>
+                <span class="sm-tab-label">{redTeamTag} · {gameUI.redTeamStats.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileStatsTeam === 'blue'}
+                class="sm-team-tab is-blue"
+                class:is-active={mobileStatsTeam === 'blue'}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  mobileStatsTeam = 'blue';
+                }}
+              >
+                <span class="sm-tab-dot"></span>
+                <span class="sm-tab-label">{blueTeamTag} · {gameUI.blueTeamStats.length}</span>
+              </button>
+              <button
+                type="button"
+                class="sm-expand-btn"
+                disabled={(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).length === 0}
+                onclick={() => toggleAllTeam(mobileStatsTeam)}
+              >
+                {isTeamAllExpanded(mobileStatsTeam) ? 'Contraer ▲' : 'Desplegar ▼'}
+              </button>
+            </div>
 
             <div class="tables-parallel-grid">
               {@render statsTeamTable('red', redTeamName, redPrimaryColor, redSecondaryColor, redKitTertiary, redHasOutline, gameUI.redTeamStats)}
@@ -4233,14 +4286,23 @@
 
   .table-scroll-body {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     padding: 0.4rem;
     display: flex;
     flex-direction: column;
     gap: 0.32rem;
   }
 
+  .stats-mobile-team-tabs {
+    display: none;
+  }
+
   .player-stat-row {
+    flex-shrink: 0;
     background: rgba(22, 28, 38, 0.75);
     border-radius: 0.375rem;
     overflow: hidden;
@@ -4543,16 +4605,233 @@
     }
 
     .stats-header-row {
-      grid-template-columns: 1fr;
-      padding: 0.5rem 0.65rem;
-      gap: 0.45rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      padding: 0.3rem 0.55rem;
+      gap: 0.38rem;
+      min-height: 36px;
     }
 
-    .stats-hero-matchup,
-    .stats-center-zone,
+    .stats-hero-matchup {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-shrink: 0;
+    }
+
+    .hero-team-label {
+      display: none;
+    }
+
+    .stats-acronym-badge {
+      min-width: 40px;
+      height: 24px;
+      padding: 0 7px;
+      font-size: 0.68rem;
+    }
+
+    .stats-hero-score {
+      padding: 0.12rem 0.42rem;
+      gap: 0.22rem;
+    }
+
+    .stats-score-num {
+      font-size: 1.05rem;
+    }
+
+    .stats-center-zone {
+      min-width: 0;
+      flex: 1;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .mvp-golden-plaque {
+      padding: 0.16rem 0.45rem;
+      gap: 0.28rem;
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .mvp-title {
+      font-size: 0.68rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mvp-points-chip,
+    .mvp-mini-line {
+      font-size: 0.62rem;
+      flex-shrink: 0;
+    }
+
     .match-status-meta {
-      justify-self: center;
-      flex-wrap: wrap;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      gap: 0.25rem;
+    }
+
+    .match-result-chip,
+    .match-time-chip {
+      font-size: 0.62rem;
+      padding: 0.14rem 0.38rem;
+      white-space: nowrap;
+    }
+
+    .stats-mobile-team-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.5rem 0;
+      flex-shrink: 0;
+    }
+
+    .sm-team-tab {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      padding: 0 0.55rem;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(12, 19, 32, 0.9);
+      color: #94a3b8;
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      font-size: 0.72rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.32rem;
+      cursor: pointer;
+    }
+
+    .sm-tab-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .sm-tab-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sm-team-tab.is-red.is-active {
+      border-color: rgba(255, 71, 87, 0.75);
+      background: rgba(255, 71, 87, 0.2);
+      color: #fecdd3;
+    }
+
+    .sm-team-tab.is-blue.is-active {
+      border-color: rgba(0, 229, 255, 0.75);
+      background: rgba(0, 229, 255, 0.18);
+      color: #cffafe;
+    }
+
+    .sm-expand-btn {
+      flex-shrink: 0;
+      height: 30px;
+      padding: 0 0.55rem;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(12, 19, 32, 0.9);
+      color: #e2e8f0;
+      font-size: 0.66rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .sm-expand-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .stats-modal-card {
+      padding: 0 !important;
+      gap: 0 !important;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .tables-parallel-grid {
+      grid-template-columns: 1fr;
+      padding: 0.28rem 0.5rem 0.45rem;
+      gap: 0;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .team-table-box {
+      height: 100%;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .team-table-box.is-mobile-hidden {
+      display: none;
+    }
+
+    .table-header {
+      padding: 0.34rem 0.9rem 0.34rem 0.55rem;
+      flex-shrink: 0;
+    }
+
+    .team-expand-all-btn {
+      display: none;
+    }
+
+    .col-team-name-hdr {
+      font-size: 0.72rem;
+    }
+
+    .col-pts { width: 40px; font-size: 0.68rem; flex-shrink: 0; }
+    .col-stat { width: 24px; font-size: 0.68rem; flex-shrink: 0; }
+    .col-arrow { width: 18px; flex-shrink: 0; }
+
+    .table-scroll-body {
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 0.34rem 0.4rem 0.75rem;
+      gap: 0.32rem;
+    }
+
+    .player-stat-row {
+      flex-shrink: 0;
+    }
+
+    .row-summary {
+      min-height: 38px;
+      padding: 0.42rem 0.5rem;
+      font-size: 0.74rem;
+    }
+
+    .col-player {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .drawer-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.25rem;
     }
 
     .slot-avatar.spec { width: 20px; height: 20px; min-width: 20px; font-size: 0.56rem; }

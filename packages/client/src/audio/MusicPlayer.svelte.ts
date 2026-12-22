@@ -1,4 +1,5 @@
 import { gameUI } from '../ui/state/gameUI.svelte';
+import { resolveApiUrl } from '../net/apiBase.js';
 
 export interface MusicTrack {
   name: string;
@@ -149,7 +150,7 @@ class MusicPlayerManager {
     this.isLoading = true;
     this.lastError = null;
     try {
-      const res = await fetch('/api/media/list');
+      const res = await fetch(resolveApiUrl('/api/media/list'));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const mapValid = (arr: unknown): MusicTrack[] =>

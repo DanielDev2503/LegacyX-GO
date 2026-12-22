@@ -52,6 +52,7 @@
     initMobileRuntime,
     lockLandscapeOrientation,
     enterImmersiveMode,
+    closeInAppBrowser,
     setHostWakeLock
   } from '../controllers/MobileRuntime.js';
   import { mobileTouchController } from '../controllers/MobileTouchController.js';
@@ -79,14 +80,119 @@
   import { engineTutorialController } from '../game/EngineTutorialController.svelte.js';
   import { playerCardStore } from './state/playerCardStore.svelte.js';
   import { parseLegalDocFromLocation } from '../legal/legalContent.js';
-  import { hasPlayDeepLinkParams } from '../routing/appRoutes.js';
+  import { hasPlayDeepLinkParams, isEmbeddedAppRuntime } from '../routing/appRoutes.js';
+
+  const NATIVE_OAUTH_RETURN_KEY = 'legacyx_native_oauth_return';
+  const NATIVE_OAUTH_COOKIE = 'legacyx_native_oauth';
 
   let { onNavigate }: { onNavigate?: (href: string) => void } = $props();
   let showIntroOverlay = $state<boolean>(false);
+  let nativeOAuthBridgeMode = $state<'none' | 'starting' | 'returning'>('none');
+  let nativeOAuthDeepLink = $state<string>('');
   let roomEnteredAtMs = 0;
   let prevScreenForAds: string = gameUI.currentScreen;
 
+  function isNativeCapacitorRuntime(): boolean {
+    try {
+      const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+      return Boolean(cap?.isNativePlatform?.());
+    } catch {
+      return false;
+    }
+  }
+
+  function hasNativeOAuthReturnMarker(): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+      if (window.sessionStorage?.getItem(NATIVE_OAUTH_RETURN_KEY)) return true;
+    } catch {
+      // Ignore storage access errors
+    }
+    try {
+      if (typeof document !== 'undefined' && document.cookie.includes(`${NATIVE_OAUTH_COOKIE}=1`)) return true;
+    } catch {
+      // Ignore cookie access errors
+    }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('native_oauth') === '1') return true;
+    } catch {
+      // Ignore malformed search string
+    }
+    return false;
+  }
+
+  function clearNativeOAuthReturnMarker(): void {
+    try {
+      window.sessionStorage?.removeItem(NATIVE_OAUTH_RETURN_KEY);
+    } catch {
+      // Ignore
+    }
+    try {
+      if (typeof document !== 'undefined') {
+        const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `${NATIVE_OAUTH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  function initNativeOAuthBridge(): boolean {
+    if (typeof window === 'undefined' || isNativeCapacitorRuntime()) return false;
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return false;
+    }
+
+    if (params.get('native_oauth') === 'start') {
+      nativeOAuthBridgeMode = 'starting';
+      try {
+        window.sessionStorage?.setItem(NATIVE_OAUTH_RETURN_KEY, String(Date.now()));
+      } catch {
+        // Ignore
+      }
+      try {
+        if (typeof document !== 'undefined') {
+          const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+          document.cookie = `${NATIVE_OAUTH_COOKIE}=1; Path=/; Max-Age=600; SameSite=Lax${secure}`;
+        }
+      } catch {
+        // Ignore
+      }
+      const redirectUrl = `${window.location.origin}/play`;
+      const authUrl = `${userProfile.getSupabaseUrl()}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl)}`;
+      window.location.replace(authUrl);
+      return true;
+    }
+
+    const hash = window.location.hash || '';
+    const hasOAuthPayload =
+      hash.includes('access_token=') ||
+      hash.includes('error=') ||
+      hash.includes('error_description=') ||
+      params.has('error') ||
+      params.has('error_description');
+
+    if (hasOAuthPayload && hasNativeOAuthReturnMarker()) {
+      clearNativeOAuthReturnMarker();
+      nativeOAuthDeepLink = `com.legacyx.go://auth/callback${hash || window.location.search}`;
+      nativeOAuthBridgeMode = 'returning';
+      try {
+        window.location.replace(nativeOAuthDeepLink);
+      } catch {
+        // Fallback manual link remains visible
+      }
+      return true;
+    }
+
+    return false;
+  }
+
   function maybeStartIntro(): void {
+    if (nativeOAuthBridgeMode !== 'none') return;
     if (hasPlayedIntroThisPageLoad || showIntroOverlay || typeof window === 'undefined') return;
     if (hasPlayDeepLinkParams(window.location.search, window.location.hash)) return;
     showIntroOverlay = true;
@@ -102,7 +208,10 @@
   }
 
   if (typeof window !== 'undefined') {
-    maybeStartIntro();
+    const bridgeActive = initNativeOAuthBridge();
+    if (!bridgeActive) {
+      maybeStartIntro();
+    }
   }
 
   $effect(() => {
@@ -293,6 +402,9 @@
     wasAuthenticatedSession = isLoggedAccount;
 
     // Sincronizar retorno OAuth y entrada automática al Lobby una única vez al arrancar con sesión activa
+    if (nativeOAuthBridgeMode !== 'none') {
+      return;
+    }
     if (typeof window !== 'undefined' && window.location.hash?.includes('access_token=')) {
       void userProfile.handleOAuthRedirect().then(() => {
         try {
@@ -372,6 +484,37 @@
           gameUI.refreshDeviceEnvironment();
           gameUI.setViewportEnvironment(w, h);
         },
+        onAppUrlOpen: (rawUrl: string) => {
+          const clean = String(rawUrl || '').trim();
+          if (!clean) return;
+          if (
+            clean.toLowerCase().startsWith('com.legacyx.go://auth/callback') ||
+            /(?:^|[#?&])(?:access_token|error_description)=/i.test(clean)
+          ) {
+            void closeInAppBrowser();
+            void enterImmersiveMode();
+            void userProfile.handleOAuthCallbackUrl(clean).then((ok) => {
+              if (ok) {
+                initAnalytics();
+                trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'google' });
+                gameUI.setPlayerNickname(userProfile.username);
+                gameUI.navigateTo('LOBBY');
+              }
+            });
+            return;
+          }
+          const roomMatch =
+            /\/room\/([A-Za-z0-9_-]+)/i.exec(clean) ||
+            /[#?&]room=([A-Za-z0-9_-]+)/i.exec(clean);
+          if (roomMatch?.[1]) {
+            gameUI.pendingInviteRoomId = roomMatch[1];
+            const isLoggedAccount = Boolean(userProfile.isAuthenticated && !userProfile.isGuest);
+            if (isLoggedAccount) {
+              gameUI.clearModalStack();
+              gameUI.navigateTo('LOBBY');
+            }
+          }
+        },
         onBackButton: () => {
           if (gameUI.isHudEditorOpen) {
             gameUI.isHudEditorOpen = false;
@@ -405,11 +548,40 @@
           return false;
         }
       });
-      if (gameUI.isMobileLayout) {
+
+      const enforceNativeImmersive = () => {
+        if (isEmbeddedAppRuntime() || isNativeCapacitorRuntime()) {
+          void lockLandscapeOrientation();
+          void enterImmersiveMode();
+        }
+      };
+
+      if (gameUI.isMobileLayout || isEmbeddedAppRuntime() || isNativeCapacitorRuntime()) {
         void lockLandscapeOrientation();
         void enterImmersiveMode();
       }
-      return cleanup;
+
+      const onVisibilityRefocus = () => {
+        if (document.visibilityState === 'visible') {
+          enforceNativeImmersive();
+        }
+      };
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibilityRefocus);
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener('focus', enforceNativeImmersive);
+      }
+
+      return () => {
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisibilityRefocus);
+        }
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('focus', enforceNativeImmersive);
+        }
+        cleanup();
+      };
     });
   });
 
@@ -2687,6 +2859,21 @@
 </script>
 
 <div class="play-shell-root">
+  {#if nativeOAuthBridgeMode !== 'none'}
+    <div class="native-oauth-bridge" data-testid="native-oauth-bridge">
+      <div class="native-oauth-card">
+        <img src="/icons/logo-72.webp" alt="LegacyX-GO" width="52" height="52" />
+        {#if nativeOAuthBridgeMode === 'starting'}
+          <h2>Conectando con Google...</h2>
+          <p>Te redirigimos al inicio de sesión oficial de LegacyX-GO.</p>
+        {:else}
+          <h2>Sesión verificada</h2>
+          <p>Volviendo automáticamente a LegacyX-GO...</p>
+          <a href={nativeOAuthDeepLink} class="native-oauth-return-btn">Abrir LegacyX-GO</a>
+        {/if}
+      </div>
+    </div>
+  {:else}
     <!-- Capa 3: Canvas 2D en z-index 0 con GameRenderer desacoplado (solo montado en partida) -->
     {#if gameUI.currentScreen === 'IN_GAME'}
       <div class="canvas-layer">
@@ -2739,11 +2926,6 @@
       <!-- Modal Legal Global (accesible desde Gatekeeper, Lobby, Ajustes y enlaces directos ?legal=*) -->
       <LegalModal />
 
-      <!-- Video Intro de arranque (carpeta video intro/) -->
-      {#if showIntroOverlay}
-        <IntroVideoOverlay onFinish={handleIntroFinish} />
-      {/if}
-
       <!-- Tooltip Global Singleton (Portal) -->
       <GlobalTooltip />
 
@@ -2759,6 +2941,11 @@
       <!-- Overlay simulado de anuncios (modo prueba) -->
       <TestAdOverlay />
     </div>
+
+    <!-- Video Intro de arranque: fuera de .ui-layer (pointer-events: none) para bloquear clics al fondo -->
+    {#if showIntroOverlay}
+      <IntroVideoOverlay onFinish={handleIntroFinish} />
+    {/if}
 
     {#if gameUI.isMobileLayout && gameUI.isPortraitOnMobile}
       <div class="portrait-rotate-overlay" role="dialog" aria-modal="true" aria-label="Girar dispositivo a horizontal">
@@ -2781,6 +2968,7 @@
         </div>
       </div>
     {/if}
+  {/if}
 </div>
 
 <style>
@@ -2896,5 +3084,61 @@
 
   .portrait-rotate-btn:active {
     transform: scale(0.98);
+  }
+
+  .native-oauth-bridge {
+    position: fixed;
+    inset: 0;
+    z-index: 9800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #050811;
+    pointer-events: auto;
+  }
+
+  .native-oauth-card {
+    width: min(360px, 92vw);
+    padding: 24px 20px;
+    border-radius: 16px;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    background: rgba(11, 18, 32, 0.96);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .native-oauth-card img {
+    border-radius: 12px;
+  }
+
+  .native-oauth-card h2 {
+    margin: 0;
+    font-size: 1.08rem;
+    color: #f8fafc;
+  }
+
+  .native-oauth-card p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #94a3b8;
+  }
+
+  .native-oauth-return-btn {
+    margin-top: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 10px;
+    background: #00e5ff;
+    color: #04101b;
+    font-weight: 700;
+    font-size: 0.88rem;
+    text-decoration: none;
   }
 </style>

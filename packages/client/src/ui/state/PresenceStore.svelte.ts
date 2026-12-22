@@ -1,5 +1,6 @@
 import { sharedSignaling } from '../../net/SignalingClient.js';
 import { userProfile } from './userProfile.svelte.js';
+import { resolveApiUrl } from '../../net/apiBase.js';
 
 export type OnlinePresenceStatus = 'lobby' | 'in_room' | 'training';
 
@@ -172,7 +173,7 @@ class PresenceStore {
     if (!token) return;
     this.isLoading = true;
     try {
-      const res = await fetch('/api/social/state', {
+      const res = await fetch(resolveApiUrl('/api/social/state'), {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) return;
@@ -196,7 +197,7 @@ class PresenceStore {
       return { ok: false, error: 'Inicia sesión con una cuenta verificada para añadir amigos.' };
     }
     try {
-      const res = await fetch('/api/social/friends/request', {
+      const res = await fetch(resolveApiUrl('/api/social/friends/request'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -233,7 +234,7 @@ class PresenceStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión expirada.' };
     try {
-      const res = await fetch('/api/social/friends/respond', {
+      const res = await fetch(resolveApiUrl('/api/social/friends/respond'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -256,7 +257,7 @@ class PresenceStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión expirada.' };
     try {
-      const res = await fetch('/api/social/friends/remove', {
+      const res = await fetch(resolveApiUrl('/api/social/friends/remove'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -280,7 +281,7 @@ class PresenceStore {
       return { ok: false, error: 'Requiere cuenta verificada.' };
     }
     try {
-      const res = await fetch('/api/social/block', {
+      const res = await fetch(resolveApiUrl('/api/social/block'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -306,7 +307,7 @@ class PresenceStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión expirada.' };
     try {
-      const res = await fetch('/api/social/unblock', {
+      const res = await fetch(resolveApiUrl('/api/social/unblock'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -337,7 +338,7 @@ class PresenceStore {
     const clean = query.trim();
     if (clean.length < 2 || typeof fetch !== 'function') return [];
     try {
-      const res = await fetch(`/api/players/search?q=${encodeURIComponent(clean)}`);
+      const res = await fetch(resolveApiUrl(`/api/players/search?q=${encodeURIComponent(clean)}`));
       if (!res.ok) return [];
       const data = await res.json().catch(() => null);
       return Array.isArray(data?.players) ? data.players : [];
@@ -350,7 +351,7 @@ class PresenceStore {
     const token = await this.getToken();
     if (userProfile.isGuest || !token) return { ok: false, error: 'Requiere cuenta verificada.' };
     try {
-      const res = await fetch('/api/social/dm-privacy', {
+      const res = await fetch(resolveApiUrl('/api/social/dm-privacy'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -534,37 +534,39 @@
             </form>
           {:else}
             <form class="auth-form" onsubmit={handleAccountRegister}>
-              <div class="field-block">
-                <div class="label-split">
-                  <label class="field-label" for="reg-username">NOMBRE DE USUARIO (3-15 ALFANUMÉRICO)</label>
-                  <span class="hint-mono">{regUsername.trim().length}/15</span>
+              <div class="reg-fields-2col">
+                <div class="field-block">
+                  <div class="label-split">
+                    <label class="field-label" for="reg-username">NOMBRE DE USUARIO (3-15 ALFANUMÉRICO)</label>
+                    <span class="hint-mono">{regUsername.trim().length}/15</span>
+                  </div>
+                  <input
+                    id="reg-username"
+                    type="text"
+                    maxlength="15"
+                    class="styled-input"
+                    placeholder="Sin prefijo inv_ (ej: CyberStriker)"
+                    autocomplete="username"
+                    bind:value={regUsername}
+                    required
+                  />
+                  {#if regUsernameValidation && !regUsernameValidation.valid}
+                    <span class="inline-field-err">{regUsernameValidation.error}</span>
+                  {/if}
                 </div>
-                <input
-                  id="reg-username"
-                  type="text"
-                  maxlength="15"
-                  class="styled-input"
-                  placeholder="Sin prefijo inv_ (ej: CyberStriker)"
-                  autocomplete="username"
-                  bind:value={regUsername}
-                  required
-                />
-                {#if regUsernameValidation && !regUsernameValidation.valid}
-                  <span class="inline-field-err">{regUsernameValidation.error}</span>
-                {/if}
-              </div>
 
-              <div class="field-block">
-                <label class="field-label" for="reg-email">CORREO ELECTRÓNICO</label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  class="styled-input"
-                  placeholder="correo@ejemplo.com"
-                  autocomplete="email"
-                  bind:value={regEmail}
-                  required
-                />
+                <div class="field-block">
+                  <label class="field-label" for="reg-email">CORREO ELECTRÓNICO</label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    class="styled-input"
+                    placeholder="correo@ejemplo.com"
+                    autocomplete="email"
+                    bind:value={regEmail}
+                    required
+                  />
+                </div>
               </div>
 
               <div class="field-block">
@@ -1558,13 +1560,35 @@
     cursor: not-allowed;
   }
 
+  .reg-fields-2col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  @media (max-height: 760px) {
+    .logo-badge {
+      width: 56px;
+      height: 56px;
+    }
+
+    .game-title {
+      font-size: 22px;
+    }
+
+    .panel-card {
+      padding: 14px 16px;
+      gap: 10px;
+    }
+  }
+
   /* ===== Mobile Landscape & Touch Adaptation ===== */
   @media (max-height: 520px), (max-width: 960px) {
     .gatekeeper-root {
-      align-items: flex-start;
-      padding: max(8px, env(safe-area-inset-top, 8px))
+      align-items: center;
+      padding: max(6px, env(safe-area-inset-top, 6px))
         max(10px, env(safe-area-inset-right, 10px))
-        max(12px, env(safe-area-inset-bottom, 12px))
+        max(6px, env(safe-area-inset-bottom, 6px))
         max(10px, env(safe-area-inset-left, 10px));
       overflow-y: auto;
       touch-action: pan-y;
@@ -1575,8 +1599,8 @@
     .gatekeeper-shell {
       width: min(980px, 98vw);
       margin: 0 auto;
-      gap: 8px;
-      padding-bottom: 12px;
+      gap: 6px;
+      padding-bottom: 0;
     }
 
     .panel-card,
@@ -1587,16 +1611,16 @@
     }
 
     .brand-header {
-      gap: 10px;
+      gap: 8px;
     }
 
     .logo-badge {
-      width: 38px;
-      height: 38px;
+      width: 32px;
+      height: 32px;
     }
 
     .game-title {
-      font-size: 18px;
+      font-size: 16px;
     }
 
     .game-subtitle {
@@ -1604,62 +1628,78 @@
     }
 
     .invite-context-banner {
-      padding: 7px 10px;
-      gap: 8px;
-    }
-
-    .dual-grid {
-      gap: 10px;
-    }
-
-    .panel-card {
-      padding: 10px 12px;
-      gap: 8px;
-    }
-
-    .panel-title {
-      font-size: 13px;
-    }
-
-    .benefits-list {
-      padding: 6px 8px;
-      gap: 4px;
-    }
-
-    .benefit-item {
-      font-size: 11px;
-    }
-
-    .google-oauth-btn {
-      height: 36px;
-      font-size: 11.5px;
-    }
-
-    .oauth-section {
+      padding: 5px 8px;
       gap: 6px;
     }
 
+    .dual-grid {
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .panel-card {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+    }
+
+    .competitive-tag,
+    .guest-prefix-chip {
+      font-size: 9px;
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+
+    .benefits-list,
+    .amber-warning-box {
+      display: none;
+    }
+
+    .google-oauth-btn {
+      height: 32px;
+      font-size: 11px;
+    }
+
+    .oauth-section {
+      gap: 5px;
+    }
+
+    .oauth-divider {
+      font-size: 8.5px;
+    }
+
     .subtab-btn {
-      height: 30px;
-      font-size: 11.5px;
+      height: 27px;
+      font-size: 11px;
     }
 
     .auth-form,
     .guest-form {
-      gap: 8px;
+      gap: 5px;
+    }
+
+    .field-block {
+      gap: 2px;
+    }
+
+    .field-label {
+      font-size: 9.5px;
     }
 
     .styled-input,
     .prefixed-input-row,
     .avatar-text-input {
-      height: 36px;
-      font-size: 12.5px;
+      height: 31px;
+      font-size: 12px;
     }
 
     .primary-cyan-btn,
     .guest-play-btn {
-      height: 38px;
-      font-size: 12px;
+      height: 33px;
+      font-size: 11.5px;
     }
 
     .otp-row {
@@ -1667,22 +1707,132 @@
     }
 
     .otp-cell {
-      height: 38px;
+      height: 36px;
       font-size: 16px;
     }
 
-    .amber-warning-box {
-      padding: 6px 9px;
-    }
-
-    .amber-warning-box p {
-      font-size: 11px;
-    }
-
     .avatar-disc-preview {
-      width: 34px;
-      height: 34px;
-      font-size: 13px;
+      width: 30px;
+      height: 30px;
+      font-size: 11.5px;
+    }
+
+    .avatar-mode-tabs .mode-tab-btn {
+      padding: 3px 6px;
+      font-size: 9.5px;
+    }
+
+    .reg-fields-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      align-items: end;
+    }
+
+    .reg-fields-2col .label-split {
+      gap: 4px;
+    }
+
+    .reg-fields-2col .field-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 9px;
+      line-height: 1.1;
+    }
+
+    .reg-fields-2col .hint-mono {
+      font-size: 9px;
+      flex-shrink: 0;
+    }
+
+    .guest-form {
+      margin-top: auto;
+      margin-bottom: auto;
+      gap: 9px;
+    }
+
+    .legal-consent-row {
+      font-size: 8.8px;
+      line-height: 1.16;
+      gap: 4px;
+    }
+
+    .legal-consent-row input {
+      margin-top: 1px;
+    }
+  }
+
+  @media (max-height: 440px) {
+    .gatekeeper-root {
+      padding: max(4px, env(safe-area-inset-top, 4px))
+        max(8px, env(safe-area-inset-right, 8px))
+        max(4px, env(safe-area-inset-bottom, 4px))
+        max(8px, env(safe-area-inset-left, 8px));
+    }
+
+    .gatekeeper-shell {
+      gap: 4px;
+    }
+
+    .logo-badge {
+      width: 26px;
+      height: 26px;
+    }
+
+    .game-title {
+      font-size: 14.5px;
+    }
+
+    .game-subtitle {
+      display: none;
+    }
+
+    .gk-lang-btn {
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+
+    .panel-card {
+      padding: 6px 9px;
+      gap: 4px;
+    }
+
+    .auth-form {
+      gap: 4px;
+    }
+
+    .guest-form {
+      margin-top: auto;
+      margin-bottom: auto;
+      gap: 8px;
+    }
+
+    .oauth-section {
+      gap: 4px;
+    }
+
+    .google-oauth-btn {
+      height: 28px;
+      font-size: 10.5px;
+    }
+
+    .subtab-btn {
+      height: 24px;
+      font-size: 10.5px;
+    }
+
+    .styled-input,
+    .prefixed-input-row,
+    .avatar-text-input {
+      height: 28px;
+      font-size: 11.5px;
+    }
+
+    .primary-cyan-btn,
+    .guest-play-btn {
+      height: 30px;
+      font-size: 11px;
     }
   }
 
@@ -1714,25 +1864,9 @@
     cursor: pointer;
   }
 
-  @media (max-height: 760px) {
-    .logo-badge {
-      width: 56px;
-      height: 56px;
-    }
-
-    .game-title {
-      font-size: 22px;
-    }
-
-    .panel-card {
-      padding: 14px 16px;
-      gap: 10px;
-    }
-  }
-
   @media (max-height: 520px) and (orientation: landscape) and (min-width: 560px) {
     .dual-grid {
-      grid-template-columns: 1.05fr 0.95fr;
+      grid-template-columns: 1fr 1fr;
     }
   }
 </style>

@@ -81,7 +81,7 @@ export function getLocalizedPath(
   }
 }
 
-const DEEP_LINK_QUERY_KEYS = ['room', 'code', 'error', 'error_description', 'legal', 'support'] as const;
+const DEEP_LINK_QUERY_KEYS = ['room', 'code', 'error', 'error_description', 'legal', 'support', 'native_oauth'] as const;
 
 export function hasPlayDeepLinkParams(search: string, hash: string): boolean {
   try {

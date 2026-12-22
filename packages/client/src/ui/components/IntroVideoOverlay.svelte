@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { gameUI } from '../state/gameUI.svelte.js';
+  import { resolveApiUrl } from '../../net/apiBase.js';
 
   let { onFinish }: { onFinish: () => void } = $props();
 
@@ -13,9 +14,37 @@
   let isFinished = $state<boolean>(false);
   let isVideoReady = $state<boolean>(false);
 
+  let ghostCleanupTimer: number | null = null;
+
+  function swallowPostSkipPointerEvents(): void {
+    if (typeof window === 'undefined') return;
+    if (ghostCleanupTimer) {
+      window.clearTimeout(ghostCleanupTimer);
+      ghostCleanupTimer = null;
+    }
+    const swallow = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof (e as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation === 'function') {
+        e.stopImmediatePropagation();
+      }
+    };
+    const eventNames = ['click', 'pointerup', 'touchend', 'mousedown'] as const;
+    for (const name of eventNames) {
+      window.addEventListener(name, swallow, true);
+    }
+    ghostCleanupTimer = window.setTimeout(() => {
+      ghostCleanupTimer = null;
+      for (const name of eventNames) {
+        window.removeEventListener(name, swallow, true);
+      }
+    }, 280);
+  }
+
   function finishIntro() {
     if (isFinished) return;
     isFinished = true;
+    swallowPostSkipPointerEvents();
     try {
       if (videoEl) {
         videoEl.pause();
@@ -24,6 +53,12 @@
       // Ignore pause errors on teardown
     }
     onFinish();
+  }
+
+  function handleSkipTap(e: Event) {
+    e.preventDefault();
+    e.stopPropagation();
+    finishIntro();
   }
 
   onMount(() => {
@@ -45,7 +80,7 @@
     const startPlayback = async () => {
       try {
         if (typeof fetch === 'function') {
-          const res = await fetch('/api/media/list');
+          const res = await fetch(resolveApiUrl('/api/media/list'));
           if (res.ok) {
             const data = await res.json();
             if (Array.isArray(data?.intros) && data.intros.length > 0 && typeof data.intros[0]?.url === 'string') {
@@ -90,7 +125,13 @@
   role="dialog"
   tabindex="-1"
   aria-label="Intro de LegacyX-GO"
-  onpointerdown={finishIntro}
+  onpointerdown={handleSkipTap}
+  ontouchstart={handleSkipTap}
+  onclick={handleSkipTap}
+  onkeydown={(e) => {
+    e.preventDefault();
+    finishIntro();
+  }}
 >
   <!-- svelte-ignore a11y_media_has_caption -->
   <video
@@ -112,10 +153,9 @@
     type="button"
     class="intro-skip-pill"
     aria-label="Saltar"
-    onclick={(e) => {
-      e.stopPropagation();
-      finishIntro();
-    }}
+    onpointerdown={handleSkipTap}
+    ontouchstart={handleSkipTap}
+    onclick={handleSkipTap}
   >
     Saltar
   </button>
@@ -132,6 +172,10 @@
     justify-content: center;
     overflow: hidden;
     cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   .intro-video {
@@ -142,6 +186,7 @@
     background: #02050b;
     opacity: 0;
     transition: opacity 0.2s ease;
+    pointer-events: auto;
   }
 
   .intro-video.is-ready {
@@ -172,5 +217,7 @@
     font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
   }
 </style>

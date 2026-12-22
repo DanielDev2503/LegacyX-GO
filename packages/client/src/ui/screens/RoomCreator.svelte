@@ -6,6 +6,7 @@
   import { tooltip } from '../actions/tooltip.js';
   import { gameApp } from '../../net/GameApp.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
+  import { resolveApiUrl } from '../../net/apiBase.js';
 
   type GrecaptchaApi = {
     ready: (cb: () => void) => void;
@@ -131,7 +132,7 @@
 
   function refreshPublicConfig(): Promise<void> {
     if (typeof fetch !== 'function') return Promise.resolve();
-    const p = fetch('/api/config/public')
+    const p = fetch(resolveApiUrl('/api/config/public'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const key = typeof data?.recaptchaSiteKey === 'string' ? data.recaptchaSiteKey.trim() : '';

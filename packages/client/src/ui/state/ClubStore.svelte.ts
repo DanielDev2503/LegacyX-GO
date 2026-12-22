@@ -1,4 +1,5 @@
 import { userProfile } from './userProfile.svelte.js';
+import { resolveApiUrl } from '../../net/apiBase.js';
 
 export interface ClubKitSpec {
   pattern: string;
@@ -111,8 +112,8 @@ class ClubStore {
     this.isLoading = true;
     try {
       const [dirRes, lbRes] = await Promise.all([
-        fetch(`/api/clubs${searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : ''}`),
-        fetch('/api/clubs/leaderboard?limit=50')
+        fetch(resolveApiUrl(`/api/clubs${searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : ''}`)),
+        fetch(resolveApiUrl('/api/clubs/leaderboard?limit=50'))
       ]);
       if (dirRes.ok) {
         const d = await dirRes.json().catch(() => null);
@@ -126,7 +127,7 @@ class ClubStore {
       if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.jwt) {
         const token = await this.getToken();
         if (!token) return;
-        const meRes = await fetch('/api/clubs/me', {
+        const meRes = await fetch(resolveApiUrl('/api/clubs/me'), {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (meRes.ok) {
@@ -162,7 +163,7 @@ class ClubStore {
       return { ok: false, error: 'Requiere cuenta oficial verificada.' };
     }
     try {
-      const res = await fetch('/api/clubs/create', {
+      const res = await fetch(resolveApiUrl('/api/clubs/create'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -189,7 +190,7 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch('/api/clubs/invite', {
+      const res = await fetch(resolveApiUrl('/api/clubs/invite'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -208,7 +209,7 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch('/api/clubs/invite/respond', {
+      const res = await fetch(resolveApiUrl('/api/clubs/invite/respond'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -238,7 +239,7 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch('/api/clubs/identity', {
+      const res = await fetch(resolveApiUrl('/api/clubs/identity'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -259,7 +260,7 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch('/api/clubs/promote', {
+      const res = await fetch(resolveApiUrl('/api/clubs/promote'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -280,7 +281,7 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch('/api/clubs/member/remove', {
+      const res = await fetch(resolveApiUrl('/api/clubs/member/remove'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -301,7 +302,7 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch('/api/clubs/announcements', {
+      const res = await fetch(resolveApiUrl('/api/clubs/announcements'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

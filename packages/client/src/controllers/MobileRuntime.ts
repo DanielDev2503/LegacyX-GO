@@ -7,6 +7,7 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 export interface MobileRuntimeHandlers {
   onBackButton: () => boolean;
   onViewportChange?: (w: number, h: number, isTouch: boolean) => void;
+  onAppUrlOpen?: (url: string) => void;
 }
 
 const wakeLockOwners = new Set<string>();
@@ -179,6 +180,54 @@ export function initMobileRuntime(handlers: MobileRuntimeHandlers): () => void {
       if (backHandle) {
         const handle = backHandle;
         backHandle = null;
+        void handle.remove().catch(() => {});
+      }
+    });
+  }
+
+  if (safeIsNativePlatform() && handlers.onAppUrlOpen) {
+    let urlHandle: PluginListenerHandle | null = null;
+    try {
+      Promise.resolve(
+        App.addListener('appUrlOpen', (event: { url?: string }) => {
+          if (event?.url) handlers.onAppUrlOpen?.(event.url);
+        })
+      )
+        .then((handle) => {
+          if (!handle) return;
+          if (disposed) {
+            void handle.remove().catch(() => {});
+          } else {
+            urlHandle = handle;
+          }
+        })
+        .catch(() => {});
+    } catch {
+      // Ignore appUrlOpen setup errors on unsupported runtimes
+    }
+
+    const appWithLaunch = App as unknown as {
+      getLaunchUrl?: () => Promise<{ url?: string } | undefined>;
+    };
+    if (typeof appWithLaunch.getLaunchUrl === 'function') {
+      try {
+        Promise.resolve(appWithLaunch.getLaunchUrl())
+          .then((res) => {
+            if (!disposed && res?.url) {
+              handlers.onAppUrlOpen?.(res.url);
+            }
+          })
+          .catch(() => {});
+      } catch {
+        // Ignore getLaunchUrl errors
+      }
+    }
+
+    cleanups.push(() => {
+      disposed = true;
+      if (urlHandle) {
+        const handle = urlHandle;
+        urlHandle = null;
         void handle.remove().catch(() => {});
       }
     });
@@ -409,6 +458,31 @@ export async function setHostWakeLock(active: boolean, owner: string = 'default'
 
 export function isHostWakeLockActive(): boolean {
   return nativeAwakeHeld || (webSentinel !== null && !webSentinel.released);
+}
+
+export async function openInAppBrowser(url: string): Promise<boolean> {
+  if (!safeIsNativePlatform()) return false;
+  try {
+    const { Browser } = await import('@capacitor/browser');
+    await Browser.open({
+      url,
+      presentationStyle: 'popover',
+      toolbarColor: '#050811'
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function closeInAppBrowser(): Promise<void> {
+  if (!safeIsNativePlatform()) return;
+  try {
+    const { Browser } = await import('@capacitor/browser');
+    await Browser.close();
+  } catch {
+    // Ignore close errors when browser tab is already dismissed
+  }
 }
 
 export async function resetMobileRuntimeForTests(): Promise<void> {
