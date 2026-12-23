@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import {
     gameUI,
     type TeamSlot,
@@ -407,40 +408,35 @@
     gameApp.setKitVariant('blue', variant);
   }
 
-  function loadClubIdentityForTeam(team: 'red' | 'blue') {
-    const club = clubStore.myClub;
-    if (!club) return;
+  onMount(() => {
+    if (!clubStore.myClub && !clubStore.isLoading && gameUI.isAuthenticatedUser) {
+      void clubStore.loadClubState();
+    }
+  });
+
+  function selectTeamKitSource(source: 'personal' | 'club', team: 'red' | 'blue') {
     soundFX.playUIClick();
-    const home = {
-      name: club.name.slice(0, 14),
-      tag: club.acronym.slice(0, 4).toUpperCase(),
-      pattern: (club.kit_home?.pattern || 'solid') as any,
-      primaryColor: club.kit_home?.primaryColor || club.primary_color,
-      secondaryColor: club.kit_home?.secondaryColor || club.secondary_color,
-      tertiaryColor: club.kit_home?.tertiaryColor || '#ffffff',
-      hasOutline: club.kit_home?.hasOutline !== false,
-      outlineColor: club.kit_home?.hasOutline === false ? 'none' : '#000000'
-    };
-    const away = {
-      name: club.name.slice(0, 14),
-      tag: club.acronym.slice(0, 4).toUpperCase(),
-      pattern: (club.kit_away?.pattern || 'solid') as any,
-      primaryColor: club.kit_away?.primaryColor || club.accent_color,
-      secondaryColor: club.kit_away?.secondaryColor || club.secondary_color,
-      tertiaryColor: club.kit_away?.tertiaryColor || '#ffffff',
-      hasOutline: club.kit_away?.hasOutline !== false,
-      outlineColor: club.kit_away?.hasOutline === false ? 'none' : '#000000'
-    };
-    gameUI.settings.localKit = { ...gameUI.settings.localKit, ...home };
-    gameUI.settings.visitorKit = { ...gameUI.settings.visitorKit, ...away };
-    gameUI.saveSettings();
-    gameUI.onProfileUpdated?.();
-    if (team === 'red') {
-      gameUI.setRedKitVariant('home');
-      gameApp.setKitVariant('red', 'home');
+    if (source === 'club') {
+      const club = clubStore.myClub;
+      if (!club) return;
+      gameUI.setClubKits(club);
+      gameUI.setKitSource('club');
+      const targetVariant = team === 'red' ? 'home' : 'away';
+      if (team === 'red') {
+        gameUI.setRedKitVariant(targetVariant);
+      } else {
+        gameUI.setBlueKitVariant(targetVariant);
+      }
+      gameApp.setKitVariant(team, targetVariant);
     } else {
-      gameUI.setBlueKitVariant('away');
-      gameApp.setKitVariant('blue', 'away');
+      gameUI.setKitSource('personal');
+      const targetVariant = team === 'red' ? 'home' : 'away';
+      if (team === 'red') {
+        gameUI.setRedKitVariant(targetVariant);
+      } else {
+        gameUI.setBlueKitVariant(targetVariant);
+      }
+      gameApp.setKitVariant(team, targetVariant);
     }
   }
 
@@ -1504,14 +1500,20 @@
                 {/if}
                 <div class="formation-badge red-formation">{redFormation}</div>
                 {#if clubStore.myClub && (isLocalCaptainOf('red') || (gameUI.isHost && localTeam === 'red'))}
-                  <button
-                    type="button"
-                    class="formation-action-btn"
-                    title="Aplicar nombre, acrónimo y equipaciones del Club"
-                    onclick={() => loadClubIdentityForTeam('red')}
-                  >
-                    Cargar Identidad del Club
-                  </button>
+                  <div class="kit-source-toggle" role="group" aria-label="Origen de equipación roja">
+                    <button
+                      type="button"
+                      class="kit-src-btn"
+                      class:active={gameUI.kitSource === 'personal'}
+                      onclick={() => selectTeamKitSource('personal', 'red')}
+                    >Personal</button>
+                    <button
+                      type="button"
+                      class="kit-src-btn"
+                      class:active={gameUI.kitSource === 'club'}
+                      onclick={() => selectTeamKitSource('club', 'red')}
+                    >Club [{clubStore.myClub.acronym}]</button>
+                  </div>
                 {/if}
                 {#if canClearTeams}
                   <button
@@ -1788,14 +1790,20 @@
                   </button>
                 {/if}
                 {#if clubStore.myClub && (isLocalCaptainOf('blue') || (gameUI.isHost && localTeam === 'blue'))}
-                  <button
-                    type="button"
-                    class="formation-action-btn"
-                    title="Aplicar nombre, acrónimo y equipaciones del Club"
-                    onclick={() => loadClubIdentityForTeam('blue')}
-                  >
-                    Cargar Identidad del Club
-                  </button>
+                  <div class="kit-source-toggle" role="group" aria-label="Origen de equipación azul">
+                    <button
+                      type="button"
+                      class="kit-src-btn"
+                      class:active={gameUI.kitSource === 'personal'}
+                      onclick={() => selectTeamKitSource('personal', 'blue')}
+                    >Personal</button>
+                    <button
+                      type="button"
+                      class="kit-src-btn"
+                      class:active={gameUI.kitSource === 'club'}
+                      onclick={() => selectTeamKitSource('club', 'blue')}
+                    >Club [{clubStore.myClub.acronym}]</button>
+                  </div>
                 {/if}
                 <div class="formation-badge blue-formation">{blueFormation}</div>
                 {#if canClearTeams}
@@ -2941,6 +2949,33 @@
     border: 1px solid rgba(148, 163, 184, 0.3);
     color: #e2e8f0;
     flex-shrink: 0;
+  }
+
+  .kit-source-toggle {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: #0d1626;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .kit-src-btn {
+    padding: 0.16rem 0.48rem;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.62rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .kit-src-btn.active {
+    background: rgba(0, 229, 255, 0.2);
+    color: #67e8f9;
   }
 
   .formation-action-btn {
@@ -4889,6 +4924,10 @@
     }
     .formation-controls-row {
       gap: 0.22rem;
+    }
+    .kit-src-btn {
+      padding: 0.12rem 0.34rem;
+      font-size: 0.56rem;
     }
     .formation-action-btn {
       padding: 0.14rem 0.32rem;

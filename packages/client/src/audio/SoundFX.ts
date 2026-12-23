@@ -13,6 +13,7 @@ export class SoundFX {
   private masterGain: GainNode | null = null;
   private chatGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private sfxCompressor: DynamicsCompressorNode | null = null;
   private envGain: GainNode | null = null;
   private keepAliveOsc: OscillatorNode | null = null;
   private keepAliveGain: GainNode | null = null;
@@ -109,7 +110,19 @@ export class SoundFX {
 
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.setValueAtTime(this._sfxVolume, this.ctx.currentTime);
-      this.sfxGain.connect(this.masterGain);
+      if (typeof this.ctx.createDynamicsCompressor === 'function') {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-10, this.ctx.currentTime);
+        comp.knee.setValueAtTime(12, this.ctx.currentTime);
+        comp.ratio.setValueAtTime(4, this.ctx.currentTime);
+        comp.attack.setValueAtTime(0.003, this.ctx.currentTime);
+        comp.release.setValueAtTime(0.12, this.ctx.currentTime);
+        this.sfxGain.connect(comp);
+        comp.connect(this.masterGain);
+        this.sfxCompressor = comp;
+      } else {
+        this.sfxGain.connect(this.masterGain);
+      }
 
       this.envGain = this.ctx.createGain();
       this.envGain.gain.setValueAtTime(this._envVolume, this.ctx.currentTime);
@@ -336,7 +349,7 @@ export class SoundFX {
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.28, t + 0.03);
+      gain.gain.linearRampToValueAtTime(0.4, t + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
 
       noise.connect(filter);
@@ -636,7 +649,7 @@ export class SoundFX {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
 
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.28, t + 0.03);
+      gain.gain.linearRampToValueAtTime(0.42, t + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       osc.connect(gain);
@@ -761,28 +774,29 @@ export class SoundFX {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(420, t);
-      filter.frequency.exponentialRampToValueAtTime(2150, t + 0.15);
-      filter.Q.setValueAtTime(2.0, t);
+      filter.frequency.setValueAtTime(360, t);
+      filter.frequency.exponentialRampToValueAtTime(2650, t + 0.17);
+      filter.Q.setValueAtTime(1.45, t);
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.22, t + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      gain.gain.linearRampToValueAtTime(0.58, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
 
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(dest);
 
       noise.start(t);
-      noise.stop(t + 0.17);
+      noise.stop(t + 0.19);
       noise.onended = () => {
         noise.disconnect();
         filter.disconnect();
         gain.disconnect();
       };
 
-      this.scheduleNote(ctx, dest, 'sine', 240, 90, t, 0.12, 0.16);
+      this.scheduleNote(ctx, dest, 'sine', 280, 75, t, 0.14, 0.48);
+      this.scheduleNote(ctx, dest, 'triangle', 680, 210, t, 0.11, 0.26);
     } catch {
       // AudioContext fallback
     }
@@ -820,24 +834,45 @@ export class SoundFX {
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.setValueAtTime(
-        skinId === 'turbo_solar_fire' ? 420 : skinId === 'turbo_frost' ? 1400 : 880,
+        skinId === 'turbo_solar_fire'
+          ? 420
+          : skinId === 'turbo_frost'
+            ? 1450
+            : skinId === 'turbo_prismatic'
+              ? 1120
+              : skinId === 'turbo_cyber_glitch'
+                ? 960
+                : 880,
         t
       );
-      filter.Q.setValueAtTime(skinId === 'turbo_lightning' ? 2.4 : 1.3, t);
+      filter.Q.setValueAtTime(
+        skinId === 'turbo_lightning'
+          ? 1.65
+          : skinId === 'turbo_frost'
+            ? 1.35
+            : 1.0,
+        t
+      );
 
       const osc = ctx.createOscillator();
       osc.type = skinId === 'turbo_cyber_glitch' || skinId === 'turbo_lightning' ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(
-        skinId === 'turbo_solar_fire' ? 115 : skinId === 'turbo_frost' ? 230 : 155,
+        skinId === 'turbo_solar_fire'
+          ? 115
+          : skinId === 'turbo_frost'
+            ? 230
+            : skinId === 'turbo_prismatic'
+              ? 195
+              : 155,
         t
       );
 
       const oscGain = ctx.createGain();
-      oscGain.gain.setValueAtTime(0.28, t);
+      oscGain.gain.setValueAtTime(0.5, t);
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.11, t + 0.05);
+      gain.gain.linearRampToValueAtTime(0.38, t + 0.04);
 
       noise.connect(filter);
       osc.connect(oscGain);

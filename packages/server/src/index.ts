@@ -548,6 +548,18 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
+        if (parsedUrl.pathname === '/api/profile/kits' && req.method === 'POST') {
+          const authHeader = req.headers.authorization || '';
+          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+          const body = await readJsonBody(req);
+          const result = await authService.saveUserKits(
+            token,
+            body.localKit ?? body.local_kit ?? null,
+            body.visitorKit ?? body.visitor_kit ?? null
+          );
+          return sendJson(res, result.success ? 200 : 400, result);
+        }
+
         if (parsedUrl.pathname === '/api/clubs/identity' && req.method === 'POST') {
           const body = await readJsonBody(req);
           const result = await authService.updateClubIdentity(bearer, body);

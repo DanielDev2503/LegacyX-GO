@@ -42,6 +42,8 @@ export interface UserProfileRecord {
   equippedBallId?: string;
   equippedPitchId?: string;
   allowDmFrom?: 'all' | 'friends' | 'none';
+  localKit?: Record<string, unknown> | null;
+  visitorKit?: Record<string, unknown> | null;
 }
 
 export interface PlayerCardRecord {
@@ -470,7 +472,7 @@ export class AuthService {
 
   public async fetchFullProfile(userId: string, bearerToken?: string): Promise<UserProfileRecord | null> {
     const extendedSelect =
-      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from';
+      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
     const baseSelect = 'id,username,display_name,email,role,is_verified,name_changed';
 
     let profileRes = await fetch(
@@ -528,7 +530,9 @@ export class AuthService {
       equippedExplosionId: p.equipped_explosion_id || 'explosion_cyber_wave',
       equippedBallId: p.equipped_ball_id || 'classic',
       equippedPitchId: p.equipped_pitch_id || 'pitch_cyber_default',
-      allowDmFrom: p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends'
+      allowDmFrom: p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends',
+      localKit: p.local_kit ?? null,
+      visitorKit: p.visitor_kit ?? null
     };
   }
 
@@ -1835,6 +1839,41 @@ export class AuthService {
       accessToken,
       'No se pudo responder la invitación.'
     );
+  }
+
+  public async saveUserKits(
+    accessToken: string | null | undefined,
+    localKit: Record<string, unknown> | null | undefined,
+    visitorKit: Record<string, unknown> | null | undefined
+  ): Promise<{
+    success: boolean;
+    localKit?: Record<string, unknown> | null;
+    visitorKit?: Record<string, unknown> | null;
+    error?: string;
+  }> {
+    if (!accessToken) {
+      return { success: false, error: 'Sesión requerida para guardar equipaciones.' };
+    }
+    const res = await this.callSafeRpc<any>(
+      'save_user_kits',
+      {
+        p_local_kit: localKit ?? null,
+        p_visitor_kit: visitorKit ?? null
+      },
+      accessToken,
+      'No se pudieron guardar las equipaciones en la nube.'
+    );
+    if (!res?.success) {
+      return {
+        success: false,
+        error: res?.error || 'No se pudieron guardar las equipaciones en la nube.'
+      };
+    }
+    return {
+      success: true,
+      localKit: res.local_kit ?? localKit ?? null,
+      visitorKit: res.visitor_kit ?? visitorKit ?? null
+    };
   }
 
   public async updateClubIdentity(

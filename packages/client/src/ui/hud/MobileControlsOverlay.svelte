@@ -711,6 +711,7 @@
     opacity: var(--hud-opacity, 0.78);
     touch-action: none;
     transform-origin: bottom left;
+    contain: layout style;
   }
 
   .joystick-base {
@@ -720,7 +721,7 @@
     border-radius: 9999px;
     background: rgba(8, 14, 26, 0.86);
     border: 2px solid rgba(0, 229, 255, 0.42);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0, 229, 255, 0.12);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -835,6 +836,7 @@
     height: 190px;
     pointer-events: none;
     opacity: var(--hud-opacity, 0.78);
+    contain: layout style;
   }
 
   .action-node {
@@ -884,7 +886,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
     cursor: pointer;
     padding: 0;
     touch-action: none;
@@ -946,7 +948,7 @@
     cursor: pointer;
     padding: 0;
     touch-action: none;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
   }
 
   .btn-curve-wing.wing-left {

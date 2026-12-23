@@ -29,7 +29,7 @@
     getRarityMeta
   } from '../config/cosmeticsCatalog.js';
   import MatchScoreboard from '../components/MatchScoreboard.svelte';
-  import KitPatternBadge from '../components/KitPatternBadge.svelte';
+  import KitEditor from '../components/KitEditor.svelte';
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
   import SocialLinksSection from '../components/SocialLinksSection.svelte';
   import { LEGAL_DOCUMENTS, LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
@@ -91,6 +91,27 @@
     gameUI.saveSettings();
   }
 
+  import type { CanvasResolutionMode, TeamKitConfig } from '../state/gameUI.svelte.js';
+
+  const CANVAS_RESOLUTION_OPTIONS: readonly { value: CanvasResolutionMode; label: string }[] = [
+    { value: 'auto', label: 'Auto' },
+    { value: 'performance', label: 'Máx FPS (1x)' },
+    { value: 'native', label: 'Nativa (Ultra)' }
+  ];
+
+  function setCanvasResolutionMode(mode: CanvasResolutionMode) {
+    soundFX.playUIClick();
+    gameUI.settings.canvasResolutionMode = mode;
+    gameUI.saveSettings();
+  }
+
+  function handlePersonalKitsChange(nextLocal: TeamKitConfig, nextVisitor: TeamKitConfig) {
+    gameUI.settings.localKit = nextLocal;
+    gameUI.settings.visitorKit = nextVisitor;
+    gameUI.saveSettings();
+    userProfile.scheduleUserKitsCloudSave(nextLocal, nextVisitor);
+  }
+
   // Keybinding remapping state & controls sub-section tab
   let rebindingAction = $state<string | null>(null);
 
@@ -98,45 +119,6 @@
   let showChatAccordion = $state(false);
   let showSfxAccordion = $state(false);
   let showEnvAccordion = $state(false);
-
-  // Kits preview state
-  let activeKitTab = $state<'local' | 'visitor'>('local');
-  let currentKit = $derived(activeKitTab === 'local' ? gameUI.settings.localKit : gameUI.settings.visitorKit);
-
-  // Unificación de Identidad (Nombre y Siglas aplicables universalmente)
-  let unifiedTeamName = $state(gameUI.settings.localKit.name || 'RED');
-  let unifiedTeamTag = $state(gameUI.settings.localKit.tag || 'RED');
-
-  function handleTeamNameChange() {
-    gameUI.settings.localKit.name = unifiedTeamName;
-    gameUI.settings.visitorKit.name = unifiedTeamName;
-    gameUI.saveSettings();
-  }
-
-  function handleTeamTagChange(e: Event) {
-    const val = (e.currentTarget as HTMLInputElement).value.toUpperCase();
-    unifiedTeamTag = val;
-    gameUI.settings.localKit.tag = val;
-    gameUI.settings.visitorKit.tag = val;
-    gameUI.saveSettings();
-  }
-
-  // Contorno Negro (Checkbox: #000000 vs none)
-  let hasOutline = $derived(
-    Boolean(
-      currentKit.outline === true ||
-      currentKit.hasOutline === true ||
-      (currentKit.outlineColor !== 'none' && currentKit.outlineColor !== '' && currentKit.outlineColor !== undefined && currentKit.outline !== false && currentKit.hasOutline !== false)
-    )
-  );
-
-  function handleOutlineToggle(e: Event) {
-    const target = e.target as HTMLInputElement;
-    currentKit.outline = target.checked;
-    currentKit.hasOutline = target.checked;
-    currentKit.outlineColor = target.checked ? '#000000' : 'none';
-    gameUI.saveSettings();
-  }
 
   // Avatar state
   let initialsInput = $state(gameUI.avatarMode === 'letters' ? gameUI.avatarValue : '10');
@@ -148,22 +130,6 @@
   let newTriggerEmoji = $state<string>(EMOJI_CATALOG[0] || '⚽');
 
   const EMOJI_PALETTE = EMOJI_CATALOG;
-
-  type KitColorChannel = 'primaryColor' | 'secondaryColor' | 'tertiaryColor';
-  let activeKitColorChannel = $state<KitColorChannel>('primaryColor');
-  let activeChannelHex = $derived(
-    activeKitColorChannel === 'primaryColor'
-      ? currentKit.primaryColor
-      : activeKitColorChannel === 'secondaryColor'
-        ? currentKit.secondaryColor
-        : currentKit.tertiaryColor || '#ffffff'
-  );
-
-  function selectKitPaletteColor(hex: string) {
-    soundFX.playUIClick();
-    currentKit[activeKitColorChannel] = hex;
-    gameUI.saveSettings();
-  }
 
   function selectBallPaletteColor(hex: string) {
     soundFX.playUIClick();
@@ -976,7 +942,7 @@
               class:active={gameUI.activeControlsSubTab === 'keyboard'}
               onclick={() => {
                 soundFX.playUIClick();
-                gameUI.activeControlsSubTab = 'keyboard';
+                gameUI.setControlsSubTab('keyboard');
               }}
             >
               Teclado y Mouse
@@ -990,7 +956,7 @@
               class:active={gameUI.activeControlsSubTab === 'gamepad'}
               onclick={() => {
                 soundFX.playUIClick();
-                gameUI.activeControlsSubTab = 'gamepad';
+                gameUI.setControlsSubTab('gamepad');
               }}
             >
               Mando / Control
@@ -1004,7 +970,7 @@
               class:active={gameUI.activeControlsSubTab === 'touch'}
               onclick={() => {
                 soundFX.playUIClick();
-                gameUI.activeControlsSubTab = 'touch';
+                gameUI.setControlsSubTab('touch');
               }}
             >
               Control Táctil
@@ -2218,6 +2184,31 @@
 
               <div class="card-inner-divider"></div>
 
+              <!-- Resolución de Canvas (Optimización FPS en Móvil/Android) -->
+              <div class="video-setting-row wrap-on-narrow">
+                <div class="setting-copy">
+                  <span class="setting-title">Resolución de Canvas</span>
+                  <span class="setting-desc">Auto limita la nitidez a 1.5x en móvil/app para mantener 60–120 FPS estables.</span>
+                </div>
+                <div class="setting-control">
+                  <div class="segmented-pills" role="group" aria-label="Resolución de Canvas">
+                    {#each CANVAS_RESOLUTION_OPTIONS as opt (opt.value)}
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        data-testid={`canvas-res-${opt.value}`}
+                        class:active={(gameUI.settings.canvasResolutionMode ?? 'auto') === opt.value}
+                        onclick={() => setCanvasResolutionMode(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-inner-divider"></div>
+
               <!-- Extrapolación automática inteligente -->
               <div class="video-setting-row">
                 <div class="setting-copy">
@@ -3410,198 +3401,15 @@
               )}
             </div>
           {:else}
-          <div class="settings-scroll-area kits-scroll-area">
-          <!-- Bloque Superior de Identidad (Unificado) -->
-          <div class="team-identity-block">
-            <div class="input-group team-name-group">
-              <label for="team-name-input">Nombre del Equipo</label>
-              <input
-                id="team-name-input"
-                type="text"
-                maxlength="25"
-                bind:value={unifiedTeamName}
-                oninput={handleTeamNameChange}
-                placeholder="RED"
-              />
-            </div>
-
-            <div class="input-group team-tag-group">
-              <label for="team-tag-input">Siglas</label>
-              <input
-                id="team-tag-input"
-                type="text"
-                maxlength="4"
-                value={unifiedTeamTag}
-                oninput={handleTeamTagChange}
-                placeholder="RED"
-              />
-            </div>
-          </div>
-
-          <!-- Tabs Local / Visitante -->
-          <div class="team-filter-tabs">
-            <button
-              type="button"
-              class="team-tab-pill local"
-              class:active={activeKitTab === 'local'}
-              onclick={() => (activeKitTab = 'local')}
-            >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;">
-                <path d="M3 10.5L12 3l9 7.5" />
-                <path d="M5 9.5V20h14V9.5" />
-              </svg>
-              Local
-            </button>
-            <button
-              type="button"
-              class="team-tab-pill visitor"
-              class:active={activeKitTab === 'visitor'}
-              onclick={() => (activeKitTab = 'visitor')}
-            >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;">
-                <path d="M22 2L11 13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
-              Visitante
-            </button>
-          </div>
-
-          <div class="kits-layout-grid">
-            <!-- Columna Izquierda: Colores, Contorno y Patrones -->
-            <div class="kits-controls-col">
-              <!-- Selector de 3 canales + paleta cerrada de colores futbolísticos -->
-              <div class="kit-palette-section">
-                <div class="kit-channel-tabs" role="tablist" aria-label="Canal de color de camiseta">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeKitColorChannel === 'primaryColor'}
-                    class="kit-channel-btn"
-                    class:active={activeKitColorChannel === 'primaryColor'}
-                    onclick={() => { soundFX.playUIClick(); activeKitColorChannel = 'primaryColor'; }}
-                  >
-                    <span class="channel-dot" style="background-color: {currentKit.primaryColor};"></span>
-                    <span>Primario</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeKitColorChannel === 'secondaryColor'}
-                    class="kit-channel-btn"
-                    class:active={activeKitColorChannel === 'secondaryColor'}
-                    onclick={() => { soundFX.playUIClick(); activeKitColorChannel = 'secondaryColor'; }}
-                  >
-                    <span class="channel-dot" style="background-color: {currentKit.secondaryColor};"></span>
-                    <span>Secundario</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeKitColorChannel === 'tertiaryColor'}
-                    class="kit-channel-btn"
-                    class:active={activeKitColorChannel === 'tertiaryColor'}
-                    onclick={() => { soundFX.playUIClick(); activeKitColorChannel = 'tertiaryColor'; }}
-                  >
-                    <span class="channel-dot" style="background-color: {currentKit.tertiaryColor || '#ffffff'};"></span>
-                    <span>Borde / Dorsal</span>
-                  </button>
-                </div>
-
-                <div class="palette-header-line">
-                  <span>Color ({activeKitColorChannel === 'primaryColor' ? 'Primario' : activeKitColorChannel === 'secondaryColor' ? 'Secundario' : 'Borde / Dorsal'})</span>
-                  <strong>{getPaletteColorName(activeChannelHex)}</strong>
-                </div>
-
-                <div class="palette-swatch-grid" role="listbox" aria-label="Paleta oficial de colores">
-                  {#each KIT_COLOR_PALETTE as swatch (swatch.hex)}
-                    <button
-                      type="button"
-                      class="palette-swatch"
-                      class:active={activeChannelHex.toLowerCase() === swatch.hex.toLowerCase()}
-                      style="background-color: {swatch.hex};"
-                      title={swatch.name}
-                      aria-label={swatch.name}
-                      onclick={() => selectKitPaletteColor(swatch.hex)}
-                    ></button>
-                  {/each}
-                </div>
-              </div>
-
-              <!-- Casilla Checkbox: Contorno Negro en Textos y Números -->
-              <div class="checkbox-option-box">
-                <label class="checkbox-label" for="kit-outline-checkbox">
-                  <input
-                    type="checkbox"
-                    id="kit-outline-checkbox"
-                    checked={hasOutline}
-                    onchange={handleOutlineToggle}
-                  />
-                  <span class="checkbox-custom"></span>
-                  <span class="checkbox-text">Activar contorno negro en textos y números</span>
-                </label>
-              </div>
-
-              <!-- Rejilla de 16 Patrones Visuales -->
-              <span class="group-subtitle pt-1">Patrón de Camiseta ({KIT_PATTERN_CATALOG.find((p) => p.id === currentKit.pattern)?.name || 'Liso'})</span>
-              <div class="patterns-grid">
-                {#each KIT_PATTERN_CATALOG as pattern (pattern.id)}
-                  <button
-                    type="button"
-                    class="pattern-card"
-                    class:active={currentKit.pattern === pattern.id}
-                    onclick={() => {
-                      soundFX.playUIClick();
-                      currentKit.pattern = pattern.id as PatternType;
-                      gameUI.saveSettings();
-                    }}
-                    title={pattern.name}
-                    aria-label={pattern.name}
-                  >
-                    <div
-                      class="pattern-sample"
-                      style="background: {getKitPatternCss({ ...currentKit, pattern: pattern.id })};"
-                    ></div>
-                  </button>
-                {/each}
-              </div>
-            </div>
-
-            <!-- Columna Derecha: Previsualización en Vivo de Cancha (Disco + Marcador) -->
-            <div class="kits-preview-col">
-              <span class="preview-title">Previsualización</span>
-              <div class="tactical-pitch-box">
-                <div class="tactical-pitch-lines"></div>
-
-                <!-- Disco del Jugador Capitán -->
-                <div class="pitch-preview-cell">
-                  <span class="pitch-preview-label">Camiseta</span>
-                  <div
-                    class="kit-live-disc"
-                    style="background: {getKitPatternCss(currentKit)}; border-color: {currentKit.tertiaryColor || currentKit.secondaryColor};"
-                  >
-
-                    <span
-                      class="captain-badge"
-                      style="
-                        color: {currentKit.tertiaryColor || '#ffffff'};
-                        -webkit-text-stroke: {hasOutline ? '1.5px #000000' : 'none'};
-                        text-shadow: {hasOutline ? '-1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000' : 'none'};
-                      "
-                    >10</span>
-                  </div>
-                </div>
-
-                <!-- Miniatura de Marcador -->
-                <div class="pitch-preview-cell">
-                  <span class="pitch-preview-label">Marcador</span>
-                  <KitPatternBadge
-                    kit={currentKit}
-                    label={currentKit.tag || unifiedTeamTag || (activeKitTab === 'local' ? 'RED' : 'BLU')}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <div class="kits-editor-host">
+            <KitEditor
+              localKit={gameUI.settings.localKit}
+              visitorKit={gameUI.settings.visitorKit}
+              showIdentityInputs={true}
+              syncStatus={userProfile.kitsCloudSyncStatus}
+              syncError={userProfile.kitsCloudSyncError}
+              onChange={handlePersonalKitsChange}
+            />
           </div>
           {/if}
         </div>
@@ -5092,59 +4900,6 @@
     gap: 0.45rem;
   }
 
-  .kit-palette-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.6rem;
-    background: rgba(11, 17, 30, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 0.5rem;
-  }
-
-  .kit-channel-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.38rem;
-  }
-
-  .kit-channel-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.38rem;
-    padding: 0.42rem 0.45rem;
-    background: #0b111e;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 0.42rem;
-    color: #94a3b8;
-    font-size: 0.72rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    white-space: nowrap;
-  }
-
-  .kit-channel-btn:hover {
-    border-color: rgba(0, 229, 255, 0.4);
-    color: #e2e8f0;
-  }
-
-  .kit-channel-btn.active {
-    background: rgba(0, 229, 255, 0.14);
-    border-color: #00e5ff;
-    color: #f8fafc;
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
-  }
-
-  .channel-dot {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    border: 1.5px solid rgba(255, 255, 255, 0.45);
-    flex-shrink: 0;
-  }
-
   .palette-header-line {
     display: flex;
     align-items: center;
@@ -5194,311 +4949,6 @@
     box-shadow: 0 0 0 2px #050811, 0 0 10px rgba(0, 229, 255, 0.75);
     transform: scale(1.08);
     z-index: 3;
-  }
-
-  /* SECTION 4: EQUIPACIONES */
-  .team-filter-tabs {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .team-tab-pill {
-    flex: 1;
-    padding: 0.6rem 1rem;
-    background: #1a202a;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 0.5rem;
-    color: #94a3b8;
-    font-size: 0.875rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .team-tab-pill.local.active {
-    background: rgba(231, 76, 60, 0.15);
-    border-color: #e74c3c;
-    color: #ff6b6b;
-  }
-
-  .team-tab-pill.visitor.active {
-    background: rgba(52, 152, 219, 0.15);
-    border-color: #3498db;
-    color: #00e5ff;
-  }
-
-  .kits-layout-grid {
-    display: grid;
-    grid-template-columns: 1fr 280px;
-    gap: 1.25rem;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: hidden;
-    box-sizing: border-box;
-  }
-
-  .kits-controls-col {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 1.15rem;
-    background: #080e18;
-    border: 1px solid rgba(0, 229, 255, 0.2);
-    border-radius: 0.5rem;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: hidden;
-    box-sizing: border-box;
-  }
-
-  .team-identity-block {
-    display: flex;
-    gap: 0.75rem;
-    align-items: flex-end;
-    padding: 0.85rem 1rem;
-    background: #080e18;
-    border: 1px solid rgba(0, 229, 255, 0.2);
-    border-radius: 0.5rem;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: hidden;
-  }
-
-  .team-name-group {
-    flex: 1;
-  }
-
-  .team-tag-group {
-    width: 80px;
-    flex-shrink: 0;
-  }
-
-  .team-tag-group input {
-    text-align: center;
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 700;
-  }
-
-  /* Checkbox Contorno */
-  .checkbox-option-box {
-    padding: 0.4rem 0.15rem;
-  }
-
-  .checkbox-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .checkbox-label input[type="checkbox"] {
-    position: absolute;
-    opacity: 0;
-    cursor: pointer;
-    height: 0;
-    width: 0;
-  }
-
-  .checkbox-custom {
-    width: 18px;
-    height: 18px;
-    background: #0b111e;
-    border: 1.5px solid rgba(0, 229, 255, 0.45);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-    flex-shrink: 0;
-  }
-
-  .checkbox-label input[type="checkbox"]:checked ~ .checkbox-custom {
-    background: #00e5ff;
-    border-color: #00e5ff;
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
-  }
-
-  .checkbox-custom::after {
-    content: "";
-    display: none;
-    width: 4px;
-    height: 8px;
-    border: solid #050811;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-    margin-bottom: 2px;
-  }
-
-  .checkbox-label input[type="checkbox"]:checked ~ .checkbox-custom::after {
-    display: block;
-  }
-
-  .checkbox-text {
-    font-size: 0.8rem;
-    color: #e2e8f0;
-    font-weight: 600;
-  }
-
-  .input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .input-group label {
-    font-size: 0.775rem;
-    color: #94a3b8;
-    font-weight: 600;
-  }
-
-  .input-group input[type="text"] {
-    padding: 0.45rem 0.65rem;
-    background: #0b111e;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 0.375rem;
-    color: #f8fafc;
-    font-size: 0.85rem;
-  }
-
-  .group-subtitle {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: #cbd5e1;
-  }
-
-  /* 16 patterns grid without text labels */
-  .patterns-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.45rem;
-  }
-
-  .pattern-card {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.42rem;
-    background: rgba(11, 17, 30, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 0.5rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .pattern-card:hover {
-    border-color: rgba(0, 229, 255, 0.4);
-    transform: scale(1.04);
-  }
-
-  .pattern-card.active {
-    border-color: #00e5ff;
-    background: rgba(0, 229, 255, 0.15);
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
-  }
-
-  .pattern-sample {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.22);
-  }
-
-  /* Kit Preview Column */
-  .kits-preview-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 1rem;
-    background: #080e18;
-    border: 1px solid rgba(0, 229, 255, 0.2);
-    border-radius: 0.5rem;
-    justify-content: center;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: hidden;
-    box-sizing: border-box;
-  }
-
-  .preview-title {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #f8fafc;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .tactical-pitch-box {
-    width: 100%;
-    height: 190px;
-    background: #143521;
-    border: 2px solid rgba(255, 255, 255, 0.15);
-    border-radius: 0.5rem;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    overflow: hidden;
-    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6);
-  }
-
-  .pitch-preview-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.45rem;
-    z-index: 2;
-  }
-
-  .pitch-preview-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.65rem;
-    color: rgba(255, 255, 255, 0.7);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .tactical-pitch-lines {
-    position: absolute;
-    inset: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-  }
-
-  .tactical-pitch-lines::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 70px;
-    height: 70px;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: 50%;
-  }
-
-  .kit-live-disc {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    border: 3px solid;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-  }
-
-  .captain-badge {
-    position: relative;
-    z-index: 2;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 1.25rem;
-    font-weight: 900;
-    letter-spacing: -0.04em;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
   }
 
   /* SECTION 5: AVATAR Y EMOTES */
@@ -6538,10 +5988,6 @@
       max-width: 100%;
     }
 
-    .tactical-pitch-box {
-      height: 150px;
-    }
-
     .tabs-sidebar {
       width: 185px;
       padding: 0.6rem 0;
@@ -6611,8 +6057,12 @@
     }
   }
 
-  .kits-scroll-area {
-    padding-right: 0.35rem;
+  .kits-editor-host {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    overflow: hidden;
   }
 
   .danger-delete-card {
@@ -6778,7 +6228,6 @@
   }
 
   @media (max-width: 820px) {
-    .kits-layout-grid,
     .legal-docs-grid {
       grid-template-columns: 1fr;
     }
@@ -6788,13 +6237,6 @@
   }
 
   @media (max-width: 560px) {
-    .kit-channel-tabs {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .kit-channel-btn {
-      font-size: 0.66rem;
-      padding: 0.36rem 0.25rem;
-    }
     .solid-color-picker-box {
       flex-direction: column;
       align-items: flex-start;
@@ -6844,8 +6286,7 @@
       border-left: none;
       border-bottom: 2px solid #00e5ff;
     }
-    .sound-grid-2col,
-    .kits-layout-grid {
+    .sound-grid-2col {
       grid-template-columns: 1fr;
     }
     .ball-cards-grid {

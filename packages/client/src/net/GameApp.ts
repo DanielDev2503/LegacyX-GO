@@ -269,9 +269,9 @@ export class GameApp {
       magnusSkinId: userProfile.equippedMagnusId || 'magnus_cyan',
       goalExplosionId: userProfile.equippedExplosionId || 'explosion_cyber_wave',
       goalExplosionPhysics: getExplosionPhysicsById(userProfile.equippedExplosionId),
-      kit: { ...gameUI.settings.localKit },
-      localKit: { ...gameUI.settings.localKit },
-      visitorKit: { ...gameUI.settings.visitorKit }
+      kit: { ...gameUI.effectiveLocalKit },
+      localKit: { ...gameUI.effectiveLocalKit },
+      visitorKit: { ...gameUI.effectiveVisitorKit }
     };
   }
 

@@ -153,6 +153,9 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
     }
 
     const teamSelectSrc = readClientFile('ui/modals/TeamSelectModal.svelte');
-    expect(teamSelectSrc).toContain('Cargar Identidad del Club');
+    expect(teamSelectSrc).toContain('kit-source-toggle');
+    expect(teamSelectSrc).toContain('selectTeamKitSource');
+    const clubViewSrc = readClientFile('ui/components/ClubView.svelte');
+    expect(clubViewSrc).toContain('<KitEditor');
   }, 15_000);
 });

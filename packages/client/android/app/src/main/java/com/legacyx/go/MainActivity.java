@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
@@ -42,20 +43,22 @@ public class MainActivity extends BridgeActivity {
         });
 
         applyImmersiveSystemBars();
-        applyDarkVideoPoster();
+        applyHighRefreshRateMode();
+        configureWebViewPerformance();
     }
 
     @Override
     public void onStart() {
         super.onStart();
         applyImmersiveSystemBars();
-        applyDarkVideoPoster();
+        applyHighRefreshRateMode();
     }
 
     @Override
     public void onResume() {
         super.onResume();
         applyImmersiveSystemBars();
+        applyHighRefreshRateMode();
         View decorView = getWindow().getDecorView();
         decorView.removeCallbacks(hideBarsRunnable);
         decorView.postDelayed(hideBarsRunnable, 180);
@@ -110,12 +113,44 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void applyDarkVideoPoster() {
+    private void applyHighRefreshRateMode() {
+        try {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? getDisplay()
+                    : getWindowManager().getDefaultDisplay();
+                if (display != null) {
+                    Display.Mode current = display.getMode();
+                    Display.Mode[] modes = display.getSupportedModes();
+                    Display.Mode best = current;
+                    for (Display.Mode mode : modes) {
+                        if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+                            && mode.getPhysicalHeight() == current.getPhysicalHeight()
+                            && mode.getRefreshRate() > best.getRefreshRate()) {
+                            best = mode;
+                        }
+                    }
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    if (lp.preferredDisplayModeId != best.getModeId()) {
+                        lp.preferredDisplayModeId = best.getModeId();
+                        lp.preferredRefreshRate = best.getRefreshRate();
+                        getWindow().setAttributes(lp);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // Keep activity running if OEM ROM rejects preferred display mode
+        }
+    }
+
+    private void configureWebViewPerformance() {
         if (this.bridge == null) return;
         WebView webView = this.bridge.getWebView();
         if (webView == null) return;
 
         webView.setBackgroundColor(DARK_BG_COLOR);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         // Prevent Android WebView from ever painting its default grey play-button poster on <video>
         webView.setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
             @Override

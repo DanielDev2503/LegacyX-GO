@@ -1,4 +1,5 @@
 import { userProfile } from './userProfile.svelte.js';
+import { gameUI } from './gameUI.svelte.js';
 import { resolveApiUrl } from '../../net/apiBase.js';
 
 export interface ClubKitSpec {
@@ -7,6 +8,8 @@ export interface ClubKitSpec {
   secondaryColor: string;
   tertiaryColor: string;
   hasOutline?: boolean;
+  outline?: boolean;
+  outlineColor?: string;
 }
 
 export interface ClubRecord {
@@ -88,6 +91,10 @@ class ClubStore {
   public leaderboard = $state<ClubLeaderboardEntry[]>([]);
   public isLoading = $state<boolean>(false);
   public actionError = $state<string | null>(null);
+  public clubKitsSyncStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  public clubKitsSyncError = $state<string | null>(null);
+  private clubKitsSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingClubKits: { kitHome: ClubKitSpec; kitAway: ClubKitSpec } | null = null;
 
   public readonly canManageClub = $derived(
     this.myRole === 'president' || this.myRole === 'captain'
@@ -138,6 +145,7 @@ class ClubStore {
             this.members = Array.isArray(me.members) ? me.members : [];
             this.announcements = Array.isArray(me.announcements) ? me.announcements : [];
             this.pendingInvites = Array.isArray(me.invites) ? me.invites : [];
+            gameUI.setClubKits(this.myClub);
           }
         }
       }
@@ -319,12 +327,95 @@ class ClubStore {
     }
   }
 
+  public scheduleClubKitsCloudSave(
+    kitHome: ClubKitSpec,
+    kitAway: ClubKitSpec,
+    delayMs: number = 800
+  ): void {
+    if (!this.myClub || !this.canManageClub) return;
+    const cleanHome: ClubKitSpec = { ...kitHome };
+    const cleanAway: ClubKitSpec = { ...kitAway };
+    this.myClub = {
+      ...this.myClub,
+      primary_color: cleanHome.primaryColor,
+      secondary_color: cleanHome.secondaryColor,
+      accent_color: cleanAway.primaryColor,
+      kit_home: cleanHome,
+      kit_away: cleanAway
+    };
+    gameUI.setClubKits(this.myClub);
+    this.pendingClubKits = { kitHome: cleanHome, kitAway: cleanAway };
+    this.clubKitsSyncStatus = 'saving';
+    this.clubKitsSyncError = null;
+    if (this.clubKitsSaveTimer) {
+      clearTimeout(this.clubKitsSaveTimer);
+    }
+    this.clubKitsSaveTimer = setTimeout(() => {
+      this.clubKitsSaveTimer = null;
+      const pending = this.pendingClubKits;
+      this.pendingClubKits = null;
+      if (!pending) return;
+      void this.flushClubKitsToCloud(pending.kitHome, pending.kitAway);
+    }, Math.max(0, delayMs));
+  }
+
+  private async flushClubKitsToCloud(
+    kitHome: ClubKitSpec,
+    kitAway: ClubKitSpec
+  ): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token) {
+      this.clubKitsSyncStatus = 'error';
+      this.clubKitsSyncError = 'Sesión requerida.';
+      return { ok: false, error: 'Sesión requerida.' };
+    }
+    try {
+      const res = await fetch(resolveApiUrl('/api/clubs/identity'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          primaryColor: kitHome.primaryColor,
+          secondaryColor: kitHome.secondaryColor,
+          accentColor: kitAway.primaryColor,
+          outlineColor: kitHome.hasOutline === false ? 'none' : '#000000',
+          kitHome,
+          kitAway
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        const msg = data?.error || 'No se pudo guardar en la nube.';
+        this.clubKitsSyncStatus = 'error';
+        this.clubKitsSyncError = msg;
+        return { ok: false, error: msg };
+      }
+      this.clubKitsSyncStatus = 'saved';
+      this.clubKitsSyncError = null;
+      return { ok: true };
+    } catch {
+      this.clubKitsSyncStatus = 'error';
+      this.clubKitsSyncError = 'Error de red.';
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
   public resetSession(): void {
+    if (this.clubKitsSaveTimer) {
+      clearTimeout(this.clubKitsSaveTimer);
+      this.clubKitsSaveTimer = null;
+    }
+    this.pendingClubKits = null;
+    this.clubKitsSyncStatus = 'idle';
+    this.clubKitsSyncError = null;
     this.myClub = null;
     this.myRole = null;
     this.members = [];
     this.announcements = [];
     this.pendingInvites = [];
+    gameUI.setClubKits(null);
   }
 
   public resetForTests(): void {

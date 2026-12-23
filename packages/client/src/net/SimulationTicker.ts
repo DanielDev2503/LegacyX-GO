@@ -18,6 +18,7 @@ export class SimulationTicker {
   private lastTime: number = 0;
   private accumulator: number = 0;
   private lastForegroundPumpAt: number = 0;
+  private visibilityCleanup: (() => void) | null = null;
 
   constructor(onTick: (now: number) => void) {
     this.onTick = onTick;
@@ -87,7 +88,7 @@ export class SimulationTicker {
         const workerCode = `
           var timerId = null;
           var running = false;
-          var stepMs = 8;
+          var stepMs = 50;
           var nextAt = 0;
           function scheduleNext() {
             if (!running) return;
@@ -101,12 +102,21 @@ export class SimulationTicker {
             timerId = setTimeout(scheduleNext, delay);
           }
           self.onmessage = function(e) {
-            if (e.data && e.data.type === 'START') {
+            if (!e.data) return;
+            if (e.data.type === 'START') {
+              if (typeof e.data.stepMs === 'number' && e.data.stepMs >= 4) {
+                stepMs = e.data.stepMs;
+              }
               if (running) return;
               running = true;
               nextAt = performance.now() + stepMs;
               timerId = setTimeout(scheduleNext, stepMs);
-            } else if (e.data && e.data.type === 'STOP') {
+            } else if (e.data.type === 'SET_INTERVAL') {
+              if (typeof e.data.stepMs === 'number' && e.data.stepMs >= 4) {
+                stepMs = e.data.stepMs;
+                nextAt = performance.now() + stepMs;
+              }
+            } else if (e.data.type === 'STOP') {
               running = false;
               if (timerId !== null) {
                 clearTimeout(timerId);
@@ -126,7 +136,17 @@ export class SimulationTicker {
             }
           }
         };
-        this.worker.postMessage({ type: 'START' });
+        const isHiddenInit = typeof document !== 'undefined' && document.hidden;
+        this.worker.postMessage({ type: 'START', stepMs: isHiddenInit ? 8 : 50 });
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          const onVis = () => {
+            if (this.worker) {
+              this.worker.postMessage({ type: 'SET_INTERVAL', stepMs: document.hidden ? 8 : 50 });
+            }
+          };
+          document.addEventListener('visibilitychange', onVis);
+          this.visibilityCleanup = () => document.removeEventListener('visibilitychange', onVis);
+        }
         return;
       } catch {
         // Fallback below
@@ -150,6 +170,10 @@ export class SimulationTicker {
     this.accumulator = 0;
     this.lastForegroundPumpAt = 0;
 
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
     if (this.worker) {
       this.worker.postMessage({ type: 'STOP' });
       this.worker.terminate();

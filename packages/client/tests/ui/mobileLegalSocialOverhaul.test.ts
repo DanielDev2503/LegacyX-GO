@@ -69,9 +69,9 @@ describe('Overhaul Client Suite: Mobile Carousel, Modifiers Presets, Legal, Disc
     expect(menuHtml).not.toContain('id="btn-goto-menu"');
   });
 
-  it('SettingsModal wraps kits inside settings-scroll-area and exposes Social + Legal + Delete Account', () => {
+  it('SettingsModal mounts shared KitEditor with scroll-safe controls and exposes Social + Legal + Delete Account', () => {
     const src = readFileSync(resolve(SRC_ROOT, 'ui/modals/SettingsModal.svelte'), 'utf8');
-    expect(src).toContain('class="settings-scroll-area kits-scroll-area"');
+    expect(src).toContain('<KitEditor');
 
     userProfile.isAuthenticated = true;
     userProfile.isGuest = false;

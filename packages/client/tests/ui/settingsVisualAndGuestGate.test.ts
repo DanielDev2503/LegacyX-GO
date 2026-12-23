@@ -416,9 +416,12 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
         expect(secBody).toContain('guestLockCard(');
       }
 
-      // Kit preview uses KitPatternBadge instead of gradient badge
-      expect(modalSrc).toContain("import KitPatternBadge from '../components/KitPatternBadge.svelte'");
-      expect(modalSrc).toContain('<KitPatternBadge');
+      // Kit preview uses shared KitEditor backed by KitPatternBadge instead of gradient badge
+      const kitEditorSrc = readFileSync(resolve(__dirname, '../../src/ui/components/KitEditor.svelte'), 'utf8');
+      expect(modalSrc).toContain("import KitEditor from '../components/KitEditor.svelte'");
+      expect(modalSrc).toContain('<KitEditor');
+      expect(kitEditorSrc).toContain("import KitPatternBadge from './KitPatternBadge.svelte'");
+      expect(kitEditorSrc).toContain('<KitPatternBadge');
       expect(modalSrc).not.toContain('scoreboard-preview-badge');
     });
 

@@ -278,6 +278,45 @@ export type MobileControlsMode = 'auto' | 'on' | 'off';
 export type MobileJoystickMode = '360' | '8dir';
 export type MobileJoystickAnchor = 'fixed' | 'dynamic';
 export type MobileTurboMode = 'hold' | 'toggle';
+export type CanvasResolutionMode = 'auto' | 'performance' | 'native';
+
+export function sanitizeKitRecord(
+  raw: unknown,
+  fallback: TeamKitConfig
+): TeamKitConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { ...fallback };
+  }
+  const src = raw as Record<string, unknown>;
+  const hexRe = /^#[0-9a-f]{6}$/i;
+  const pickHex = (val: unknown, fb: string): string =>
+    typeof val === 'string' && hexRe.test(val.trim()) ? val.trim().toLowerCase() : fb;
+  const rawName = typeof src.name === 'string' ? src.name.trim().slice(0, 25) : '';
+  const rawTag = typeof src.tag === 'string' ? src.tag.trim().toUpperCase().slice(0, 4) : '';
+  const rawPattern =
+    typeof src.pattern === 'string' && /^[a-z0-9_-]{1,32}$/i.test(src.pattern.trim())
+      ? (src.pattern.trim() as PatternType)
+      : fallback.pattern;
+  const hasOutline =
+    typeof src.hasOutline === 'boolean'
+      ? src.hasOutline
+      : typeof src.outline === 'boolean'
+        ? src.outline
+        : typeof src.outlineColor === 'string' &&
+          (src.outlineColor.trim().toLowerCase() === '#000000' || src.outlineColor.trim().toLowerCase() === '#000');
+
+  return {
+    name: rawName || fallback.name,
+    tag: rawTag || fallback.tag,
+    primaryColor: pickHex(src.primaryColor, fallback.primaryColor),
+    secondaryColor: pickHex(src.secondaryColor, fallback.secondaryColor),
+    tertiaryColor: pickHex(src.tertiaryColor, fallback.tertiaryColor || '#ffffff'),
+    pattern: rawPattern,
+    hasOutline,
+    outline: hasOutline,
+    outlineColor: hasOutline ? '#000000' : 'none'
+  };
+}
 export type MobileHudLayoutMap = Record<string, { x: number; y: number }>;
 
 export const SETTINGS_STORAGE_KEY = 'haxball_settings_v1';
@@ -437,6 +476,7 @@ export interface SettingsConfig {
 
   // Compatibility fields
   fpsCap: number;
+  canvasResolutionMode: CanvasResolutionMode;
   showTypingIndicator: boolean;
   showPlayerAvatars: boolean;
   extrapolationMs: number;
@@ -473,7 +513,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   crowdVolume: 1.0,
   musicVolume: 0.65,
   musicEnabled: true,
-  musicInMatch: true,
+  musicInMatch: false,
   isMuted: false,
 
   chatNormalSoundEnabled: true,
@@ -541,6 +581,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   pitchDesign: 'pitch_cyber_default',
 
   fpsCap: 0,
+  canvasResolutionMode: 'auto',
   showTypingIndicator: true,
   showPlayerAvatars: true,
   extrapolationMs: 0,
@@ -1400,6 +1441,9 @@ class GameUIStore {
     if (isMobileUa !== undefined) {
       this.isMobileUserAgent = Boolean(isMobileUa);
     }
+    if (!this.hasManualControlsSubTab && (this.isCapacitorNative || this._isMobileLayout)) {
+      this.activeControlsSubTab = 'touch';
+    }
   }
 
   public refreshDeviceEnvironment(): void {
@@ -1410,6 +1454,9 @@ class GameUIStore {
     this.isMobileUserAgent = detected.isMobileUserAgent;
     this.viewportWidth = detected.viewportWidth;
     this.viewportHeight = detected.viewportHeight;
+    if (!this.hasManualControlsSubTab && (this.isCapacitorNative || this._isMobileLayout)) {
+      this.activeControlsSubTab = 'touch';
+    }
   }
 
   public resetMobileHudLayout(): void {
@@ -1418,7 +1465,29 @@ class GameUIStore {
   public extrapolationMs = $state<number>(0);
   public activeBanner = $state<MatchBannerPayload>({ kind: 'NONE' });
   public activeSettingsTab = $state<SettingsTabType>('controls');
-  public activeControlsSubTab = $state<'keyboard' | 'gamepad' | 'touch'>('keyboard');
+  private hasManualControlsSubTab = false;
+  public activeControlsSubTab = $state<'keyboard' | 'gamepad' | 'touch'>(
+    (() => {
+      const env = detectDeviceEnvironment();
+      const isMobile = resolveMobileLayout({
+        mode: 'auto',
+        ...env
+      });
+      return env.isCapacitorNative || isMobile ? 'touch' : 'keyboard';
+    })()
+  );
+
+  public setControlsSubTab(tab: 'keyboard' | 'gamepad' | 'touch', manual: boolean = true): void {
+    if (manual) {
+      this.hasManualControlsSubTab = true;
+    }
+    this.activeControlsSubTab = tab;
+  }
+
+  public resetControlsSubTabAutoForTests(): void {
+    this.hasManualControlsSubTab = false;
+    this.activeControlsSubTab = this.isCapacitorNative || this._isMobileLayout ? 'touch' : 'keyboard';
+  }
   private _authReader = $state<(() => boolean) | null>(null);
   private _profileReader: (() => PracticeProfileSnapshot) | null = null;
 
@@ -1484,12 +1553,150 @@ class GameUIStore {
       : DEFAULT_SETTINGS.pitchDesign;
   }
 
+  public kitSource = $state<'personal' | 'club'>('personal');
+  public clubLocalKit = $state<TeamKitConfig | null>(null);
+  public clubVisitorKit = $state<TeamKitConfig | null>(null);
+
   public get effectiveLocalKit(): TeamKitConfig {
-    return this.isAuthenticatedUser ? this.settings.localKit : GameUIStore.DEFAULT_RED_KIT;
+    if (!this.isAuthenticatedUser) return GameUIStore.DEFAULT_RED_KIT;
+    if (this.kitSource === 'club' && this.clubLocalKit) return this.clubLocalKit;
+    return this.settings.localKit;
   }
 
   public get effectiveVisitorKit(): TeamKitConfig {
-    return this.isAuthenticatedUser ? this.settings.visitorKit : GameUIStore.DEFAULT_BLUE_KIT;
+    if (!this.isAuthenticatedUser) return GameUIStore.DEFAULT_BLUE_KIT;
+    if (this.kitSource === 'club' && this.clubVisitorKit) return this.clubVisitorKit;
+    return this.settings.visitorKit;
+  }
+
+  public setClubKits(
+    club: {
+      name: string;
+      acronym: string;
+      primary_color: string;
+      secondary_color: string;
+      accent_color: string;
+      kit_home?: unknown;
+      kit_away?: unknown;
+    } | null
+  ): void {
+    if (!club) {
+      this.clubLocalKit = null;
+      this.clubVisitorKit = null;
+      if (this.kitSource === 'club') {
+        this.kitSource = 'personal';
+        this.syncLocalRosterKits();
+      }
+      return;
+    }
+    const baseName = (club.name || 'CLUB').trim().slice(0, 25);
+    const baseTag = (club.acronym || 'CLB').trim().toUpperCase().slice(0, 4);
+    const homeFallback: TeamKitConfig = {
+      name: baseName,
+      tag: baseTag,
+      primaryColor: club.primary_color || '#e74c3c',
+      secondaryColor: club.secondary_color || '#0f172a',
+      tertiaryColor: '#ffffff',
+      pattern: 'solid',
+      hasOutline: true,
+      outline: true,
+      outlineColor: '#000000'
+    };
+    const awayFallback: TeamKitConfig = {
+      name: baseName,
+      tag: baseTag,
+      primaryColor: club.accent_color || '#00e5ff',
+      secondaryColor: club.secondary_color || '#0f172a',
+      tertiaryColor: '#ffffff',
+      pattern: 'solid',
+      hasOutline: true,
+      outline: true,
+      outlineColor: '#000000'
+    };
+    this.clubLocalKit = {
+      ...sanitizeKitRecord(club.kit_home, homeFallback),
+      name: baseName,
+      tag: baseTag
+    };
+    this.clubVisitorKit = {
+      ...sanitizeKitRecord(club.kit_away, awayFallback),
+      name: baseName,
+      tag: baseTag
+    };
+    if (this.kitSource === 'club') {
+      this.syncLocalRosterKits();
+    }
+  }
+
+  public setKitSource(source: 'personal' | 'club'): boolean {
+    if (source === 'club' && (!this.clubLocalKit || !this.clubVisitorKit)) {
+      return false;
+    }
+    this.kitSource = source;
+    this.syncLocalRosterKits();
+    this.emitHudStateChange('kits_updated', {
+      redKitVariant: this.redKitVariant,
+      blueKitVariant: this.blueKitVariant,
+      localKit: this.effectiveLocalKit,
+      visitorKit: this.effectiveVisitorKit
+    });
+    return true;
+  }
+
+  public applyCloudKits(
+    localKit?: Partial<TeamKitConfig> | null,
+    visitorKit?: Partial<TeamKitConfig> | null
+  ): void {
+    let changed = false;
+    if (localKit && typeof localKit === 'object') {
+      this.settings.localKit = sanitizeKitRecord(localKit, this.settings.localKit);
+      changed = true;
+    }
+    if (visitorKit && typeof visitorKit === 'object') {
+      this.settings.visitorKit = sanitizeKitRecord(visitorKit, this.settings.visitorKit);
+      changed = true;
+    }
+    if (!changed) return;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+      } catch {
+        // Ignore storage error
+      }
+    }
+    this.syncLocalRosterKits();
+    this.emitHudStateChange('kits_updated', {
+      redKitVariant: this.redKitVariant,
+      blueKitVariant: this.blueKitVariant,
+      localKit: this.effectiveLocalKit,
+      visitorKit: this.effectiveVisitorKit
+    });
+  }
+
+  private syncLocalRosterKits(): void {
+    const activeLocalKit = this.effectiveLocalKit;
+    const activeVisitorKit = this.effectiveVisitorKit;
+    if (activeLocalKit) {
+      this.redKit.primaryColor = activeLocalKit.primaryColor;
+      this.redKit.secondaryColor = activeLocalKit.secondaryColor;
+      this.redKit.tertiaryColor = activeLocalKit.tertiaryColor || '#ffffff';
+      this.redKit.outlineColor = activeLocalKit.outlineColor || 'none';
+      this.redKit.pattern = activeLocalKit.pattern;
+    }
+    if (activeVisitorKit) {
+      this.blueKit.primaryColor = activeVisitorKit.primaryColor;
+      this.blueKit.secondaryColor = activeVisitorKit.secondaryColor;
+      this.blueKit.tertiaryColor = activeVisitorKit.tertiaryColor || '#ffffff';
+      this.blueKit.outlineColor = activeVisitorKit.outlineColor || 'none';
+      this.blueKit.pattern = activeVisitorKit.pattern;
+    }
+    const localEntry = this.rosterPlayers.find((p) => p.id === this.localPlayerId);
+    if (localEntry) {
+      localEntry.kit = { ...activeLocalKit };
+      localEntry.localKit = { ...activeLocalKit };
+      localEntry.visitorKit = { ...activeVisitorKit };
+    }
+    this.onProfileUpdated?.();
   }
   public keybinds = $state<KeybindConfig>({
     up: [...DEFAULT_KEYBINDS.up],
@@ -2517,6 +2724,10 @@ class GameUIStore {
               typeof parsed.fpsCap === 'number' && Number.isFinite(parsed.fpsCap) && parsed.fpsCap >= 0
                 ? parsed.fpsCap
                 : DEFAULT_SETTINGS.fpsCap,
+            canvasResolutionMode:
+              parsed.canvasResolutionMode === 'performance' || parsed.canvasResolutionMode === 'native'
+                ? parsed.canvasResolutionMode
+                : 'auto',
             showTypingIndicator:
               typeof parsed.showTypingIndicator === 'boolean'
                 ? parsed.showTypingIndicator
@@ -2598,6 +2809,14 @@ class GameUIStore {
           crowdVolume: 1.0
         };
         localStorage.setItem('lxg_audio_max_default_v1', '1');
+        this.saveSettings();
+      }
+      if (!localStorage.getItem('lxg_music_in_match_default_off_v1')) {
+        this.settings = {
+          ...this.settings,
+          musicInMatch: false
+        };
+        localStorage.setItem('lxg_music_in_match_default_off_v1', '1');
         this.saveSettings();
       }
     } catch {
@@ -2827,6 +3046,7 @@ class GameUIStore {
     this.settings.scoreboardDesign = DEFAULT_SETTINGS.scoreboardDesign;
     this.settings.pitchDesign = DEFAULT_SETTINGS.pitchDesign;
     this.settings.fpsCap = DEFAULT_SETTINGS.fpsCap;
+    this.settings.canvasResolutionMode = DEFAULT_SETTINGS.canvasResolutionMode;
     this.settings.showTypingIndicator = DEFAULT_SETTINGS.showTypingIndicator;
     this.settings.showPlayerAvatars = DEFAULT_SETTINGS.showPlayerAvatars;
     this.settings.showPositionTags = DEFAULT_SETTINGS.showPositionTags;
@@ -3536,6 +3756,9 @@ class GameUIStore {
   public openModal(modal: ModalType): void {
     soundFX.playUIClick();
     const resolved = this.resolveModalType(modal);
+    if (resolved === 'SETTINGS' && !this.hasManualControlsSubTab && (this.isCapacitorNative || this._isMobileLayout)) {
+      this.activeControlsSubTab = 'touch';
+    }
     if (this.activeModal !== 'NONE' && this.activeModal !== resolved) {
       this.modalStack.push(this.activeModal);
     }

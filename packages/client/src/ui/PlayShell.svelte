@@ -2357,6 +2357,7 @@
     const scratchStalePlayerIds: number[] = [];
     const prevDashingDiscIds = new Set<number>();
     const currDashingDiscIds = new Set<number>();
+    let lastMobileHudSyncAt = 0;
 
     function renderLoop(currentTime: number): void {
       const now = currentTime || performance.now();
@@ -2394,6 +2395,7 @@
         renderer.isMobileLayout = gameUI.isMobileLayout;
         syncMobileExclusionZones();
       }
+      renderer.setResolutionMode(gameUI.settings.canvasResolutionMode || 'auto');
       const baseZoom = gameUI.settings.cameraZoom || 1.0;
       const targetZoom = gameUI.isMobileLayout ? baseZoom * renderer.getMobileAutoZoom() : baseZoom;
       renderer.camera.setZoom(targetZoom);
@@ -2586,24 +2588,34 @@
       );
 
       if (gameUI.isMobileLayout) {
-        const maxDashCd = Math.max(
-          0.2,
-          Number(gameUI.gameplayConfig.dashCooldown ?? gameUI.modifiers.dashCooldown ?? 1.0)
-        );
-        if (Math.abs(gameUI.localDashMaxCooldown - maxDashCd) > 0.01) {
-          gameUI.localDashMaxCooldown = maxDashCd;
-        }
-        if (Math.abs(gameUI.localStamina - nextStamina) > 0.25) {
-          gameUI.localStamina = nextStamina;
-        }
-        if (Math.abs(gameUI.localDashCooldown - nextDashCd) > 0.02 || (nextDashCd === 0 && gameUI.localDashCooldown !== 0)) {
-          gameUI.localDashCooldown = nextDashCd;
-        }
-        if (gameUI.localIsDashing !== nextIsDashing) {
-          gameUI.localIsDashing = nextIsDashing;
-        }
-        if (gameUI.localIsTurbo !== nextIsTurbo) {
-          gameUI.localIsTurbo = nextIsTurbo;
+        const roundedStamina = Math.round(nextStamina);
+        const roundedDashCd = Math.round(nextDashCd * 10) / 10;
+        const stateChanged =
+          gameUI.localIsDashing !== nextIsDashing ||
+          gameUI.localIsTurbo !== nextIsTurbo ||
+          (roundedDashCd === 0 && gameUI.localDashCooldown !== 0) ||
+          ((roundedStamina === 0 || roundedStamina === 100) && Math.round(gameUI.localStamina) !== roundedStamina);
+        if (stateChanged || now - lastMobileHudSyncAt >= 66) {
+          lastMobileHudSyncAt = now;
+          const maxDashCd = Math.max(
+            0.2,
+            Number(gameUI.gameplayConfig.dashCooldown ?? gameUI.modifiers.dashCooldown ?? 1.0)
+          );
+          if (Math.abs(gameUI.localDashMaxCooldown - maxDashCd) > 0.01) {
+            gameUI.localDashMaxCooldown = maxDashCd;
+          }
+          if (Math.round(gameUI.localStamina) !== roundedStamina) {
+            gameUI.localStamina = roundedStamina;
+          }
+          if (gameUI.localDashCooldown !== roundedDashCd) {
+            gameUI.localDashCooldown = roundedDashCd;
+          }
+          if (gameUI.localIsDashing !== nextIsDashing) {
+            gameUI.localIsDashing = nextIsDashing;
+          }
+          if (gameUI.localIsTurbo !== nextIsTurbo) {
+            gameUI.localIsTurbo = nextIsTurbo;
+          }
         }
       }
 

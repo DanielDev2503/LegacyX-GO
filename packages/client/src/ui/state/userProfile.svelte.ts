@@ -4,7 +4,7 @@
  * Roles (superadmin, representante, jugador), Sesión JWT y Rankings Globales en Supabase.
  */
 
-import { gameUI, type BallSkinType } from './gameUI.svelte.js';
+import { gameUI, type BallSkinType, type TeamKitConfig } from './gameUI.svelte.js';
 import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
@@ -227,6 +227,10 @@ class UserProfileStore {
   public isLoading = $state<boolean>(false);
   public authError = $state<string | null>(null);
   public authNotice = $state<string | null>(null);
+  public kitsCloudSyncStatus = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  public kitsCloudSyncError = $state<string | null>(null);
+  private kitsSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingKitsPayload: { localKit: TeamKitConfig; visitorKit: TeamKitConfig } | null = null;
 
   // Leaderboard Global en el Lobby (caché instantáneo por categoría)
   public leaderboardCategory = $state<LeaderboardCategory>('elo');
@@ -771,7 +775,7 @@ class UserProfileStore {
 
       const fetchProfileRow = async (bearerToken: string) => {
         const ext =
-          'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from';
+          'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
         const res = await fetch(
           `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=${ext}`,
           { headers: this.supabaseHeaders(bearerToken) }
@@ -902,6 +906,14 @@ class UserProfileStore {
     this.personalSeasonRankByCategory = { elo: null, goals: null, assists: null, saves: null };
     this.userReplays = [];
     this.authNotice = null;
+    if (this.kitsSaveTimer) {
+      clearTimeout(this.kitsSaveTimer);
+      this.kitsSaveTimer = null;
+    }
+    this.pendingKitsPayload = null;
+    this.kitsCloudSyncStatus = 'idle';
+    this.kitsCloudSyncError = null;
+    gameUI.setClubKits(null);
     if (shouldPersist) {
       this.persistSession();
     }
@@ -999,6 +1011,11 @@ class UserProfileStore {
     if (profile.allow_dm_from || profile.allowDmFrom) {
       const dm = profile.allow_dm_from ?? profile.allowDmFrom;
       if (dm === 'all' || dm === 'friends' || dm === 'none') this.allowDmFrom = dm;
+    }
+    const cloudLocalKit = profile.local_kit ?? profile.localKit;
+    const cloudVisitorKit = profile.visitor_kit ?? profile.visitorKit;
+    if (cloudLocalKit || cloudVisitorKit) {
+      gameUI.applyCloudKits(cloudLocalKit ?? null, cloudVisitorKit ?? null);
     }
     if (hasRanking || profile.elo !== undefined) {
       this.elo = Number(ranking.elo ?? profile.elo ?? this.elo ?? 1000);
@@ -2565,6 +2582,93 @@ class UserProfileStore {
       return { ok: true, xpGained: mission.rewardXp, coinsGained: mission.rewardCoins };
     } catch {
       return { ok: false, error: 'Error de red reclamando misión.' };
+    }
+  }
+
+  public scheduleUserKitsCloudSave(
+    localKit: TeamKitConfig,
+    visitorKit: TeamKitConfig,
+    delayMs: number = 800
+  ): void {
+    if (this.isGuest || !this.isAuthenticated || !this.isVerified) return;
+    this.pendingKitsPayload = {
+      localKit: { ...localKit },
+      visitorKit: { ...visitorKit }
+    };
+    this.kitsCloudSyncStatus = 'saving';
+    this.kitsCloudSyncError = null;
+    if (this.kitsSaveTimer) {
+      clearTimeout(this.kitsSaveTimer);
+    }
+    this.kitsSaveTimer = setTimeout(() => {
+      this.kitsSaveTimer = null;
+      const pending = this.pendingKitsPayload;
+      this.pendingKitsPayload = null;
+      if (pending) {
+        void this.saveUserKitsToCloud(pending.localKit, pending.visitorKit);
+      }
+    }, Math.max(0, delayMs));
+  }
+
+  public async saveUserKitsToCloud(
+    localKit: TeamKitConfig,
+    visitorKit: TeamKitConfig
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (this.isGuest || !this.isAuthenticated || !this.isVerified) {
+      return { ok: false, error: 'Requiere cuenta oficial verificada.' };
+    }
+    const token = await this.ensureValidAccessToken().catch(() => this.jwt);
+    if (!token) {
+      this.kitsCloudSyncStatus = 'error';
+      this.kitsCloudSyncError = 'Sesión expirada.';
+      return { ok: false, error: 'Sesión expirada.' };
+    }
+
+    this.kitsCloudSyncStatus = 'saving';
+    this.kitsCloudSyncError = null;
+
+    try {
+      const apiRes = await this.tryServerApi('/api/profile/kits', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ localKit, visitorKit })
+      });
+      if (apiRes.handled) {
+        if (!apiRes.ok) {
+          this.kitsCloudSyncStatus = 'error';
+          this.kitsCloudSyncError = apiRes.data?.error || 'Error al guardar en la nube.';
+          return { ok: false, error: this.kitsCloudSyncError ?? undefined };
+        }
+        this.kitsCloudSyncStatus = 'saved';
+        this.kitsCloudSyncError = null;
+        return { ok: true };
+      }
+
+      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/save_user_kits`, {
+        method: 'POST',
+        headers: this.supabaseHeaders(token),
+        body: JSON.stringify({
+          p_local_kit: localKit,
+          p_visitor_kit: visitorKit
+        })
+      });
+      const rpcData = await rpcRes.json().catch(() => ({}));
+      if (!rpcRes.ok || rpcData?.success === false) {
+        const msg = rpcData?.error || rpcData?.message || 'Error al guardar equipaciones.';
+        this.kitsCloudSyncStatus = 'error';
+        this.kitsCloudSyncError = msg;
+        return { ok: false, error: msg };
+      }
+      this.kitsCloudSyncStatus = 'saved';
+      this.kitsCloudSyncError = null;
+      return { ok: true };
+    } catch {
+      this.kitsCloudSyncStatus = 'error';
+      this.kitsCloudSyncError = 'Sin conexión al guardar equipaciones.';
+      return { ok: false, error: 'Sin conexión al guardar equipaciones.' };
     }
   }
 

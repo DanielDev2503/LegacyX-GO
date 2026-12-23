@@ -9,6 +9,8 @@
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
+  import KitEditor from './KitEditor.svelte';
+  import { sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
 
   let searchQuery = $state('');
   let showCreateModal = $state(false);
@@ -64,25 +66,88 @@
   let annTitle = $state('');
   let annContent = $state('');
 
-  // Kit editor state
-  let homePrimary = $state('#e74c3c');
-  let homeSecondary = $state('#991b1b');
-  let awayPrimary = $state('#00e5ff');
-  let awaySecondary = $state('#0284c7');
-  let identityStatus = $state<string | null>(null);
+  // Kit editor state derived from clubStore (shared KitEditor with cloud auto-save)
+  let clubLocalKit = $derived.by((): TeamKitConfig => {
+    const club = clubStore.myClub;
+    if (!club) {
+      return {
+        name: 'CLUB',
+        tag: 'CLB',
+        primaryColor: '#e74c3c',
+        secondaryColor: '#991b1b',
+        tertiaryColor: '#ffffff',
+        pattern: 'solid',
+        hasOutline: true,
+        outline: true,
+        outlineColor: '#000000'
+      };
+    }
+    return {
+      ...sanitizeKitRecord(club.kit_home, {
+        name: club.name,
+        tag: club.acronym,
+        primaryColor: club.primary_color || '#e74c3c',
+        secondaryColor: club.secondary_color || '#0f172a',
+        tertiaryColor: '#ffffff',
+        pattern: 'solid',
+        hasOutline: true,
+        outline: true,
+        outlineColor: '#000000'
+      }),
+      name: club.name,
+      tag: club.acronym
+    };
+  });
+
+  let clubVisitorKit = $derived.by((): TeamKitConfig => {
+    const club = clubStore.myClub;
+    if (!club) {
+      return {
+        name: 'CLUB',
+        tag: 'CLB',
+        primaryColor: '#00e5ff',
+        secondaryColor: '#0284c7',
+        tertiaryColor: '#ffffff',
+        pattern: 'solid',
+        hasOutline: true,
+        outline: true,
+        outlineColor: '#000000'
+      };
+    }
+    return {
+      ...sanitizeKitRecord(club.kit_away, {
+        name: club.name,
+        tag: club.acronym,
+        primaryColor: club.accent_color || '#00e5ff',
+        secondaryColor: club.secondary_color || '#0f172a',
+        tertiaryColor: '#ffffff',
+        pattern: 'solid',
+        hasOutline: true,
+        outline: true,
+        outlineColor: '#000000'
+      }),
+      name: club.name,
+      tag: club.acronym
+    };
+  });
 
   onMount(() => {
     void clubStore.loadClubState();
   });
 
-  $effect(() => {
-    if (clubStore.myClub) {
-      homePrimary = clubStore.myClub.kit_home?.primaryColor || clubStore.myClub.primary_color;
-      homeSecondary = clubStore.myClub.kit_home?.secondaryColor || clubStore.myClub.secondary_color;
-      awayPrimary = clubStore.myClub.kit_away?.primaryColor || clubStore.myClub.accent_color;
-      awaySecondary = clubStore.myClub.kit_away?.secondaryColor || clubStore.myClub.secondary_color;
-    }
-  });
+  function handleClubKitsChange(nextLocal: TeamKitConfig, nextVisitor: TeamKitConfig) {
+    if (!clubStore.myClub || !clubStore.canManageClub) return;
+    const toSpec = (k: TeamKitConfig): ClubKitSpec => ({
+      pattern: k.pattern || 'solid',
+      primaryColor: k.primaryColor,
+      secondaryColor: k.secondaryColor,
+      tertiaryColor: k.tertiaryColor || '#ffffff',
+      hasOutline: k.hasOutline !== false && k.outline !== false,
+      outline: k.hasOutline !== false && k.outline !== false,
+      outlineColor: k.hasOutline === false || k.outline === false ? 'none' : '#000000'
+    });
+    clubStore.scheduleClubKitsCloudSave(toSpec(nextLocal), toSpec(nextVisitor));
+  }
 
   async function submitCreateClub() {
     formError = null;
@@ -108,30 +173,6 @@
     } finally {
       isBusy = false;
     }
-  }
-
-  async function saveClubKits() {
-    if (!clubStore.myClub) return;
-    identityStatus = null;
-    const kitHome: ClubKitSpec = {
-      pattern: clubStore.myClub.kit_home?.pattern || 'solid',
-      primaryColor: homePrimary,
-      secondaryColor: homeSecondary,
-      tertiaryColor: '#ffffff',
-      hasOutline: true
-    };
-    const kitAway: ClubKitSpec = {
-      pattern: clubStore.myClub.kit_away?.pattern || 'solid',
-      primaryColor: awayPrimary,
-      secondaryColor: awaySecondary,
-      tertiaryColor: '#ffffff',
-      hasOutline: true
-    };
-    const res = await clubStore.updateClubIdentity({
-      kitHome,
-      kitAway
-    });
-    identityStatus = res.ok ? 'Equipaciones oficiales guardadas' : (res.error || 'Error guardando.');
   }
 
   async function submitAnnouncement() {
@@ -243,23 +284,20 @@
             </div>
           </div>
 
-          {#if clubStore.canManageClub}
-            <div class="kit-editor">
-              <h4>Equipaciones Oficiales (Capitán en Sala)</h4>
-              <div class="kit-row">
-                <label>Loc. 1 <input type="color" bind:value={homePrimary} /></label>
-                <label>Loc. 2 <input type="color" bind:value={homeSecondary} /></label>
-                <label>Vis. 1 <input type="color" bind:value={awayPrimary} /></label>
-                <label>Vis. 2 <input type="color" bind:value={awaySecondary} /></label>
-              </div>
-              <button type="button" class="c-btn primary" onclick={saveClubKits}>
-                Guardar equipaciones
-              </button>
-              {#if identityStatus}
-                <span class="status-note">{identityStatus}</span>
-              {/if}
-            </div>
-          {/if}
+          <div class="club-kit-editor-wrap">
+            <h4>Equipaciones Oficiales del Club</h4>
+            <KitEditor
+              localKit={clubLocalKit}
+              visitorKit={clubVisitorKit}
+              showIdentityInputs={false}
+              clubBadgeName={club.name}
+              clubBadgeTag={club.acronym}
+              syncStatus={clubStore.clubKitsSyncStatus}
+              syncError={clubStore.clubKitsSyncError}
+              readonly={!clubStore.canManageClub}
+              onChange={handleClubKitsChange}
+            />
+          </div>
         </div>
 
         <div class="club-card club-ann-card">
@@ -621,7 +659,6 @@
     flex: 1;
   }
 
-  .kit-editor h4,
   .club-card h4 {
     margin: 0;
     font-size: 0.82rem;
@@ -798,9 +835,17 @@
     color: #94a3b8;
   }
 
-  .status-note {
-    font-size: 0.74rem;
-    color: #4ade80;
+  .club-kit-editor-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .club-kit-editor-wrap h4 {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #cbd5e1;
   }
 
   .err-txt {

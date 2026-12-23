@@ -28,6 +28,9 @@ import {
   type OffscreenDrawOptions,
   type ExclusionRect
 } from './OffscreenIndicatorRenderer';
+import { isEmbeddedAppRuntime } from '../routing/appRoutes';
+
+export type CanvasResolutionMode = 'auto' | 'performance' | 'native';
 
 export interface FloatingScoreText {
   text: string;
@@ -174,6 +177,15 @@ export class GameRenderer {
   public minimapOpacity: number = 0.6;
   public minimapSize: number = 200;
   public minimapCameraFrustum: boolean = true;
+  public resolutionMode: CanvasResolutionMode = 'auto';
+
+  public setResolutionMode(mode: CanvasResolutionMode): void {
+    const next: CanvasResolutionMode =
+      mode === 'performance' || mode === 'native' ? mode : 'auto';
+    if (next === this.resolutionMode) return;
+    this.resolutionMode = next;
+    this.handleResize();
+  }
 
   public cameraOffset: { x: number; y: number } = { x: 0, y: 0 };
 
@@ -372,7 +384,21 @@ export class GameRenderer {
     if (typeof this.overrideDpr === 'number' && Number.isFinite(this.overrideDpr) && this.overrideDpr > 0) {
       return this.overrideDpr;
     }
-    return typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
+    const rawDpr =
+      typeof window !== 'undefined' && typeof window.devicePixelRatio === 'number' && window.devicePixelRatio > 0
+        ? window.devicePixelRatio
+        : 1;
+    if (this.resolutionMode === 'native') {
+      return rawDpr;
+    }
+    if (this.resolutionMode === 'performance') {
+      return Math.min(rawDpr, 1.0);
+    }
+    // 'auto': cap mobile/Android WebView DPR at 1.5x to prevent 30 FPS fill-rate drops, desktop at 2.0x
+    if (this._isMobileLayout || isEmbeddedAppRuntime()) {
+      return Math.min(rawDpr, 1.5);
+    }
+    return Math.min(rawDpr, 2.0);
   }
 
   public setTheme(theme: 'dark' | 'light'): void {

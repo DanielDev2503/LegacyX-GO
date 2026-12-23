@@ -88,16 +88,18 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
     expect(source).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
   });
 
-  it('SettingsModal uses 3 channel tabs + 28-color closed palette (no type="color"/hex input in Kits) and compiles with 0 warnings', () => {
+  it('SettingsModal mounts shared KitEditor with 3 channel tabs + 28-color closed palette (no type="color"/hex input in Kits) and compiles with 0 warnings', () => {
     const filePath = path.resolve(process.cwd(), 'src/ui/modals/SettingsModal.svelte');
     const source = readFileSync(filePath, 'utf8');
+    const kitEditorSrc = readFileSync(path.resolve(process.cwd(), 'src/ui/components/KitEditor.svelte'), 'utf8');
 
     expect(source).not.toContain('id="kit-color-primary"');
     expect(source).not.toContain('hex-mini-input');
     expect(source).not.toContain('id="ball-hex-color"');
     expect(source).not.toContain('hex-text-input');
-    expect(source).toContain('kit-channel-tabs');
-    expect(source).toContain('KIT_COLOR_PALETTE');
+    expect(source).toContain('<KitEditor');
+    expect(kitEditorSrc).toContain('kit-channel-tabs');
+    expect(kitEditorSrc).toContain('KIT_COLOR_PALETTE');
     expect(source).toContain('KIT_PATTERN_CATALOG');
 
     const compiled = compile(source, { filename: filePath, generate: 'client' });
