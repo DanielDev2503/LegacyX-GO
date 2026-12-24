@@ -10,8 +10,10 @@ import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 import {
   CANONICAL_ORIGIN,
   isKnownServerRoute,
+  normalizePathname,
   resolveRouteSeoMeta,
-  injectRouteMetadata
+  injectRouteMetadata,
+  injectRouteBody
 } from './seo/routeMetadata.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -63,6 +65,23 @@ const COMPRESSIBLE_EXTS = new Set([
 ]);
 
 const staticCompressedCache = new Map<string, { br: Buffer; gz: Buffer; etag: string }>();
+const ssrBodiesCache = new Map<string, { mtimeMs: number; bodies: Record<string, string> }>();
+
+function loadSsrBodies(distPath: string): Record<string, string> {
+  const ssrPath = path.join(path.resolve(distPath), 'ssr-bodies.json');
+  try {
+    const stat = fs.statSync(ssrPath);
+    const cached = ssrBodiesCache.get(ssrPath);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.bodies;
+    }
+    const parsed = JSON.parse(fs.readFileSync(ssrPath, 'utf8')) as Record<string, string>;
+    ssrBodiesCache.set(ssrPath, { mtimeMs: stat.mtimeMs, bodies: parsed });
+    return parsed;
+  } catch {
+    return {};
+  }
+}
 
 function pickEncoding(acceptEncodingHeader: string | string[] | undefined): 'br' | 'gzip' | null {
   const raw = Array.isArray(acceptEncodingHeader)
@@ -680,7 +699,10 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
             roomType: r.roomType
           };
         });
-        const injectedHtml = injectRouteMetadata(data.toString('utf8'), routeMeta);
+        const injectedHead = injectRouteMetadata(data.toString('utf8'), routeMeta);
+        const ssrBodies = loadSsrBodies(normalizedDistPath);
+        const routeKey = normalizePathname(parsedUrl.pathname).toLowerCase();
+        const injectedHtml = injectRouteBody(injectedHead, ssrBodies[routeKey]);
         return sendCompressed(
           req,
           res,
@@ -756,7 +778,7 @@ export function startSignalingServer(port: number = PORT, customHttpServer?: htt
 }
 
 export { registry };
-export { isKnownServerRoute, injectRouteMetadata, resolveRouteSeoMeta } from './seo/routeMetadata.js';
+export { isKnownServerRoute, injectRouteMetadata, injectRouteBody, resolveRouteSeoMeta } from './seo/routeMetadata.js';
 export {
   authService,
   AuthService,

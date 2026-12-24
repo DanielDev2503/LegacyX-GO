@@ -57,6 +57,57 @@ const HOWTO_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/como-jugar` }
 ];
 
+const MAGNUS_ALTERNATES: readonly HreflangAlternate[] = [
+  { hreflang: 'es', href: `${CANONICAL_ORIGIN}/guias/efecto-magnus` },
+  { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/guides/magnus-effect` },
+  { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/guias/efecto-magnus` }
+];
+
+const TACTICS_ALTERNATES: readonly HreflangAlternate[] = [
+  { hreflang: 'es', href: `${CANONICAL_ORIGIN}/guias/estrategia-y-posiciones` },
+  { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/guides/tactics-and-positions` },
+  { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/guias/estrategia-y-posiciones` }
+];
+
+const ABOUT_ALTERNATES: readonly HreflangAlternate[] = [
+  { hreflang: 'es', href: `${CANONICAL_ORIGIN}/acerca-de` },
+  { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/about` },
+  { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/acerca-de` }
+];
+
+const CONTACT_ALTERNATES: readonly HreflangAlternate[] = [
+  { hreflang: 'es', href: `${CANONICAL_ORIGIN}/contacto` },
+  { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/contact` },
+  { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/contacto` }
+];
+
+const DEVLOG_ARTICLES: Record<
+  string,
+  { title: string; description: string; datePublished: string; category: string }
+> = {
+  'motor-fisico-60hz-ccd': {
+    title: 'Cómo construimos un motor físico determinista a 60 Hz con CCD en TypeScript',
+    description:
+      'Desglose técnico de la simulación de paso fijo, substepping continuo para disparos de alta velocidad y efecto Magnus sin dependencias externas.',
+    datePublished: '2026-12-12',
+    category: 'Ingeniería'
+  },
+  'netcode-webrtc-p2p-baja-latencia': {
+    title: 'Netcode WebRTC P2P en LegacyX-GO: baja latencia, cuantización binaria y autoridad del host',
+    description:
+      'Cómo serializamos estados en ArrayBuffer, evitamos el bloqueo Head-of-Line con DataChannels no ordenados y mantenemos partidas justas entre PC y móvil.',
+    datePublished: '2026-12-18',
+    category: 'Redes'
+  },
+  'actualizacion-v1-1-movil-replays-rendimiento': {
+    title: 'Actualización v1.1: controles táctiles, exportación 9:16, bots 24/7 y PageSpeed 100',
+    description:
+      'Resumen completo de la actualización v1.1 de LegacyX-GO: code splitting extremo, compresión Brotli, vídeo intro ligero y app Android nativa.',
+    datePublished: '2026-12-24',
+    category: 'Actualizaciones'
+  }
+};
+
 interface FaqItem {
   q: string;
   a: string;
@@ -188,6 +239,105 @@ function buildLandingJsonLd(
   };
 }
 
+function buildArticleJsonLd(
+  url: string,
+  headline: string,
+  description: string,
+  inLanguage: string,
+  dateModified: string,
+  faqItems?: readonly FaqItem[]
+): Record<string, unknown> {
+  const publisher = {
+    '@type': 'Organization',
+    name: 'LegacyX-GO',
+    url: `${CANONICAL_ORIGIN}/`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${CANONICAL_ORIGIN}/icons/icon-512.png`
+    }
+  };
+  const article = {
+    '@type': 'Article',
+    headline,
+    description,
+    image: DEFAULT_OG_IMAGE,
+    inLanguage,
+    datePublished: '2026-12-01',
+    dateModified,
+    author: { '@type': 'Organization', name: 'Equipo LegacyX-GO' },
+    publisher,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url }
+  };
+  if (!faqItems || !faqItems.length) {
+    return { '@context': 'https://schema.org', ...article };
+  }
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      article,
+      {
+        '@type': 'FAQPage',
+        mainEntity: faqItems.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: { '@type': 'Answer', text: item.a }
+        }))
+      }
+    ]
+  };
+}
+
+function buildBlogPostingJsonLd(
+  url: string,
+  headline: string,
+  description: string,
+  datePublished: string
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline,
+    description,
+    image: DEFAULT_OG_IMAGE,
+    inLanguage: 'es',
+    datePublished,
+    dateModified: datePublished,
+    author: { '@type': 'Organization', name: 'Equipo LegacyX-GO' },
+    publisher: {
+      '@type': 'Organization',
+      name: 'LegacyX-GO',
+      url: `${CANONICAL_ORIGIN}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${CANONICAL_ORIGIN}/icons/icon-512.png`
+      }
+    },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url }
+  };
+}
+
+function buildWebPageJsonLd(
+  type: 'AboutPage' | 'ContactPage',
+  url: string,
+  name: string,
+  description: string,
+  inLanguage: string
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': type,
+    name,
+    url,
+    description,
+    inLanguage,
+    isPartOf: {
+      '@type': 'WebSite',
+      name: 'LegacyX-GO',
+      url: `${CANONICAL_ORIGIN}/`
+    }
+  };
+}
+
 export function normalizePathname(pathname: string): string {
   const clean = (pathname || '/').replace(/\/+$/, '');
   return clean || '/';
@@ -205,16 +355,30 @@ export function isKnownServerRoute(pathname: string): boolean {
     lower === '/juegos-como-haxball' ||
     lower === '/futbol-online-con-amigos' ||
     lower === '/como-jugar' ||
+    lower === '/guias/efecto-magnus' ||
+    lower === '/guias/estrategia-y-posiciones' ||
     lower === '/en/games-like-haxball' ||
     lower === '/en/soccer-with-friends' ||
     lower === '/en/how-to-play' ||
+    lower === '/en/guides/magnus-effect' ||
+    lower === '/en/guides/tactics-and-positions' ||
     lower === '/pt/jogos-como-haxball' ||
+    lower === '/novedades' ||
+    lower === '/acerca-de' ||
+    lower === '/en/about' ||
+    lower === '/contacto' ||
+    lower === '/en/contact' ||
     lower === '/delete-account' ||
     lower === '/eliminar-cuenta' ||
     lower === '/legal' ||
     /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(lower)
   ) {
     return true;
+  }
+
+  if (lower.startsWith('/novedades/')) {
+    const slug = lower.slice('/novedades/'.length);
+    return Boolean(DEVLOG_ARTICLES[slug]);
   }
 
   return false;
@@ -348,7 +512,16 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: HAXBALL_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['es'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'es', '2026-12-24', [
+          {
+            q: '¿Cuál es la mejor alternativa a HaxBall para jugar en móvil?',
+            a: 'LegacyX-GO incluye controles táctiles nativos horizontales, joystick responsivo y app Android sin perder compatibilidad con salas de PC.'
+          },
+          {
+            q: '¿Necesito descargar algo para jugar?',
+            a: 'No. Se ejecuta directamente en el navegador gratis y en 1 clic como invitado.'
+          }
+        ])
       };
     }
     case '/en/games-like-haxball': {
@@ -369,7 +542,7 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: HAXBALL_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['en'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'en', '2026-12-24')
       };
     }
     case '/pt/jogos-como-haxball': {
@@ -390,7 +563,7 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: HAXBALL_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['pt'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'pt', '2026-12-24')
       };
     }
     case '/futbol-online-con-amigos': {
@@ -411,7 +584,12 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: FRIENDS_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['es'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'es', '2026-12-24', [
+          {
+            q: '¿Cuántos amigos pueden entrar a una sala privada?',
+            a: 'Puedes configurar partidos desde 1v1 hasta 11v11 con contraseña opcional.'
+          }
+        ])
       };
     }
     case '/en/soccer-with-friends': {
@@ -432,7 +610,7 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: FRIENDS_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['en'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'en', '2026-12-24')
       };
     }
     case '/como-jugar': {
@@ -453,7 +631,12 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: HOWTO_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['es'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'es', '2026-12-24', [
+          {
+            q: '¿Qué controles soporta LegacyX-GO?',
+            a: 'Teclado (WASD o flechas), ratón 360° opcional, mandos Gamepad y controles táctiles nativos en móvil.'
+          }
+        ])
       };
     }
     case '/en/how-to-play': {
@@ -474,7 +657,220 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: HOWTO_ALTERNATES,
-        jsonLd: baseVideoGameJsonLd(url, description, ['en'])
+        jsonLd: buildArticleJsonLd(url, title, description, 'en', '2026-12-24')
+      };
+    }
+    case '/guias/efecto-magnus': {
+      const url = `${CANONICAL_ORIGIN}/guias/efecto-magnus`;
+      const title = 'Guía del Efecto Magnus en LegacyX-GO: Física de Giro y Tiros Curvos';
+      const description =
+        'Aprende cómo funciona la física real de efecto Magnus en LegacyX-GO, cómo curvar disparos al ángulo y superar al portero rival.';
+      return {
+        lang: 'es',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'es_ES',
+        ogType: 'article',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: MAGNUS_ALTERNATES,
+        jsonLd: buildArticleJsonLd(url, title, description, 'es', '2026-12-24', [
+          {
+            q: '¿El efecto Magnus depende del ping?',
+            a: 'No. La curva se calcula dentro del motor determinista a 60 Hz con el mismo resultado para todos los jugadores.'
+          }
+        ])
+      };
+    }
+    case '/en/guides/magnus-effect': {
+      const url = `${CANONICAL_ORIGIN}/en/guides/magnus-effect`;
+      const title = 'Magnus Effect Guide in LegacyX-GO: Spin Physics & Curve Shots';
+      const description =
+        'Master real Magnus curve physics in LegacyX-GO. Learn spin angles, lateral bend trajectories, and how to beat keepers in 1v1 and 3v3.';
+      return {
+        lang: 'en',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'en_US',
+        ogType: 'article',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: MAGNUS_ALTERNATES,
+        jsonLd: buildArticleJsonLd(url, title, description, 'en', '2026-12-24')
+      };
+    }
+    case '/guias/estrategia-y-posiciones': {
+      const url = `${CANONICAL_ORIGIN}/guias/estrategia-y-posiciones`;
+      const title = 'Estrategia y Posiciones 3v3 en LegacyX-GO: Rotaciones y Cobertura';
+      const description =
+        'Domina las posiciones de cierre, pivote y delantero en 3v3. Consejos de estamina, presión coordinada y salidas limpias desde portería.';
+      return {
+        lang: 'es',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'es_ES',
+        ogType: 'article',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: TACTICS_ALTERNATES,
+        jsonLd: buildArticleJsonLd(url, title, description, 'es', '2026-12-24', [
+          {
+            q: '¿Cuál es la mejor formación para empezar en 3v3?',
+            a: 'Una estructura escalonada de Cierre/Portero, Pivote y Delantero permite cubrir contragolpes sin quedarse sin estamina.'
+          }
+        ])
+      };
+    }
+    case '/en/guides/tactics-and-positions': {
+      const url = `${CANONICAL_ORIGIN}/en/guides/tactics-and-positions`;
+      const title = '3v3 Tactics & Positions in LegacyX-GO: Rotations & Coverage';
+      const description =
+        'Learn anchor, pivot, and striker roles in 3v3 matches. Improve spacing, stamina management, and defensive transitions.';
+      return {
+        lang: 'en',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'en_US',
+        ogType: 'article',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: TACTICS_ALTERNATES,
+        jsonLd: buildArticleJsonLd(url, title, description, 'en', '2026-12-24')
+      };
+    }
+    case '/novedades': {
+      const url = `${CANONICAL_ORIGIN}/novedades`;
+      const title = 'Novedades y Devlog de Ingeniería — LegacyX-GO';
+      const description =
+        'Diario de desarrollo y notas de versión de LegacyX-GO: motor físico determinista a 60 Hz, netcode WebRTC P2P y mejoras móviles.';
+      return {
+        lang: 'es',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'es_ES',
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: [],
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'Blog',
+          name: title,
+          description,
+          url,
+          inLanguage: 'es',
+          blogPost: Object.entries(DEVLOG_ARTICLES).map(([slug, post]) => ({
+            '@type': 'BlogPosting',
+            headline: post.title,
+            description: post.description,
+            datePublished: post.datePublished,
+            url: `${CANONICAL_ORIGIN}/novedades/${slug}`
+          }))
+        }
+      };
+    }
+    case '/acerca-de': {
+      const url = `${CANONICAL_ORIGIN}/acerca-de`;
+      const title = 'Acerca de LegacyX-GO — Proyecto, Tecnología y Equipo';
+      const description =
+        'Conoce la historia, arquitectura técnica y filosofía de juego limpio detrás de LegacyX-GO, fútbol 2D competitivo para navegador y móvil.';
+      return {
+        lang: 'es',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'es_ES',
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: ABOUT_ALTERNATES,
+        jsonLd: buildWebPageJsonLd('AboutPage', url, title, description, 'es')
+      };
+    }
+    case '/en/about': {
+      const url = `${CANONICAL_ORIGIN}/en/about`;
+      const title = 'About LegacyX-GO — Project, Technology & Team';
+      const description =
+        'Discover the engineering philosophy, 60 Hz physics architecture, and fair-play mission behind LegacyX-GO.';
+      return {
+        lang: 'en',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'en_US',
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: ABOUT_ALTERNATES,
+        jsonLd: buildWebPageJsonLd('AboutPage', url, title, description, 'en')
+      };
+    }
+    case '/contacto': {
+      const url = `${CANONICAL_ORIGIN}/contacto`;
+      const title = 'Contacto y Soporte — LegacyX-GO';
+      const description =
+        'Contacta al equipo de LegacyX-GO por soporte técnico, reportes de errores, privacidad o comunidad oficial en Discord.';
+      return {
+        lang: 'es',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'es_ES',
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: CONTACT_ALTERNATES,
+        jsonLd: buildWebPageJsonLd('ContactPage', url, title, description, 'es')
+      };
+    }
+    case '/en/contact': {
+      const url = `${CANONICAL_ORIGIN}/en/contact`;
+      const title = 'Contact & Support — LegacyX-GO';
+      const description =
+        'Reach the LegacyX-GO team for technical support, bug reports, privacy inquiries, or community tournaments on Discord.';
+      return {
+        lang: 'en',
+        title,
+        description,
+        canonical: url,
+        ogLocale: 'en_US',
+        ogType: 'website',
+        ogTitle: title,
+        ogDescription: description,
+        ogUrl: url,
+        ogImage: DEFAULT_OG_IMAGE,
+        robots: 'index, follow',
+        alternates: CONTACT_ALTERNATES,
+        jsonLd: buildWebPageJsonLd('ContactPage', url, title, description, 'en')
       };
     }
     case '/play': {
@@ -493,7 +889,7 @@ export function resolveRouteSeoMeta(
         ogDescription: description,
         ogUrl: url,
         ogImage: DEFAULT_OG_IMAGE,
-        robots: 'index, follow',
+        robots: 'noindex, follow',
         alternates: [],
         jsonLd: baseVideoGameJsonLd(url, description, ['es', 'en', 'pt'])
       };
@@ -520,6 +916,29 @@ export function resolveRouteSeoMeta(
       };
     }
     default: {
+      if (lower.startsWith('/novedades/')) {
+        const slug = lower.slice('/novedades/'.length);
+        const post = DEVLOG_ARTICLES[slug];
+        if (post) {
+          const url = `${CANONICAL_ORIGIN}/novedades/${slug}`;
+          const title = `${post.title} — LegacyX-GO Devlog`;
+          return {
+            lang: 'es',
+            title,
+            description: post.description,
+            canonical: url,
+            ogLocale: 'es_ES',
+            ogType: 'article',
+            ogTitle: title,
+            ogDescription: post.description,
+            ogUrl: url,
+            ogImage: DEFAULT_OG_IMAGE,
+            robots: 'index, follow',
+            alternates: [],
+            jsonLd: buildBlogPostingJsonLd(url, post.title, post.description, post.datePublished)
+          };
+        }
+      }
       if (lower === '/legal' || lower.startsWith('/legal/')) {
         const url = `${CANONICAL_ORIGIN}${clean}`;
         const title = 'Centro Legal y Privacidad — LegacyX-GO';
@@ -640,4 +1059,12 @@ export function injectRouteMetadata(html: string, meta: RouteSeoMeta): string {
   );
 
   return out;
+}
+
+export function injectRouteBody(html: string, ssrBody: string | undefined): string {
+  if (!ssrBody) return html;
+  return html.replace(
+    /<!--\s*ssr-body-start\s*-->[\s\S]*?<!--\s*ssr-body-end\s*-->/i,
+    () => `<!-- ssr-body-start -->\n      ${ssrBody}\n      <!-- ssr-body-end -->`
+  );
 }

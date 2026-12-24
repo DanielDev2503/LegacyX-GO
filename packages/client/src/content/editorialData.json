@@ -1,0 +1,1091 @@
+{
+  "guides": {
+    "haxball": {
+      "es": {
+        "path": "/juegos-como-haxball",
+        "badge": "GUÍA COMPARATIVA 2026",
+        "title": "Juegos como HaxBall gratis en PC y móvil: comparativa completa",
+        "description": "Comparativa técnica entre LegacyX-GO y HaxBall clásico: controles táctiles nativos, física a 60 Hz con CCD, efecto Magnus, turbo, dash, replays 9:16 y ranking ELO.",
+        "lead": "Si buscas juegos como HaxBall que mantengan la esencia competitiva del fútbol 2D de navegador pero funcionen igual de bien en móvil y escritorio, LegacyX-GO lleva la fórmula un paso más allá con física determinista a 60 Hz, tiros con efecto Magnus, turbo/dash con estamina, replays en la nube listos para redes verticales y salas P2P WebRTC sin descargas.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 6,
+        "table": {
+          "caption": "Comparativa directa: LegacyX-GO vs. HaxBall clásico",
+          "headers": ["Característica", "LegacyX-GO", "HaxBall Clásico"],
+          "rows": [
+            ["Controles táctiles en móvil", "HUD horizontal nativo con joystick y botones dedicados", "Pensado principalmente para escritorio"],
+            ["Simulación física", "60 Hz fijos + substepping y CCD anti-túnel (>900 px/s)", "60 Hz estándar sin CCD avanzado"],
+            ["Tiros curvos (efecto Magnus)", "Sí: comba izquierda y derecha en tiempo real", "No incluido de forma nativa"],
+            ["Turbo y Dash con estamina", "Sí, totalmente configurable por sala", "No"],
+            ["Replays y exportación de video", "Archivo .lxr en la nube + exportador 16:9 y 9:16", "Solo archivo .hbr2 local"],
+            ["Ranking competitivo y clubes", "ELO integrado, temporadas, misiones y clubes", "Depende de ligas/bots externos"],
+            ["Control con ratón 360° y mando", "Soporte nativo para teclado, ratón 360° y Gamepad", "Solo teclado"],
+            ["Salas con bots inteligentes 24/7", "Sí: llenan huecos y ceden el puesto a humanos", "Requiere scripts headless externos"],
+            ["App Android instalable", "APK/AAB nativo con Capacitor y deep links /room/", "Solo navegador"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "¿Por qué tantos jugadores buscan alternativas a HaxBall en 2026?",
+            "paragraphs": [
+              "El fútbol arcade cenital de navegador nació con una idea brillante: entrar en un enlace, controlar un disco circular y competir en partidas rápidas donde el posicionamiento, los rebotes en pared y el pase al primer toque deciden cada gol. Sin embargo, con el paso de los años la forma de jugar cambió drásticamente. Hoy una gran parte de la comunidad quiere jugar desde el teléfono Android en modo horizontal, grabar golazos en video vertical para TikTok o Reels, encontrar partidas rápidas sin caer en salas vacías y progresar en un sistema de clasificación oficial sin depender de decenas de scripts de terceros.",
+              "LegacyX-GO nació precisamente para resolver esas carencias sin traicionar el control directo y limpio que hizo famoso al género. No es un simulador pesado de gigabytes ni un juego lleno de menús lentos: abre en segundos desde Chrome, Edge, Firefox o Safari, permite entrar en modo invitado con un solo clic y mantiene una estética Cyber-Pitch de alto contraste diseñada para distinguir el balón, las trayectorias y los rivales incluso en pantallas pequeñas."
+            ]
+          },
+          {
+            "heading": "Diferencias técnicas clave: física 60 Hz, efecto Magnus y CCD",
+            "paragraphs": [
+              "A simple vista dos juegos de discos pueden parecer parecidos, pero la sensación en cada toque cambia por completo según cómo esté programado el motor físico. En LegacyX-GO toda la simulación corre en TypeScript plano determinista con paso temporal estrictamente fijo de 1/60 de segundo (60 Hz), sin librerías externas impredecibles. Cuando un disparo supera los 900 px/s, el motor aplica substepping y detección continua de colisiones (CCD por círculo barrido) para evitar que el balón atraviese los postes o las esquinas de la portería.",
+              "A esa base se suma el efecto Magnus: si el jugador aplica rotación lateral al patear, la velocidad del balón genera una fuerza perpendicular que curva la trayectoria en pleno vuelo. Esto abre un abanico táctico inédito en juegos como HaxBall: puedes rodear a un defensa bien plantado, cobrar tiros libres con comba al palo lejano o forzar rebotes cerrados contra la banda que descolocan al portero."
+            ],
+            "bullets": [
+              "Turbo y estamina: acelera para alcanzar balones divididos, pero administra tu energía para no quedar vendido en el repliegue.",
+              "Dash táctico: un impulso explosivo de corta duración ideal para interceptar pases filtrados o definir mano a mano.",
+              "Control de ratón 360° y Gamepad: además del clásico WASD o flechas, puedes apuntar con precisión milimétrica usando el cursor o un mando."
+            ]
+          },
+          {
+            "heading": "Jugar en celular sin sacrificar precisión",
+            "paragraphs": [
+              "Uno de los puntos más frustrantes de otros clones de HaxBall en móvil es la falta de un HUD táctil real. En LegacyX-GO la interfaz móvil se adapta a orientación horizontal con joystick virtual responsivo a la izquierda y botones ergonómicos dedicados para chute, turbo, dash y curva a la derecha. Todo el motor de red WebRTC P2P utiliza canales de datos binarios cuantizados en modo no ordenado y no confiable (ordered: false, maxRetransmits: 0), lo que reduce los tirones por pérdida de paquetes cuando juegas por datos 4G/5G.",
+              "Además, un amigo en PC puede crear una sala y compartir su enlace de invitación /room/ID por WhatsApp o Discord; los jugadores de móvil, navegador de escritorio y la app de Android entran exactamente a la misma cancha sin ventaja de plataforma ni descargas forzadas."
+            ]
+          },
+          {
+            "heading": "Replays en la nube, clips 9:16 y anti-lobby vacío",
+            "paragraphs": [
+              "Si alguna vez marcaste un gol imposible y deseaste compartirlo al instante, el grabador integrado captura los partidos en formato compacto .lxr3 que puedes reproducir cuadro a cuadro o exportar a video WebM directamente desde el navegador. La versión v1.1 incluye exportación vertical en formato 9:16 (720×1280) con cámara centrada en el balón y marcador compacto, lista para subir a TikTok, Instagram Reels o YouTube Shorts.",
+              "Y para evitar la experiencia de entrar a una lista de salas desierta, LegacyX-GO dispone de práctica libre inmediata y salas 3v3 con bots inteligentes por posición (portero, defensa, medio y delantero) que mantienen el ritmo activo y ceden automáticamente su lugar en cuanto llega un jugador humano."
+            ]
+          },
+          {
+            "heading": "Cómo dar el salto desde HaxBall en 2 minutos",
+            "paragraphs": [
+              "La transición es prácticamente inmediata: si ya dominas el bote en pared y el corte de ángulos en HaxBall, te sentirás cómodo desde tu primer partido. Te recomendamos empezar entrando en una sala casual 3v3 o en el modo práctica para calibrar tu sensibilidad de movimiento, probar el botón de dash sin balón y practicar tres disparos curvos desde la esquina del área. Cuando te sientas listo, puedes crear una cuenta opcional con Google o correo electrónico para guardar tu progreso, subir en la tabla ELO y almacenar hasta 10 replays en la nube."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "¿LegacyX-GO es realmente gratis y sin registro obligatorio?",
+            "a": "Sí. Puedes jugar gratis en modo invitado haciendo clic en Jugar sin descargar nada ni crear cuenta. El registro opcional solo se necesita para guardar ELO, cosméticos, clubes y replays en la nube."
+          },
+          {
+            "q": "¿Funciona en iPhone, Android y PC de gama baja?",
+            "a": "Sí. El renderizado Canvas 2D está desacoplado de la física a 60 Hz y pesa menos de 100 kB en la carga inicial de portada, por lo que funciona con fluidez en navegadores modernos y dispositivos modestos."
+          },
+          {
+            "q": "¿Se puede jugar exactamente igual que en HaxBall con solo teclado?",
+            "a": "Sí. Puedes jugar con WASD o flechas y barra espaciadora/X, y añadir turbo, dash o efecto Magnus cuando quieras profundizar en el juego competitivo."
+          },
+          {
+            "q": "¿Hay ventajas de pago (Pay-to-Win) en las partidas ranked?",
+            "a": "No. Las monedas y cosméticos son estrictamente visuales (equipaciones, estelas y explosiones de gol). Todas las físicas del partido son idénticas para todos los jugadores."
+          }
+        ],
+        "related": ["magnus", "tactics", "friends", "howto"]
+      },
+      "en": {
+        "path": "/en/games-like-haxball",
+        "badge": "COMPARISON GUIDE 2026",
+        "title": "Best Games Like HaxBall Free on PC & Mobile: Full Comparison",
+        "description": "Technical comparison between LegacyX-GO and classic HaxBall: native mobile touch controls, 60 Hz CCD physics, Magnus curve, turbo, dash, 9:16 replays, and ELO ranked.",
+        "lead": "If you are searching for games like HaxBall that keep the snappy feel of top-down 2D browser soccer while adding native mobile touch controls, 60 Hz deterministic physics, Magnus curve shots, turbo and dash stamina, 9:16 vertical replay exports, and ELO ranked ladders, LegacyX-GO was built specifically for you.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 6,
+        "table": {
+          "caption": "Side-by-side comparison: LegacyX-GO vs. Classic HaxBall",
+          "headers": ["Feature", "LegacyX-GO", "Classic HaxBall"],
+          "rows": [
+            ["Mobile touch controls", "Native landscape HUD with virtual joystick & action buttons", "Desktop focused"],
+            ["Physics simulation", "Fixed 60 Hz + substepping & swept-circle CCD (>900 px/s)", "Basic 60 Hz tick"],
+            ["Magnus curve shots", "Yes: live left & right spin control", "Not built-in"],
+            ["Turbo & Dash stamina", "Yes, configurable per room", "No"],
+            ["Replays & video export", "Cloud .lxr3 + 16:9 & 9:16 WebM export", "Local .hbr2 only"],
+            ["Ranked ELO & clubs", "Built-in ELO, seasons, missions, and clubs", "External leagues/scripts"],
+            ["360° mouse & gamepad", "Keyboard, 360° mouse aim, and gamepad built-in", "Keyboard only"],
+            ["24/7 smart bot rooms", "Yes: fill empty slots and yield to humans", "Requires external headless scripts"],
+            ["Installable Android app", "Native APK/AAB via Capacitor with /room/ deep links", "Browser only"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "Why players look for modern HaxBall alternatives",
+            "paragraphs": [
+              "Classic top-down browser soccer proved that pure mechanics beat heavy downloads. Still, player expectations have evolved dramatically. Today players expect seamless cross-platform rooms between desktop and mobile, one-click replay clips formatted for TikTok and Shorts, active practice arenas instead of empty lobbies, and built-in ranked progression without installing browser extensions or third-party bots.",
+              "LegacyX-GO keeps the instant click-and-play simplicity of the genre while upgrading every layer underneath: deterministic simulation, modern WebRTC binary netcode, mobile ergonomics, and zero pay-to-win competition."
+            ]
+          },
+          {
+            "heading": "Inside the physics: 60 Hz tick, CCD, and Magnus curve",
+            "paragraphs": [
+              "Every physics step runs in plain deterministic TypeScript at a fixed 1/60 s timestep with zero third-party physics libraries. High-speed shots above 900 px/s trigger substepping and swept-circle Continuous Collision Detection (CCD) so the ball never tunnels through goalposts or corner walls.",
+              "Adding Magnus lateral spin turns passing lanes and free kicks into a real mind game. You can whip shots around defenders, bend corner strikes inside the far post, or generate tight rebounds off the side boards."
+            ],
+            "bullets": [
+              "Turbo & stamina: sprint into 50/50 challenges while budgeting energy for defensive recovery.",
+              "Dash tackle: burst forward for split-second interceptions or clinical finishing.",
+              "Multiple inputs: use WASD/Arrows, 360° mouse aiming, gamepad bumpers, or native mobile touch controls."
+            ]
+          },
+          {
+            "heading": "Built for cross-platform PC and mobile rooms",
+            "paragraphs": [
+              "Rooms run over unordered, unreliable WebRTC DataChannels (ordered: false, maxRetransmits: 0) with compact int16 binary payloads to eliminate head-of-line blocking on mobile networks. Anyone can create a room in seconds and share a /room/ID invite link on Discord or WhatsApp so desktop and phone friends play on the exact same pitch."
+            ]
+          },
+          {
+            "heading": "Cloud replays, vertical 9:16 exports, and instant bots",
+            "paragraphs": [
+              "Record matches in compact .lxr3 format, scrub frame by frame, and export clips directly to 16:9 or ball-tracked vertical 9:16 (720×1280) video ready for TikTok, Reels, and Shorts. When lobbies are quiet, dedicated bot arenas keep 3v3 matches running and seamlessly yield slots whenever human players connect."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "Is LegacyX-GO free with no sign-up required?",
+            "a": "Yes. Jump straight into /play as a guest with zero downloads. Optional Google or email sign-in is only needed for ELO ladders, cosmetics, clubs, and cloud replays."
+          },
+          {
+            "q": "Can mobile players join friends on PC?",
+            "a": "Yes. WebRTC P2P rooms are fully cross-platform between desktop browsers, mobile browsers, and the Android app."
+          },
+          {
+            "q": "Is there any pay-to-win advantage?",
+            "a": "No. Unlockables and shop items are purely cosmetic (kits, trails, goal explosions). Gameplay physics are identical for everyone."
+          },
+          {
+            "q": "How is the ball curve different from HaxBall?",
+            "a": "Holding left or right spin while kicking applies lateral Magnus acceleration in mid-flight, enabling curved free kicks and bent shots around keepers."
+          }
+        ],
+        "related": ["magnus", "tactics", "friends", "howto"]
+      },
+      "pt": {
+        "path": "/pt/jogos-como-haxball",
+        "badge": "GUIA COMPARATIVO 2026",
+        "title": "Jogos parecidos com HaxBall grátis no PC e celular: comparativo completo",
+        "description": "Compare o LegacyX-GO com o HaxBall clássico: controles táteis nativos no celular, física 60 Hz com CCD, efeito Magnus, turbo, dash, replays 9:16 e ranking ELO.",
+        "lead": "Se você procura jogos parecidos com HaxBall que mantenham a competitividade do futebol 2D no navegador, mas funcionem perfeitamente no celular e tragam efeito Magnus, turbo, dash, replays verticais 9:16 e ranking ELO nativo, o LegacyX-GO foi criado exatamente para isso.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 5,
+        "table": {
+          "caption": "Comparativo direto: LegacyX-GO vs. HaxBall Clássico",
+          "headers": ["Recurso", "LegacyX-GO", "HaxBall Clássico"],
+          "rows": [
+            ["Controles táteis no celular", "HUD horizontal nativo com joystick e botões", "Focado em PC"],
+            ["Física determinista", "60 Hz fixos + substepping e CCD anti-túnel", "60 Hz básico"],
+            ["Chutes com curva (Magnus)", "Sim: efeito esquerdo e direito em tempo real", "Não nativo"],
+            ["Turbo e Dash com stamina", "Sim, configurável por sala", "Não"],
+            ["Replays e vídeo", "Nuvem .lxr3 + exportação 16:9 e 9:16", "Apenas .hbr2 local"],
+            ["Ranking ELO e clubes", "Integrado com temporadas e missões", "Requer ligas externas"],
+            ["Mouse 360° e Gamepad", "Suporte nativo", "Apenas teclado"],
+            ["Bots inteligentes 24/7", "Sim: cedem vaga quando entram jogadores reais", "Scripts externos"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "Por que jogadores estão migrando para alternativas modernas ao HaxBall?",
+            "paragraphs": [
+              "O HaxBall clássico marcou época por ser simples, leve e extremamente competitivo. Porém, hoje os jogadores querem entrar rapidamente pelo celular, compartilhar golaços em vídeo vertical no TikTok e Reels, jogar com amigos de PC e mobile na mesma sala e acompanhar sua evolução em um ranking ELO oficial sem precisar instalar extensões.",
+              "O LegacyX-GO preserva o toque direto e responsivo que a comunidade ama, mas moderniza toda a base técnica: motor físico determinista a 60 Hz com detecção contínua de colisão (CCD), rede P2P WebRTC binária de baixa latência e HUD tátil responsivo para telas menores."
+            ]
+          },
+          {
+            "heading": "Física a 60 Hz, efeito Magnus e controle de stamina",
+            "paragraphs": [
+              "Toda a simulação roda em TypeScript determinista sem motores externos pesados. Chutes acima de 900 px/s passam por substepping e CCD para que a bola nunca atravesse a trave ou o fundo da rede. Com o efeito Magnus, você aplica curva lateral ao chutar para driblar zagueiros, bater faltas colocadas ou surpreender o goleiro em rebotes na parede."
+            ],
+            "bullets": [
+              "Turbo e stamina: acelere na hora certa sem deixar espaços na defesa.",
+              "Dash tático: arranque curto ideal para interceptar passes ou finalizar cara a cara.",
+              "Replays 9:16: exporte vídeos verticais prontos para TikTok, Reels e Shorts direto do navegador."
+            ]
+          },
+          {
+            "heading": "Como começar em menos de 1 minuto",
+            "paragraphs": [
+              "Basta acessar /play como convidado — sem download e sem cadastro obrigatório. Você pode testar os controles no modo treino, entrar em salas 3v3 com bots inteligentes ou criar uma sala privada para chamar os amigos pelo WhatsApp e Discord. Se quiser salvar seu ELO, cosméticos e replays na nuvem, basta entrar com Google ou e-mail."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "O LegacyX-GO é grátis e roda sem baixar?",
+            "a": "Sim, 100% gratuito no navegador em PC ou celular, além de contar com app Android instalável."
+          },
+          {
+            "q": "Dá para jogar no celular contra amigos no PC?",
+            "a": "Sim, as salas P2P WebRTC são totalmente multiplataforma."
+          },
+          {
+            "q": "Existe vantagem paga (Pay-to-Win)?",
+            "a": "Não. Todos os itens da loja são exclusivamente visuais."
+          }
+        ],
+        "related": ["magnus", "tactics", "friends", "howto"]
+      }
+    },
+    "friends": {
+      "es": {
+        "path": "/futbol-online-con-amigos",
+        "badge": "GUÍA MULTIJUGADOR",
+        "title": "Cómo jugar fútbol online con amigos gratis y sin descargar",
+        "description": "Guía paso a paso para crear salas privadas P2P en LegacyX-GO, elegir el mejor estadio de 1v1 a 11v11, bajar el ping, invitar por WhatsApp o Discord y organizar torneos.",
+        "lead": "Organizar una reta de fútbol 2D con tus amigos no debería exigir descargas de varios gigabytes, registros largos ni servidores caídos. En LegacyX-GO creas una sala privada en menos de 20 segundos, compartes un único enlace y todos entran directo a la cancha desde PC, navegador móvil o Android.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 5,
+        "table": {
+          "caption": "Qué estadio elegir según el tamaño de tu grupo",
+          "headers": ["Jugadores totales", "Formato recomendado", "Estadio ideal", "Ritmo de partido"],
+          "rows": [
+            ["2 jugadores", "1v1", "Individual", "Técnico, regate corto y reflejos"],
+            ["4 jugadores", "2v2", "Pequeño", "Paredes rápidas y cobertura constante"],
+            ["6 jugadores", "3v3", "Mediano / AF 3v3", "Equilibrio competitivo entre ataque y defensa"],
+            ["8 jugadores", "4v4", "Grande", "Más espacio para efecto Magnus y contragolpes"],
+            ["10–14 jugadores", "5v5 a 7v7", "Profesional (7v7)", "Juego posicional y pases largos"],
+            ["16–22 jugadores", "8v8 a 11v11", "Mundialista (11v11)", "Ligas comunitarias y torneos completos"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "Paso 1: Entra al lobby y elige quién será el anfitrión",
+            "paragraphs": [
+              "LegacyX-GO funciona con salas P2P WebRTC donde el anfitrión (host) ejecuta la simulación física autoritativa a 60 Hz y los demás jugadores envían sus inputs empaquetados en binario. Esto ofrece una respuesta sumamente rápida sin depender de un único servidor central lejano.",
+              "Para que todo el grupo disfrute la menor latencia posible, pide que cree la sala quien cumpla tres condiciones sencillas: esté conectado desde PC por cable Ethernet (o Wi-Fi 5 GHz estable), se encuentre geográficamente en el punto medio del grupo y no esté descargando archivos pesados en segundo plano."
+            ]
+          },
+          {
+            "heading": "Paso 2: Configura tu sala privada en segundos",
+            "paragraphs": [
+              "Pulsa «Crear sala» dentro del lobby (/play). Podrás definir el nombre de la partida, el límite de jugadores, si la sala será pública o privada con contraseña, la duración del reloj o límite de goles (por ejemplo, primero a 3 o 5 goles con gol de oro) y las opciones físicas del partido.",
+              "Si vas a jugar con un grupo de amigos donde algunos apenas están empezando, te sugerimos activar las camisetas con colores bien diferenciados, usar el estadio Mediano o Pequeño para que todos toquen el balón con frecuencia y dejar la estamina en modo equilibrado."
+            ],
+            "bullets": [
+              "Contraseña de sala: protege tu partida para que solo entren quienes reciban la clave.",
+              "Bloqueo de equipos (Teams Locked): evita que alguien se cambie de equipo en medio del encuentro.",
+              "Herramientas de anfitrión: pausa táctica, reinicio rápido de marcador y expulsión en caso de trolls."
+            ]
+          },
+          {
+            "heading": "Paso 3: Comparte el enlace directo por WhatsApp o Discord",
+            "paragraphs": [
+              "En cuanto la sala esté abierta, copia la URL directa con formato /room/ID. Cualquier amigo que la pulse aterrizará directamente en la invitación de tu partida sin tener que buscarte en una lista pública. Si alguien abre el enlace desde Android teniendo la app instalada, el sistema de deep links abre la aplicación directo en tu sala.",
+              "Un truco excelente para sesiones por Discord es compartir también una sala de voz para coordinar coberturas, pedir el pase en diagonal o celebrar los goles con curva Magnus. Si todavía son impares, añade un bot inteligente en el equipo más corto para empezar a calentar mientras llega el último compañero."
+            ]
+          },
+          {
+            "heading": "Consejos para organizar mini-torneos comunitarios",
+            "paragraphs": [
+              "Para torneos relámpago de fin de semana con 4 u 8 equipos funciona muy bien el formato de eliminación directa al mejor de 1 partido de 5 minutos (o ida y vuelta en la final). Recomienda que un espectador o capitán active la grabación integrada (botón REC) para conservar el archivo .lxr3 y luego exportar los mejores goles en formato vertical 9:16 para compartirlos en el grupo de WhatsApp, Instagram Reels o TikTok.",
+              "Si algún invitado experimenta latencia inusual o problemas detrás de redes escolares/corporativas muy restrictivas, verifica el indicador de ping en pantalla; LegacyX-GO soporta servidores de retransmisión TURN/ICE cuando la conexión directa P2P no es viable."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "¿Cuántos amigos pueden entrar a una misma sala privada?",
+            "a": "Las salas soportan hasta 30 conexiones entre jugadores en cancha y espectadores, con estadios pensados desde 1v1 hasta 11v11."
+          },
+          {
+            "q": "¿Mis amigos necesitan crear una cuenta para unirse?",
+            "a": "No. Pueden unirse al instante en modo invitado solo con su apodo. Las cuentas registradas solo son obligatorias en partidas Ranked ELO."
+          },
+          {
+            "q": "¿Qué hago si un amigo tiene ping alto o no logra conectar?",
+            "a": "Cambia el host a quien tenga mejor conexión por cable y cierre descargas. El servidor de señalización negocia automáticamente servidores ICE/TURN si la red NAT bloquea el tráfico directo."
+          },
+          {
+            "q": "¿Puedo jugar con contraseña y grabar los partidos del torneo?",
+            "a": "Sí. Puedes bloquear la sala con contraseña, fijar los equipos y grabar cada encuentro en formato .lxr3 para exportarlo después a video."
+          }
+        ],
+        "related": ["haxball", "howto", "tactics", "magnus"]
+      },
+      "en": {
+        "path": "/en/soccer-with-friends",
+        "badge": "MULTIPLAYER GUIDE",
+        "title": "How to Play Soccer Online With Friends Free (No Download)",
+        "description": "Step-by-step guide to creating private WebRTC P2P rooms in LegacyX-GO, picking the right pitch from 1v1 to 11v11, lowering ping, and running friend tournaments.",
+        "lead": "Setting up a 2D soccer match with friends shouldn't take big downloads, account walls, or broken servers. In LegacyX-GO you launch a private P2P room in under 20 seconds, share one invite link on Discord or WhatsApp, and drop onto the exact same pitch from PC, mobile web, or Android.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 5,
+        "table": {
+          "caption": "Recommended stadium size by group headcount",
+          "headers": ["Total players", "Format", "Best pitch", "Match feel"],
+          "rows": [
+            ["2 players", "1v1", "Individual", "Technical dribbling & quick reactions"],
+            ["4 players", "2v2", "Small", "Fast wall passes & tight rotation"],
+            ["6 players", "3v3", "Medium / AF 3v3", "Competitive balance of attack & defense"],
+            ["8 players", "4v4", "Big", "Space for Magnus curves & counterattacks"],
+            ["10–14 players", "5v5–7v7", "Professional (7v7)", "Positional play & long switches"],
+            ["16–22 players", "8v8–11v11", "World Cup (11v11)", "Full community leagues & tournaments"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "Step 1: Pick the best host for low ping",
+            "paragraphs": [
+              "LegacyX-GO uses direct WebRTC P2P rooms where the host runs the authoritative 60 Hz physics simulation and guests transmit compact binary inputs. Have the friend on wired Ethernet (or stable 5 GHz Wi-Fi) closest to the group's geographic center create the room for the crispiest ball feel."
+            ]
+          },
+          {
+            "heading": "Step 2: Configure your private room",
+            "paragraphs": [
+              "Click Create Room inside /play. Choose room name, max players, optional password, score/time limits, and physics settings. For mixed-skill friend nights, Small or Medium pitches keep everyone involved on the ball every few seconds."
+            ],
+            "bullets": [
+              "Password protection keeps random guests out of private nights.",
+              "Team Lock prevents accidental mid-match switching.",
+              "Host pause, reset, and kick controls keep casual tournaments running smoothly."
+            ]
+          },
+          {
+            "heading": "Step 3: Share your /room/ID link & record highlights",
+            "paragraphs": [
+              "Copy your /room/ID link into Discord or WhatsApp. Friends click once and join straight as guests — or deep-link straight into the Android app. Turn on REC during big matches to save .lxr3 replays and export ball-tracked 9:16 clips for TikTok, Reels, or Shorts."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "How many friends fit in one private room?",
+            "a": "Up to 30 connected peers across active players and spectators, with pitches from 1v1 to 11v11."
+          },
+          {
+            "q": "Do my friends need accounts?",
+            "a": "No. Guests join in one click with a nickname. Registered accounts are only required for ELO ranked matches."
+          },
+          {
+            "q": "Can mobile and PC players share the same room?",
+            "a": "Yes. WebRTC P2P rooms are fully cross-platform between desktop browsers, mobile browsers, and Android."
+          }
+        ],
+        "related": ["haxball", "howto", "tactics", "magnus"]
+      }
+    },
+    "howto": {
+      "es": {
+        "path": "/como-jugar",
+        "badge": "MANUAL DE CONTROLES",
+        "title": "Cómo jugar LegacyX-GO: controles, mecánicas base y guía para empezar",
+        "description": "Aprende todos los controles de LegacyX-GO en teclado, ratón 360°, mando Gamepad y pantalla táctil móvil, más fundamentos de toque, pases en pared, turbo, dash y ELO.",
+        "lead": "LegacyX-GO es fácil de aprender en tu primer minuto y profundo de dominar durante cientos de partidos. Esta guía reúne los controles oficiales para cada dispositivo, las mecánicas esenciales de control de balón y los hábitos que separan a un jugador principiante de uno competitivo.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 6,
+        "table": {
+          "caption": "Mapa oficial de controles por dispositivo",
+          "headers": ["Dispositivo", "Movimiento", "Chute, Dash, Turbo y Efecto Magnus"],
+          "rows": [
+            ["Teclado (PC)", "WASD o Flechas", "Espacio / X (Chute) · Shift (Turbo) · Ctrl (Dash) · Q/E o Z/C (Curva Magnus)"],
+            ["Ratón 360°", "Apuntado libre con cursor", "Clic izquierdo (Chute) · Clic derecho (Dash) · Teclas laterales para curva"],
+            ["Mando Gamepad", "Stick izquierdo o Cruceta", "A/B/X (Chute, Dash, Turbo) · Gatillos/Bumpers L1/R1 (Curva Magnus)"],
+            ["Móvil táctil", "Joystick virtual izquierdo", "Botones dedicados en pantalla para Chute, Dash, Turbo y Curva"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "Tus primeros 5 minutos: control de balón antes que potencia",
+            "paragraphs": [
+              "El error más común al llegar desde otros juegos de fútbol 2D es correr siempre con el turbo pulsado y patear cada balón que pasa cerca. En LegacyX-GO la precisión manda sobre la fuerza bruta. Empieza entrando en el modo práctica o en una sala con bots para acostumbrarte a frenar en seco antes de tocar el balón y empujarlo ligeramente en la dirección donde quieres continuar.",
+              "Un buen truco para ganar confianza es conducir el balón dibujando diagonales suaves y mantener siempre tu disco entre el rival y tu propia portería. Cuando te sientas cómodo conduciendo sin perder la pelota contra los bordes, incorpora el bote en pared para superar presiones de dos rivales."
+            ]
+          },
+          {
+            "heading": "Pases en pared, tiros de primera y lectura de rebotes",
+            "paragraphs": [
+              "Las bandas y las esquinas de cada estadio son tus mejores aliadas. Un pase diagonal contra la banda lateral permite eludir al defensa que se lanza con dash y devolver el balón hacia el centro para un compañero desmarcado. Los tiros de primera —patear justo cuando el balón llega a tu radio de contacto— salen con mayor velocidad y sorprenden al portero antes de que ajuste su ángulo.",
+              "Observa siempre el círculo de alcance de chute alrededor de tu jugador: dominar la distancia exacta a la que tu disparo activa la fuerza máxima te permitirá sacar remates rápidos en espacios reducidos sin chocar innecesariamente con el rival."
+            ]
+          },
+          {
+            "heading": "Gestión de estamina: cuándo usar Turbo y cuándo usar Dash",
+            "paragraphs": [
+              "Tu barra de energía alimenta tanto el turbo continuo como el dash explosivo. Gastarla entera persiguiendo un balón perdido en campo rival suele costar un gol en contra pocos segundos después. La regla de oro en niveles intermedios es mantener siempre al menos un 35% de reserva en fase defensiva para poder reaccionar a un contragolpe.",
+              "El dash brilla en tres momentos concretos: cerrar el ángulo de tiro del delantero rival en el último instante, anticipar un pase filtrado antes de que llegue al pie del atacante y ejecutar un desborde corto cerca de la línea de fondo."
+            ],
+            "bullets": [
+              "En ataque: usa turbo en tramos cortos para ganar la espalda del marcador, nunca de área a área.",
+              "En portería: prioriza micro-ajustes posicionales y guarda el dash para paradas extremas al palo opuesto.",
+              "En ajustes: personaliza la opacidad del minimapa, la cámara y la sensibilidad táctil desde el menú de configuración."
+            ]
+          },
+          {
+            "heading": "Personalización, modo Ranked ELO y repeticiones",
+            "paragraphs": [
+              "Cuando domines las mecánicas básicas, crea una cuenta opcional para acceder a las salas clasificatorias Ranked ELO, misiones diarias, clubes y tabla global por goles, asistencias y atajadas. También puedes diseñar los colores y patrones de tu equipo y guardar tus mejores partidos en la nube en formato .lxr3."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "¿Puedo cambiar las teclas o la posición de los botones táctiles?",
+            "a": "Sí. Desde Ajustes > Controles puedes adaptar la configuración de teclado, modo ratón 360°, sensibilidad y controles móviles."
+          },
+          {
+            "q": "¿Qué es el efecto Magnus en LegacyX-GO?",
+            "a": "Es una fuerza física lateral que curva la trayectoria del balón cuando pateas aplicando efecto izquierdo o derecho. Consulta nuestra guía dedicada de Efecto Magnus para aprender los 5 tiros clave."
+          },
+          {
+            "q": "¿Puedo practicar solo antes de entrar a partidas online?",
+            "a": "Sí. Desde el lobby puedes abrir el modo práctica o jugar un 3v3 instantáneo contra bots con distintos niveles de dificultad."
+          },
+          {
+            "q": "¿Cómo funciona el ranking ELO?",
+            "a": "Al ganar partidos en salas Ranked con cuentas verificadas tu puntuación ELO sube según la diferencia de nivel frente al equipo rival; las salas casuales y privadas no penalizan tu ranking."
+          }
+        ],
+        "related": ["magnus", "tactics", "haxball", "friends"]
+      },
+      "en": {
+        "path": "/en/how-to-play",
+        "badge": "CONTROLS MANUAL",
+        "title": "How to Play LegacyX-GO: Controls, Core Mechanics & Starter Guide",
+        "description": "Complete controls guide for keyboard, 360° mouse aim, gamepad, and mobile touch in LegacyX-GO, plus stamina management, wall passes, dash timing, and ELO ranked.",
+        "lead": "LegacyX-GO takes under a minute to pick up and hundreds of matches to master. Here is every official control layout across PC and mobile plus the core dribbling, stamina, and positioning habits that win tight games.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 5,
+        "table": {
+          "caption": "Official control mapping by input device",
+          "headers": ["Device", "Movement", "Kick, Dash, Turbo & Magnus Curve"],
+          "rows": [
+            ["Keyboard (PC)", "WASD or Arrow keys", "Space / X (Kick) · Shift (Turbo) · Ctrl (Dash) · Q/E or Z/C (Magnus spin)"],
+            ["Mouse 360°", "Free cursor aim", "Left click (Kick) · Right click (Dash) · Spin keys for curve"],
+            ["Gamepad", "Left stick or D-Pad", "A/B/X (Kick, Dash, Turbo) · L1/R1 bumpers (Magnus spin)"],
+            ["Mobile Touch", "Left virtual joystick", "Dedicated on-screen Kick, Dash, Turbo & Curve buttons"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "First 5 minutes: soft control beats full power",
+            "paragraphs": [
+              "New players often hold turbo constantly and mash kick on every loose ball. In LegacyX-GO calm angles beat raw speed. Practice stopping just before contact to cushion the ball, keeping your body between the opponent and your own goal."
+            ]
+          },
+          {
+            "heading": "Wall passes, one-timers & stamina economy",
+            "paragraphs": [
+              "Side boards let you bypass pressing defenders with clean bank passes. Keep at least 35% stamina in reserve while defending so you always have a dash available to block breakaways or cut out through-balls."
+            ],
+            "bullets": [
+              "Use turbo in short bursts instead of draining the bar box-to-box.",
+              "Hold dash for crucial interceptions, close-range finishes, and far-post keeper dives.",
+              "Tune camera zoom, minimap opacity, and touch layout inside Settings."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "Can I practice solo before playing online?",
+            "a": "Yes. Launch Free Practice or a 3v3 bot arena directly from the lobby in one click."
+          },
+          {
+            "q": "Can I remap keyboard and mobile controls?",
+            "a": "Yes. Open Settings > Controls to customize keyboard bindings, mouse 360° aim, and mobile HUD behavior."
+          },
+          {
+            "q": "Does Ranked ELO affect casual rooms?",
+            "a": "No. Only verified Ranked rooms update your competitive ELO ladder."
+          }
+        ],
+        "related": ["magnus", "tactics", "haxball", "friends"]
+      }
+    },
+    "magnus": {
+      "es": {
+        "path": "/guias/efecto-magnus",
+        "badge": "MECÁNICA AVANZADA",
+        "title": "Guía del efecto Magnus en LegacyX-GO: física real y 5 tiros curvos imparables",
+        "description": "Domina el efecto Magnus en LegacyX-GO: cómo actúa la fuerza lateral sobre el balón a 60 Hz, cómo combinarlo con dash y 5 definiciones curvas para vencer porteros.",
+        "lead": "El efecto Magnus es la firma competitiva de LegacyX-GO. Cuando aplicas rotación lateral al golpear el balón, su trayectoria deja de ser una línea recta predecible y describe un arco preciso que esquiva defensas, engaña al portero y aprovecha los rebotes de las bandas.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 7,
+        "diagramKind": "magnus",
+        "table": {
+          "caption": "Matriz rápida de curva según perfil de golpeo",
+          "headers": ["Perfil del disparo", "Efecto recomendado", "Mejor uso táctico"],
+          "rows": [
+            ["Banda derecha entrando al área", "Curva izquierda", "Cerrar el ángulo hacia el palo lejano"],
+            ["Banda izquierda entrando al área", "Curva derecha", "Rodear al defensa que tapa el primer palo"],
+            ["Tiro libre frontal", "Opuesto al lado del portero", "Superar barreras o defensores adelantados"],
+            ["Centro raso o rebote en banda", "Hacia el interior de la cancha", "Mantener el balón alejado del arquero rival"],
+            ["Despeje defensivo desde esquina", "Hacia la línea lateral", "Evitar regalar el balón en la frontal del área"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "¿Cómo funciona exactamente el efecto Magnus en nuestro motor?",
+            "paragraphs": [
+              "En la física real del fútbol (como en los famosos tiros libres con rosca), un balón que gira en el aire genera una diferencia de presión entre sus dos lados. En LegacyX-GO modelamos ese fenómeno en el motor determinista a 60 Hz aplicando una aceleración lateral perpendicular al vector de velocidad instantáneo del balón en cada sub-tick.",
+              "Esto produce dos consecuencias prácticas que todo jugador competitivo debe memorizar: primero, cuanto mayor sea la velocidad inicial del disparo, más pronunciado es el desvío acumulado durante el vuelo; segundo, a medida que el balón pierde fricción y velocidad o choca contra una pared, su ángulo de salida refleja tanto la energía cinética como la rotación residual."
+            ]
+          },
+          {
+            "heading": "Los 5 tiros curvos esenciales para subir de ELO",
+            "paragraphs": [
+              "Practicar estas cinco ejecuciones en modo libre te dará una ventaja real frente a defensas que solo cubren líneas rectas:"
+            ],
+            "bullets": [
+              "1. Rosca al palo largo: entra ligeramente diagonal desde la banda, apunta aparentemente afuera del poste y aplica curva interior para que el balón doble justo antes de cruzar la línea de gol.",
+              "2. Engaño al primer palo: si el portero ya aprendió a anticipar tu comba larga, fija tu cuerpo igual pero usa el efecto opuesto para clavarla en el hueco corto que acaba de liberar.",
+              "3. Pase en pared con efecto cerrado: golpea la banda a 35° con curva hacia la portería rival; el rebote sale más paralelo y evita que el último defensa corte la trayectoria.",
+              "4. Tiro libre con barrera: en saques detenidos o rebotes centrales, dispara bordeando el costado del defensa con rotación fuerte para recuperar la línea de los tres palos.",
+              "5. Dash + chute curvo de primera: usa el dash para ganar media ventaja de ángulo y combina con efecto instantáneo; el tiempo de reacción del portero cae drásticamente."
+            ]
+          },
+          {
+            "heading": "Cómo defender y atajar tiros con efecto Magnus",
+            "paragraphs": [
+              "Todo buen delantero se vuelve aún más letal cuando entiende cómo piensa el arquero. Si te toca defender tiros curvos, no te quedes pegado a la línea de gol: adelántate ligeramente para reducir el espacio que tiene la pelota para doblar y lee el indicador de movimiento/posición del tirador antes del impacto.",
+              "Cuando el balón ya salió girando, prioriza interceptar la cuerda interior de la curva (no persigas el balón en línea recta) y reserva el dash lateral para los disparos cruzados a máxima potencia."
+            ]
+          },
+          {
+            "heading": "Errores frecuentes al aprender a curvar",
+            "paragraphs": [
+              "El fallo más común es aplicar efecto en todos los pases cortos: una pelota con demasiada rotación es más difícil de controlar para tu propio compañero. Usa toques limpios y planos para construir posesión segura y reserva la rosca para el último tercio, los cambios de frente largos y los remates a puerta."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "¿El efecto Magnus funciona igual en móvil y en PC?",
+            "a": "Sí. Tanto los botones táctiles dedicados en móvil como las teclas de efecto en teclado/mando envían exactamente las mismas banderas binarias de input al motor de 60 Hz."
+          },
+          {
+            "q": "¿El efecto se puede desactivar en salas privadas?",
+            "a": "El comportamiento y la física base son deterministas y configurables según el preset de la sala para que las comunidades puedan adaptar sus torneos."
+          },
+          {
+            "q": "¿Por qué a veces el balón no curva casi nada?",
+            "a": "La fuerza Magnus escala con la velocidad del balón. En toques muy lentos la desviación es sutil; en disparos potentes y limpios la curva es mucho más evidente."
+          },
+          {
+            "q": "¿Cómo practico tiros curvos rápidamente?",
+            "a": "Abre el modo práctica desde el lobby (/play), colócate en diagonal frente al arco y dispara 10 veces alternando curva izquierda y derecha antes de entrar a ranked."
+          }
+        ],
+        "related": ["tactics", "howto", "haxball", "friends"]
+      },
+      "en": {
+        "path": "/en/guides/magnus-effect",
+        "badge": "ADVANCED MECHANICS",
+        "title": "Magnus Effect Guide in LegacyX-GO: Physics & 5 Curved Shots",
+        "description": "Master Magnus curve physics in LegacyX-GO: how lateral spin bends shots at 60 Hz, 5 signature curved finishes, and how goalkeepers counter spin.",
+        "lead": "The Magnus curve is LegacyX-GO's signature competitive layer. Adding lateral spin turns predictable straight shots into sweeping arcs that wrap around defenders, beat positioned keepers, and sharpen bank passes off the boards.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 6,
+        "diagramKind": "magnus",
+        "table": {
+          "caption": "Quick spin reference by shooting angle",
+          "headers": ["Shot angle", "Recommended spin", "Tactical purpose"],
+          "rows": [
+            ["Right flank driving inside", "Left curve", "Bend into the far corner"],
+            ["Left flank driving inside", "Right curve", "Wrap around near-post defender"],
+            ["Central free shot", "Away from keeper side", "Bypass stacked blockers"],
+            ["Deflected bank pass", "Inside toward pitch", "Keep ball clear of keeper line"],
+            ["Defensive corner clearance", "Out toward touchline", "Avoid central turnovers"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "How Magnus physics work at 60 Hz",
+            "paragraphs": [
+              "Just like curling free kicks in real soccer, spinning a ball creates lateral pressure differences perpendicular to travel direction. LegacyX-GO applies that perpendicular acceleration every fixed 1/60 s sub-tick, scaling with ball velocity so powerful strikes bend noticeably while slow passes remain crisp and controllable."
+            ]
+          },
+          {
+            "heading": "5 signature curved finishes",
+            "paragraphs": [
+              "Add these five shots to your repertoire during solo practice:"
+            ],
+            "bullets": [
+              "Far-post whip: aim slightly wide of the post and curve back inside right before crossing the goal line.",
+              "Near-post fake: show the same body angle and snap opposite spin into the gap the keeper just vacated.",
+              "Spin bank pass: hit the side board at 35° with inward curve to slip behind aggressive markers.",
+              "Bent through-blocker: curl cleanly around a defender camping the shot lane.",
+              "Dash + one-timer curve: create half a disc of angle with dash and release instant spin to minimize keeper reaction time."
+            ]
+          },
+          {
+            "heading": "Goalkeeping against spin shots",
+            "paragraphs": [
+              "Step slightly off the goal line to shrink the bending window, read the shooter's approach vector early, and save your lateral dash for whipped far-post strikes."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "Is Magnus curve identical on mobile and PC?",
+            "a": "Yes. Mobile curve buttons and keyboard/gamepad spin bindings send identical binary input flags to the 60 Hz engine."
+          },
+          {
+            "q": "Why do slow shots curve less?",
+            "a": "Magnus acceleration scales with ball speed, keeping short passes accurate while rewarding powerful struck shots."
+          },
+          {
+            "q": "Where can I drill curve shots?",
+            "a": "Launch Free Practice directly from /play and alternate left/right spin from diagonal penalty angles."
+          }
+        ],
+        "related": ["tactics", "howto", "haxball", "friends"]
+      }
+    },
+    "tactics": {
+      "es": {
+        "path": "/guias/estrategia-y-posiciones",
+        "badge": "TÁCTICA COMPETITIVA",
+        "title": "Estrategia y posiciones en LegacyX-GO: rotaciones 1v1, 2v2 y 3v3",
+        "description": "Guía táctica de roles (GK, DFC, MC, ST), rotaciones en 3v3 AF y Mediano, jugadas de saque inicial, presión escalonada y economía de dash para ganar en Ranked.",
+        "lead": "La habilidad individual gana duelos, pero el orden posicional gana campeonatos. Aprende cómo estructurar tu equipo en los formatos más populares de LegacyX-GO, cuándo rotar entre portero (GK), defensa (DFC), mediocampista (MC) y delantero (ST), y cómo evitar los desajustes típicos de las salas competitivas.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 7,
+        "diagramKind": "formation",
+        "table": {
+          "caption": "Roles principales y prioridades en cancha (formato 3v3 y 4v4)",
+          "headers": ["Posición", "Zona de influencia", "Responsabilidad principal", "Regla de estamina"],
+          "rows": [
+            ["GK (Portero)", "Área propia y línea de gol", "Cortar ángulos de tiro, salir en mano a mano y despejar limpio a banda", "Mantener >60% siempre listo para dash lateral"],
+            ["DFC (Defensa)", "Tercio defensivo y frontal", "Bloquear líneas de disparo, cubrir rebote de GK y abrir pases", "Conservar >40% para repliegue rápido"],
+            ["MC (Medio)", "Círculo central y bandas", "Unir líneas, ganar balones divididos y rotar si sube el DFC", "Ráfagas cortas de turbo en transición"],
+            ["ST (Delantero)", "Área rival y esquinas", "Presionar salida rival, arrastrar marcas y definir con efecto Magnus", "Reservar dash para el remate o intercepción alta"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "El principio de oro: el triángulo en 3v3",
+            "paragraphs": [
+              "En el formato rey de LegacyX-GO (3v3 en estadio Mediano o AF 3v3), la formación más estable es un triángulo elástico donde nunca hay dos jugadores pegados disputando el mismo rebote. Si el atacante y el medio van ambos al choque frontal en la esquina rival, basta un despeje fuerte para dejar un dos contra uno frente a tu portero.",
+              "Cuando tu equipo ataca, el portero puede adelantarse hasta el borde del área para actuar como pase de seguridad, mientras el segundo jugador ofrece apoyo en línea diagonal por la banda contraria. El tercer jugador fija al último defensa cerca del área para abrir espacio o recibir un pase al hueco."
+            ]
+          },
+          {
+            "heading": "Cómo jugar el saque inicial (Kickoff) sin regalar goles",
+            "paragraphs": [
+              "El saque inicial define muchos partidos cerrados. Evita que ambos compañeros salgan disparados con turbo al centro: designa un solo ejecutante para el toque inicial y mantén al segundo escalonado ligeramente detrás para recoger el rebote. En 3v3, el portero debe permanecer centrado vigilando un posible disparo directo con curva Magnus desde el mediocampo.",
+              "Una variante muy eficaz consiste en simular un choque frontal y desviar el balón en diagonal hacia tu banda fuerte, donde tu extremo entra en carrera con ventaja de ángulo sobre el defensa rival."
+            ]
+          },
+          {
+            "heading": "Rotaciones en ataque y repliegue defensivo",
+            "paragraphs": [
+              "Los mejores equipos no juegan anclados a una baldosa fija: rotan fluidamente para conservar velocidad y cobertura. Si el DFC decide subir por banda tras un robo limpio, el MC debe retrasarse automáticamente unos pasos para cubrir la espalda hasta que el compañero regrese. Esta comunicación silenciosa (o por voz en Discord) evita el 80% de los goles de contragolpe.",
+              "Al defender un ataque rival en inferioridad numérica, nunca te lances a lo loco con dash a la primera finta. Temporiza retrocediendo entre el portador del balón y el centro de la portería para dar tiempo a que tus compañeros recompongan el triángulo."
+            ],
+            "bullets": [
+              "En 1v1: prioriza mantener el balón pegado y no fallar el tiro; un fallo agresivo en campo contrario suele ser gol vacío.",
+              "En 2v2: alterna presión y cobertura; nunca queden ambos por delante del balón.",
+              "En 4v4 o más: divide carriles (izq./der.) y fija un pivote central que recicle cada balón dividido."
+            ]
+          },
+          {
+            "heading": "Lectura de reloj, gol de oro y gestión emocional",
+            "paragraphs": [
+              "Durante los últimos 30 segundos de un partido igualado (o con ventaja mínima), cada pérdida absurda por el centro cuesta puntos de ELO. Asegura la posesión por bandas, no abuses de disparos sin ángulo claro y mantén calma en las salidas de portería. En modo gol de oro, la disciplina defensiva pesa el doble que la potencia de ataque."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "¿Cuál es la mejor formación para empezar en 3v3?",
+            "a": "1 GK + 1 DFC + 1 ST formando un triángulo amplio. Permite defender con seguridad mientras se aprende a rotar hacia arriba."
+          },
+          {
+            "q": "¿Debe salir el portero en los saques de esquina o balones divididos?",
+            "a": "Solo si tiene ventaja clara y el DFC puede cubrir la línea de gol inmediatamente. En caso de duda, protege el ángulo interior."
+          },
+          {
+            "q": "¿Cómo elijo mi posición favorita en LegacyX-GO?",
+            "a": "Puedes asignar tu rol visual y entrenar con bots en distintas posiciones (GK, DFC, MC, ST) antes de entrar a partidas competitivas."
+          },
+          {
+            "q": "¿Qué estadio se recomienda para practicar táctica de equipo?",
+            "a": "Mediano y AF 3v3 son ideales para interiorizar triángulos, pases en pared y rotaciones rápidas con poca frustración."
+          }
+        ],
+        "related": ["magnus", "howto", "friends", "haxball"]
+      },
+      "en": {
+        "path": "/en/guides/tactics-and-positions",
+        "badge": "COMPETITIVE TACTICS",
+        "title": "Strategy & Positions in LegacyX-GO: 1v1, 2v2 & 3v3 Rotations",
+        "description": "Learn GK, DFC, MC, and ST roles, 3v3 triangle rotations, kickoff discipline, pressing triggers, and stamina planning to climb ELO in LegacyX-GO.",
+        "lead": "Raw mechanics win individual duels, but spacing wins championships. Master the four core positions (GK, DFC, MC, ST), 3v3 elastic triangles, and smart kickoff discipline to climb the competitive ladder.",
+        "updatedAt": "2026-12-24",
+        "readingMinutes": 6,
+        "diagramKind": "formation",
+        "table": {
+          "caption": "Core role priorities in 3v3 and 4v4 matches",
+          "headers": ["Role", "Primary zone", "Main job", "Stamina rule"],
+          "rows": [
+            ["GK", "Own box & goal line", "Shrink shot angles, block curves, clear wide", "Hold >60% for lateral dash saves"],
+            ["DFC", "Defensive third", "Block lanes, sweep rebounds, launch passes", "Hold >40% for transition recovery"],
+            ["MC", "Center & flanks", "Link play, win 50/50s, cover advancing DFC", "Short transition turbo bursts"],
+            ["ST", "Final third & corners", "Press build-up, create angles, finish with spin", "Save dash for high steals & shots"]
+          ]
+        },
+        "sections": [
+          {
+            "heading": "The golden rule: the 3v3 elastic triangle",
+            "paragraphs": [
+              "Never double-commit on the same corner rebound. Keep three players spaced in a flexible triangle so every cleared ball lands near a teammate instead of sparking a 2v1 breakaway."
+            ]
+          },
+          {
+            "heading": "Kickoffs, rotations & late-game management",
+            "paragraphs": [
+              "Assign one player to take kickoff, one staggered behind for second balls, and keep the GK centered against long Magnus strikes. If DFC pushes up on a clean steal, MC drops seamlessly into cover until the rotation resets."
+            ],
+            "bullets": [
+              "1v1: protect goal-side positioning before taking risky shots.",
+              "2v2: alternate pressure and cover; never leave both discs ahead of the ball.",
+              "Last 30 seconds: protect narrow leads down the boards instead of forcing central passes."
+            ]
+          }
+        ],
+        "faqs": [
+          {
+            "q": "What is the best starter 3v3 setup?",
+            "a": "1 GK, 1 DFC, and 1 ST spaced in a wide triangle for safe transitions."
+          },
+          {
+            "q": "Which pitch is best for practicing team rotations?",
+            "a": "Medium and AF 3v3 hit the sweet spot for crisp wall passes and disciplined spacing."
+          }
+        ],
+        "related": ["magnus", "howto", "friends", "haxball"]
+      }
+    }
+  },
+  "devlogPosts": [
+    {
+      "slug": "motor-fisico-60hz-ccd",
+      "date": "2026-12-12",
+      "author": "Equipo LegacyX-GO",
+      "category": "Ingeniería",
+      "readingMinutes": 6,
+      "title": "Motor físico determinista a 60 Hz y CCD anti-túnel sin librerías externas",
+      "summary": "Por qué decidimos programar toda la física de LegacyX-GO en TypeScript plano determinista a 60 Hz, cómo evitamos que el balón atraviese postes con CCD por círculo barrido y cómo validamos 3,600 ticks sin desviaciones.",
+      "tags": ["Física 60 Hz", "CCD", "TypeScript", "Determinismo"],
+      "callout": "Invariante clave del motor: paso temporal fijo dt = 1/60 s, substepping automático y CCD cuando el balón supera 900 px/s, con cero dependencias físicas externas.",
+      "sections": [
+        {
+          "heading": "El problema de los motores físicos genéricos en juegos competitivos",
+          "paragraphs": [
+            "Cuando se construye un juego de fútbol 2D en navegador, la tentación inicial suele ser instalar un motor genérico como Matter.js o Box2D. Sin embargo, para un arcade competitivo de precisión extrema esa decisión introduce problemas serios: resultados que varían ligeramente entre navegadores, colisiones elásticas difíciles de calibrar para que el balón «se sienta» como debe al chocar con un disco, y peso innecesario en el bundle descargado por los usuarios móviles.",
+            "En LegacyX-GO elegimos el camino opuesto: un núcleo headless en packages/core/ escrito en TypeScript plano determinista, completamente desacoplado de Canvas, del DOM y del sonido. La misma simulación exacta corre tanto en el navegador del anfitrión como en el servidor dedicado con bots y en las pruebas automatizadas de regresión."
+          ]
+        },
+        {
+          "heading": "Paso temporal estrictamente fijo (60 Hz) y render desacoplado",
+          "paragraphs": [
+            "Las pantallas modernas funcionan a 60, 90, 120 o 144 Hz. Si acoplas la física al delta variable de requestAnimationFrame, un jugador con monitor de 144 Hz obtiene aceleraciones o rebotes sutilmente distintos a alguien en un teléfono de 60 Hz. Por eso el motor avanza exclusivamente con delta fijo de 1/60 de segundo (60 ticks por segundo), acumulando el tiempo real y ejecutando los pasos discretos exactos.",
+            "Mientras tanto, el renderizador Canvas 2D corre al máximo refresco disponible del monitor interpolando linealmente (lerp) las posiciones entre el tick físico anterior y el actual. Así conseguimos suavidad total en pantallas de alta frecuencia sin comprometer jamás la justicia competitiva ni la paridad entre dispositivos."
+          ]
+        },
+        {
+          "heading": "Detección continua de colisiones (CCD) para disparos >900 px/s",
+          "paragraphs": [
+            "En un partido real con turbo, dash y remates potenciados, la pelota puede superar fácilmente los 900 px/s. Con detección discreta ingenua (comprobar solo la posición al final del frame), el balón salta más distancia que el grosor del poste o la esquina de la red y termina atravesando la portería como un fantasma.",
+            "Para erradicar el efecto túnel, implementamos substepping dinámico combinado con Continuous Collision Detection (CCD) mediante barrido de círculo (swept circle) contra segmentos y postes circulares. Cuando el motor detecta un impacto dentro del intervalo, resuelve el instante exacto de contacto, calcula la normal reflejada con la restitución del material y continúa el remanente del paso temporal."
+          ]
+        },
+        {
+          "heading": "Efecto Magnus y tests deterministas de 3,600 ticks",
+          "paragraphs": [
+            "Sobre esa base geométrica limpia integramos el giro lateral (efecto Magnus), el rozamiento configurable por estadio y el equilibrio entre estamina, turbo y dash. Cada cambio en las pruebas pasa por suites de Vitest que ejecutan miles de ticks (incluyendo simulaciones completas de 3,600 ticks equivalentes a un partido de 60 segundos) verificando que las trayectorias, puntuaciones y colisiones se mantengan invariables y reproducibles.",
+            "El resultado es un núcleo ligero, auditado y predecible que nos permite añadir replays exactos (.lxr3), bots posicionales inteligentes y salas P2P con latencia mínima."
+          ]
+        },
+        {
+          "heading": "Qué aprendimos calibrando el rebote y la sensación de toque",
+          "paragraphs": [
+            "Uno de los aprendizajes más valiosos al construir física propia fue comprobar que la precisión matemática por sí sola no basta: un juego deportivo vive de la respuesta táctil que percibe el jugador al golpear la pelota. Durante las primeras pruebas ajustamos iterativamente la restitución del balón frente a los postes, la fricción lateral de los discos en los cambios bruscos de dirección y la curva de deceleración después de un dash para conseguir un ritmo rápido pero legible en pantallas pequeñas.",
+            "Además, separar los modificadores de sala en un objeto tipado de configuración nos permite soportar tanto el preset clásico como variantes más rápidas o con mayor efecto Magnus sin duplicar código ni comprometer la estabilidad de la simulación. Si te interesa probar cómo se comporta esta física en partida real, entra al modo práctica desde /play y alterna disparos planos y curvos desde distintos ángulos."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "netcode-webrtc-p2p-baja-latencia",
+      "date": "2026-12-18",
+      "author": "Equipo LegacyX-GO",
+      "category": "Redes",
+      "readingMinutes": 6,
+      "title": "Netcode WebRTC P2P en tiempo real: protocolo binario y DataChannels sin bloqueo",
+      "summary": "Cómo diseñamos las salas multijugador P2P de LegacyX-GO con autoridad estricta del host, serialización binaria cuantizada en ArrayBuffer y canales no ordenados para jugar fluido en Wi-Fi y 4G.",
+      "tags": ["WebRTC", "Protocolo Binario", "Multiplayer", "Latencia"],
+      "callout": "Configuración crítica de tiempo real: RTCDataChannel con ordered: false y maxRetransmits: 0 para evitar el bloqueo Head-of-Line en redes móviles con pérdida ocasional.",
+      "sections": [
+        {
+          "heading": "Por qué WebRTC directo encaja perfecto con el fútbol 2D",
+          "paragraphs": [
+            "En los juegos deportivos en tiempo real, cada milisegundo cuenta. Si dos amigos en la misma ciudad o país tuvieran que enrutar sus disparos a través de un servidor central al otro lado del océano, notarían un retardo artificial incluso teniendo fibra óptica. Con WebRTC P2P los jugadores establecen conexión directa entre navegadores utilizando nuestro servidor Node.js únicamente para señalización inicial y listado de salas.",
+            "Cuando una red corporativa o un operador móvil restrictivo impide la negociación directa, la infraestructura ICE/TURN entra como respaldo transparente para que la partida nunca se quede colgada en pantalla de carga."
+          ]
+        },
+        {
+          "heading": "Autoridad estricta del host e inputs compactos",
+          "paragraphs": [
+            "Para impedir trampas básicas y desincronizaciones, los clientes invitados nunca envían su posición final ni deciden goles: únicamente transmiten sus inputs empaquetados (dirección, chute, turbo, dash, efecto Magnus y estado de teclado). El host es la única autoridad del mundo físico, del marcador, de la estamina y de los eventos de gol.",
+            "Este modelo permite también que las partidas queden protegidas frente a alteraciones de estado y simplifica enormemente la grabación de repeticiones oficiales, ya que todos los clientes reconstruyen la escena a partir del mismo flujo autoritativo."
+          ]
+        },
+        {
+          "heading": "Serialización binaria con ArrayBuffer y cuantización int16",
+          "paragraphs": [
+            "Enviar objetos JSON a 60 Hz con las coordenadas de hasta 22 jugadores y el balón dispararía el ancho de banda móvil y presionaría el recolector de basura de JavaScript. En su lugar, empaquetamos cada snapshot usando ArrayBuffer y DataView, cuantizando posiciones y velocidades a enteros fijos (int16/uint16) y compactando todas las acciones del jugador en una sola máscara de bits.",
+            "El resultado son paquetes diminutos de apenas unas decenas de bytes por tick, fáciles de parsear sin asignaciones innecesarias de memoria en teléfonos modestos."
+          ]
+        },
+        {
+          "heading": "DataChannels no ordenados: adiós al Head-of-Line blocking",
+          "paragraphs": [
+            "TCP (y un WebRTC configurado en modo ordenado) detiene todos los paquetes nuevos hasta retransmitir un paquete viejo perdido. En un juego rápido de 60 Hz eso produce congelamientos seguidos de saltos bruscos. Configurar los canales como ordered: false y maxRetransmits: 0 nos permite descartar snapshots antiguos en cuanto llega uno más reciente, manteniendo el partido siempre vivo y responsivo.",
+            "Complementamos ese envío con filtrado de picos de RTT por mediana, reconciliación suave e interpolación en el bucle de render para que las partidas entre PC y móvil mantengan una sensación sólida."
+          ]
+        },
+        {
+          "heading": "Señalización ligera, reconexión y medición real de ping",
+          "paragraphs": [
+            "Antes de abrir una sala, los jugadores quieren saber si realmente tendrán una buena conexión. Implementamos sondas ligeras de ping (PING_PROBE y RTC_PING_SIGNAL) que permiten estimar la latencia real sin alterar la lista de participantes ni saturar al host con conexiones innecesarias. De esta manera puedes comparar salas activas y entrar siempre a la más estable para tu ubicación.",
+            "También protegemos las salas frente a desconexiones accidentales del anfitrión mediante una ventana de gracia con token de recuperación (reclaimToken), de modo que si el host pierde señal unos segundos en Wi-Fi o datos móviles puede reconectar sin cerrar inmediatamente el partido de todo el grupo."
+          ]
+        },
+        {
+          "heading": "Seguridad básica en partidas Ranked y anti-manipulación",
+          "paragraphs": [
+            "En las salas competitivas Ranked no confiamos a ciegas en ningún mensaje del navegador: los tokens de partida se firman con HMAC en el servidor, las cuentas invitadas quedan bloqueadas para modificar el ranking ELO y los resultados pasan por validación de coherencia (duración mínima, marcador y participantes registrados) antes de actualizar las estadísticas en Supabase."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "actualizacion-v1-1-movil-replays-rendimiento",
+      "date": "2026-12-24",
+      "author": "Equipo LegacyX-GO",
+      "category": "Actualizaciones",
+      "readingMinutes": 5,
+      "title": "Actualización v1.1.0: rendimiento 100/100 en PageSpeed, clips 9:16, bots 24/7 y app Android",
+      "summary": "Repaso completo a todas las mejoras lanzadas en la versión 1.1.0 de LegacyX-GO: code splitting extremo, SSR real en todas las guías, exportación vertical para TikTok/Reels, salas dedicadas con bots y pulido Android.",
+      "tags": ["Changelog", "v1.1.0", "PageSpeed", "Android", "Replays"],
+      "callout": "Salto de rendimiento medido en producción: PageSpeed Móvil pasó de 64 a 100 (LCP de 14.3 s a 0.9 s) y el JS inicial de la portada se redujo de 1,617 kB a 90 kB.",
+      "sections": [
+        {
+          "heading": "Code splitting y compresión Brotli en servidor",
+          "paragraphs": [
+            "Durante la auditoría de la versión 1.0 detectamos que la portada pública descargaba todo el motor gráfico, el audio procedural, el selector de equipaciones y los modales del juego incluso antes de que el visitante pulsara Jugar. En la v1.1.0 separamos la carga con importación dinámica de PlayShell y habilitamos compresión Brotli/Gzip nativa en el servidor HTTP junto con cachés inmutables y cabeceras de seguridad.",
+            "El cambio transformó la experiencia de entrada: en móvil emulado 4G el First Contentful Paint cayó de 4.6 s a 0.9 s, el LCP pasó de 14.3 s a 0.9 s y la accesibilidad subió a 100/100 al liberar el zoom y limpiar la jerarquía semántica."
+          ]
+        },
+        {
+          "heading": "Exportación viral de replays en formato vertical 9:16",
+          "paragraphs": [
+            "Grabar tus mejores goles en archivo .lxr3 ya era muy práctico, pero compartirlos en TikTok, Instagram Reels o YouTube Shorts requería recortar el video manualmente. Ahora el compositor de replays incluye un botón directo «9:16 Shorts» que genera un clip vertical de 720×1280 píxeles siguiendo automáticamente la acción del balón con zoom dinámico, marcador compacto y marca de agua limpia de legacyxgo.com."
+          ]
+        },
+        {
+          "heading": "Anti-lobby vacío: salas dedicadas con bots inteligentes",
+          "paragraphs": [
+            "Nada frena más a un jugador nuevo que abrir la lista de salas y no encontrar partida activa. Ahora DedicatedHost soporta una cuota configurable de bots por equipo que mantiene encuentros 3v3 vivos las 24 horas y cede automáticamente el lugar en cuanto se une un jugador humano, además de un acceso directo en el lobby para iniciar partida vs bots en un solo clic."
+          ]
+        },
+        {
+          "heading": "Pulido profesional de Android (APK / AAB)",
+          "paragraphs": [
+            "La compilación nativa Android v1.1.0 (versionCode 2) reemplaza los recursos por defecto por íconos adaptativos y monocromáticos en las 5 densidades oficiales (mdpi a xxxhdpi), Splash Screen oscuro sin destellos blancos compatible con Android 12+, compresión del video introductorio en un 90% (de 7.58 MB a 730 KB), deep links /room/* y eliminación definitiva del ícono gris nativo de video en Android WebView sobrescribiendo getDefaultVideoPoster()."
+          ]
+        },
+        {
+          "heading": "Nuevo centro editorial, guías y transparencia",
+          "paragraphs": [
+            "Con esta entrega también abrimos nuestro centro de guías técnicas (comparativa frente a HaxBall, salas con amigos, controles, efecto Magnus y rotaciones tácticas), este blog de desarrollo (/novedades) y páginas dedicadas de Acerca de y Contacto, servidas con HTML pre-renderizado desde el servidor para mejorar la indexación y facilitar que nuevos jugadores aprendan rápido."
+          ]
+        },
+        {
+          "heading": "Analítica ligera del embudo y hoja de ruta 2027",
+          "paragraphs": [
+            "Para priorizar las próximas mejoras basándonos en uso real y no en suposiciones, integramos Google Analytics 4 de forma diferida (tras la carga inicial o la primera interacción del usuario) midiendo cinco hitos clave: visitas a portada, clics en Jugar, acceso desde Gatekeeper (invitado, correo o Google), inicio y finalización de partido. Esto nos permite detectar dónde se atascan los jugadores nuevos sin penalizar en absoluto el tiempo de carga.",
+            "En la hoja de ruta inmediata trabajamos en torneos comunitarios organizados desde Discord, nuevos patrones de equipaciones, mejoras continuas a la IA de los bots en defensa y portero, y la publicación oficial de la ficha en Google Play Store."
+          ]
+        }
+      ]
+    }
+  ],
+  "trustPages": {
+    "about": {
+      "es": {
+        "path": "/acerca-de",
+        "badge": "ACERCA DE LEGACYX-GO",
+        "title": "Acerca de LegacyX-GO: quiénes somos y cómo construimos el juego",
+        "description": "Conoce el proyecto independiente LegacyX-GO, su misión competitiva sin pay-to-win, arquitectura técnica a 60 Hz y canales oficiales de comunidad.",
+        "lead": "LegacyX-GO es un proyecto independiente de fútbol arcade 2D multijugador nacido con un objetivo claro: ofrecer una alternativa moderna, rápida, justa y accesible desde cualquier PC o teléfono móvil sin descargas pesadas ni ventajas de pago.",
+        "updatedAt": "2026-12-24",
+        "sections": [
+          {
+            "heading": "Nuestra misión",
+            "paragraphs": [
+              "Crecimos disfrutando el fútbol 2D competitivo en navegador y quisimos demostrar que el género merece herramientas actuales sin perder su simplicidad instantánea. Por eso priorizamos tres pilares en cada actualización: físicas predecibles y justas para todos, baja latencia real en salas P2P WebRTC y accesibilidad total tanto para quien juega con teclado en escritorio como para quien compite desde Android en modo táctil."
+            ]
+          },
+          {
+            "heading": "Arquitectura técnica propia",
+            "paragraphs": [
+              "LegacyX-GO está estructurado como un monorepo desacoplado en tres capas principales: un motor físico determinista a 60 Hz en TypeScript plano (packages/core), un renderizador Canvas 2D con audio procedural Web Audio API e interfaz reactiva en Svelte 5 (packages/client) y un servidor de señalización, SEO SSR y salas dedicadas en Node.js (packages/server). La versión móvil Android se empaqueta con Capacitor manteniendo la misma base de código y paridad competitiva."
+            ]
+          },
+          {
+            "heading": "Compromiso de juego limpio (Zero Pay-to-Win)",
+            "paragraphs": [
+              "En LegacyX-GO las partidas se ganan por habilidad, visión de juego y trabajo en equipo. Ninguna compra o recompensa altera la velocidad, el radio de chute, la fuerza del efecto Magnus ni la recarga de estamina. Los cosméticos (equipaciones, efectos visuales y celebraciones) son exclusivamente estéticos y opcionales."
+            ]
+          },
+          {
+            "heading": "Transparencia, privacidad y operación",
+            "paragraphs": [
+              "El juego se puede disfrutar completamente en modo invitado sin registro. Cuando un usuario elige crear una cuenta oficial mediante Google OAuth o correo electrónico, solicitamos únicamente la información básica necesaria para autenticar su perfil, guardar sus estadísticas ELO y almacenar sus repeticiones en la nube. Ofrecemos control total de borrado autónomo en /delete-account y documentación legal abierta en /legal."
+            ]
+          }
+        ],
+        "highlights": [
+          { "label": "Desarrollador / Operador", "value": "LegacyX-GO (DanielDev2503)" },
+          { "label": "Dominio oficial único", "value": "https://www.legacyxgo.com" },
+          { "label": "Correo de soporte", "value": "soporte@legacyxgo.com" },
+          { "label": "Plataformas soportadas", "value": "Web (PC y Móvil) · Android APK/AAB" },
+          { "label": "Motor físico", "value": "TypeScript determinista 60 Hz + CCD" },
+          { "label": "Actualización actual", "value": "v1.1.0 (diciembre 2026)" }
+        ]
+      },
+      "en": {
+        "path": "/en/about",
+        "badge": "ABOUT LEGACYX-GO",
+        "title": "About LegacyX-GO: Mission, Architecture & Fair Play",
+        "description": "Meet LegacyX-GO, an independent 2D multiplayer soccer game built with 60 Hz deterministic physics, WebRTC P2P netcode, native mobile touch controls, and zero pay-to-win.",
+        "lead": "LegacyX-GO is an independent multiplayer 2D arcade soccer project built to deliver fast, fair, cross-platform browser and mobile matches with zero downloads and zero pay-to-win mechanics.",
+        "updatedAt": "2026-12-24",
+        "sections": [
+          {
+            "heading": "Our mission",
+            "paragraphs": [
+              "We wanted to preserve the snappy one-click magic of classic browser soccer while bringing modern competitive staples: Magnus curve shots, mobile touch ergonomics, cloud replays with 9:16 exports, smart bots, and ELO ranked ladders."
+            ]
+          },
+          {
+            "heading": "Three-layer engineering",
+            "paragraphs": [
+              "The monorepo splits into a pure deterministic 60 Hz TypeScript physics core (packages/core), a Canvas 2D renderer + Svelte 5 UI + Web Audio procedural engine (packages/client), and a Node.js signaling, SSR, and dedicated bot-host backend (packages/server). Android packages ship from the exact same codebase via Capacitor."
+            ]
+          },
+          {
+            "heading": "Zero Pay-to-Win & privacy first",
+            "paragraphs": [
+              "All gameplay physics are identical for every player. Unlockables are purely cosmetic. Guest play requires no account, and registered players can permanently delete their account anytime at /delete-account."
+            ]
+          }
+        ],
+        "highlights": [
+          { "label": "Developer / Operator", "value": "LegacyX-GO (DanielDev2503)" },
+          { "label": "Official URL", "value": "https://www.legacyxgo.com" },
+          { "label": "Support email", "value": "soporte@legacyxgo.com" },
+          { "label": "Platforms", "value": "Web (Desktop & Mobile) · Android" },
+          { "label": "Current release", "value": "v1.1.0 (December 2026)" }
+        ]
+      }
+    },
+    "contact": {
+      "es": {
+        "path": "/contacto",
+        "badge": "SOPORTE Y COMUNIDAD",
+        "title": "Contacto y soporte oficial de LegacyX-GO",
+        "description": "Canales oficiales de soporte, reporte de bugs, solicitudes de torneos, privacidad y eliminación de cuenta de LegacyX-GO.",
+        "lead": "¿Encontraste un fallo en la física o en tu conexión, quieres organizar un torneo comunitario o necesitas ayuda con tu cuenta? Escríbenos por nuestros canales oficiales verificados.",
+        "updatedAt": "2026-12-24",
+        "sections": [
+          {
+            "heading": "Cómo reportar un bug o problema de partida",
+            "paragraphs": [
+              "Para poder reproducir y corregir cualquier fallo lo más rápido posible, incluye en tu mensaje: el dispositivo y navegador (por ejemplo Chrome en Windows o app Android v1.1.0), si estabas en una sala casual, ranked o práctica, el enlace de la sala o un video corto / replay .lxr3 si lo grabaste, y los pasos aproximados que ocurrieron antes del problema."
+            ]
+          },
+          {
+            "heading": "Torneos comunitarios, prensa y colaboraciones",
+            "paragraphs": [
+              "Apoyamos activamente a comunidades, streamers y organizadores de ligas 2v2, 3v3 y 7v7. Si deseas coordinar un torneo oficial en nuestro servidor de Discord, solicitar material gráfico del juego o proponer mejoras de jugabilidad, envíanos un correo a soporte@legacyxgo.com o abre un ticket dentro de la comunidad."
+            ]
+          },
+          {
+            "heading": "Privacidad, reportes de conducta y eliminación de cuenta",
+            "paragraphs": [
+              "Las solicitudes de datos personales, derechos GDPR o reclamos relacionados con moderación y reportes de conducta se atienden de forma prioritaria por correo electrónico. Si solo deseas borrar tu perfil y todos tus datos asociados, puedes hacerlo de forma inmediata y autoservicio desde nuestra página de eliminación de cuenta."
+            ]
+          }
+        ],
+        "highlights": [
+          { "label": "Correo oficial", "value": "soporte@legacyxgo.com" },
+          { "label": "Tiempo estimado de respuesta", "value": "24 a 72 horas hábiles" },
+          { "label": "Discord Oficial", "value": "https://discord.gg/VBg4fqdY4N" },
+          { "label": "Instagram Oficial", "value": "https://www.instagram.com/legacyxgo/" },
+          { "label": "TikTok Oficial", "value": "https://www.tiktok.com/@legacyxgo" },
+          { "label": "Eliminación de cuenta", "value": "/delete-account" }
+        ]
+      },
+      "en": {
+        "path": "/en/contact",
+        "badge": "SUPPORT & COMMUNITY",
+        "title": "Contact & Official Support — LegacyX-GO",
+        "description": "Reach the LegacyX-GO team for bug reports, tournament inquiries, privacy requests, and account deletion support.",
+        "lead": "Need help with a match bug, want to host a community tournament, or have a privacy/account request? Reach us directly through our verified official channels.",
+        "updatedAt": "2026-12-24",
+        "sections": [
+          {
+            "heading": "Reporting bugs & connectivity issues",
+            "paragraphs": [
+              "Include your device and browser (or Android app version), room mode (casual, ranked, or practice), approximate ping, and a short clip or .lxr3 replay if available so we can reproduce and fix the issue quickly."
+            ]
+          },
+          {
+            "heading": "Tournaments, creators & partnerships",
+            "paragraphs": [
+              "We welcome creators and league organizers running 2v2, 3v3, or larger events. Email soporte@legacyxgo.com or join our official Discord server to coordinate brackets and media kits."
+            ]
+          },
+          {
+            "heading": "Privacy & account deletion",
+            "paragraphs": [
+              "For GDPR/privacy questions write directly to soporte@legacyxgo.com. To permanently delete your account right away, use our self-service tool at /delete-account."
+            ]
+          }
+        ],
+        "highlights": [
+          { "label": "Official email", "value": "soporte@legacyxgo.com" },
+          { "label": "Response window", "value": "24–72 business hours" },
+          { "label": "Official Discord", "value": "https://discord.gg/VBg4fqdY4N" },
+          { "label": "Instagram", "value": "https://www.instagram.com/legacyxgo/" },
+          { "label": "TikTok", "value": "https://www.tiktok.com/@legacyxgo" }
+        ]
+      }
+    }
+  },
+  "legalSsr": {
+    "privacy": {
+      "title": "Política de Privacidad — LegacyX-GO",
+      "summary": "LegacyX-GO permite jugar en modo invitado sin registro. Cuando decides crear una cuenta oficial mediante Google OAuth o correo electrónico, recopilamos únicamente los datos mínimos necesarios para autenticar tu identidad, gestionar tu perfil de jugador, registrar estadísticas competitivas ELO y almacenar tus repeticiones en la nube. También informamos de forma transparente sobre el uso de cookies técnicas y publicidad de terceros (Google AdSense y Google AdMob), sus identificadores publicitarios y cómo gestionar tus preferencias. Puedes ejercer tus derechos de acceso, rectificación o eliminación definitiva en cualquier momento desde /delete-account o escribiendo a soporte@legacyxgo.com."
+    },
+    "terms": {
+      "title": "Condiciones del Servicio — LegacyX-GO",
+      "summary": "Al acceder a LegacyX-GO aceptas nuestras normas de juego limpio, respeto en el chat comunitario y uso responsable de salas P2P WebRTC. Están prohibidos el uso de trucos, manipulación de paquetes, suplantación de identidad y conductas abusivas. La plataforma ofrece acceso gratuito desde navegador y Android, con compras o recompensas estrictamente estéticas que no alteran el equilibrio físico del juego."
+    },
+    "cookies": {
+      "title": "Política de Cookies — LegacyX-GO",
+      "summary": "Utilizamos almacenamiento local y cookies técnicas esenciales para recordar tu idioma preferido (ES/EN/PT), tus ajustes de controles, cámara y volumen, y mantener tu sesión segura si inicias cuenta. Los socios publicitarios como Google AdSense pueden emplear cookies para mostrar y medir anuncios cuando el sitio se encuentra aprobado para monetización. Puedes revocar o borrar estas cookies desde la configuración de tu navegador."
+    },
+    "legal": {
+      "title": "Aviso Legal — LegacyX-GO",
+      "summary": "LegacyX-GO es un proyecto independiente de entretenimiento interactivo accesible en https://www.legacyxgo.com. Todos los logotipos, código fuente, diseño visual y documentación editorial pertenecen a sus respectivos autores. Para notificaciones oficiales, soporte técnico o derechos de propiedad intelectual puedes contactar en soporte@legacyxgo.com."
+    },
+    "rights": {
+      "title": "Derechos de Usuario y Eliminación de Datos — LegacyX-GO",
+      "summary": "Garantizamos el derecho de acceso, rectificación, portabilidad y eliminación total de tus datos personales conforme a las buenas prácticas GDPR y requisitos de Google Play. Puedes iniciar la eliminación permanente e inmediata de tu cuenta y datos asociados desde /delete-account o solicitar asistencia adicional escribiendo a soporte@legacyxgo.com."
+    }
+  }
+}

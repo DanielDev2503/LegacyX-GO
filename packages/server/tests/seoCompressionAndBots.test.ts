@@ -69,10 +69,26 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     <meta name="twitter:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
     <script type="application/ld+json" id="ld-json-primary">{}</script>
   </head>
-  <body><h1>LegacyX-GO</h1>${'<!-- padding -->'.repeat(40)}</body>
+  <body>
+    <!-- ssr-body-start -->
+    <h1>LegacyX-GO</h1>
+    <!-- ssr-body-end -->
+    ${'<!-- padding -->'.repeat(40)}
+  </body>
 </html>`;
 
     fs.writeFileSync(path.join(tmpDir, 'index.html'), html, 'utf8');
+    fs.writeFileSync(
+      path.join(tmpDir, 'ssr-bodies.json'),
+      JSON.stringify({
+        '/juegos-como-haxball': '<div class="ssr-shell"><h1>Guía SSR HaxBall</h1><p>Contenido único pre-renderizado.</p></div>',
+        '/guias/efecto-magnus': '<div class="ssr-shell"><h1>Guía Efecto Magnus SSR</h1></div>',
+        '/novedades/motor-fisico-60hz-ccd': '<div class="ssr-shell"><h1>Artículo 60 Hz CCD SSR</h1></div>',
+        '/acerca-de': '<div class="ssr-shell"><h1>Acerca de SSR</h1></div>',
+        '/contacto': '<div class="ssr-shell"><h1>Contacto SSR</h1></div>'
+      }),
+      'utf8'
+    );
     fs.writeFileSync(path.join(assetsDir, 'bundle.js'), `console.log("ok");\n`.repeat(60), 'utf8');
     fs.writeFileSync(path.join(tmpDir, 'sample.png'), Buffer.alloc(1024, 7));
 
@@ -173,7 +189,45 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
 
     const esGuide = await requestRaw(port, '/juegos-como-haxball');
     expect(esGuide.status).toBe(200);
-    expect(esGuide.body.toString('utf8')).toContain('Juegos como HaxBall');
+    const esGuideHtml = esGuide.body.toString('utf8');
+    expect(esGuideHtml).toContain('Juegos como HaxBall');
+    expect(esGuideHtml).toContain('Guía SSR HaxBall');
+    expect(esGuideHtml).toContain('"@type":"Article"');
+    expect(esGuideHtml).toContain('"@type":"FAQPage"');
+
+    const magnusRes = await requestRaw(port, '/guias/efecto-magnus');
+    expect(magnusRes.status).toBe(200);
+    expect(magnusRes.body.toString('utf8')).toContain('Guía Efecto Magnus SSR');
+
+    const tacticsRes = await requestRaw(port, '/guias/estrategia-y-posiciones');
+    expect(tacticsRes.status).toBe(200);
+    expect(tacticsRes.body.toString('utf8')).toContain('Estrategia y Posiciones 3v3');
+
+    const devlogHubRes = await requestRaw(port, '/novedades');
+    expect(devlogHubRes.status).toBe(200);
+    expect(devlogHubRes.body.toString('utf8')).toContain('"@type":"Blog"');
+
+    const devlogPostRes = await requestRaw(port, '/novedades/motor-fisico-60hz-ccd');
+    expect(devlogPostRes.status).toBe(200);
+    const devlogPostHtml = devlogPostRes.body.toString('utf8');
+    expect(devlogPostHtml).toContain('"@type":"BlogPosting"');
+    expect(devlogPostHtml).toContain('Artículo 60 Hz CCD SSR');
+
+    const aboutRes = await requestRaw(port, '/acerca-de');
+    expect(aboutRes.status).toBe(200);
+    const aboutHtml = aboutRes.body.toString('utf8');
+    expect(aboutHtml).toContain('"@type":"AboutPage"');
+    expect(aboutHtml).toContain('Acerca de SSR');
+
+    const contactRes = await requestRaw(port, '/contacto');
+    expect(contactRes.status).toBe(200);
+    const contactHtml = contactRes.body.toString('utf8');
+    expect(contactHtml).toContain('"@type":"ContactPage"');
+    expect(contactHtml).toContain('Contacto SSR');
+
+    const playRes = await requestRaw(port, '/play');
+    expect(playRes.status).toBe(200);
+    expect(playRes.body.toString('utf8')).toContain('content="noindex, follow"');
 
     const enGuide = await requestRaw(port, '/en/games-like-haxball');
     expect(enGuide.status).toBe(200);

@@ -252,10 +252,22 @@ export function isKnownAppRoute(pathname: string): boolean {
     lower === '/juegos-como-haxball' ||
     lower === '/futbol-online-con-amigos' ||
     lower === '/como-jugar' ||
+    lower === '/guias/efecto-magnus' ||
+    lower === '/guias/estrategia-y-posiciones' ||
     lower === '/en/games-like-haxball' ||
     lower === '/en/soccer-with-friends' ||
     lower === '/en/how-to-play' ||
-    lower === '/pt/jogos-como-haxball'
+    lower === '/en/guides/magnus-effect' ||
+    lower === '/en/guides/tactics-and-positions' ||
+    lower === '/pt/jogos-como-haxball' ||
+    lower === '/acerca-de' ||
+    lower === '/en/about' ||
+    lower === '/contacto' ||
+    lower === '/en/contact' ||
+    lower === '/novedades' ||
+    lower === '/novedades/motor-fisico-60hz-ccd' ||
+    lower === '/novedades/netcode-webrtc-p2p-baja-latencia' ||
+    lower === '/novedades/actualizacion-v1-1-movil-replays-rendimiento'
   ) {
     return true;
   }

@@ -5,7 +5,9 @@
     type SeoGuideSlug,
     type SupportedLocale
   } from '../../routing/appRoutes.js';
+  import { getGuideContent } from '../../content/editorialContent.js';
   import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
+  import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
 
   let {
@@ -16,6 +18,24 @@
     locale?: SupportedLocale;
   } = $props();
 
+  const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
+  const article = $derived(getGuideContent(slug, locale));
+  const PLAY_LABEL = $derived(
+    locale === 'en'
+      ? 'PLAY NOW — Free in 1 click'
+      : locale === 'pt'
+        ? 'JOGAR AGORA — Grátis em 1 clique'
+        : 'JUGAR AHORA — Gratis en 1 clic'
+  );
+  const HOME_LABEL = $derived(locale === 'en' ? 'Home' : locale === 'pt' ? 'Início' : 'Inicio');
+  const RELATED_TITLES: Record<SeoGuideSlug, { es: string; en: string; pt: string }> = {
+    haxball: { es: 'Juegos como HaxBall', en: 'Games like HaxBall', pt: 'Jogos como HaxBall' },
+    friends: { es: 'Fútbol online con amigos', en: 'Soccer with friends', pt: 'Futebol com amigos' },
+    howto: { es: 'Cómo jugar y controles', en: 'How to play & controls', pt: 'Como jogar e controles' },
+    magnus: { es: 'Guía del efecto Magnus', en: 'Magnus effect guide', pt: 'Guia do efeito Magnus' },
+    tactics: { es: 'Estrategia y posiciones', en: 'Tactics & positions', pt: 'Estratégia e posições' }
+  };
+
   onMount(() => {
     initAnalytics();
   });
@@ -23,101 +43,6 @@
   function trackGuidePlay(source: string): void {
     trackAnalyticsEvent('play_click', { source: `seo_${slug}_${source}`, locale });
   }
-
-  const PLAY_LABEL = $derived(
-    locale === 'en' ? 'PLAY NOW — Free in 1 click' : locale === 'pt' ? 'JOGAR AGORA — Grátis em 1 clique' : 'JUGAR AHORA — Gratis en 1 clic'
-  );
-  const HOME_LABEL = $derived(
-    locale === 'en' ? 'Home' : locale === 'pt' ? 'Início' : 'Inicio'
-  );
-
-  const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
-
-  const HAXBALL_ROWS = $derived(
-    locale === 'en'
-      ? [
-          ['Mobile touch controls', 'Native landscape HUD', 'Desktop focused'],
-          ['Deterministic physics tick', '60 Hz + substepping CCD', 'Basic 60 Hz'],
-          ['Magnus curve shots', 'Yes (spin left / right)', 'No'],
-          ['Turbo & Dash with stamina', 'Yes (configurable)', 'No'],
-          ['Cloud replays & 9:16 export', 'Yes (.lxr + 16:9 / 9:16 video)', 'Local .hbr2 only'],
-          ['ELO ranked & clubs', 'Yes (global seasons)', 'Community plugins'],
-          ['Mouse 360° & Gamepad', 'Built-in', 'Keyboard only']
-        ]
-      : locale === 'pt'
-        ? [
-            ['Controles táteis no celular', 'HUD horizontal nativo', 'Focado em PC'],
-            ['Simulação física', '60 Hz + CCD', '60 Hz básico'],
-            ['Chute com efeito Magnus', 'Sim (curva esq. / dir.)', 'Não'],
-            ['Turbo e Dash com stamina', 'Sim (configurável)', 'Não'],
-            ['Replays na nuvem e 9:16', 'Sim (.lxr + vídeo 16:9 / 9:16)', 'Apenas .hbr2 local'],
-            ['Ranking ELO e clubes', 'Sim (temporadas globais)', 'Plugins da comunidade'],
-            ['Mouse 360° e Gamepad', 'Nativo', 'Apenas teclado']
-          ]
-        : [
-            ['Controles táctiles en móvil', 'HUD horizontal nativo', 'Enfocado en PC'],
-            ['Simulación física determinista', '60 Hz + CCD anti-túnel', '60 Hz básico'],
-            ['Tiros con efecto Magnus', 'Sí (curva izq. / der.)', 'No'],
-            ['Turbo y Dash con estamina', 'Sí (configurable)', 'No'],
-            ['Replays en la nube y 9:16', 'Sí (.lxr + video 16:9 / 9:16)', 'Solo .hbr2 local'],
-            ['Ranking ELO y clubes', 'Sí (temporadas globales)', 'Plugins externos'],
-            ['Ratón 360° y Gamepad', 'Integrado', 'Solo teclado']
-          ]
-  );
-
-  const FRIENDS_STEPS = $derived(
-    locale === 'en'
-      ? [
-          {
-            n: '01',
-            t: 'Enter the lobby in 1 click',
-            d: 'Open /play as a guest with your nickname — no registration wall or downloads required.'
-          },
-          {
-            n: '02',
-            t: 'Create a public or private room',
-            d: 'Pick your stadium (1v1 up to 11v11), optional password, time/goal limit, and physics preset.'
-          },
-          {
-            n: '03',
-            t: 'Share the invite link',
-            d: 'Copy your /room/ID link and send it via Discord or WhatsApp. Friends drop straight onto the pitch.'
-          }
-        ]
-      : [
-          {
-            n: '01',
-            t: 'Entra al lobby en 1 clic',
-            d: 'Abre /play como invitado con tu apodo favorito. Sin descargas ni registros obligatorios.'
-          },
-          {
-            n: '02',
-            t: 'Crea una sala pública o privada',
-            d: 'Elige tamaño de cancha (1v1 hasta 11v11), contraseña opcional, goles/tiempo y preset de física.'
-          },
-          {
-            n: '03',
-            t: 'Comparte el enlace de invitación',
-            d: 'Copia el link /room/ID y pásalo por WhatsApp o Discord. Tus amigos entran directo a la cancha.'
-          }
-        ]
-  );
-
-  const CONTROLS_ROWS = $derived(
-    locale === 'en'
-      ? [
-          ['Keyboard', 'WASD / Arrows', 'Space / X (Kick), Shift (Turbo), Q/E or Z/C (Magnus curve), Ctrl (Dash)'],
-          ['Mouse 360°', 'Cursor aim around disc', 'Left click (Kick), Right click (Dash), Scroll / keys for spin'],
-          ['Gamepad', 'Left Stick / D-Pad', 'A/B/X (Kick, Dash, Turbo), Bumpers L1/R1 (Magnus curve)'],
-          ['Mobile Touch', 'Left virtual joystick', 'Dedicated Kick, Dash, Turbo & Magnus curve buttons']
-        ]
-      : [
-          ['Teclado', 'WASD / Flechas', 'Espacio / X (Chute), Shift (Turbo), Q/E o Z/C (Curva Magnus), Ctrl (Dash)'],
-          ['Ratón 360°', 'Dirección con cursor', 'Clic izq. (Chute), Clic der. (Dash), teclas para efecto Magnus'],
-          ['Gamepad', 'Stick izq. / Cruceta', 'A/B/X (Chute, Dash, Turbo), L1/R1 (Curva Magnus)'],
-          ['Móvil táctil', 'Joystick virtual izq.', 'Botones táctiles dedicados para Chute, Dash, Turbo y Curva']
-        ]
-  );
 </script>
 
 <div class="seo-root" data-testid="seo-guide-page">
@@ -128,193 +53,200 @@
     </a>
 
     <nav class="seo-nav" aria-label="Navegación de guías">
-      <a href={getLocalizedPath({ kind: 'landing' }, locale)}>{HOME_LABEL}</a>
-      <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, locale)}>HaxBall</a>
-      {#if locale !== 'pt'}
-        <a href={getLocalizedPath({ kind: 'seo', slug: 'friends' }, locale)}>
-          {locale === 'en' ? 'Friends' : 'Amigos'}
-        </a>
-        <a href={getLocalizedPath({ kind: 'seo', slug: 'howto' }, locale)}>
-          {locale === 'en' ? 'Controls' : 'Controles'}
-        </a>
-      {/if}
-      <div class="lang-switch">
+      <a href={getLocalizedPath({ kind: 'landing' }, locale)} class="nav-link">{HOME_LABEL}</a>
+      <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, locale)} class="nav-link" class:is-active={slug === 'haxball'}>
+        {locale === 'en' ? 'Like HaxBall' : locale === 'pt' ? 'Como HaxBall' : 'Como HaxBall'}
+      </a>
+      <a href={getLocalizedPath({ kind: 'seo', slug: 'magnus' }, locale)} class="nav-link" class:is-active={slug === 'magnus'}>
+        {locale === 'en' ? 'Magnus' : 'Magnus'}
+      </a>
+      <a href={getLocalizedPath({ kind: 'seo', slug: 'tactics' }, locale)} class="nav-link" class:is-active={slug === 'tactics'}>
+        {locale === 'en' ? 'Tactics' : 'Táctica'}
+      </a>
+      <a href="/novedades" class="nav-link">{locale === 'en' ? 'Devlog' : 'Novedades'}</a>
+      <div class="lang-switch" role="group" aria-label="Language switcher">
         {#each LOCALES as loc (loc)}
           <a
             href={getLocalizedPath({ kind: 'seo', slug }, loc)}
+            class="lang-btn"
             class:is-active={locale === loc}
           >
             {loc.toUpperCase()}
           </a>
         {/each}
       </div>
-      <a href="/play" class="nav-cta" onclick={() => trackGuidePlay('nav')}>{locale === 'en' ? 'Play' : 'Jugar'}</a>
+      <a href="/play" class="nav-cta" onclick={() => trackGuidePlay('nav')}>
+        {locale === 'en' ? 'Play' : locale === 'pt' ? 'Jogar' : 'Jugar'}
+      </a>
     </nav>
   </header>
 
   <main class="seo-main">
-    {#if slug === 'haxball'}
-      <article class="guide-article">
-        <span class="badge">
-          {locale === 'en' ? 'COMPARISON GUIDE' : locale === 'pt' ? 'GUIA COMPARATIVO' : 'GUÍA COMPARATIVA'}
-        </span>
-        <h1>
-          {#if locale === 'en'}
-            Best Games Like HaxBall Free on PC & Mobile
-          {:else if locale === 'pt'}
-            Jogos Parecidos com HaxBall Grátis (PC e Celular)
-          {:else}
-            Juegos como HaxBall Gratis en PC y Móvil
-          {/if}
-        </h1>
-        <p class="lead">
-          {#if locale === 'en'}
-            If you love HaxBall's fast top-down soccer but want mobile touch controls, curved Magnus shots, replays ready for TikTok/Shorts, and competitive ELO ladders, LegacyX-GO is built for you.
-          {:else if locale === 'pt'}
-            Se você curte o futebol 2D rápido do HaxBall, mas quer controles táteis no celular, efeito Magnus, replays prontos para TikTok/Shorts e ranking ELO, o LegacyX-GO foi feito para você.
-          {:else}
-            Si te encanta el fútbol 2D rápido de HaxBall pero buscas controles táctiles nativos en móvil, tiros con efecto Magnus, replays listos para TikTok/Shorts y ranking ELO, LegacyX-GO lleva la fórmula al siguiente nivel.
-          {/if}
-        </p>
+    <nav class="breadcrumb" aria-label="Ruta de navegación">
+      <a href={getLocalizedPath({ kind: 'landing' }, locale)}>{HOME_LABEL}</a>
+      <span aria-hidden="true">/</span>
+      <span>{article.badge}</span>
+    </nav>
 
+    <article class="guide-article">
+      <span class="badge">{article.badge}</span>
+      <h1>{article.title}</h1>
+      <div class="meta-row">
+        <span>{locale === 'en' ? 'Updated' : locale === 'pt' ? 'Atualizado' : 'Actualizado'}: {article.updatedAt}</span>
+        <span>·</span>
+        <span>{article.readingMinutes} min {locale === 'en' ? 'read' : locale === 'pt' ? 'leitura' : 'lectura'}</span>
+        <span>·</span>
+        <span>Equipo LegacyX-GO</span>
+      </div>
+      <p class="lead">{article.lead}</p>
+
+      {#if article.diagramKind === 'magnus'}
+        <figure class="diagram-card">
+          <svg viewBox="0 0 640 240" width="640" height="240" role="img" aria-label="Diagrama del efecto Magnus curvando el balón alrededor de un defensa hacia la portería">
+            <rect x="8" y="8" width="624" height="224" rx="14" fill="#07111f" stroke="rgba(0,229,255,0.45)" stroke-width="2" />
+            <line x1="560" y1="68" x2="560" y2="172" stroke="#2ecc71" stroke-width="4" />
+            <path d="M560 68 H600 V172 H560" fill="none" stroke="rgba(46,204,113,0.45)" stroke-width="2" stroke-dasharray="4 4" />
+            <line x1="120" y1="168" x2="554" y2="112" stroke="rgba(148,163,184,0.4)" stroke-width="2" stroke-dasharray="6 6" />
+            <path d="M120 168 Q 340 28 556 96" fill="none" stroke="#00e5ff" stroke-width="4" />
+            <circle cx="102" cy="176" r="14" fill="#3b82f6" stroke="#ffffff" stroke-width="2" />
+            <circle cx="120" cy="168" r="8" fill="#ffffff" stroke="#00e5ff" stroke-width="2" />
+            <circle cx="355" cy="118" r="16" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+            <text x="355" y="152" fill="#fca5a5" font-size="11" text-anchor="middle" font-family="monospace">DEFENSA</text>
+            <circle cx="534" cy="136" r="14" fill="#ef4444" stroke="#fde047" stroke-width="2" />
+            <text x="534" y="168" fill="#fde047" font-size="11" text-anchor="middle" font-family="monospace">GK</text>
+            <text x="310" y="54" fill="#00e5ff" font-size="12" font-weight="700" text-anchor="middle" font-family="monospace">Trayectoria con efecto Magnus (comba)</text>
+            <text x="320" y="198" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="monospace">Línea recta sin efecto (bloqueada)</text>
+          </svg>
+          <figcaption>
+            {locale === 'en'
+              ? 'Lateral Magnus acceleration curves the shot around the defender and out of reach of the keeper.'
+              : 'La aceleración lateral del efecto Magnus curva el disparo alrededor del defensa hacia el ángulo largo.'}
+          </figcaption>
+        </figure>
+      {:else if article.diagramKind === 'formation'}
+        <figure class="diagram-card">
+          <svg viewBox="0 0 640 240" width="640" height="240" role="img" aria-label="Diagrama táctico del triángulo elástico 3v3 en LegacyX-GO">
+            <rect x="8" y="8" width="624" height="224" rx="14" fill="#07111f" stroke="rgba(46,204,113,0.45)" stroke-width="2" />
+            <line x1="320" y1="8" x2="320" y2="232" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+            <circle cx="320" cy="120" r="38" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+            <polygon points="115,120 270,66 270,174" fill="rgba(0,229,255,0.10)" stroke="#00e5ff" stroke-width="2" stroke-dasharray="6 5" />
+            <circle cx="115" cy="120" r="16" fill="#0ea5e9" stroke="#ffffff" stroke-width="2" />
+            <text x="115" y="124" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle" font-family="monospace">GK</text>
+            <circle cx="270" cy="66" r="16" fill="#3b82f6" stroke="#ffffff" stroke-width="2" />
+            <text x="270" y="70" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle" font-family="monospace">DFC</text>
+            <circle cx="270" cy="174" r="16" fill="#3b82f6" stroke="#ffffff" stroke-width="2" />
+            <text x="270" y="178" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle" font-family="monospace">MC</text>
+            <line x1="270" y1="66" x2="420" y2="120" stroke="rgba(46,204,113,0.75)" stroke-width="2" stroke-dasharray="4 4" />
+            <line x1="270" y1="174" x2="420" y2="120" stroke="rgba(46,204,113,0.75)" stroke-width="2" stroke-dasharray="4 4" />
+            <circle cx="420" cy="120" r="16" fill="#2ecc71" stroke="#050811" stroke-width="2" />
+            <text x="420" y="124" fill="#050811" font-size="10" font-weight="800" text-anchor="middle" font-family="monospace">ST</text>
+            <circle cx="335" cy="120" r="7" fill="#ffffff" stroke="#00e5ff" stroke-width="2" />
+            <text x="320" y="218" fill="#7dd3fc" font-size="11" text-anchor="middle" font-family="monospace">Triángulo elástico: cobertura escalonada sin duplicar marca</text>
+          </svg>
+          <figcaption>
+            {locale === 'en'
+              ? 'Balanced spacing keeps passing triangles open and prevents 2v1 counterattacks.'
+              : 'Mantener líneas diagonales evita regalar 2v1 en contragolpe y ofrece siempre un pase seguro.'}
+          </figcaption>
+        </figure>
+      {/if}
+
+      {#if article.table}
         <div class="table-wrap">
           <table>
+            <caption>{article.table.caption}</caption>
             <thead>
               <tr>
-                <th>{locale === 'en' ? 'Feature' : locale === 'pt' ? 'Recurso' : 'Característica'}</th>
-                <th class="col-hl">LegacyX-GO</th>
-                <th>{locale === 'en' ? 'Classic HaxBall' : 'HaxBall Clásico'}</th>
+                {#each article.table.headers as header, idx (header)}
+                  <th class:col-hl={idx === 1}>{header}</th>
+                {/each}
               </tr>
             </thead>
             <tbody>
-              {#each HAXBALL_ROWS as row (row[0])}
+              {#each article.table.rows as row (row[0])}
                 <tr>
-                  <td>{row[0]}</td>
-                  <td class="col-hl">{row[1]}</td>
-                  <td>{row[2]}</td>
+                  {#each row as cell, idx (idx)}
+                    <td class:col-hl={idx === 1}>{cell}</td>
+                  {/each}
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
+      {/if}
 
-        <div class="cta-banner">
-          <p>
-            {#if locale === 'en'}
-              Ready to try curved shots at 60 Hz? Jump in with no registration.
-            {:else if locale === 'pt'}
-              Pronto para testar chutes com curva a 60 Hz? Entre sem cadastro.
-            {:else}
-              ¿Listo para meter goles con efecto a 60 Hz? Entra sin registrarte.
-            {/if}
-          </p>
-          <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
-        </div>
-      </article>
-    {:else if slug === 'friends'}
-      <article class="guide-article">
-        <span class="badge">{locale === 'en' ? 'MULTIPLAYER GUIDE' : 'GUÍA MULTIJUGADOR'}</span>
-        <h1>
-          {locale === 'en'
-            ? 'How to Play Soccer Online With Friends (No Download)'
-            : 'Cómo Jugar Fútbol Online con Amigos Gratis y Sin Descargar'}
-        </h1>
-        <p class="lead">
-          {locale === 'en'
-            ? 'Launch a private P2P match in seconds. Desktop and mobile players share the exact same pitch.'
-            : 'Crea una partida privada P2P en segundos. Jugadores de PC y celular comparten exactamente la misma cancha.'}
-        </p>
-
-        <div class="steps-grid">
-          {#each FRIENDS_STEPS as s (s.n)}
-            <div class="step-card">
-              <span class="step-num">{s.n}</span>
-              <h2>{s.t}</h2>
-              <p>{s.d}</p>
-            </div>
+      {#each article.sections as section (section.heading)}
+        <section class="article-section">
+          <h2>{section.heading}</h2>
+          {#each section.paragraphs as paragraph, pIdx (pIdx)}
+            <p>{paragraph}</p>
           {/each}
-        </div>
-
-        <div class="cta-banner">
-          <p>
-            {locale === 'en'
-              ? 'Create your first room right now and share the link.'
-              : 'Crea tu primera sala privada ahora y comparte el link en Discord o WhatsApp.'}
-          </p>
-          <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
-        </div>
-      </article>
-    {:else}
-      <article class="guide-article">
-        <span class="badge">{locale === 'en' ? 'CONTROLS & TACTICS' : 'CONTROLES Y TÁCTICAS'}</span>
-        <h1>
-          {locale === 'en'
-            ? 'How to Play LegacyX-GO: Controls, Magnus Curve & Stamina'
-            : 'Cómo Jugar LegacyX-GO: Controles, Efecto Magnus y Estamina'}
-        </h1>
-        <p class="lead">
-          {locale === 'en'
-            ? 'Master every input method and learn how spin, turbo, and dash timing decide tight matches.'
-            : 'Domina cada método de control y aprende cómo la curva Magnus, el turbo y el dash definen los partidos cerrados.'}
-        </p>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{locale === 'en' ? 'Input' : 'Control'}</th>
-                <th>{locale === 'en' ? 'Movement' : 'Movimiento'}</th>
-                <th>{locale === 'en' ? 'Actions' : 'Acciones'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each CONTROLS_ROWS as row (row[0])}
-                <tr>
-                  <td class="col-hl">{row[0]}</td>
-                  <td>{row[1]}</td>
-                  <td>{row[2]}</td>
-                </tr>
+          {#if section.bullets && section.bullets.length > 0}
+            <ul class="article-list">
+              {#each section.bullets as bullet (bullet)}
+                <li>{bullet}</li>
               {/each}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+          {/if}
+        </section>
+      {/each}
 
-        <div class="tips-grid">
-          <div class="tip-card">
-            <h2>{locale === 'en' ? 'Magnus Curve' : 'Efecto Magnus'}</h2>
-            <p>
-              {locale === 'en'
-                ? 'Hold spin left or right when kicking to bend the ball around defenders and keepers.'
-                : 'Mantén curva izquierda o derecha al patear para rodear defensas y engañar al portero.'}
-            </p>
-          </div>
-          <div class="tip-card">
-            <h2>{locale === 'en' ? 'Stamina & Dash' : 'Estamina y Dash'}</h2>
-            <p>
-              {locale === 'en'
-                ? 'Save turbo for breakaways and use dash to intercept passes or beat the last defender.'
-                : 'Reserva turbo para contragolpes y usa dash para cortar pases o definir mano a mano.'}
-            </p>
-          </div>
+      <div class="cta-banner">
+        <div>
+          <strong>{locale === 'en' ? 'Put this guide into action' : locale === 'pt' ? 'Coloque este guia em prática' : 'Pon esta guía en práctica en la cancha'}</strong>
+          <p>{locale === 'en' ? 'Jump straight into 3v3 vs bots or private rooms — zero downloads.' : 'Entra directo a práctica libre, 3v3 contra bots o sala privada sin descargar.'}</p>
         </div>
+        <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
+      </div>
 
-        <div class="cta-banner">
-          <p>
-            {locale === 'en'
-              ? 'Practice free inside the pitch or jump into a 3v3 bot match.'
-              : 'Practica libremente en cancha o entra directo a un 3v3 contra bots.'}
-          </p>
-          <a href="/play" class="cta-btn" onclick={() => trackGuidePlay('cta')}>{PLAY_LABEL}</a>
-        </div>
-      </article>
-    {/if}
+      {#if article.faqs.length > 0}
+        <section class="faq-block" aria-label={locale === 'en' ? 'Frequently asked questions' : 'Preguntas frecuentes'}>
+          <h2>{locale === 'en' ? 'Frequently asked questions' : locale === 'pt' ? 'Perguntas frequentes' : 'Preguntas frecuentes'}</h2>
+          <div class="faq-list">
+            {#each article.faqs as faq (faq.q)}
+              <details class="faq-item">
+                <summary>{faq.q}</summary>
+                <p>{faq.a}</p>
+              </details>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if article.related.length > 0}
+        <section class="related-block">
+          <h2>{locale === 'en' ? 'Keep learning' : locale === 'pt' ? 'Continue aprendendo' : 'Sigue leyendo'}</h2>
+          <div class="related-grid">
+            {#each article.related as relSlug (relSlug)}
+              <a href={getLocalizedPath({ kind: 'seo', slug: relSlug }, locale)} class="related-card">
+                <span>{RELATED_TITLES[relSlug][locale]}</span>
+                <span class="related-arrow" aria-hidden="true">→</span>
+              </a>
+            {/each}
+          </div>
+        </section>
+      {/if}
+    </article>
   </main>
 
   <footer class="seo-footer">
-    <a href="/legal/privacy">Privacidad</a>
-    <a href="/legal/terms">Términos</a>
-    <a href={LEGAL_OPERATOR.discordInvite} target="_blank" rel="noopener noreferrer">Discord</a>
-    <span>© 2026 {LEGAL_OPERATOR.appName}</span>
+    <div class="footer-links">
+      <a href="/novedades">Novedades</a>
+      <a href="/acerca-de">Acerca de</a>
+      <a href="/contacto">Contacto</a>
+      <a href="/legal/privacy">Privacidad</a>
+      <a href="/legal/terms">Términos</a>
+      <a href="/legal/cookies">Cookies</a>
+      <a href="/delete-account">Eliminar cuenta</a>
+    </div>
+    <div class="footer-socials">
+      {#each SOCIAL_LINKS as social (social.id)}
+        {#if social.url}
+          <a href={social.url} target="_blank" rel="noopener noreferrer">{social.label}</a>
+        {/if}
+      {/each}
+    </div>
+    <p class="footer-copy">© 2026 {LEGAL_OPERATOR.appName} · {LEGAL_OPERATOR.supportEmail}</p>
   </footer>
 </div>
 
@@ -323,13 +255,12 @@
     position: fixed;
     inset: 0;
     overflow-y: auto;
-    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
     user-select: text;
-    background: radial-gradient(circle at 18% 0%, rgba(0, 229, 255, 0.12), transparent 50%), #050811;
+    background: radial-gradient(circle at 18% 6%, rgba(0, 229, 255, 0.11), transparent 46%), #050811;
     color: #dde2f1;
-    font-family: 'Chivo', system-ui, sans-serif;
+    font-family: 'Chivo', system-ui, -apple-system, sans-serif;
     display: flex;
     flex-direction: column;
   }
@@ -341,22 +272,22 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 1rem;
     padding: 0.65rem clamp(1rem, 4vw, 2.5rem);
     background: rgba(10, 16, 26, 0.96);
     border-bottom: 1px solid rgba(0, 229, 255, 0.22);
+    flex-wrap: wrap;
   }
 
   .brand {
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    color: #fff;
     text-decoration: none;
+    color: #ffffff;
     font-family: 'Space Grotesk', system-ui, sans-serif;
     font-weight: 700;
-    font-size: 1.05rem;
+    font-size: 1.08rem;
   }
 
   .brand img {
@@ -368,99 +299,147 @@
   .seo-nav {
     display: flex;
     align-items: center;
+    gap: 0.35rem;
     flex-wrap: wrap;
-    gap: 0.45rem;
   }
 
-  .seo-nav a {
-    color: #cbd5e1;
+  .nav-link {
     text-decoration: none;
+    color: #cbd5e1;
     font-size: 0.85rem;
-    font-weight: 600;
-    padding: 0.35rem 0.65rem;
-    border-radius: 7px;
+    padding: 0.42rem 0.62rem;
+    border-radius: 8px;
   }
 
-  .seo-nav a:hover {
+  .nav-link:hover,
+  .nav-link.is-active {
     color: #00e5ff;
-    background: rgba(0, 229, 255, 0.08);
+    background: rgba(0, 229, 255, 0.1);
   }
 
   .lang-switch {
     display: inline-flex;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 7px;
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    background: #050811;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 0 0.25rem;
   }
 
-  .lang-switch a {
-    padding: 0.22rem 0.45rem;
+  .lang-btn {
+    text-decoration: none;
+    color: #94a3b8;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
-    color: #94a3b8;
+    padding: 0.35rem 0.5rem;
+    font-weight: 700;
   }
 
-  .lang-switch a.is-active {
-    background: rgba(0, 229, 255, 0.18);
+  .lang-btn.is-active {
+    background: rgba(0, 229, 255, 0.2);
     color: #00e5ff;
   }
 
-  .seo-nav .nav-cta {
-    background: linear-gradient(135deg, #2ecc71, #00e5ff);
-    color: #031118;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+  .nav-cta {
+    text-decoration: none;
+    background: #2ecc71;
+    color: #050811;
     font-weight: 700;
-    padding: 0.42rem 1rem;
+    font-size: 0.85rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
   }
 
   .seo-main {
-    flex: 1;
-    width: 100%;
-    max-width: 960px;
+    width: min(940px, 100%);
     margin: 0 auto;
-    padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 2rem);
+    padding: clamp(1.5rem, 4vw, 2.75rem) clamp(1rem, 4vw, 2rem) 3rem;
     box-sizing: border-box;
+    flex: 1;
+  }
+
+  .breadcrumb {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-bottom: 1rem;
+  }
+
+  .breadcrumb a {
+    color: #00e5ff;
+    text-decoration: none;
   }
 
   .guide-article {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1.35rem;
   }
 
   .badge {
     align-self: flex-start;
-    padding: 0.25rem 0.7rem;
-    border-radius: 999px;
-    background: rgba(0, 229, 255, 0.12);
-    border: 1px solid rgba(0, 229, 255, 0.38);
-    color: #67e8f9;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
     font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
   }
 
   h1 {
     margin: 0;
     font-family: 'Space Grotesk', system-ui, sans-serif;
-    font-size: clamp(1.85rem, 4.5vw, 2.75rem);
-    color: #fff;
-    line-height: 1.15;
+    font-size: clamp(1.75rem, 4.2vw, 2.65rem);
+    line-height: 1.12;
+    color: #ffffff;
+  }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    color: #94a3b8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
   }
 
   .lead {
     margin: 0;
-    font-size: 1.05rem;
-    line-height: 1.6;
-    color: #b8c6de;
+    font-size: 1.08rem;
+    line-height: 1.65;
+    color: #e2e8f0;
+  }
+
+  .diagram-card {
+    margin: 0;
+    padding: 1rem;
+    border-radius: 14px;
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+  }
+
+  .diagram-card svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .diagram-card figcaption {
+    margin-top: 0.65rem;
+    font-size: 0.85rem;
+    color: #94a3b8;
+    text-align: center;
   }
 
   .table-wrap {
     overflow-x: auto;
     border-radius: 12px;
-    border: 1px solid rgba(0, 229, 255, 0.24);
+    border: 1px solid rgba(148, 163, 184, 0.24);
     background: rgba(10, 16, 26, 0.96);
   }
 
@@ -470,105 +449,179 @@
     font-size: 0.92rem;
   }
 
+  caption {
+    text-align: left;
+    padding: 0.8rem 1rem 0.45rem;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-weight: 700;
+    color: #00e5ff;
+    font-size: 0.95rem;
+  }
+
   th,
   td {
     text-align: left;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    padding: 0.72rem 1rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+    line-height: 1.45;
   }
 
-  th {
-    font-family: 'Space Grotesk', system-ui, sans-serif;
-    color: #94a3b8;
-    font-size: 0.82rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+  thead th {
+    color: #ffffff;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.9);
   }
 
   .col-hl {
-    color: #67e8f9;
-    font-weight: 700;
+    color: #86efac;
+    font-weight: 600;
   }
 
-  .steps-grid,
-  .tips-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 1rem;
-  }
-
-  .step-card,
-  .tip-card {
+  .article-section {
     background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(0, 229, 255, 0.24);
-    border-radius: 12px;
-    padding: 1.15rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    padding: 1.25rem 1.4rem;
   }
 
-  .step-num {
-    display: inline-block;
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 700;
-    color: #2ecc71;
-    margin-bottom: 0.4rem;
-  }
-
-  .step-card h2,
-  .tip-card h2 {
-    margin: 0 0 0.45rem;
+  .article-section h2,
+  .faq-block h2,
+  .related-block h2 {
+    margin: 0 0 0.65rem;
     font-family: 'Space Grotesk', system-ui, sans-serif;
-    font-size: 1.08rem;
-    color: #fff;
+    font-size: clamp(1.2rem, 2.5vw, 1.5rem);
+    color: #ffffff;
   }
 
-  .step-card p,
-  .tip-card p {
-    margin: 0;
-    font-size: 0.9rem;
-    line-height: 1.55;
-    color: #a9b9d2;
+  .article-section p {
+    margin: 0 0 0.85rem;
+    line-height: 1.7;
+    color: #cbd5e1;
+  }
+
+  .article-section p:last-child {
+    margin-bottom: 0;
+  }
+
+  .article-list {
+    margin: 0.5rem 0 0;
+    padding-left: 1.25rem;
+    color: #cbd5e1;
+    line-height: 1.65;
+  }
+
+  .article-list li {
+    margin-bottom: 0.45rem;
   }
 
   .cta-banner {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
     gap: 1rem;
-    padding: 1.25rem 1.4rem;
-    border-radius: 12px;
-    background: rgba(10, 16, 26, 0.96);
-    border: 1px solid rgba(46, 204, 113, 0.42);
+    padding: 1.25rem 1.5rem;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.14), rgba(46, 204, 113, 0.14));
+    border: 1px solid rgba(0, 229, 255, 0.42);
+  }
+
+  .cta-banner strong {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 1.12rem;
+    color: #ffffff;
+    display: block;
+    margin-bottom: 0.25rem;
   }
 
   .cta-banner p {
     margin: 0;
-    font-size: 0.98rem;
-    color: #e2e8f0;
+    color: #cbd5e1;
+    font-size: 0.94rem;
   }
 
   .cta-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 46px;
-    padding: 0 1.4rem;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #2ecc71, #00e5ff);
-    color: #031118;
     text-decoration: none;
+    background: #2ecc71;
+    color: #050811;
     font-family: 'Space Grotesk', system-ui, sans-serif;
     font-weight: 700;
+    padding: 0.78rem 1.35rem;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .faq-item {
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 10px;
+    padding: 0.85rem 1.05rem;
+  }
+
+  .faq-item summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #f8fafc;
+  }
+
+  .faq-item p {
+    margin: 0.6rem 0 0;
+    color: #cbd5e1;
+    line-height: 1.6;
+  }
+
+  .related-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .related-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-decoration: none;
+    color: #e2e8f0;
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    font-weight: 600;
+  }
+
+  .related-card:hover {
+    border-color: #00e5ff;
+    color: #00e5ff;
+  }
+
+  .related-arrow {
+    color: #00e5ff;
   }
 
   .seo-footer {
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(10, 16, 26, 0.96);
+    padding: 1.5rem clamp(1rem, 4vw, 2.5rem);
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.7rem;
+    text-align: center;
+  }
+
+  .footer-links,
+  .footer-socials {
+    display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
-    padding: 1.2rem;
-    border-top: 1px solid rgba(148, 163, 184, 0.18);
-    font-size: 0.84rem;
-    color: #94a3b8;
+    justify-content: center;
+    gap: 0.9rem;
+    font-size: 0.86rem;
   }
 
   .seo-footer a {
@@ -578,5 +631,11 @@
 
   .seo-footer a:hover {
     color: #00e5ff;
+  }
+
+  .footer-copy {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #64748b;
   }
 </style>

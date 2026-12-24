@@ -7,24 +7,35 @@
   import {
     resolveAppRoute,
     resolveSeoGuideFromPath,
+    resolveDevlogSlugFromPath,
+    resolveTrustPageFromPath,
     isEmbeddedAppRuntime,
-    type AppView
+    type AppView,
+    type SeoGuideSlug,
+    type SupportedLocale,
+    type TrustPageKind
   } from './routing/appRoutes.js';
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
   let legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
-  let seoGuide = $derived(resolveSeoGuideFromPath(currentPath) ?? { slug: 'haxball' as const, locale: i18nState.locale });
+  let seoGuide = $derived(resolveSeoGuideFromPath(currentPath) ?? { slug: 'haxball' as SeoGuideSlug, locale: i18nState.locale });
+  let devlogSlug = $derived(resolveDevlogSlugFromPath(currentPath));
+  let trustPage = $derived(resolveTrustPageFromPath(currentPath) ?? { kind: 'about' as TrustPageKind, locale: i18nState.locale });
 
   // Cached lazy component chunks — nothing heavy is downloaded on landing/SEO routes
   let PlayShellComp = $state<Component<{ onNavigate?: (href: string) => void }> | null>(null);
-  let SeoGuideComp = $state<Component<{ slug?: 'haxball' | 'friends' | 'howto'; locale?: 'es' | 'en' | 'pt' }> | null>(null);
+  let SeoGuideComp = $state<Component<{ slug?: SeoGuideSlug; locale?: SupportedLocale }> | null>(null);
+  let DevlogComp = $state<Component<{ slug?: string | null }> | null>(null);
+  let TrustPageComp = $state<Component<{ kind?: TrustPageKind; locale?: SupportedLocale }> | null>(null);
   let LegalPageComp = $state<Component<{ initialDoc?: any }> | null>(null);
   let DeleteAccountComp = $state<Component | null>(null);
   let NotFoundComp = $state<Component<{ pathname?: string }> | null>(null);
 
   let playLoad: Promise<void> | null = null;
   let seoLoad: Promise<void> | null = null;
+  let devlogLoad: Promise<void> | null = null;
+  let trustLoad: Promise<void> | null = null;
   let legalLoad: Promise<void> | null = null;
   let deleteLoad: Promise<void> | null = null;
   let notFoundLoad: Promise<void> | null = null;
@@ -37,6 +48,14 @@
     } else if (view === 'seoPage' && !SeoGuideComp && !seoLoad) {
       seoLoad = import('./ui/screens/SeoGuidePage.svelte').then((m) => {
         SeoGuideComp = m.default;
+      });
+    } else if (view === 'devlog' && !DevlogComp && !devlogLoad) {
+      devlogLoad = import('./ui/screens/DevlogPage.svelte').then((m) => {
+        DevlogComp = m.default;
+      });
+    } else if (view === 'trustPage' && !TrustPageComp && !trustLoad) {
+      trustLoad = import('./ui/screens/TrustPage.svelte').then((m) => {
+        TrustPageComp = m.default;
       });
     } else if (view === 'legal' && !LegalPageComp && !legalLoad) {
       legalLoad = import('./ui/screens/LegalPage.svelte').then((m) => {
@@ -133,6 +152,18 @@
   {:else if appView === 'seoPage'}
     {#if SeoGuideComp}
       <SeoGuideComp slug={seoGuide.slug} locale={seoGuide.locale} />
+    {:else}
+      <div class="route-loader"><span>Cargando...</span></div>
+    {/if}
+  {:else if appView === 'devlog'}
+    {#if DevlogComp}
+      <DevlogComp slug={devlogSlug} />
+    {:else}
+      <div class="route-loader"><span>Cargando...</span></div>
+    {/if}
+  {:else if appView === 'trustPage'}
+    {#if TrustPageComp}
+      <TrustPageComp kind={trustPage.kind} locale={trustPage.locale} />
     {:else}
       <div class="route-loader"><span>Cargando...</span></div>
     {/if}

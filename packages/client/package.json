@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/generate-ssr-bodies.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node ../core/node_modules/vitest/vitest.mjs run --maxWorkers=4 --testTimeout=30000",
     "cap:sync": "npm run build && npx cap sync android",

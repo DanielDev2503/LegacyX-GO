@@ -113,31 +113,102 @@
         height: 100%;
         position: relative;
       }
-      #app > .seo-fallback {
+      #app > .seo-fallback,
+      #app > .ssr-shell {
         box-sizing: border-box;
         height: 100%;
         overflow-y: auto;
+        color: #dde2f1;
+        font-family: 'Chivo', system-ui, sans-serif;
+        line-height: 1.65;
+        background: #050811;
+      }
+      #app > .seo-fallback {
         max-width: 720px;
         margin: 0 auto;
         padding: 3rem 1.5rem;
-        color: #dde2f1;
-        font-family: 'Chivo', system-ui, sans-serif;
-        line-height: 1.6;
       }
+      #app > .ssr-shell .ssr-header,
+      #app > .ssr-shell .ssr-main,
+      #app > .ssr-shell .ssr-footer {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 1.25rem 1.5rem;
+      }
+      #app > .ssr-shell .ssr-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border-bottom: 1px solid rgba(0, 229, 255, 0.22);
+      }
+      #app > .ssr-shell .ssr-brand {
+        font-family: 'Space Grotesk', system-ui, sans-serif;
+        font-weight: 700;
+        color: #ffffff;
+        text-decoration: none;
+        font-size: 1.1rem;
+      }
+      #app > .ssr-shell .ssr-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+      #app > .ssr-shell h1,
+      #app > .ssr-shell h2,
       #app > .seo-fallback h1 {
         font-family: 'Space Grotesk', system-ui, sans-serif;
         color: #ffffff;
         margin-top: 0;
       }
+      #app > .ssr-shell a,
       #app > .seo-fallback a {
         color: #00e5ff;
+      }
+      #app > .seo-fallback a {
         display: inline-block;
         margin-right: 1rem;
+      }
+      #app > .ssr-shell .ssr-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        color: #67e8f9;
+      }
+      #app > .ssr-shell .ssr-cta {
+        display: inline-block;
+        padding: 0.45rem 0.9rem;
+        border-radius: 8px;
+        background: #2ecc71;
+        color: #031118;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      #app > .ssr-shell table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+      }
+      #app > .ssr-shell th,
+      #app > .ssr-shell td {
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        padding: 0.5rem 0.7rem;
+        text-align: left;
+      }
+      #app > .ssr-shell .ssr-footer {
+        border-top: 1px solid rgba(148, 163, 184, 0.2);
+        font-size: 0.85rem;
+      }
+      #app > .ssr-shell .ssr-footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
       }
     </style>
   </head>
   <body>
     <div id="app">
+      <!-- ssr-body-start -->
       <div class="seo-fallback">
         <h1>LegacyX-GO</h1>
         <p>
@@ -148,10 +219,16 @@
           <a href="/juegos-como-haxball">Juegos como HaxBall</a>
           <a href="/futbol-online-con-amigos">Fútbol online con amigos</a>
           <a href="/como-jugar">Cómo jugar</a>
+          <a href="/guias/efecto-magnus">Efecto Magnus</a>
+          <a href="/guias/estrategia-y-posiciones">Estrategia y posiciones</a>
+          <a href="/novedades">Novedades</a>
+          <a href="/acerca-de">Acerca de</a>
+          <a href="/contacto">Contacto</a>
           <a href="/legal/privacy">Política de Privacidad</a>
           <a href="/legal/terms">Condiciones del Servicio</a>
         </p>
       </div>
+      <!-- ssr-body-end -->
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

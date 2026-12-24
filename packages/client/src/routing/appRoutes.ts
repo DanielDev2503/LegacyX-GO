@@ -1,8 +1,17 @@
 import { isLegalRoute } from '../legal/legalContent.js';
 
-export type AppView = 'landing' | 'seoPage' | 'play' | 'legal' | 'deleteAccount' | 'notFound';
+export type AppView =
+  | 'landing'
+  | 'seoPage'
+  | 'devlog'
+  | 'trustPage'
+  | 'play'
+  | 'legal'
+  | 'deleteAccount'
+  | 'notFound';
 export type SupportedLocale = 'es' | 'en' | 'pt';
-export type SeoGuideSlug = 'haxball' | 'friends' | 'howto';
+export type SeoGuideSlug = 'haxball' | 'friends' | 'howto' | 'magnus' | 'tactics';
+export type TrustPageKind = 'about' | 'contact';
 
 export interface AppRouteResolution {
   view: AppView;
@@ -12,14 +21,31 @@ export interface AppRouteResolution {
 export const PLAY_PATH = '/play';
 export const DELETE_ACCOUNT_PATH = '/delete-account';
 
+export const DEVLOG_SLUGS: readonly string[] = [
+  'motor-fisico-60hz-ccd',
+  'netcode-webrtc-p2p-baja-latencia',
+  'actualizacion-v1-1-movil-replays-rendimiento'
+];
+
 const SEO_GUIDE_PATHS: Record<string, { slug: SeoGuideSlug; locale: SupportedLocale }> = {
   '/juegos-como-haxball': { slug: 'haxball', locale: 'es' },
   '/futbol-online-con-amigos': { slug: 'friends', locale: 'es' },
   '/como-jugar': { slug: 'howto', locale: 'es' },
+  '/guias/efecto-magnus': { slug: 'magnus', locale: 'es' },
+  '/guias/estrategia-y-posiciones': { slug: 'tactics', locale: 'es' },
   '/en/games-like-haxball': { slug: 'haxball', locale: 'en' },
   '/en/soccer-with-friends': { slug: 'friends', locale: 'en' },
   '/en/how-to-play': { slug: 'howto', locale: 'en' },
+  '/en/guides/magnus-effect': { slug: 'magnus', locale: 'en' },
+  '/en/guides/tactics-and-positions': { slug: 'tactics', locale: 'en' },
   '/pt/jogos-como-haxball': { slug: 'haxball', locale: 'pt' }
+};
+
+const TRUST_PAGE_PATHS: Record<string, { kind: TrustPageKind; locale: SupportedLocale }> = {
+  '/acerca-de': { kind: 'about', locale: 'es' },
+  '/en/about': { kind: 'about', locale: 'en' },
+  '/contacto': { kind: 'contact', locale: 'es' },
+  '/en/contact': { kind: 'contact', locale: 'en' }
 };
 
 export function normalizeAppPath(pathname: string): string {
@@ -39,6 +65,27 @@ export function resolveSeoGuideFromPath(
   return SEO_GUIDE_PATHS[clean] ?? null;
 }
 
+export function resolveTrustPageFromPath(
+  pathname: string
+): { kind: TrustPageKind; locale: SupportedLocale } | null {
+  const clean = normalizeAppPath(pathname).toLowerCase();
+  return TRUST_PAGE_PATHS[clean] ?? null;
+}
+
+export function resolveDevlogSlugFromPath(pathname: string): string | null {
+  const clean = normalizeAppPath(pathname).toLowerCase();
+  if (clean === '/novedades') return null;
+  const m = clean.match(/^\/novedades\/([a-z0-9-]+)$/);
+  if (!m || !m[1]) return null;
+  return DEVLOG_SLUGS.includes(m[1]) ? m[1] : null;
+}
+
+export function isDevlogRoute(pathname: string): boolean {
+  const clean = normalizeAppPath(pathname).toLowerCase();
+  if (clean === '/novedades') return true;
+  return resolveDevlogSlugFromPath(clean) !== null;
+}
+
 export function resolveLocaleFromPath(pathname: string): SupportedLocale | null {
   const clean = normalizeAppPath(pathname).toLowerCase();
   if (clean === '/en' || clean.startsWith('/en/')) return 'en';
@@ -48,7 +95,13 @@ export function resolveLocaleFromPath(pathname: string): SupportedLocale | null 
     clean === '/index.html' ||
     clean === '/juegos-como-haxball' ||
     clean === '/futbol-online-con-amigos' ||
-    clean === '/como-jugar'
+    clean === '/como-jugar' ||
+    clean === '/guias/efecto-magnus' ||
+    clean === '/guias/estrategia-y-posiciones' ||
+    clean === '/acerca-de' ||
+    clean === '/contacto' ||
+    clean === '/novedades' ||
+    clean.startsWith('/novedades/')
   ) {
     return 'es';
   }
@@ -56,13 +109,26 @@ export function resolveLocaleFromPath(pathname: string): SupportedLocale | null 
 }
 
 export function getLocalizedPath(
-  target: { kind: 'landing' } | { kind: 'seo'; slug: SeoGuideSlug },
+  target:
+    | { kind: 'landing' }
+    | { kind: 'seo'; slug: SeoGuideSlug }
+    | { kind: 'trust'; page: TrustPageKind }
+    | { kind: 'devlog'; slug?: string },
   locale: SupportedLocale
 ): string {
   if (target.kind === 'landing') {
     if (locale === 'en') return '/en/';
     if (locale === 'pt') return '/pt/';
     return '/';
+  }
+
+  if (target.kind === 'trust') {
+    if (target.page === 'about') return locale === 'en' ? '/en/about' : '/acerca-de';
+    return locale === 'en' ? '/en/contact' : '/contacto';
+  }
+
+  if (target.kind === 'devlog') {
+    return target.slug ? `/novedades/${target.slug}` : '/novedades';
   }
 
   switch (target.slug) {
@@ -78,6 +144,14 @@ export function getLocalizedPath(
       if (locale === 'en') return '/en/how-to-play';
       if (locale === 'pt') return '/pt/';
       return '/como-jugar';
+    case 'magnus':
+      if (locale === 'en') return '/en/guides/magnus-effect';
+      if (locale === 'pt') return '/guias/efecto-magnus';
+      return '/guias/efecto-magnus';
+    case 'tactics':
+      if (locale === 'en') return '/en/guides/tactics-and-positions';
+      if (locale === 'pt') return '/guias/estrategia-y-posiciones';
+      return '/guias/estrategia-y-posiciones';
   }
 }
 
@@ -150,6 +224,14 @@ export function resolveAppRoute(
 
   if (SEO_GUIDE_PATHS[lower]) {
     return { view: 'seoPage', redirectTo: null };
+  }
+
+  if (TRUST_PAGE_PATHS[lower]) {
+    return { view: 'trustPage', redirectTo: null };
+  }
+
+  if (isDevlogRoute(lower)) {
+    return { view: 'devlog', redirectTo: null };
   }
 
   if (clean === PLAY_PATH || /^\/room\/[A-Za-z0-9_-]+$/.test(clean)) {

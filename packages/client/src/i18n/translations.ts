@@ -20,7 +20,9 @@ export interface LocaleBundle {
     guides: string;
     haxball: string;
     howto: string;
+    devlog: string;
     about: string;
+    contact: string;
     legal: string;
     play: string;
   };
@@ -32,6 +34,11 @@ export interface LocaleBundle {
     ctaDiscord: string;
     pills: readonly string[];
     demoLabel: string;
+  };
+  modes: {
+    heading: string;
+    intro: string;
+    items: ReadonlyArray<{ badge: string; title: string; detail: string }>;
   };
   features: {
     heading: string;
@@ -57,8 +64,12 @@ export interface LocaleBundle {
     privacyLink: string;
   };
   footer: {
+    about: string;
+    contact: string;
+    devlog: string;
     privacy: string;
     terms: string;
+    cookies: string;
     legalCenter: string;
     deleteAccount: string;
     community: string;
@@ -84,7 +95,9 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       guides: 'Guías',
       haxball: 'Como HaxBall',
       howto: 'Cómo jugar',
+      devlog: 'Novedades',
       about: 'Acerca de',
+      contact: 'Contacto',
       legal: 'Legal',
       play: 'Jugar'
     },
@@ -97,6 +110,33 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       ctaDiscord: 'Discord Oficial',
       pills: ['60 Hz reales', 'Sin descargas', 'PC y Móvil', 'Efecto Magnus'],
       demoLabel: 'Simulación en vivo · Efecto Magnus'
+    },
+    modes: {
+      heading: 'Modos de juego para cada partida',
+      intro:
+        'Desde duelos tácticos 1v1 hasta ligas organizadas en salas privadas de hasta 11v11, todos los modos corren sobre el mismo motor determinista a 60 Hz.',
+      items: [
+        {
+          badge: 'DUELO',
+          title: '1v1 Duelo Táctico',
+          detail: 'Enfrentamientos directos donde el timing del dash, la gestión de estamina y el efecto Magnus deciden cada gol.'
+        },
+        {
+          badge: 'ESTÁNDAR',
+          title: '3v3 Competitivo y Bots 24/7',
+          detail: 'El formato favorito de la comunidad. Entra al instante contra bots inteligentes que ceden su plaza cuando llegan humanos.'
+        },
+        {
+          badge: 'PRIVADO',
+          title: 'Salas Privadas hasta 11v11',
+          detail: 'Crea lobbies con contraseña, elige estadio, límite de goles y tiempo, y comparte el enlace por Discord o WhatsApp.'
+        },
+        {
+          badge: 'COMPETITIVO',
+          title: 'Ranking ELO y Clubes',
+          detail: 'Suma puntos de temporada, sigue tus goles, asistencias y atajadas, y compite en tablas globales con tu club.'
+        }
+      ]
     },
     features: {
       heading: 'Hecho para jugar competitivo al instante',
@@ -153,6 +193,20 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
           title: 'Cómo jugar y controles',
           summary: 'Teclado, ratón 360°, mando Gamepad y controles táctiles + secretos de efecto Magnus y estamina.',
           cta: 'Dominar controles →'
+        },
+        {
+          slug: 'magnus',
+          badge: 'MECÁNICA PRO',
+          title: 'Guía del efecto Magnus',
+          summary: 'Aprende cómo funciona la física de giro real, los ángulos de comba y cómo sorprender al portero.',
+          cta: 'Leer guía técnica →'
+        },
+        {
+          slug: 'tactics',
+          badge: 'ESTRATEGIA',
+          title: 'Estrategia y posiciones',
+          summary: 'Rotaciones 3v3, salidas limpias desde portería, presión con estamina y cobertura defensiva.',
+          cta: 'Ver tácticas →'
         }
       ]
     },
@@ -193,8 +247,12 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       privacyLink: 'Política de Privacidad'
     },
     footer: {
+      about: 'Acerca de',
+      contact: 'Contacto',
+      devlog: 'Novedades',
       privacy: 'Política de Privacidad',
       terms: 'Condiciones del Servicio',
+      cookies: 'Cookies',
       legalCenter: 'Centro legal',
       deleteAccount: 'Eliminar cuenta',
       community: 'Comunidad'
@@ -218,7 +276,9 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       guides: 'Guides',
       haxball: 'Like HaxBall',
       howto: 'How to play',
+      devlog: 'Devlog',
       about: 'About',
+      contact: 'Contact',
       legal: 'Legal',
       play: 'Play'
     },
@@ -231,6 +291,33 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       ctaDiscord: 'Official Discord',
       pills: ['True 60 Hz', 'No Download', 'PC & Mobile', 'Magnus Curve'],
       demoLabel: 'Live Demo · Magnus Curve Physics'
+    },
+    modes: {
+      heading: 'Game modes for every squad',
+      intro:
+        'From intense 1v1 duels to custom private lobbies up to 11v11, every mode runs on the same deterministic 60 Hz engine.',
+      items: [
+        {
+          badge: 'DUEL',
+          title: '1v1 Tactical Duel',
+          detail: 'Pure head-to-head skill where dash timing, stamina management, and Magnus spin decide every match.'
+        },
+        {
+          badge: 'STANDARD',
+          title: '3v3 Competitive & 24/7 Bots',
+          detail: 'The community favorite format. Jump straight into live rooms with smart bots that yield their slot to humans.'
+        },
+        {
+          badge: 'PRIVATE',
+          title: 'Private Rooms up to 11v11',
+          detail: 'Host password-protected lobbies, pick stadium, score limit and clock, and share links on Discord or WhatsApp.'
+        },
+        {
+          badge: 'RANKED',
+          title: 'ELO Ladder & Clubs',
+          detail: 'Track seasonal ELO, goals, assists, and saves while climbing global leaderboards with your club.'
+        }
+      ]
     },
     features: {
       heading: 'Built for instant competitive play',
@@ -287,6 +374,20 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
           title: 'How to Play & Controls',
           summary: 'Keyboard, 360° mouse, Gamepad, and touch controls plus Magnus spin and stamina tips.',
           cta: 'Learn controls →'
+        },
+        {
+          slug: 'magnus',
+          badge: 'PRO MECHANIC',
+          title: 'Magnus Effect Guide',
+          summary: 'Understand real spin physics, curve trajectories, and how to bend shots past the keeper.',
+          cta: 'Read guide →'
+        },
+        {
+          slug: 'tactics',
+          badge: 'STRATEGY',
+          title: 'Tactics & Positions',
+          summary: '3v3 rotations, clean build-up play, stamina-smart pressing, and defensive coverage.',
+          cta: 'See tactics →'
         }
       ]
     },
@@ -327,8 +428,12 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       privacyLink: 'Privacy Policy'
     },
     footer: {
+      about: 'About',
+      contact: 'Contact',
+      devlog: 'Devlog',
       privacy: 'Privacy Policy',
       terms: 'Terms of Service',
+      cookies: 'Cookies',
       legalCenter: 'Legal Center',
       deleteAccount: 'Delete Account',
       community: 'Community'
@@ -352,7 +457,9 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       guides: 'Guias',
       haxball: 'Como HaxBall',
       howto: 'Como jogar',
+      devlog: 'Novidades',
       about: 'Sobre',
+      contact: 'Contato',
       legal: 'Legal',
       play: 'Jogar'
     },
@@ -365,6 +472,33 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       ctaDiscord: 'Discord Oficial',
       pills: ['60 Hz reais', 'Sem baixar', 'PC e Celular', 'Efeito Magnus'],
       demoLabel: 'Demo ao vivo · Efeito Magnus'
+    },
+    modes: {
+      heading: 'Modos de jogo para cada partida',
+      intro:
+        'De duelos 1v1 até salas privadas com até 11v11 jogadores, todos os modos usam a mesma física determinista a 60 Hz.',
+      items: [
+        {
+          badge: 'DUELO',
+          title: '1v1 Duelo Tático',
+          detail: 'Disputas diretas onde o tempo do dash, a stamina e o efeito Magnus decidem cada gol.'
+        },
+        {
+          badge: 'PADRÃO',
+          title: '3v3 Competitivo e Bots 24/7',
+          detail: 'O formato preferido da comunidade. Jogue na hora contra bots que cedem vaga quando entram jogadores.'
+        },
+        {
+          badge: 'PRIVADO',
+          title: 'Salas Privadas até 11v11',
+          detail: 'Crie lobbies com senha, escolha estádio e regras, e compartilhe o link no Discord ou WhatsApp.'
+        },
+        {
+          badge: 'RANKED',
+          title: 'Ranking ELO e Clubes',
+          detail: 'Evolua seu ELO da temporada, acompanhe gols, assistências e defesas, e dispute o topo com seu clube.'
+        }
+      ]
     },
     features: {
       heading: 'Feito para jogar competitivo na hora',
@@ -461,8 +595,12 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       privacyLink: 'Política de Privacidade'
     },
     footer: {
+      about: 'Sobre',
+      contact: 'Contato',
+      devlog: 'Novidades',
       privacy: 'Política de Privacidade',
       terms: 'Termos de Serviço',
+      cookies: 'Cookies',
       legalCenter: 'Centro legal',
       deleteAccount: 'Excluir conta',
       community: 'Comunidade'

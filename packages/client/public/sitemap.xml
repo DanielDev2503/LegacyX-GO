@@ -4,6 +4,7 @@
   <!-- Home cluster (ES / EN / PT) -->
   <url>
     <loc>https://www.legacyxgo.com/</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
@@ -13,6 +14,7 @@
   </url>
   <url>
     <loc>https://www.legacyxgo.com/en/</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
@@ -22,6 +24,7 @@
   </url>
   <url>
     <loc>https://www.legacyxgo.com/pt/</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/" />
@@ -33,6 +36,7 @@
   <!-- HaxBall alternatives cluster -->
   <url>
     <loc>https://www.legacyxgo.com/juegos-como-haxball</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/juegos-como-haxball" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/games-like-haxball" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/jogos-como-haxball" />
@@ -42,6 +46,7 @@
   </url>
   <url>
     <loc>https://www.legacyxgo.com/en/games-like-haxball</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/juegos-como-haxball" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/games-like-haxball" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/jogos-como-haxball" />
@@ -51,6 +56,7 @@
   </url>
   <url>
     <loc>https://www.legacyxgo.com/pt/jogos-como-haxball</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/juegos-como-haxball" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/games-like-haxball" />
     <xhtml:link rel="alternate" hreflang="pt" href="https://www.legacyxgo.com/pt/jogos-como-haxball" />
@@ -62,6 +68,7 @@
   <!-- Play soccer with friends cluster -->
   <url>
     <loc>https://www.legacyxgo.com/futbol-online-con-amigos</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/soccer-with-friends" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
@@ -70,6 +77,7 @@
   </url>
   <url>
     <loc>https://www.legacyxgo.com/en/soccer-with-friends</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/soccer-with-friends" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/futbol-online-con-amigos" />
@@ -80,6 +88,7 @@
   <!-- How to play cluster -->
   <url>
     <loc>https://www.legacyxgo.com/como-jugar</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/como-jugar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/como-jugar" />
@@ -88,6 +97,7 @@
   </url>
   <url>
     <loc>https://www.legacyxgo.com/en/how-to-play</loc>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/como-jugar" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/how-to-play" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/como-jugar" />
@@ -95,39 +105,136 @@
     <priority>0.85</priority>
   </url>
 
-  <!-- Game & Legal -->
+  <!-- Advanced guides: Magnus effect & 3v3 tactics -->
   <url>
-    <loc>https://www.legacyxgo.com/play</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://www.legacyxgo.com/guias/efecto-magnus</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/guias/efecto-magnus" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/guides/magnus-effect" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/guias/efecto-magnus" />
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://www.legacyxgo.com/en/guides/magnus-effect</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/guias/efecto-magnus" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/guides/magnus-effect" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/guias/efecto-magnus" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/guias/estrategia-y-posiciones</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/guias/estrategia-y-posiciones" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/guides/tactics-and-positions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/guias/estrategia-y-posiciones" />
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/guides/tactics-and-positions</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/guias/estrategia-y-posiciones" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/guides/tactics-and-positions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/guias/estrategia-y-posiciones" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Devlog & Engineering Updates -->
+  <url>
+    <loc>https://www.legacyxgo.com/novedades</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/novedades/motor-fisico-60hz-ccd</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/novedades/netcode-webrtc-p2p-baja-latencia</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/novedades/actualizacion-v1-1-movil-replays-rendimiento</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Trust Pages: About & Contact -->
+  <url>
+    <loc>https://www.legacyxgo.com/acerca-de</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/acerca-de" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/acerca-de" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/about</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/acerca-de" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/acerca-de" />
+    <changefreq>monthly</changefreq>
+    <priority>0.65</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/contacto</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/contacto" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/contact" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/contacto" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.legacyxgo.com/en/contact</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.legacyxgo.com/contacto" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.legacyxgo.com/en/contact" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.legacyxgo.com/contacto" />
+    <changefreq>monthly</changefreq>
+    <priority>0.65</priority>
+  </url>
+
+  <!-- Legal -->
+  <url>
     <loc>https://www.legacyxgo.com/legal/privacy</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.legacyxgo.com/legal/terms</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://www.legacyxgo.com/legal/legal</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://www.legacyxgo.com/legal/cookies</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://www.legacyxgo.com/legal/rights</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
-  </url>
-  <url>
-    <loc>https://www.legacyxgo.com/delete-account</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>

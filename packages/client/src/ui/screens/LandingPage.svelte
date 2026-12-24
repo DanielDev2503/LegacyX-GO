@@ -53,8 +53,14 @@
       <a href={getLocalizedPath({ kind: 'seo', slug: 'howto' }, i18nState.locale)} class="nav-link">
         {copy.nav.howto}
       </a>
-      <a href="#about" class="nav-link" onclick={scrollToAbout}>{copy.nav.about}</a>
-      <a href="/legal" class="nav-link">{copy.nav.legal}</a>
+      <a href="/novedades" class="nav-link">{copy.nav.devlog}</a>
+      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)} class="nav-link">
+        {copy.nav.about}
+      </a>
+      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)} class="nav-link">
+        {copy.nav.contact}
+      </a>
+      <a href="#about" class="nav-link" onclick={scrollToAbout}>{copy.nav.legal}</a>
 
       <div class="lang-switch" role="group" aria-label="Language switcher">
         {#each LOCALES as loc (loc)}
@@ -109,6 +115,20 @@
           <li class="feature-item">
             <strong>{feature.title}</strong>
             <p>{feature.detail}</p>
+          </li>
+        {/each}
+      </ul>
+    </section>
+
+    <section class="modes-section" aria-labelledby="modes-title">
+      <h2 id="modes-title">{copy.modes.heading}</h2>
+      <p class="section-intro">{copy.modes.intro}</p>
+      <ul class="modes-grid">
+        {#each copy.modes.items as mode (mode.title)}
+          <li class="mode-card">
+            <span class="mode-badge">{mode.badge}</span>
+            <h3>{mode.title}</h3>
+            <p>{mode.detail}</p>
           </li>
         {/each}
       </ul>
@@ -178,8 +198,12 @@
     </div>
 
     <div class="footer-links">
+      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)}>{copy.footer.about}</a>
+      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)}>{copy.footer.contact}</a>
+      <a href="/novedades">{copy.footer.devlog}</a>
       <a href="/legal/privacy">{copy.footer.privacy}</a>
       <a href="/legal/terms">{copy.footer.terms}</a>
+      <a href="/legal/cookies">{copy.footer.cookies}</a>
       <a href="/legal">{copy.footer.legalCenter}</a>
       <a href="/delete-account">{copy.footer.deleteAccount}</a>
       <a href={`mailto:${LEGAL_OPERATOR.supportEmail}`}>{LEGAL_OPERATOR.supportEmail}</a>
@@ -468,13 +492,49 @@
   }
 
   .features-grid,
+  .modes-grid,
   .guides-grid {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 0.95rem;
+  }
+
+  .mode-card {
+    background: rgba(10, 16, 26, 0.96);
+    border: 1px solid rgba(46, 204, 113, 0.28);
+    border-radius: 12px;
+    padding: 1.1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.38rem;
+  }
+
+  .mode-badge {
+    align-self: flex-start;
+    padding: 0.16rem 0.52rem;
+    border-radius: 4px;
+    background: rgba(46, 204, 113, 0.14);
+    color: #2ecc71;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  .mode-card h3 {
+    margin: 0;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 1.02rem;
+    color: #f8fafc;
+  }
+
+  .mode-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.52;
+    color: #a6b6cf;
   }
 
   .feature-item {
