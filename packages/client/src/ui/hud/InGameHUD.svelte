@@ -1552,7 +1552,7 @@
                 gameUI.openOverlay('TEAM_SELECT');
               }}
             >
-              Otros chats → Menú
+              Otros chats ↗
             </button>
             <button
               type="button"
@@ -3331,17 +3331,21 @@
   .mobile-chat-head-btns {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.3rem;
+    flex-shrink: 0;
   }
 
   .mobile-other-chats-btn {
-    padding: 3px 8px;
+    padding: 2px 7px;
     border-radius: 6px;
     border: 1px solid rgba(0, 229, 255, 0.45);
     background: rgba(0, 229, 255, 0.14);
     color: #00e5ff;
-    font-size: 0.65rem;
+    font-size: 0.62rem;
     font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
     cursor: pointer;
   }
 
@@ -3512,6 +3516,9 @@
     border-top: 1px solid rgba(0, 229, 255, 0.2);
     border-radius: 0 0 0.75rem 0.75rem;
     flex-shrink: 0;
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
@@ -3539,7 +3546,9 @@
   }
 
   .chat-text-input {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 0;
     background: transparent;
     border: none;
     outline: none;
@@ -3565,6 +3574,8 @@
     display: flex;
     align-items: center;
     gap: 0.3rem;
+    flex-shrink: 0;
+    white-space: nowrap;
     cursor: pointer;
     transition: all 0.15s ease;
   }
@@ -3678,6 +3689,7 @@
     position: fixed;
     top: calc(44px + env(safe-area-inset-top, 0px));
     left: calc(10px + env(safe-area-inset-left, 0px));
+    max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     z-index: 95;
     display: flex;
     align-items: flex-start;
@@ -3775,34 +3787,42 @@
   }
 
   .hud-chat-container.mobile-chat-expanded {
-    top: calc(42px + env(safe-area-inset-top, 0px));
+    top: calc(44px + env(safe-area-inset-top, 0px));
     left: calc(10px + env(safe-area-inset-left, 0px));
     bottom: auto;
     right: auto;
-    width: min(290px, 44vw);
-    height: min(195px, calc(100dvh - 216px));
-    min-height: 120px;
+    width: clamp(236px, 46vw, 310px);
+    max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    height: min(200px, calc(100dvh - 202px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    min-height: 112px;
+    overflow: hidden;
+    box-sizing: border-box;
     z-index: 105;
   }
 
   .mobile-chat-header {
-    height: 28px;
-    padding: 0 0.55rem;
+    min-height: 30px;
+    height: auto;
+    padding: 0.22rem 0.5rem;
+    gap: 0.35rem;
     background: #080e18;
     border-bottom: 1px solid rgba(0, 229, 255, 0.2);
     border-radius: 0.75rem 0.75rem 0 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    box-sizing: border-box;
     flex-shrink: 0;
   }
 
   .mobile-chat-title {
     font-family: 'Space Grotesk', system-ui, sans-serif;
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     color: #00e5ff;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .mobile-chat-close-btn {
@@ -3818,6 +3838,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     cursor: pointer;
   }
 
@@ -3829,8 +3850,23 @@
 
   .hud-root.is-mobile .chat-messages-scroll {
     touch-action: pan-y;
-    padding: 0.4rem 0.6rem;
+    padding: 0.4rem 0.55rem;
     font-size: 0.72rem;
+    min-height: 0;
+  }
+
+  .hud-root.is-mobile .chat-input-bar {
+    padding: 0.28rem 0.42rem;
+    gap: 0.32rem;
+  }
+
+  .hud-root.is-mobile .chat-send-trigger {
+    padding: 0.24rem 0.5rem;
+    font-size: 0.64rem;
+  }
+
+  .hud-root.is-mobile .chat-send-trigger svg {
+    display: none;
   }
 
   .chat-channel-tabs {

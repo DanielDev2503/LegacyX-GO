@@ -11,6 +11,7 @@ export interface ExclusionRect {
   y: number;
   width: number;
   height: number;
+  occludesDisc?: boolean;
 }
 
 export interface OffscreenDrawOptions {
@@ -30,6 +31,7 @@ interface PaddedZone {
   zRight: number;
   zTop: number;
   zBottom: number;
+  occludesDisc: boolean;
 }
 
 interface RayInterval {
@@ -110,9 +112,10 @@ export class OffscreenIndicatorRenderer {
     const chatWidth = options?.chatWidth ?? 340;
     const hasChat = chatHeight > 0 && chatWidth > 0;
     const chatTopY = viewportHeight - chatHeight;
-    const sbLeft = viewportWidth / 2 - 180;
-    const sbRight = viewportWidth / 2 + 180;
-    const sbBottom = 56;
+    const sbHalfW = viewportWidth < 900 ? 115 : 180;
+    const sbLeft = viewportWidth / 2 - sbHalfW;
+    const sbRight = viewportWidth / 2 + sbHalfW;
+    const sbBottom = viewportWidth < 900 ? 38 : 56;
     const redColor = options?.redColor || '#FF0055';
     const blueColor = options?.blueColor || '#00E5FF';
     const exclusionZones = options?.exclusionZones;
@@ -141,7 +144,8 @@ export class OffscreenIndicatorRenderer {
           zLeft: rect.x - pad,
           zRight: rect.x + rect.width + pad,
           zTop: rect.y - pad,
-          zBottom: rect.y + rect.height + pad
+          zBottom: rect.y + rect.height + pad,
+          occludesDisc: rect.occludesDisc !== false
         });
       }
     }
@@ -184,7 +188,7 @@ export class OffscreenIndicatorRenderer {
       let inExclusionZone = false;
       for (let z = 0; z < zoneCount; z++) {
         const zone = paddedZones[z]!;
-        if (sx >= zone.x && sx <= zone.right && sy >= zone.y && sy <= zone.bottom) {
+        if (zone.occludesDisc && sx >= zone.x && sx <= zone.right && sy >= zone.y && sy <= zone.bottom) {
           inExclusionZone = true;
           break;
         }

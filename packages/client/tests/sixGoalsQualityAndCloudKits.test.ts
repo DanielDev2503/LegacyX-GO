@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createStadium } from '@legacyx/core';
 import {
   gameUI,
@@ -8,6 +10,7 @@ import {
 import { userProfile } from '../src/ui/state/userProfile.svelte.js';
 import { SoundFX } from '../src/audio/SoundFX.js';
 import { GameRenderer } from '../src/renderer/GameRenderer.js';
+import { OffscreenIndicatorRenderer } from '../src/renderer/OffscreenIndicatorRenderer.js';
 
 function createMemoryStorage() {
   const map = new Map<string, string>();
@@ -343,5 +346,80 @@ describe('Cloud Kits, Club Kit Toggle, Music Auto-Mute, Boosted SFX, DPR Cap & T
     gameUI.setControlsSubTab('keyboard', true);
     gameUI.openModal('SETTINGS');
     expect(gameUI.activeControlsSubTab).toBe('keyboard');
+  });
+
+  it('does not draw position indicators for visible discs inside non-occluding touch/chat zones, while still diverting truly offscreen arrows', () => {
+    const translates: Array<[number, number]> = [];
+    const ctx: any = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn((x: number, y: number) => translates.push([x, y])),
+      rotate: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1
+    };
+
+    const nonOccludingTouch = { x: 420, y: 120, width: 120, height: 120, occludesDisc: false };
+    const renderer = new OffscreenIndicatorRenderer();
+
+    // Visible disc right inside non-occluding mobile touch/chat zone -> 0 arrows
+    renderer.draw(
+      ctx,
+      [{ id: 2, team: 2, x: 180, y: 0, radius: 15 } as any],
+      1,
+      0,
+      0,
+      300,
+      180,
+      600,
+      360,
+      0,
+      { zoom: 1, chatWidth: 0, exclusionZones: [nonOccludingTouch] }
+    );
+    expect(translates).toHaveLength(0);
+
+    // Offscreen disc behind the right edge -> 1 arrow pushed outside the non-occluding zone
+    renderer.draw(
+      ctx,
+      [{ id: 2, team: 2, x: 900, y: 0, radius: 15 } as any],
+      1,
+      0,
+      0,
+      300,
+      180,
+      600,
+      360,
+      0,
+      { zoom: 1, chatWidth: 0, exclusionZones: [nonOccludingTouch] }
+    );
+    expect(translates).toHaveLength(1);
+    const [ax, ay] = translates[0]!;
+    const insidePad =
+      ax > nonOccludingTouch.x - 12 &&
+      ax < nonOccludingTouch.x + nonOccludingTouch.width + 12 &&
+      ay > nonOccludingTouch.y - 12 &&
+      ay < nonOccludingTouch.y + nonOccludingTouch.height + 12;
+    expect(insidePad).toBe(false);
+  });
+
+  it('InGameHUD mobile chat overrides desktop max-width and prevents input from pushing ENVIAR out of bounds', () => {
+    const hudSrc = readFileSync(resolve(process.cwd(), 'src/ui/hud/InGameHUD.svelte'), 'utf8');
+    const expandedMatch = hudSrc.match(/\.hud-chat-container\.mobile-chat-expanded\s*\{[\s\S]*?\}/);
+    expect(expandedMatch?.[0] ?? '').toContain('max-width:');
+    expect(expandedMatch?.[0] ?? '').toContain('overflow: hidden;');
+
+    const inputMatch = hudSrc.match(/\.chat-text-input\s*\{[\s\S]*?\}/);
+    expect(inputMatch?.[0] ?? '').toContain('min-width: 0;');
+    expect(inputMatch?.[0] ?? '').toContain('width: 0;');
+
+    const sendMatch = hudSrc.match(/\.chat-send-trigger\s*\{[\s\S]*?\}/);
+    expect(sendMatch?.[0] ?? '').toContain('flex-shrink: 0;');
   });
 });

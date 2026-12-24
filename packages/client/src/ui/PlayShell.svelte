@@ -1515,18 +1515,22 @@
     let measuredChatHeight = gameUI.chatHeight;
     let observedChatEl: Element | null = null;
     let chatResizeObserver: ResizeObserver | null = null;
-    const mobileExclusionJoystick = { x: 0, y: 0, width: 0, height: 0 };
-    const mobileExclusionActions = { x: 0, y: 0, width: 0, height: 0 };
-    const mobileExclusionChat = { x: 0, y: 0, width: 0, height: 0 };
+    const mobileExclusionJoystick = { x: 0, y: 0, width: 0, height: 0, occludesDisc: false };
+    const mobileExclusionKick = { x: 0, y: 0, width: 0, height: 0, occludesDisc: false };
+    const mobileExclusionDash = { x: 0, y: 0, width: 0, height: 0, occludesDisc: false };
+    const mobileExclusionTurbo = { x: 0, y: 0, width: 0, height: 0, occludesDisc: false };
+    const mobileExclusionChat = { x: 0, y: 0, width: 0, height: 0, occludesDisc: false };
     const mobileExclusionList = [
       mobileExclusionJoystick,
-      mobileExclusionActions,
+      mobileExclusionKick,
+      mobileExclusionDash,
+      mobileExclusionTurbo,
       mobileExclusionChat
     ];
 
     function updateExclusionRect(
       selector: string,
-      out: { x: number; y: number; width: number; height: number },
+      out: { x: number; y: number; width: number; height: number; occludesDisc?: boolean },
       cLeft: number,
       cTop: number
     ): void {
@@ -1560,9 +1564,11 @@
       const canvasRect = canvasEl.getBoundingClientRect();
       const cLeft = canvasRect.left || 0;
       const cTop = canvasRect.top || 0;
-      updateExclusionRect('.mobile-joystick-zone', mobileExclusionJoystick, cLeft, cTop);
-      updateExclusionRect('.mobile-action-cluster', mobileExclusionActions, cLeft, cTop);
-      updateExclusionRect('.mobile-chat-collapsed, .hud-chat-container.mobile-chat-expanded', mobileExclusionChat, cLeft, cTop);
+      updateExclusionRect('.joystick-base', mobileExclusionJoystick, cLeft, cTop);
+      updateExclusionRect('.node-kick-cluster', mobileExclusionKick, cLeft, cTop);
+      updateExclusionRect('.node-dash', mobileExclusionDash, cLeft, cTop);
+      updateExclusionRect('.node-turbo', mobileExclusionTurbo, cLeft, cTop);
+      updateExclusionRect('.hud-chat-container.mobile-chat-expanded', mobileExclusionChat, cLeft, cTop);
       renderer.mobileExclusionZones = mobileExclusionList;
     }
 
