@@ -268,10 +268,12 @@ ${renderHeader('es')}
     <p class="ssr-badge">CENTRO LEGAL · ${esc(key.toUpperCase())}</p>
     <h1>${esc(entry.title)}</h1>
     <p class="ssr-lead">${esc(entry.summary)}</p>
+    ${entry.sections && entry.sections.length ? renderSections(entry.sections) : ''}
     <p>Para solicitudes formales, consultas de privacidad o ejercicio de derechos ARCO/GDPR puedes escribir a <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> o gestionar tu cuenta en <a href="/delete-account">/delete-account</a>.</p>
     <section>
       <h2>Documentación legal disponible</h2>
       <ul>
+        <li><a href="/legal">Centro Legal</a></li>
         <li><a href="/legal/privacy">Política de Privacidad</a></li>
         <li><a href="/legal/terms">Condiciones del Servicio</a></li>
         <li><a href="/legal/cookies">Política de Cookies</a></li>
@@ -279,6 +281,65 @@ ${renderHeader('es')}
         <li><a href="/legal/rights">Derechos de Usuario</a></li>
       </ul>
     </section>
+  </article>
+</main>
+${renderFooter('es')}
+</div>`;
+}
+
+function renderLegalHubBody(legalSsr) {
+  const cards = Object.entries(legalSsr)
+    .map(
+      ([k, entry]) => `<section class="ssr-card">
+    <h2><a href="/legal/${esc(k)}">${esc(entry.title)}</a></h2>
+    <p>${esc(entry.summary)}</p>
+    <p><a href="/legal/${esc(k)}">Leer documento completo →</a></p>
+  </section>`
+    )
+    .join('\n  ');
+
+  return `<div class="ssr-shell">
+${renderHeader('es')}
+<main class="ssr-main">
+  <p class="ssr-badge">DOCUMENTACIÓN OFICIAL</p>
+  <h1>Centro Legal y Documentación — LegacyX-GO</h1>
+  <p class="ssr-lead">Índice centralizado de las políticas oficiales de privacidad, uso, cookies, titularidad y derechos de los jugadores de LegacyX-GO en Web y Android.</p>
+  ${cards}
+  <section>
+    <h2>Gestión directa de tu cuenta</h2>
+    <p>Si deseas borrar permanentemente tu cuenta y todos tus datos en la nube, accede a <a href="/delete-account">/delete-account</a> o escribe a <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
+  </section>
+</main>
+${renderFooter('es')}
+</div>`;
+}
+
+function renderDeleteAccountBody() {
+  return `<div class="ssr-shell">
+${renderHeader('es')}
+<main class="ssr-main">
+  <article>
+    <p class="ssr-badge">AUTOSERVICIO GDPR · GOOGLE PLAY</p>
+    <h1>Eliminar Cuenta y Datos — LegacyX-GO</h1>
+    <p class="ssr-lead">En LegacyX-GO tienes control total sobre tu información personal. Puedes solicitar y completar la eliminación permanente de tu cuenta oficial en cualquier momento sin costes ni esperas innecesarias.</p>
+    <section>
+      <h2>Qué datos se eliminan de forma permanente</h2>
+      <ul>
+        <li>Credenciales y usuario de autenticación en Supabase Auth.</li>
+        <li>Perfil de jugador, apodo registrado, rol competitivo y calificación ELO.</li>
+        <li>Estadísticas acumuladas (goles, asistencias, atajadas, MVPs) y cosméticos vinculados.</li>
+        <li>Archivos de repetición (replays) almacenados en la nube asociados a tu cuenta.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Cómo eliminar tu cuenta paso a paso</h2>
+      <ul>
+        <li>Opción 1 (autoservicio web): inicia sesión en esta página y confirma la eliminación definitiva en un clic.</li>
+        <li>Opción 2 (dentro del juego o app Android): ve a Ajustes &gt; Cuenta &gt; Eliminar mi cuenta.</li>
+        <li>Opción 3 (asistencia manual): si perdiste acceso a tu correo, escríbenos a <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</li>
+      </ul>
+    </section>
+    <p>Consulta también nuestra <a href="/legal/privacy">Política de Privacidad</a> y la sección de <a href="/legal/rights">Derechos de Usuario (ARCO y GDPR)</a>.</p>
   </article>
 </main>
 ${renderFooter('es')}
@@ -506,11 +567,13 @@ function main() {
     }
   }
 
-  // Legal summaries
+  // Legal hub, individual legal documents & account deletion
   for (const [legalKey, entry] of Object.entries(data.legalSsr)) {
     bodies[`/legal/${legalKey}`] = renderLegalBody(legalKey, entry);
   }
-  bodies['/legal'] = renderLegalBody('legal', data.legalSsr.legal);
+  bodies['/legal'] = renderLegalHubBody(data.legalSsr);
+  bodies['/delete-account'] = renderDeleteAccountBody();
+  bodies['/eliminar-cuenta'] = renderDeleteAccountBody();
 
   fs.mkdirSync(DIST_DIR, { recursive: true });
   fs.writeFileSync(OUT_PATH, JSON.stringify(bodies), 'utf8');

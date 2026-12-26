@@ -317,8 +317,41 @@ function buildBlogPostingJsonLd(
   };
 }
 
+const LEGAL_ROUTE_META: Record<string, { title: string; description: string }> = {
+  '/legal': {
+    title: 'Centro Legal y Documentación — LegacyX-GO',
+    description:
+      'Consulta la documentación oficial de LegacyX-GO: Política de Privacidad, Condiciones del Servicio, Política de Cookies, Aviso Legal y Derechos de Usuario.'
+  },
+  '/legal/privacy': {
+    title: 'Política de Privacidad — LegacyX-GO',
+    description:
+      'Política de Privacidad de LegacyX-GO: modo invitado, uso mínimo de datos con Google OAuth, publicidad Google AdSense/AdMob, seguridad y eliminación de cuenta.'
+  },
+  '/legal/terms': {
+    title: 'Condiciones del Servicio — LegacyX-GO',
+    description:
+      'Términos y condiciones de uso de LegacyX-GO: reglas de juego limpio, salas P2P WebRTC, conducta comunitaria, cosméticos y propiedad intelectual.'
+  },
+  '/legal/cookies': {
+    title: 'Política de Cookies — LegacyX-GO',
+    description:
+      'Información sobre cookies técnicas, almacenamiento local de idioma/ajustes y cookies publicitarias de Google AdSense en LegacyX-GO, además de cómo gestionarlas.'
+  },
+  '/legal/legal': {
+    title: 'Aviso Legal y Titularidad — LegacyX-GO',
+    description:
+      'Aviso legal oficial de LegacyX-GO (https://www.legacyxgo.com): titularidad, propiedad intelectual, limitación de responsabilidad y canal oficial de notificaciones.'
+  },
+  '/legal/rights': {
+    title: 'Derechos de Usuario (ARCO y GDPR) — LegacyX-GO',
+    description:
+      'Ejerce tus derechos de acceso, rectificación, portabilidad y supresión total de datos personales en LegacyX-GO conforme a GDPR y normativas de tiendas móviles.'
+  }
+};
+
 function buildWebPageJsonLd(
-  type: 'AboutPage' | 'ContactPage',
+  type: 'WebPage' | 'AboutPage' | 'ContactPage',
   url: string,
   name: string,
   description: string,
@@ -899,7 +932,8 @@ export function resolveRouteSeoMeta(
     case '/eliminar-cuenta': {
       const url = `${CANONICAL_ORIGIN}/delete-account`;
       const title = 'Eliminar Cuenta — LegacyX-GO';
-      const description = 'Elimina permanentemente tu cuenta de LegacyX-GO y todos los datos asociados en cumplimiento de GDPR y tiendas móviles.';
+      const description =
+        'Elimina permanentemente tu cuenta de LegacyX-GO y todos los datos asociados en cumplimiento de GDPR y tiendas móviles.';
       return {
         lang: 'es',
         title,
@@ -913,7 +947,7 @@ export function resolveRouteSeoMeta(
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
         alternates: [],
-        jsonLd: baseVideoGameJsonLd(url, description, ['es'])
+        jsonLd: buildWebPageJsonLd('WebPage', url, title, description, 'es')
       };
     }
     default: {
@@ -941,23 +975,22 @@ export function resolveRouteSeoMeta(
         }
       }
       if (lower === '/legal' || lower.startsWith('/legal/')) {
-        const url = `${CANONICAL_ORIGIN}${clean}`;
-        const title = 'Centro Legal y Privacidad — LegacyX-GO';
-        const description = 'Política de privacidad, términos de servicio, aviso legal, cookies y derechos de usuario de LegacyX-GO.';
+        const meta = LEGAL_ROUTE_META[lower] ?? LEGAL_ROUTE_META['/legal'];
+        const url = `${CANONICAL_ORIGIN}${lower}`;
         return {
           lang: 'es',
-          title,
-          description,
+          title: meta.title,
+          description: meta.description,
           canonical: url,
           ogLocale: 'es_ES',
           ogType: 'website',
-          ogTitle: title,
-          ogDescription: description,
+          ogTitle: meta.title,
+          ogDescription: meta.description,
           ogUrl: url,
           ogImage: DEFAULT_OG_IMAGE,
           robots: 'index, follow',
           alternates: [],
-          jsonLd: baseVideoGameJsonLd(url, description, ['es'])
+          jsonLd: buildWebPageJsonLd('WebPage', url, meta.title, meta.description, 'es')
         };
       }
       const url = `${CANONICAL_ORIGIN}/`;

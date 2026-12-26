@@ -1069,23 +1069,177 @@
   "legalSsr": {
     "privacy": {
       "title": "Política de Privacidad — LegacyX-GO",
-      "summary": "LegacyX-GO permite jugar en modo invitado sin registro. Cuando decides crear una cuenta oficial mediante Google OAuth o correo electrónico, recopilamos únicamente los datos mínimos necesarios para autenticar tu identidad, gestionar tu perfil de jugador, registrar estadísticas competitivas ELO y almacenar tus repeticiones en la nube. También informamos de forma transparente sobre el uso de cookies técnicas y publicidad de terceros (Google AdSense y Google AdMob), sus identificadores publicitarios y cómo gestionar tus preferencias. Puedes ejercer tus derechos de acceso, rectificación o eliminación definitiva en cualquier momento desde /delete-account o escribiendo a soporte@legacyxgo.com."
+      "summary": "LegacyX-GO permite jugar en modo invitado sin registro. Cuando creas una cuenta mediante Google OAuth o correo electrónico, recopilamos únicamente los datos mínimos necesarios para autenticar tu identidad, gestionar tu perfil, registrar estadísticas ELO y guardar repeticiones en la nube, cumpliendo GDPR, CCPA/CPRA, LGPD y la Ley 1581 de 2012 (Colombia).",
+      "sections": [
+        {
+          "heading": "1. Responsable del tratamiento y alcance global",
+          "paragraphs": [
+            "El responsable del tratamiento de los datos asociados a LegacyX-GO es Daniel Sanchez, operador independiente domiciliado en Colombia. Esta política aplica a https://www.legacyxgo.com, la aplicación móvil Android y las salas multijugador P2P."
+          ]
+        },
+        {
+          "heading": "2. Datos recopilados en cuentas y modo invitado",
+          "paragraphs": [
+            "En modo invitado no solicitamos correo ni guardamos perfil en base de datos; solo mantenemos tu apodo temporal (prefijo inv_) y preferencias locales en tu dispositivo."
+          ],
+          "bullets": [
+            "Cuentas registradas (Supabase Auth / PostgreSQL): ID de usuario, correo verificado, apodo competitivo, calificación ELO, goles, asistencias, atajadas y replays (.lxr.gz) opcionales.",
+            "Inicio de sesión con Google (OAuth): únicamente identidad básica y correo verificado. Nunca accedemos a contactos, archivos ni calendario."
+          ]
+        },
+        {
+          "heading": "3. Red P2P WebRTC y exposición temporal de IP",
+          "paragraphs": [
+            "Para mantener baja latencia, las salas usan comunicación directa entre pares (WebRTC) asistida por señalización y servidores STUN/TURN. Sin relé TURN exclusivo, los protocolos ICE pueden intercambiar temporalmente tu IP pública con el host o participantes de esa misma sala."
+          ]
+        },
+        {
+          "heading": "4. Publicidad de terceros (Google AdSense y Google AdMob)",
+          "paragraphs": [
+            "Para mantener el juego gratuito, mostramos anuncios únicamente fuera del partido (nunca sobre el Canvas 2D durante el juego). Los socios publicitarios como Google pueden emplear cookies o el Android Advertising ID para limitar frecuencia, prevenir fraude y medir rendimiento."
+          ],
+          "bullets": [
+            "Puedes desactivar anuncios personalizados en https://adssettings.google.com o desde los ajustes de tu navegador/Android.",
+            "Los anuncios recompensados en el Lobby son 100% opcionales."
+          ]
+        }
+      ]
     },
     "terms": {
       "title": "Condiciones del Servicio — LegacyX-GO",
-      "summary": "Al acceder a LegacyX-GO aceptas nuestras normas de juego limpio, respeto en el chat comunitario y uso responsable de salas P2P WebRTC. Están prohibidos el uso de trucos, manipulación de paquetes, suplantación de identidad y conductas abusivas. La plataforma ofrece acceso gratuito desde navegador y Android, con compras o recompensas estrictamente estéticas que no alteran el equilibrio físico del juego."
+      "summary": "Reglas competitivas, licencia personal de uso, conducta en salas multijugador P2P WebRTC y normas de juego limpio aplicables a la versión Web, Android y escritorio de LegacyX-GO.",
+      "sections": [
+        {
+          "heading": "1. Licencia personal y acceso gratuito",
+          "paragraphs": [
+            "LegacyX-GO otorga una licencia personal, gratuita, no exclusiva y revocable para acceder y jugar al título desde navegadores compatibles y la aplicación Android oficial."
+          ]
+        },
+        {
+          "heading": "2. Normas de conducta y juego limpio",
+          "paragraphs": [
+            "Queremos salas competitivas seguras y divertidas para toda la comunidad. Al crear o unirte a una partida te comprometes a respetar las siguientes reglas:"
+          ],
+          "bullets": [
+            "Prohibido el uso de bots externos, macros, manipulación de paquetes o trampas que alteren la simulación a 60 Hz.",
+            "Prohibido el acoso, discurso de odio, spam de enlaces o suplantación de identidad en apodos y chat.",
+            "Prohibido interferir maliciosamente con la señalización WebRTC o la disponibilidad de las salas."
+          ]
+        },
+        {
+          "heading": "3. Cosméticos, monedas virtuales y equilibrio competitivo",
+          "paragraphs": [
+            "Todas las recompensas de la tienda, misiones diarias y anuncios recompensados son estrictamente estéticas (uniformes, colores, accesorios) y jamás modifican la velocidad, fuerza de disparo ni físicas del partido."
+          ]
+        },
+        {
+          "heading": "4. Propiedad intelectual y disponibilidad",
+          "paragraphs": [
+            "El código fuente, gráficos, identidad visual, textos editoriales y marca LegacyX-GO pertenecen a sus respectivos autores. Podemos actualizar mecánicas, equilibrar estadios o suspender cuentas que incumplan estas condiciones."
+          ]
+        }
+      ]
     },
     "cookies": {
       "title": "Política de Cookies — LegacyX-GO",
-      "summary": "Utilizamos almacenamiento local y cookies técnicas esenciales para recordar tu idioma preferido (ES/EN/PT), tus ajustes de controles, cámara y volumen, y mantener tu sesión segura si inicias cuenta. Los socios publicitarios como Google AdSense pueden emplear cookies para mostrar y medir anuncios cuando el sitio se encuentra aprobado para monetización. Puedes revocar o borrar estas cookies desde la configuración de tu navegador."
+      "summary": "Detalle transparente sobre el uso de cookies técnicas, almacenamiento local del navegador (localStorage) y cookies publicitarias de Google AdSense en LegacyX-GO, junto con instrucciones claras para gestionarlas o revocarlas.",
+      "sections": [
+        {
+          "heading": "1. Cookies técnicas y almacenamiento local esencial",
+          "paragraphs": [
+            "LegacyX-GO necesita almacenar preferencias mínimas en tu dispositivo para funcionar correctamente sin obligarte a crear cuenta:"
+          ],
+          "bullets": [
+            "Idioma seleccionado (Español, Inglés o Portugués).",
+            "Configuración de controles (teclado, ratón 360°, Gamepad o táctil), sensibilidad, volumen de audio y preferencias de cámara.",
+            "Token de sesión segura cuando decides iniciar sesión con Google o correo electrónico."
+          ]
+        },
+        {
+          "heading": "2. Cookies de analítica (Google Analytics 4)",
+          "paragraphs": [
+            "Utilizamos GA4 en modo diferido únicamente para medir visitas agregadas, rendimiento de las guías y eventos generales del embudo (carga de portada, clic en Jugar, inicio y cierre de partido) con el objetivo de mejorar la estabilidad y la experiencia."
+          ]
+        },
+        {
+          "heading": "3. Cookies publicitarias (Google AdSense)",
+          "paragraphs": [
+            "Cuando el sitio tiene habilitada la monetización publicitaria, Google AdSense puede colocar cookies propias o de terceros para mostrar anuncios, limitar repeticiones y evitar clics inválidos. En el EEE, Reino Unido y Suiza empleamos el mensaje de consentimiento RGPD oficial de Google."
+          ]
+        },
+        {
+          "heading": "4. Cómo desactivar o borrar cookies",
+          "paragraphs": [
+            "Puedes eliminar o bloquear las cookies y el almacenamiento local en cualquier momento desde la configuración de privacidad de Chrome, Firefox, Safari o Edge. Si bloqueas el almacenamiento esencial, los ajustes de controles y sesión no se recordarán entre visitas."
+          ]
+        }
+      ]
     },
     "legal": {
-      "title": "Aviso Legal — LegacyX-GO",
-      "summary": "LegacyX-GO es un proyecto independiente de entretenimiento interactivo accesible en https://www.legacyxgo.com. Todos los logotipos, código fuente, diseño visual y documentación editorial pertenecen a sus respectivos autores. Para notificaciones oficiales, soporte técnico o derechos de propiedad intelectual puedes contactar en soporte@legacyxgo.com."
+      "title": "Aviso Legal y Titularidad — LegacyX-GO",
+      "summary": "Información oficial sobre la titularidad de https://www.legacyxgo.com, derechos de propiedad intelectual, exención de responsabilidad en enlaces externos y canales formales de notificación.",
+      "sections": [
+        {
+          "heading": "1. Identificación del titular",
+          "paragraphs": [
+            "LegacyX-GO es un proyecto independiente de entretenimiento interactivo operado por Daniel Sanchez desde Colombia y accesible públicamente a través del dominio canónico https://www.legacyxgo.com."
+          ]
+        },
+        {
+          "heading": "2. Propiedad intelectual e industrial",
+          "paragraphs": [
+            "Todos los elementos del juego —motor físico determinista en TypeScript, interfaz Svelte 5, logotipo L·X, ilustraciones Cyber-Pitch, guías técnicas y artículos del devlog— están protegidos por la normativa aplicable de derechos de autor."
+          ]
+        },
+        {
+          "heading": "3. Limitación de responsabilidad y enlaces externos",
+          "paragraphs": [
+            "Trabajamos para mantener alta disponibilidad y una experiencia segura, pero no garantizamos ausencia absoluta de interrupciones causadas por redes de terceros o proveedores de Internet. Los enlaces hacia Discord, YouTube, Instagram o TikTok se rigen por las políticas de cada plataforma."
+          ]
+        },
+        {
+          "heading": "4. Canal oficial de notificaciones",
+          "paragraphs": [
+            "Para consultas legales, reportes de abuso, notificaciones de derechos de autor o solicitudes de prensa, escribe directamente a soporte@legacyxgo.com indicando el asunto y la URL correspondiente."
+          ]
+        }
+      ]
     },
     "rights": {
-      "title": "Derechos de Usuario y Eliminación de Datos — LegacyX-GO",
-      "summary": "Garantizamos el derecho de acceso, rectificación, portabilidad y eliminación total de tus datos personales conforme a las buenas prácticas GDPR y requisitos de Google Play. Puedes iniciar la eliminación permanente e inmediata de tu cuenta y datos asociados desde /delete-account o solicitar asistencia adicional escribiendo a soporte@legacyxgo.com."
+      "title": "Derechos de Usuario (ARCO y GDPR) — LegacyX-GO",
+      "summary": "Guía práctica para ejercer tus derechos de acceso, rectificación, portabilidad, oposición y eliminación definitiva de datos personales en LegacyX-GO bajo GDPR, CCPA/CPRA, LGPD y la Ley 1581 de Colombia.",
+      "sections": [
+        {
+          "heading": "1. Derechos disponibles para cada jugador",
+          "paragraphs": [
+            "Si dispones de una cuenta registrada en LegacyX-GO, puedes ejercer en cualquier momento los siguientes derechos de protección de datos:"
+          ],
+          "bullets": [
+            "Acceso y portabilidad: consultar y recibir copia de los datos de perfil y estadísticas asociadas a tu cuenta.",
+            "Rectificación: actualizar tu apodo, equipaciones personalizadas o preferencias de comunicación.",
+            "Supresión (derecho al olvido): eliminar permanentemente tu cuenta, estadísticas ELO y repeticiones en la nube.",
+            "Oposición y limitación: revocar consentimientos publicitarios o de cookies no esenciales."
+          ]
+        },
+        {
+          "heading": "2. Eliminación inmediata por autoservicio",
+          "paragraphs": [
+            "Puedes borrar tu cuenta sin esperar respuesta manual desde la página oficial /delete-account o dentro del juego en Ajustes > Cuenta > Eliminar mi cuenta. La acción elimina el registro de autenticación, el perfil competitivo y los replays asociados en Supabase."
+          ]
+        },
+        {
+          "heading": "3. Solicitudes asistidas por correo",
+          "paragraphs": [
+            "Si necesitas ayuda adicional para verificar la titularidad de un correo antiguo o ejercer derechos ARCO/GDPR específicos, envía una solicitud desde la dirección registrada a soporte@legacyxgo.com."
+          ]
+        },
+        {
+          "heading": "4. Conservación tras la eliminación",
+          "paragraphs": [
+            "Una vez confirmada la supresión, no conservamos copias activas de tu perfil ni de tus repeticiones, salvo obligaciones legales mínimas de seguridad y prevención de fraude técnico."
+          ]
+        }
+      ]
     }
   }
 }
