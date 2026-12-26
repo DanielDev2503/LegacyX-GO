@@ -174,6 +174,7 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     expect(rootHtml).toContain('https://www.instagram.com/legacyxgo/');
     expect(rootHtml).toContain('https://www.tiktok.com/@legacyxgo');
     expect(rootHtml).toContain('https://discord.gg/VBg4fqdY4N');
+    expect(rootHtml).toContain('https://www.youtube.com/@LegacyX-GO');
 
     const enRes = await requestRaw(port, '/en/');
     expect(enRes.status).toBe(200);

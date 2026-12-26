@@ -72,6 +72,7 @@ function renderFooter(locale) {
     <a href="/legal/cookies">Cookies</a>
     <a href="/delete-account">${locale === 'en' ? 'Delete Account' : locale === 'pt' ? 'Excluir conta' : 'Eliminar cuenta'}</a>
     <a href="${DISCORD_URL}" rel="noopener noreferrer">Discord</a>
+    <a href="https://www.youtube.com/@LegacyX-GO" rel="noopener noreferrer">YouTube</a>
     <a href="https://www.instagram.com/legacyxgo/" rel="noopener noreferrer">Instagram</a>
     <a href="https://www.tiktok.com/@legacyxgo" rel="noopener noreferrer">TikTok</a>
     <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>

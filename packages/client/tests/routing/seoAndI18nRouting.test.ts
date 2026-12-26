@@ -121,6 +121,7 @@ describe('Multi-language routing, SEO guides, Landing conversion & 9:16 export c
     const rendered = render(LandingPage);
     expect(rendered.body).toContain('/icons/logo-72.webp');
     expect(rendered.body).toContain('https://discord.gg/VBg4fqdY4N');
+    expect(rendered.body).toContain('https://www.youtube.com/@LegacyX-GO');
     expect(rendered.body).toContain('/juegos-como-haxball');
     expect(rendered.body).toContain('/futbol-online-con-amigos');
     expect(rendered.body).toContain('/como-jugar');

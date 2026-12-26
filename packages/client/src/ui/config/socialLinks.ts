@@ -1,4 +1,4 @@
-export type SocialIconKind = 'discord' | 'instagram' | 'tiktok';
+export type SocialIconKind = 'discord' | 'youtube' | 'instagram' | 'tiktok';
 
 export interface SocialLinkEntry {
   id: string;
@@ -25,6 +25,16 @@ export const SOCIAL_LINKS: readonly SocialLinkEntry[] = [
     url: 'https://discord.gg/VBg4fqdY4N',
     accentColor: '#5865f2',
     iconKind: 'discord'
+  },
+  {
+    id: 'youtube',
+    label: 'YouTube',
+    description: 'Goles con efecto Magnus, guías tácticas, torneos 3v3 y devlogs oficiales.',
+    cta: 'Suscribirse en YouTube',
+    badge: 'Activo',
+    url: 'https://www.youtube.com/@LegacyX-GO',
+    accentColor: '#ff0033',
+    iconKind: 'youtube'
   },
   {
     id: 'instagram',

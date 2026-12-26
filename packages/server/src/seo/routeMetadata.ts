@@ -172,6 +172,7 @@ const LANDING_FAQS: Record<'es' | 'en' | 'pt', readonly FaqItem[]> = {
 
 const OFFICIAL_SAME_AS: readonly string[] = [
   'https://discord.gg/VBg4fqdY4N',
+  'https://www.youtube.com/@LegacyX-GO',
   'https://www.instagram.com/legacyxgo/',
   'https://www.tiktok.com/@legacyxgo'
 ];
