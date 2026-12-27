@@ -1,6 +1,7 @@
 import { userProfile } from './userProfile.svelte.js';
 import { gameUI } from './gameUI.svelte.js';
 import { resolveApiUrl } from '../../net/apiBase.js';
+import { syncPlayGamesProgress } from '../../native/playGames.js';
 
 export interface ClubKitSpec {
   pattern: string;
@@ -142,6 +143,9 @@ class ClubStore {
           if (me?.success) {
             this.myClub = me.club ?? null;
             this.myRole = me.myRole ?? null;
+            if (this.myClub) {
+              void syncPlayGamesProgress({ hasClub: true });
+            }
             this.members = Array.isArray(me.members) ? me.members : [];
             this.announcements = Array.isArray(me.announcements) ? me.announcements : [];
             this.pendingInvites = Array.isArray(me.invites) ? me.invites : [];

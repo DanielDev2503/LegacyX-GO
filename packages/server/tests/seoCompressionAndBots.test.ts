@@ -279,6 +279,35 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     expect(delHtml).toContain('Eliminar Cuenta y Datos — LegacyX-GO');
   });
 
+  it('serves /.well-known/assetlinks.json with 200 application/json for Android App Links', async () => {
+    const wellKnownDir = path.join(tmpDir, '.well-known');
+    fs.mkdirSync(wellKnownDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(wellKnownDir, 'assetlinks.json'),
+      JSON.stringify([
+        {
+          relation: ['delegate_permission/common.handle_all_urls'],
+          target: {
+            namespace: 'android_app',
+            package_name: 'com.legacyx.go',
+            sha256_cert_fingerprints: [
+              'C8:0B:75:BD:76:A5:A2:1D:54:37:87:42:33:79:1E:CB:27:BA:47:E6:03:64:13:BF:32:D4:81:93:E4:FC:F4:41'
+            ]
+          }
+        }
+      ]),
+      'utf8'
+    );
+
+    const res = await requestRaw(port, '/.well-known/assetlinks.json');
+    expect(res.status).toBe(200);
+    expect(String(res.headers['content-type'] ?? '')).toContain('application/json');
+    expect(String(res.headers['cache-control'] ?? '')).toContain('max-age=3600');
+    const json = JSON.parse(res.body.toString('utf8'));
+    expect(json[0]?.target?.package_name).toBe('com.legacyx.go');
+    expect(json[0]?.relation).toContain('delegate_permission/common.handle_all_urls');
+  });
+
   it('DedicatedHost spawns bots per team, yields slots on human join, and restores bots on disconnect', () => {
     const host = new DedicatedHost({
       roomName: 'Bot Arena Test',

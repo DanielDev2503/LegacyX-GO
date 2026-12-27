@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.legacyx.go",
+      "sha256_cert_fingerprints": [
+        "C8:0B:75:BD:76:A5:A2:1D:54:37:87:42:33:79:1E:CB:27:BA:47:E6:03:64:13:BF:32:D4:81:93:E4:FC:F4:41",
+        "5C:8B:0D:41:3D:C1:74:9E:5E:3B:7D:DE:0B:BD:F7:47:C1:E3:14:54:19:2A:1D:AE:DB:85:05:87:A8:56:6F:DF"
+      ]
+    }
+  }
+]

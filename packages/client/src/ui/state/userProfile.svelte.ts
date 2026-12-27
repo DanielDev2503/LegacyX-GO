@@ -9,6 +9,7 @@ import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
+import { syncPlayGamesProgress } from '../../native/playGames.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
 import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRecorder.svelte.js';
 import {
@@ -1043,6 +1044,12 @@ class UserProfileStore {
     this.persistSession();
     if (this.isAuthenticated && this.username) {
       gameUI.setPlayerNickname(this.username);
+      void syncPlayGamesProgress({
+        elo: this.elo,
+        goals: this.stats.goals,
+        wins: this.stats.wins,
+        matchesPlayed: this.stats.matchesPlayed
+      });
       if (this.id) {
         this.broadcastSessionClaim(this.id);
       }

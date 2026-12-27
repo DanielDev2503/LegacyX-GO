@@ -730,6 +730,11 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
       if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
         headers['Cache-Control'] = 'public, max-age=31536000, immutable';
       } else if (
+        normalizedFilePath.includes('/.well-known/') ||
+        normalizedFilePath.includes('\\.well-known\\')
+      ) {
+        headers['Cache-Control'] = 'public, max-age=3600';
+      } else if (
         ext === '.webp' ||
         ext === '.png' ||
         ext === '.jpg' ||

@@ -6,6 +6,7 @@
 import { Capacitor } from '@capacitor/core';
 import { soundFX } from '../../audio/SoundFX.js';
 import { trackAnalyticsEvent } from '../../analytics/ga4.js';
+import { onPlayGamesMatchCompleted } from '../../native/playGames.js';
 import { sharedSignaling, type SignalingClient } from '../../net/SignalingClient.js';
 import {
   type GameplayConfig,
@@ -3856,6 +3857,9 @@ class GameUIStore {
           room_type: this.roomType,
           is_practice: this.isPracticeMode
         });
+        if (!this.isPracticeMode) {
+          void onPlayGamesMatchCompleted();
+        }
         if (!this.isSecondaryOverlayOpen) {
           this.modalStack = [];
           this.activeModal = 'STATS';

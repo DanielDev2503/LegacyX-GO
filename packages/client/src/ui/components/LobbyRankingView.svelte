@@ -2,6 +2,11 @@
   import { userProfile, type LeaderboardCategory, type LeaderboardEntry, type PersonalRankSummary } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import {
+    isPlayGamesAvailable,
+    openPlayGamesAchievements,
+    openPlayGamesLeaderboards
+  } from '../../native/playGames.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import LobbyIcons, { type LobbyIconName } from './LobbyIcons.svelte';
@@ -219,6 +224,31 @@
         </button>
       {/if}
     </div>
+
+    {#if isPlayGamesAvailable()}
+      <div class="play-games-actions" aria-label="Google Play Games">
+        <button
+          type="button"
+          class="pg-action-btn"
+          onclick={() => {
+            soundFX.playUIClick();
+            void openPlayGamesAchievements();
+          }}
+        >
+          Logros Play
+        </button>
+        <button
+          type="button"
+          class="pg-action-btn"
+          onclick={() => {
+            soundFX.playUIClick();
+            void openPlayGamesLeaderboards();
+          }}
+        >
+          Marcadores Play
+        </button>
+      </div>
+    {/if}
   </div>
 
   <!-- COLUMNA DERECHA: ALL-TIME (#1 CON CORONA..#5+ Y PIE "#?? Yo") -->
@@ -723,6 +753,31 @@
     .me-metric-big {
       font-size: 0.82rem;
     }
+  }
+
+  .play-games-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .pg-action-btn {
+    border: 1px solid rgba(0, 229, 255, 0.42);
+    background: rgba(10, 16, 26, 0.96);
+    color: #7df3ff;
+    border-radius: 10px;
+    padding: 7px 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+  }
+
+  .pg-action-btn:hover {
+    border-color: #2ecc71;
+    color: #ffffff;
+    transform: translateY(-1px);
   }
 
   @media (max-width: 640px) {
