@@ -4,7 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { setupSignalingServer, registry, notifyUserSocket } from './signalingServer.js';
+import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember } from './signalingServer.js';
 import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 import {
@@ -597,10 +597,21 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
 
         if (parsedUrl.pathname === '/api/clubs/member/remove' && req.method === 'POST') {
           const body = await readJsonBody(req);
+          const targetUserId = body.targetUserId ? String(body.targetUserId).trim() || null : null;
           const result = await authService.leaveOrKickClubMember(
             bearer,
-            body.targetUserId ? String(body.targetUserId) : null
+            targetUserId
           );
+          if (result?.success) {
+            let removedUserId = targetUserId;
+            if (!removedUserId && bearer) {
+              const callerProfile = await authService.verifySession(bearer);
+              removedUserId = callerProfile?.id ? String(callerProfile.id) : null;
+            }
+            if (removedUserId) {
+              evictClubChatMember(removedUserId);
+            }
+          }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
@@ -839,6 +850,7 @@ export {
   getRuntimeIceServers,
   setupSignalingServer,
   setupSignaling,
+  evictClubChatMember,
   resolveCountryCode,
   type RoomConfig,
   type Room,

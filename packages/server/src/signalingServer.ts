@@ -269,6 +269,17 @@ export const getRuntimeIceServers = getMeteredIceServers;
 export const registry = new RoomRegistry();
 
 let activeSocketMapRef: Map<string, WebSocket> | null = null;
+const activeClubChatEvictors = new Set<(userId: string) => number>();
+
+export function evictClubChatMember(userId: string): number {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return 0;
+  let evicted = 0;
+  for (const evict of activeClubChatEvictors) {
+    evicted += evict(cleanUserId);
+  }
+  return evicted;
+}
 
 export function notifyUserSocket(userId: string, payload: Record<string, unknown>): boolean {
   if (!userId || !activeSocketMapRef) return false;
@@ -297,7 +308,20 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const socketIdentity = new Map<WebSocket, { userId?: string; clientSessionId?: string }>();
   const activeUserSockets = new Map<string, WebSocket>();
   activeSocketMapRef = activeUserSockets;
-  const socketClubId = new WeakMap<WebSocket, string>();
+  const socketClubBinding = new Map<WebSocket, { clubId: string; userId: string }>();
+  function evictClubChatMemberLocal(userId: string): number {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return 0;
+    let evicted = 0;
+    for (const [sock, binding] of socketClubBinding.entries()) {
+      if (binding.userId === cleanUserId) {
+        socketClubBinding.delete(sock);
+        evicted += 1;
+      }
+    }
+    return evicted;
+  }
+  activeClubChatEvictors.add(evictClubChatMemberLocal);
   const globalChat = options?.globalChatService ?? new GlobalChatService();
   const socialService = new PresenceAndSocialService();
   const pendingPingProbes = new Map<
@@ -446,9 +470,9 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       if (activeUserSockets.get(prevUserId) === socket) {
         activeUserSockets.delete(prevUserId);
       }
+      socketClubBinding.delete(socket);
       if (!current.userId) {
         (socket as AliveWebSocket).cachedProfile = null;
-        socketClubId.delete(socket);
       }
     }
 
@@ -651,6 +675,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
   wss.on('close', () => {
     clearInterval(heartbeatInterval);
+    activeClubChatEvictors.delete(evictClubChatMemberLocal);
+    socketClubBinding.clear();
     for (const timer of hostGraceTimers.values()) {
       clearTimeout(timer);
     }
@@ -1088,7 +1114,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'AUTH_LOGOUT': {
             const prevOnline = getRealOnlineCount();
             ws.cachedProfile = null;
-            socketClubId.delete(socket);
+            socketClubBinding.delete(socket);
             updateSocketIdentity(socket, { userId: null, clientSessionId: msg.clientSessionId }, undefined, false);
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
@@ -1107,11 +1133,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 ws.cachedProfile = verified;
               } else {
                 ws.cachedProfile = null;
-                socketClubId.delete(socket);
+                socketClubBinding.delete(socket);
               }
             } else if (!msg.userId) {
               ws.cachedProfile = null;
-              socketClubId.delete(socket);
+              socketClubBinding.delete(socket);
             }
             const prevOnline = getRealOnlineCount();
             updateSocketIdentity(socket, msg, verifiedUserId, Boolean(verifiedUserId));
@@ -1951,15 +1977,21 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'CLUB_CHAT_JOIN': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
-            if (prof?.id) {
-              ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
+            const prof = accessToken ? await authService.verifySession(accessToken) : null;
+            if (!prof?.id) {
+              ws.cachedProfile = null;
+              socketClubBinding.delete(socket);
+              break;
             }
+            ws.cachedProfile = prof;
+            updateSocketIdentity(socket, msg, prof.id, false);
             const clubState = await authService.fetchMyClubState(accessToken);
-            if (!clubState.success || !clubState.club?.id) break;
+            if (!clubState.success || !clubState.club?.id) {
+              socketClubBinding.delete(socket);
+              break;
+            }
             const clubId = String(clubState.club.id);
-            socketClubId.set(socket, clubId);
+            socketClubBinding.set(socket, { clubId, userId: String(prof.id) });
             if (socialService.getClubHistory(clubId).length === 0) {
               const rows = await authService.fetchClubMessages(accessToken, clubId);
               if (rows.length > 0) {
@@ -2002,19 +2034,29 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const prof = await authService.verifySession(accessToken);
             if (!prof) {
               ws.cachedProfile = null;
-              socketClubId.delete(socket);
+              socketClubBinding.delete(socket);
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'Sesión inválida o expirada.' });
               break;
             }
             ws.cachedProfile = prof;
             updateSocketIdentity(socket, msg, prof.id, false);
             const clubState = await authService.fetchMyClubState(accessToken);
-            if (!clubState.club?.id) {
+            if (!clubState.success || !clubState.club?.id) {
+              socketClubBinding.delete(socket);
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'No perteneces a ningún Club.' });
               break;
             }
             const clubId = String(clubState.club.id);
-            socketClubId.set(socket, clubId);
+            const verifiedUserId = String(prof.id);
+            socketClubBinding.set(socket, { clubId, userId: verifiedUserId });
+            const activeMemberIds = new Set<string>(
+              Array.isArray(clubState.members)
+                ? clubState.members
+                    .map((m: any) => (m?.userId !== undefined && m?.userId !== null ? String(m.userId) : ''))
+                    .filter(Boolean)
+                : []
+            );
+            activeMemberIds.add(verifiedUserId);
             const full = await authService.fetchFullProfile(prof.id, accessToken);
             const pub = socialService.publishClubMessage(
               clubId,
@@ -2036,7 +2078,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             void authService.persistClubMessage(clubId, prof.id, pub.message.content, accessToken);
             const pkt = JSON.stringify({ type: 'CLUB_CHAT_MSG', message: pub.message });
             for (const client of wss.clients) {
-              if (client.readyState === WebSocket.OPEN && socketClubId.get(client) === clubId) {
+              const binding = socketClubBinding.get(client);
+              if (!binding || binding.clubId !== clubId) continue;
+              if (!activeMemberIds.has(binding.userId)) {
+                socketClubBinding.delete(client);
+                continue;
+              }
+              if (client.readyState === WebSocket.OPEN) {
                 try {
                   client.send(pkt);
                 } catch {}
@@ -2053,7 +2101,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             if (!prof || !targetId || !content) {
               if (!prof) {
                 ws.cachedProfile = null;
-                socketClubId.delete(socket);
+                socketClubBinding.delete(socket);
               }
               send(socket, { type: 'DM_ERROR', error: 'Sesión o destinatario inválido para mensaje privado.' });
               break;
@@ -2182,7 +2230,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
             socketToPeerId.delete(socket);
             socketIdentity.delete(socket);
-            socketClubId.delete(socket);
+            socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
 
       handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
@@ -2191,7 +2239,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     });
   });
 
-  return { registry, peerSockets, getRealOnlineCount, globalChat, socialService };
+  return {
+    registry,
+    peerSockets,
+    getRealOnlineCount,
+    globalChat,
+    socialService,
+    evictClubChatMember: evictClubChatMemberLocal
+  };
 }
 
 export const setupSignaling = setupSignalingServer;
