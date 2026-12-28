@@ -271,24 +271,51 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       const server = await createEphemeralSignaling();
       cleanups.push(() => server.close());
 
-      vi.spyOn((await import('../src/auth/AuthService.js')).authService, 'verifySession').mockResolvedValue({
-        id: 'rep-1',
-        username: 'RepUser',
-        displayName: 'RepUser',
-        email: 'rep@legacyx.gg',
-        role: 'representante',
-        isVerified: true,
-        nameChanged: false,
-        elo: 1000,
-        matchesPlayed: 0,
-        wins: 0,
-        losses: 0,
-        draws: 0,
-        goals: 0,
-        assists: 0,
-        saves: 0,
-        mvpCount: 0
-      } as any);
+      vi.spyOn((await import('../src/auth/AuthService.js')).authService, 'verifySession').mockImplementation(
+        async (token?: string | null) => {
+          if (token === 'rep-jwt') {
+            return {
+              id: 'rep-1',
+              username: 'RepUser',
+              displayName: 'RepUser',
+              email: 'rep@legacyx.gg',
+              role: 'representante',
+              isVerified: true,
+              nameChanged: false,
+              elo: 1000,
+              matchesPlayed: 0,
+              wins: 0,
+              losses: 0,
+              draws: 0,
+              goals: 0,
+              assists: 0,
+              saves: 0,
+              mvpCount: 0
+            } as any;
+          }
+          if (token === 'guest-jwt-verified') {
+            return {
+              id: 'u2',
+              username: 'GuestPro',
+              displayName: 'GuestPro',
+              email: 'guest@legacyx.gg',
+              role: 'jugador',
+              isVerified: true,
+              nameChanged: false,
+              elo: 1050,
+              matchesPlayed: 0,
+              wins: 0,
+              losses: 0,
+              draws: 0,
+              goals: 0,
+              assists: 0,
+              saves: 0,
+              mvpCount: 0
+            } as any;
+          }
+          return null;
+        }
+      );
 
       const host = await connectClient(server.url);
       cleanups.push(() => host.ws.close());
@@ -305,6 +332,17 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       );
       const created = await host.waitFor((m) => m.type === 'ROOM_CREATED');
 
+      const guest = await connectClient(server.url);
+      cleanups.push(() => guest.ws.close());
+      guest.ws.send(
+        JSON.stringify({
+          type: 'ROOM_JOIN',
+          roomId: created.roomId,
+          accessToken: 'guest-jwt-verified'
+        })
+      );
+      await guest.waitFor((m) => m.type === 'ROOM_JOINED');
+
       // Send report WITHOUT RANKED_MATCH_START (no active match token)
       host.ws.send(
         JSON.stringify({
@@ -318,7 +356,7 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
           blueScore: 0,
           winner: 'red',
           participants: [
-            { userId: 'u1', team: 'red', goals: 1, assists: 0, saves: 0, isMvp: true },
+            { userId: 'rep-1', team: 'red', goals: 1, assists: 0, saves: 0, isMvp: true },
             { userId: 'u2', team: 'blue', goals: 0, assists: 0, saves: 0, isMvp: false }
           ]
         })
@@ -328,15 +366,30 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       expect(result.success).toBe(false);
 
       // Now execute valid RANKED_MATCH_START -> RANKED_MATCH_REPORT and confirm single consumption (no replay)
-      const fetchSpy2 = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 })
-      );
+      let reportRpcCalls = 0;
+      const fetchSpy2 = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/rest/v1/player_rankings')) {
+          return new Response(
+            JSON.stringify([
+              { player_id: 'rep-1', elo: 1000 },
+              { player_id: 'u2', elo: 1050 }
+            ]),
+            { status: 200 }
+          );
+        }
+        if (url.includes('/rest/v1/rpc/report_ranked_match')) {
+          reportRpcCalls++;
+          return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      });
       host.ws.send(
         JSON.stringify({
           type: 'RANKED_MATCH_START',
           roomId: created.roomId,
           stadiumId: 'mediano',
-          participantUserIds: ['u1', 'u2'],
+          participantUserIds: ['rep-1', 'u2'],
           accessToken: 'rep-jwt'
         })
       );
@@ -354,20 +407,21 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
         blueScore: 1,
         winner: 'red',
         participants: [
-          { userId: 'u1', team: 'red', goals: 2, assists: 0, saves: 1, isMvp: true },
+          { userId: 'rep-1', team: 'red', goals: 2, assists: 0, saves: 1, isMvp: true },
           { userId: 'u2', team: 'blue', goals: 1, assists: 0, saves: 2, isMvp: false }
         ]
       };
       host.ws.send(JSON.stringify(validReportMsg));
       const okRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
       expect(okRes.success).toBe(true);
-      expect(fetchSpy2).toHaveBeenCalledTimes(1);
+      expect(reportRpcCalls).toBe(1);
+      expect(fetchSpy2).toHaveBeenCalled();
 
       // Replay of the exact same matchToken must be rejected without calling RPC again
       host.ws.send(JSON.stringify(validReportMsg));
       const replayRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
       expect(replayRes.success).toBe(false);
-      expect(fetchSpy2).toHaveBeenCalledTimes(1);
+      expect(reportRpcCalls).toBe(1);
     });
   });
 

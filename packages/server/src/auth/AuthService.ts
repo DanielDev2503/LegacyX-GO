@@ -1,4 +1,4 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { RankedParticipantStat } from '@legacyx/core';
 
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
@@ -106,6 +106,23 @@ const MAX_RANKED_DURATION_SECONDS = 7200;
 const MAX_RANKED_SCORE = 100;
 const MAX_RANKED_SAVES = 300;
 const MAX_RANKED_PARTICIPANTS = 30;
+export const MATCH_TOKEN_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+
+let devFallbackMatchTokenSecret: string | null = null;
+
+function resolveMatchTokenSecret(): string {
+  const configured = (process.env.MATCH_TOKEN_SECRET || '').trim();
+  if (configured) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('MATCH_TOKEN_SECRET environment variable is required in production.');
+  }
+  if (!devFallbackMatchTokenSecret) {
+    devFallbackMatchTokenSecret = randomBytes(32).toString('hex');
+  }
+  return devFallbackMatchTokenSecret;
+}
 
 export function validateRankedMatchReport(
   report: RankedMatchReportInput,
@@ -343,8 +360,7 @@ export class AuthService {
       process.env.SUPABASE_ANON_KEY ||
       DEFAULT_SUPABASE_PUBLISHABLE_KEY;
     this.serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-    this.tokenSecret =
-      process.env.MATCH_TOKEN_SECRET || 'legacyx_go_ranked_match_token_hmac_v1';
+    this.tokenSecret = resolveMatchTokenSecret();
     this.superadminIdentifiers = new Set(
       (process.env.SUPERADMIN_IDENTIFIERS || '')
         .split(',')
@@ -970,8 +986,48 @@ export class AuthService {
     }
     try {
       const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SignedMatchTokenPayload;
-      if (!parsed.roomId || !parsed.hostUserId) return null;
+      if (!parsed.roomId || !parsed.hostUserId || !Array.isArray(parsed.participantUserIds)) return null;
+      if (typeof parsed.issuedAt !== 'number' || !Number.isFinite(parsed.issuedAt)) return null;
+      const now = Date.now();
+      if (parsed.issuedAt > now || now - parsed.issuedAt > MATCH_TOKEN_MAX_AGE_MS) {
+        return null;
+      }
       return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  private async fetchAuthoritativeElos(
+    playerIds: string[],
+    bearerToken?: string
+  ): Promise<Map<string, number> | null> {
+    const uniqueIds = Array.from(new Set(playerIds.map((id) => String(id).trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      return new Map();
+    }
+    try {
+      const inList = uniqueIds.map((id) => encodeURIComponent(id)).join(',');
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/player_rankings?player_id=in.(${inList})&select=player_id,elo`,
+        { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) {
+        return null;
+      }
+      const rows = await res.json();
+      if (!Array.isArray(rows)) {
+        return null;
+      }
+      const eloByPlayerId = new Map<string, number>();
+      for (const row of rows) {
+        const playerId = typeof row?.player_id === 'string' ? row.player_id.trim() : '';
+        const elo = Number(row?.elo);
+        if (playerId && Number.isFinite(elo)) {
+          eloByPlayerId.set(playerId, elo);
+        }
+      }
+      return eloByPlayerId;
     } catch {
       return null;
     }
@@ -1001,41 +1057,76 @@ export class AuthService {
 
     const status = params.status === 'ABORTED' ? 'ABORTED' : 'COMPLETED';
 
-    const redPlayers = params.participants.filter((p) => p.team === 'red' && p.userId);
-    const bluePlayers = params.participants.filter((p) => p.team === 'blue' && p.userId);
-    const redAvgElo =
-      redPlayers.length > 0
-        ? redPlayers.reduce((sum, p) => sum + (p.elo ?? 1000), 0) / redPlayers.length
-        : 1000;
-    const blueAvgElo =
-      bluePlayers.length > 0
-        ? bluePlayers.reduce((sum, p) => sum + (p.elo ?? 1000), 0) / bluePlayers.length
-        : 1000;
+    let playerUpdates: Array<{
+      player_id: string;
+      won: boolean;
+      draw: boolean;
+      result: 'win' | 'loss' | 'draw';
+      elo_delta: number;
+      goals: number;
+      assists: number;
+      saves: number;
+      is_mvp: boolean;
+    }> = [];
 
-    const playerUpdates =
-      status === 'COMPLETED'
-        ? params.participants
-            .filter((p) => Boolean(p.userId))
-            .map((p) => {
-              const isDraw = params.winner === 'draw';
-              const won = !isDraw && p.team === params.winner;
-              const outcome: 'win' | 'loss' | 'draw' = isDraw ? 'draw' : won ? 'win' : 'loss';
-              const oppElo = p.team === 'red' ? blueAvgElo : redAvgElo;
-              const eloDelta = calculateEloDelta(p.elo ?? 1000, oppElo, outcome);
+    if (status === 'COMPLETED') {
+      const allowedParticipantIds = new Set(
+        verified.participantUserIds.map((id) => String(id).trim()).filter(Boolean)
+      );
+      for (const p of params.participants) {
+        const uid = typeof p.userId === 'string' ? p.userId.trim() : '';
+        if (!uid || !allowedParticipantIds.has(uid)) {
+          return {
+            success: false,
+            error: 'El reporte contiene participantes que no pertenecen a la partida verificada.'
+          };
+        }
+      }
 
-              return {
-                player_id: p.userId,
-                won,
-                draw: isDraw,
-                result: outcome,
-                elo_delta: eloDelta,
-                goals: Math.max(0, Math.floor(p.goals || 0)),
-                assists: Math.max(0, Math.floor(p.assists || 0)),
-                saves: Math.max(0, Math.floor(p.saves || 0)),
-                is_mvp: Boolean(p.isMvp)
-              };
-            })
-        : [];
+      const participantIds = params.participants.map((p) => String(p.userId).trim()).filter(Boolean);
+      const authoritativeElos = await this.fetchAuthoritativeElos(participantIds, params.accessToken);
+      if (!authoritativeElos) {
+        return {
+          success: false,
+          error: 'No se pudo obtener el ELO autoritativo de los participantes.'
+        };
+      }
+
+      const getServerElo = (userId: string): number => authoritativeElos.get(userId.trim()) ?? 1000;
+
+      const redPlayers = params.participants.filter((p) => p.team === 'red' && p.userId);
+      const bluePlayers = params.participants.filter((p) => p.team === 'blue' && p.userId);
+      const redAvgElo =
+        redPlayers.length > 0
+          ? redPlayers.reduce((sum, p) => sum + getServerElo(p.userId), 0) / redPlayers.length
+          : 1000;
+      const blueAvgElo =
+        bluePlayers.length > 0
+          ? bluePlayers.reduce((sum, p) => sum + getServerElo(p.userId), 0) / bluePlayers.length
+          : 1000;
+
+      playerUpdates = params.participants
+        .filter((p) => Boolean(p.userId))
+        .map((p) => {
+          const isDraw = params.winner === 'draw';
+          const won = !isDraw && p.team === params.winner;
+          const outcome: 'win' | 'loss' | 'draw' = isDraw ? 'draw' : won ? 'win' : 'loss';
+          const oppElo = p.team === 'red' ? blueAvgElo : redAvgElo;
+          const eloDelta = calculateEloDelta(getServerElo(p.userId), oppElo, outcome);
+
+          return {
+            player_id: p.userId,
+            won,
+            draw: isDraw,
+            result: outcome,
+            elo_delta: eloDelta,
+            goals: Math.max(0, Math.floor(p.goals || 0)),
+            assists: Math.max(0, Math.floor(p.assists || 0)),
+            saves: Math.max(0, Math.floor(p.saves || 0)),
+            is_mvp: Boolean(p.isMvp)
+          };
+        });
+    }
 
     try {
       const rpcRes = await this.callRpc<{ success: boolean; status?: string; error?: string }>(

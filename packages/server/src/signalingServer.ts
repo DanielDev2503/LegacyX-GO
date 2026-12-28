@@ -520,6 +520,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   function maybeAbortRankedRoomMatch(room: {
     roomType: RoomCategory;
     activeMatchToken?: string | null;
+    activeMatchParticipantUserIds?: Set<string>;
     hostUserId?: string;
     hostAccessToken?: string;
     stadiumId: string;
@@ -527,6 +528,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     if (room.roomType === 'ranked' && room.activeMatchToken && room.hostUserId) {
       const tokenToAbort = room.activeMatchToken;
       room.activeMatchToken = null;
+      room.activeMatchParticipantUserIds?.clear();
       void authService.abortRankedMatch({
         matchToken: tokenToAbort,
         hostUserId: room.hostUserId,
@@ -1465,9 +1467,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               return;
             }
-            const participantIds = Array.isArray(msg.participantUserIds)
-              ? msg.participantUserIds.map((x: unknown) => String(x)).filter(Boolean)
-              : [];
+            const verifiedParticipantSet = new Set<string>([hostProfile.id]);
+            for (const guestPeerId of room.guests) {
+              const verifiedGuestUserId = room.guestUserIds.get(guestPeerId);
+              if (verifiedGuestUserId) {
+                verifiedParticipantSet.add(verifiedGuestUserId);
+              }
+            }
+            const participantIds = Array.from(verifiedParticipantSet);
             const matchToken = authService.issueMatchToken({
               roomId: room.id,
               hostUserId: hostProfile.id,
@@ -1477,6 +1484,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             room.hostUserId = hostProfile.id;
             room.hostAccessToken = accessToken;
             room.activeMatchToken = matchToken;
+            room.activeMatchParticipantUserIds = new Set(participantIds);
 
             send(socket, {
               type: 'RANKED_MATCH_TOKEN',
@@ -1641,6 +1649,23 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               return;
             }
 
+            if (reportPayload.status === 'COMPLETED') {
+              const allowedRoomParticipants = room.activeMatchParticipantUserIds;
+              const hasUnauthorizedParticipant = reportPayload.participants.some((p: any) => {
+                const uid = typeof p?.userId === 'string' ? p.userId.trim() : '';
+                return !uid || !allowedRoomParticipants.has(uid);
+              });
+              if (hasUnauthorizedParticipant) {
+                send(socket, {
+                  type: 'RANKED_MATCH_RESULT',
+                  roomId: String(msg.roomId || room.id || ''),
+                  success: false,
+                  error: 'El reporte contiene participantes que no pertenecen a esta sala clasificatoria.'
+                });
+                return;
+              }
+            }
+
             const reportRes = await authService.reportRankedMatch(reportPayload);
 
             let progressionRes: { success: boolean; players?: any[] } | null = null;
@@ -1673,6 +1698,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
             if (room.activeMatchToken === msg.matchToken) {
               room.activeMatchToken = null;
+              room.activeMatchParticipantUserIds.clear();
             }
 
             send(socket, {
@@ -1858,6 +1884,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const targetLeft = registry.leaveRoom(targetPeerId);
             if (!targetLeft && room.guests.has(targetPeerId)) {
               room.guests.delete(targetPeerId);
+              room.guestUserIds.delete(targetPeerId);
               room.currentPlayers = room.guests.size + 1;
             }
             broadcastRoomList();
