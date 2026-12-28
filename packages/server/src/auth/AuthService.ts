@@ -1266,40 +1266,87 @@ export class AuthService {
 
   public async grantMatchProgression(params: {
     matchToken: string;
+    roomId: string;
+    hostUserId: string;
     mode: 'casual' | 'ranked';
     durationSeconds: number;
     participants: MatchProgressionParticipant[];
   }): Promise<{ success: boolean; players?: any[]; error?: string }> {
-    if (!params.matchToken || !this.verifyMatchToken(params.matchToken)) {
+    const verified = params.matchToken ? this.verifyMatchToken(params.matchToken) : null;
+    if (!verified) {
       return { success: false, error: 'MatchToken inválido para progresión.' };
+    }
+    if (!params.roomId || verified.roomId !== params.roomId) {
+      return { success: false, error: 'MatchToken no corresponde a esta sala.' };
+    }
+    if (!params.hostUserId || verified.hostUserId !== params.hostUserId) {
+      return { success: false, error: 'MatchToken no coincide con el anfitrión autorizado.' };
+    }
+    if (typeof verified.issuedAt !== 'number' || !Number.isFinite(verified.issuedAt)) {
+      return { success: false, error: 'MatchToken inválido: marca de tiempo faltante.' };
+    }
+    const elapsedSeconds = (Date.now() - verified.issuedAt) / 1000;
+    if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 60) {
+      return { success: false, error: 'La partida debe durar al menos 60 segundos reales.' };
     }
     if (!Number.isFinite(params.durationSeconds) || params.durationSeconds < 60) {
       return { success: false, error: 'La partida debe durar al menos 60 segundos.' };
     }
+    const effectiveDurationSeconds = Math.floor(Math.min(params.durationSeconds, elapsedSeconds));
+    if (effectiveDurationSeconds < 60) {
+      return { success: false, error: 'La partida debe durar al menos 60 segundos reales.' };
+    }
+    const allowedParticipantIds = new Set(
+      Array.isArray(verified.participantUserIds)
+        ? verified.participantUserIds
+            .map((id) => (typeof id === 'string' ? id.trim() : ''))
+            .filter(Boolean)
+        : []
+    );
+    if (allowedParticipantIds.size < 2) {
+      return { success: false, error: 'MatchToken sin participantes verificados suficientes.' };
+    }
     if (!Array.isArray(params.participants) || params.participants.length < 2) {
       return { success: false, error: 'Se requieren al menos 2 participantes activos.' };
+    }
+    const seenPlayerIds = new Set<string>();
+    const dedupedParticipants: MatchProgressionParticipant[] = [];
+    for (const p of params.participants) {
+      const pid = typeof p?.playerId === 'string' ? p.playerId.trim() : '';
+      if (!pid) {
+        return { success: false, error: 'Participante inválido en el reporte de progresión.' };
+      }
+      if (!allowedParticipantIds.has(pid)) {
+        return { success: false, error: 'Uno o más participantes no pertenecen a la sala verificada.' };
+      }
+      if (seenPlayerIds.has(pid)) {
+        continue;
+      }
+      seenPlayerIds.add(pid);
+      dedupedParticipants.push({ ...p, playerId: pid });
+    }
+    if (dedupedParticipants.length < 2) {
+      return { success: false, error: 'Se requieren al menos 2 participantes verificados distintos.' };
     }
     if (!this.serviceRoleKey) {
       return { success: false, error: 'SUPABASE_SERVICE_ROLE_KEY no configurada en el servidor.' };
     }
     try {
-      const updates = params.participants
-        .filter((p) => Boolean(p.playerId))
-        .map((p) => ({
-          player_id: p.playerId,
-          won: Boolean(p.won),
-          draw: Boolean(p.draw),
-          goals: Math.max(0, Math.floor(p.goals || 0)),
-          assists: Math.max(0, Math.floor(p.assists || 0)),
-          saves: Math.max(0, Math.floor(p.saves || 0)),
-          is_mvp: Boolean(p.isMvp)
-        }));
+      const updates = dedupedParticipants.map((p) => ({
+        player_id: p.playerId,
+        won: Boolean(p.won),
+        draw: Boolean(p.draw),
+        goals: Math.max(0, Math.floor(p.goals || 0)),
+        assists: Math.max(0, Math.floor(p.assists || 0)),
+        saves: Math.max(0, Math.floor(p.saves || 0)),
+        is_mvp: Boolean(p.isMvp)
+      }));
       const res = await this.callRpc<{ success: boolean; players?: any[]; error?: string }>(
         'grant_match_progression',
         {
           p_match_token: params.matchToken,
           p_mode: params.mode,
-          p_duration_seconds: Math.round(params.durationSeconds),
+          p_duration_seconds: effectiveDurationSeconds,
           p_player_updates: updates
         },
         undefined,

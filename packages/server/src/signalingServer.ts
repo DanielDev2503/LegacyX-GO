@@ -470,6 +470,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     }
   }
 
+  function getVerifiedSocketUserId(sock: WebSocket | undefined): string | undefined {
+    if (!sock) return undefined;
+    const alive = sock as AliveWebSocket;
+    const cachedId = alive.cachedProfile?.isVerified ? alive.cachedProfile.id : undefined;
+    if (!cachedId) return undefined;
+    const ident = socketIdentity.get(sock);
+    if (ident?.userId && ident.userId !== cachedId) return undefined;
+    return cachedId;
+  }
+
   function clearPendingProbesForPeers(peerIds: Iterable<string>): void {
     const peerSet = new Set(peerIds);
     for (const [key, entry] of pendingPingProbes.entries()) {
@@ -962,7 +972,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 });
                 return;
               }
+              ws.cachedProfile = sessionProfile;
               hostUserId = sessionProfile.id;
+            } else if (accessToken && accessToken.trim().length > 0) {
+              const sessionProfile = await authService.verifySession(accessToken);
+              if (sessionProfile) {
+                ws.cachedProfile = sessionProfile;
+                hostUserId = sessionProfile.id;
+              }
             }
 
             const countryCode = resolveCountryCode({
@@ -1359,14 +1376,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             let joinerIsGuest = Boolean(msg.isGuest);
             let joinerIsVerified = false;
 
-            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
+            if (typeof msg.accessToken === 'string' && msg.accessToken.trim().length > 0) {
               const verifiedProfile = await authService.verifySession(msg.accessToken);
               if (verifiedProfile && verifiedProfile.isVerified) {
                 joinerUserId = verifiedProfile.id;
                 joinerIsGuest = false;
                 joinerIsVerified = true;
                 effectiveNickname = verifiedProfile.username;
+                ws.cachedProfile = verifiedProfile;
               } else {
+                ws.cachedProfile = null;
                 joinerIsGuest = true;
               }
             } else if (targetRoom.roomType === 'ranked') {
@@ -1496,18 +1515,48 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               break;
             }
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room.hostAccessToken;
-            const hostProfile = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile;
-            const hostUserId = hostProfile?.id ?? room.hostUserId ?? effectivePeerId;
-            const participantIds = Array.isArray(msg.participantUserIds)
-              ? msg.participantUserIds.map((x: unknown) => String(x)).filter(Boolean)
-              : [];
+            const accessToken =
+              typeof msg.accessToken === 'string' && msg.accessToken.trim()
+                ? msg.accessToken.trim()
+                : room.hostAccessToken;
+            const hostProfile = accessToken ? await authService.verifySession(accessToken) : null;
+            if (!hostProfile || (room.hostUserId && room.hostUserId !== hostProfile.id)) {
+              send(socket, {
+                type: 'ERROR',
+                code: 'MATCH_TOKEN_DENIED',
+                message: 'Se requiere una sesión verificada de anfitrión para iniciar un token de partida.'
+              });
+              break;
+            }
+            ws.cachedProfile = hostProfile;
+            updateSocketIdentity(socket, msg, hostProfile.id, false);
+
+            const verifiedParticipantSet = new Set<string>([hostProfile.id]);
+            for (const guestPeerId of room.guests) {
+              const guestSock = peerSockets.get(guestPeerId);
+              const guestUserId = getVerifiedSocketUserId(guestSock);
+              if (guestUserId) {
+                verifiedParticipantSet.add(guestUserId);
+              }
+            }
+            const participantIds = Array.from(verifiedParticipantSet);
+            if (participantIds.length < 2) {
+              send(socket, {
+                type: 'ERROR',
+                code: 'MATCH_TOKEN_DENIED',
+                message: 'Se requieren al menos 2 jugadores autenticados en la sala para otorgar progresión.'
+              });
+              break;
+            }
+
             const matchToken = authService.issueMatchToken({
               roomId: room.id,
-              hostUserId,
+              hostUserId: hostProfile.id,
               stadiumId: String(msg.stadiumId || room.stadiumId || 'mediano'),
               participantUserIds: participantIds
             });
+            room.hostUserId = hostProfile.id;
+            room.hostAccessToken = accessToken;
             room.activeMatchToken = matchToken;
             send(socket, {
               type: 'MATCH_TOKEN',
@@ -1539,6 +1588,19 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               break;
             }
+            const accessToken =
+              typeof msg.accessToken === 'string' && msg.accessToken.trim()
+                ? msg.accessToken.trim()
+                : room.hostAccessToken;
+            const hostProfile = accessToken ? await authService.verifySession(accessToken) : null;
+            if (!hostProfile || !room.hostUserId || hostProfile.id !== room.hostUserId) {
+              send(socket, {
+                type: 'MATCH_PROGRESSION_RESULT',
+                success: false,
+                error: 'Sesión del anfitrión no autorizada para reportar progresión de partida.'
+              });
+              break;
+            }
             const matchToken = String(msg.matchToken || '');
             if (!matchToken || room.activeMatchToken !== matchToken) {
               send(socket, {
@@ -1552,6 +1614,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const participants = Array.isArray(msg.participants) ? msg.participants : [];
             const progRes = await authService.grantMatchProgression({
               matchToken,
+              roomId: room.id,
+              hostUserId: hostProfile.id,
               mode: room.roomType === 'ranked' ? 'ranked' : 'casual',
               durationSeconds,
               participants
@@ -1664,6 +1728,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               if (progParticipants.length >= 2) {
                 progressionRes = await authService.grantMatchProgression({
                   matchToken: reportPayload.matchToken,
+                  roomId: room.id,
+                  hostUserId: hostProfile.id,
                   mode: 'ranked',
                   durationSeconds: reportPayload.durationSeconds,
                   participants: progParticipants
