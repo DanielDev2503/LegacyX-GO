@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupSignalingServer, registry, notifyUserSocket } from './signalingServer.js';
-import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
+import { authService, isValidUserRole, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 import {
   CANONICAL_ORIGIN,
@@ -384,13 +384,38 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
         }
 
         if (parsedUrl.pathname === '/api/auth/role' && req.method === 'POST') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+          const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+          const token = /^Bearer\s+/i.test(authHeader) ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+          if (!token) {
+            return sendJson(res, 401, { success: false, error: 'Token de sesión requerido.' });
+          }
+
+          const profile = await authService.verifySession(token);
+          if (!profile) {
+            return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
+          }
+          if (profile.role !== 'superadmin') {
+            return sendJson(res, 403, { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' });
+          }
+
           const body = await readJsonBody(req);
+          const targetUsername = body && typeof body === 'object' && typeof body.username === 'string'
+            ? body.username.trim()
+            : '';
+          if (!targetUsername) {
+            return sendJson(res, 400, { success: false, error: 'Nombre de usuario objetivo requerido.' });
+          }
+          if (!body || typeof body !== 'object' || !isValidUserRole(body.role)) {
+            return sendJson(res, 400, {
+              success: false,
+              error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+            });
+          }
+
           const result = await authService.setUserRole({
             accessToken: token,
-            targetUsername: body.username,
-            newRole: body.role as UserRole
+            targetUsername,
+            newRole: body.role
           });
           return sendJson(res, result.success ? 200 : 403, result);
         }

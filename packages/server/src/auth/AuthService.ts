@@ -4,6 +4,12 @@ import type { RankedParticipantStat } from '@legacyx/core';
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
 export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
 
+const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
+
+export function isValidUserRole(role: unknown): role is UserRole {
+  return typeof role === 'string' && VALID_USER_ROLES.has(role as UserRole);
+}
+
 export const RANKED_GUEST_REJECT_MESSAGE =
   'Esta sala es Clasificatoria. Debes iniciar sesión con una cuenta verificada para entrar.';
 
@@ -354,14 +360,16 @@ export class AuthService {
   }
 
   private buildHeaders(bearerToken?: string, useServiceRole: boolean = false): Record<string, string> {
+    const cleanBearer = typeof bearerToken === 'string' ? bearerToken.trim() : undefined;
+    const allowServiceFallback = bearerToken === undefined && useServiceRole && Boolean(this.serviceRoleKey);
     const key = useServiceRole && this.serviceRoleKey ? this.serviceRoleKey : this.apiKey;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       apikey: key
     };
-    if (bearerToken) {
-      headers.Authorization = `Bearer ${bearerToken}`;
-    } else if (useServiceRole && this.serviceRoleKey) {
+    if (cleanBearer) {
+      headers.Authorization = `Bearer ${cleanBearer}`;
+    } else if (allowServiceFallback) {
       headers.Authorization = `Bearer ${this.serviceRoleKey}`;
     }
     return headers;
@@ -825,15 +833,16 @@ export class AuthService {
   }
 
   public async verifySession(accessToken?: string | null): Promise<UserProfileRecord | null> {
-    if (!accessToken) return null;
+    const cleanToken = String(accessToken ?? '').trim();
+    if (!cleanToken) return null;
     try {
       const userRes = await fetch(`${this.supabaseUrl}/auth/v1/user`, {
-        headers: this.buildHeaders(accessToken)
+        headers: this.buildHeaders(cleanToken)
       });
       if (!userRes.ok) return null;
       const user = (await userRes.json()) as any;
       if (!user?.id) return null;
-      const profile = await this.fetchFullProfile(user.id, accessToken);
+      const profile = await this.fetchFullProfile(user.id, cleanToken);
       if (!profile || !profile.isVerified) return null;
       return profile;
     } catch {
@@ -1085,15 +1094,40 @@ export class AuthService {
     targetUsername: string;
     newRole: UserRole;
   }): Promise<{ success: boolean; error?: string }> {
+    const cleanToken = String(params.accessToken ?? '').trim();
+    if (!cleanToken) {
+      return { success: false, error: 'Token de sesión requerido.' };
+    }
+
+    const cleanUsername = typeof params.targetUsername === 'string' ? params.targetUsername.trim() : '';
+    if (!cleanUsername) {
+      return { success: false, error: 'Nombre de usuario objetivo requerido.' };
+    }
+
+    if (!isValidUserRole(params.newRole)) {
+      return {
+        success: false,
+        error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+      };
+    }
+
+    const caller = await this.verifySession(cleanToken);
+    if (!caller) {
+      return { success: false, error: 'Sesión expirada o no válida.' };
+    }
+    if (caller.role !== 'superadmin') {
+      return { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' };
+    }
+
     try {
       return await this.callRpc<{ success: boolean; error?: string }>(
         'admin_set_user_role',
         {
-          p_target_username: params.targetUsername,
+          p_target_username: cleanUsername,
           p_new_role: params.newRole
         },
-        params.accessToken,
-        Boolean(this.serviceRoleKey)
+        cleanToken,
+        false
       );
     } catch (err: any) {
       return { success: false, error: err?.message || 'Error al actualizar rol.' };
