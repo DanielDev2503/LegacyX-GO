@@ -1143,27 +1143,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const region = normalizeGlobalChatRegion(msg.region ?? ws.globalRegion);
             ws.globalRegion = region;
 
-            let profile = ws.cachedProfile ?? null;
-            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
-              const verified = await authService.verifySession(msg.accessToken);
-              if (verified) {
-                profile = verified;
-                ws.cachedProfile = verified;
-                updateSocketIdentity(socket, msg, verified.id, false);
-              }
-            }
-
-            if (profile && !globalChat.getActiveMute(profile.id)) {
-              const dbMute = await authService.checkGlobalMute(profile.id);
-              if (dbMute.muted && dbMute.expiresAtMs) {
-                globalChat.setMuteFromRecord(profile.id, dbMute.expiresAtMs, dbMute.reason);
-              }
-            }
-
             const rawText = String(msg.text ?? '');
             const muteCmdMatch = rawText.trim().match(/^\/mute\s+([A-Za-z0-9_.-]+)(?:\s+(\d+))?(?:\s+(.+))?$/i);
             if (muteCmdMatch) {
-              if (!profile || (profile.role !== 'superadmin' && profile.role !== 'representante')) {
+              const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+              const actor = accessToken ? await authService.verifySession(accessToken) : null;
+              if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
+                ws.cachedProfile = null;
                 send(socket, {
                   type: 'GLOBAL_CHAT_ERROR',
                   code: 'FORBIDDEN',
@@ -1171,8 +1157,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 });
                 break;
               }
+              ws.cachedProfile = actor;
+              updateSocketIdentity(socket, msg, actor.id, false);
+
               const targetUsername = muteCmdMatch[1]!;
-              const minutes = muteCmdMatch[2] ? Number.parseInt(muteCmdMatch[2], 10) : 30;
+              const minutes = Math.max(1, Math.min(10080, muteCmdMatch[2] ? Number.parseInt(muteCmdMatch[2], 10) : 30));
               const reason = muteCmdMatch[3] || '';
               const targetId =
                 (await authService.resolveUserIdByUsername(targetUsername)) ??
@@ -1194,14 +1183,37 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 });
                 break;
               }
-              globalChat.muteUser(profile.role, targetId, minutes * 60_000, reason, Date.now(), profile.id);
-              void authService.muteUserGlobal({
-                accessToken: typeof msg.accessToken === 'string' ? msg.accessToken : undefined,
+
+              const muteRes = await authService.muteUserGlobal({
+                accessToken,
                 targetUsername,
                 minutes,
                 reason
               });
-              const targetSock = activeUserSockets.get(targetId);
+              if (!muteRes.success) {
+                const errLower = (muteRes.error || '').toLowerCase();
+                const isForbidden =
+                  errLower.includes('autenticado') ||
+                  errLower.includes('superadmin') ||
+                  errLower.includes('representante');
+                if (isForbidden) {
+                  ws.cachedProfile = null;
+                }
+                send(socket, {
+                  type: 'GLOBAL_CHAT_ERROR',
+                  code: errLower.includes('no encontrado')
+                    ? 'USER_NOT_FOUND'
+                    : isForbidden
+                      ? 'FORBIDDEN'
+                      : 'MUTE_FAILED',
+                  error: muteRes.error || 'No se pudo aplicar el silencio en Chat Global.'
+                });
+                break;
+              }
+
+              const effectiveTargetId = muteRes.userId || targetId;
+              globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
+              const targetSock = activeUserSockets.get(effectiveTargetId);
               if (targetSock && targetSock.readyState === WebSocket.OPEN) {
                 send(targetSock, {
                   type: 'GLOBAL_CHAT_MUTE_NOTICE',
@@ -1216,6 +1228,23 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 message: `${targetUsername} silenciado por ${minutes} min.`
               });
               break;
+            }
+
+            let profile = ws.cachedProfile ?? null;
+            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
+              const verified = await authService.verifySession(msg.accessToken);
+              if (verified) {
+                profile = verified;
+                ws.cachedProfile = verified;
+                updateSocketIdentity(socket, msg, verified.id, false);
+              }
+            }
+
+            if (profile && !globalChat.getActiveMute(profile.id)) {
+              const dbMute = await authService.checkGlobalMute(profile.id);
+              if (dbMute.muted && dbMute.expiresAtMs) {
+                globalChat.setMuteFromRecord(profile.id, dbMute.expiresAtMs, dbMute.reason);
+              }
             }
 
             const senderInfo = profile
@@ -1270,9 +1299,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           }
 
           case 'GLOBAL_CHAT_MUTE': {
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : undefined;
-            const actor = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile;
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            const actor = accessToken ? await authService.verifySession(accessToken) : null;
             if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
+              ws.cachedProfile = null;
               send(socket, {
                 type: 'GLOBAL_CHAT_ERROR',
                 code: 'FORBIDDEN',
@@ -1280,13 +1310,17 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               break;
             }
+            ws.cachedProfile = actor;
+            updateSocketIdentity(socket, msg, actor.id, false);
+
             const minutes = Math.max(1, Math.min(10080, Number(msg.minutes || 30)));
             const reason = typeof msg.reason === 'string' ? msg.reason.trim() : '';
+            const targetUsername = typeof msg.targetUsername === 'string' ? msg.targetUsername.trim() : '';
             const targetUserId =
               typeof msg.targetUserId === 'string' && msg.targetUserId.trim()
                 ? msg.targetUserId.trim()
-                : typeof msg.targetUsername === 'string'
-                  ? await authService.resolveUserIdByUsername(msg.targetUsername)
+                : targetUsername
+                  ? await authService.resolveUserIdByUsername(targetUsername)
                   : null;
 
             if (!targetUserId) {
@@ -1298,16 +1332,41 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               break;
             }
 
-            globalChat.muteUser(actor.role, targetUserId, minutes * 60_000, reason, Date.now(), actor.id);
-            if (typeof msg.targetUsername === 'string' && msg.targetUsername.trim()) {
-              void authService.muteUserGlobal({
+            let effectiveTargetId = targetUserId;
+            if (targetUsername) {
+              const muteRes = await authService.muteUserGlobal({
                 accessToken,
-                targetUsername: msg.targetUsername.trim(),
+                targetUsername,
                 minutes,
                 reason
               });
+              if (!muteRes.success) {
+                const errLower = (muteRes.error || '').toLowerCase();
+                const isForbidden =
+                  errLower.includes('autenticado') ||
+                  errLower.includes('superadmin') ||
+                  errLower.includes('representante');
+                if (isForbidden) {
+                  ws.cachedProfile = null;
+                }
+                send(socket, {
+                  type: 'GLOBAL_CHAT_ERROR',
+                  code: errLower.includes('no encontrado')
+                    ? 'USER_NOT_FOUND'
+                    : isForbidden
+                      ? 'FORBIDDEN'
+                      : 'MUTE_FAILED',
+                  error: muteRes.error || 'No se pudo aplicar el silencio en Chat Global.'
+                });
+                break;
+              }
+              if (muteRes.userId) {
+                effectiveTargetId = muteRes.userId;
+              }
             }
-            const targetSock = activeUserSockets.get(targetUserId);
+
+            globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
+            const targetSock = activeUserSockets.get(effectiveTargetId);
             if (targetSock && targetSock.readyState === WebSocket.OPEN) {
               send(targetSock, {
                 type: 'GLOBAL_CHAT_MUTE_NOTICE',
@@ -1319,7 +1378,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             send(socket, {
               type: 'GLOBAL_CHAT_MUTE_RESULT',
               success: true,
-              targetUserId,
+              targetUserId: effectiveTargetId,
               minutes
             });
             break;

@@ -1350,11 +1350,15 @@ export class AuthService {
   }
 
   public async muteUserGlobal(params: {
-    accessToken?: string;
+    accessToken: string;
     targetUsername: string;
     minutes?: number;
     reason?: string;
   }): Promise<{ success: boolean; userId?: string; expiresAt?: string; error?: string }> {
+    const accessToken = typeof params.accessToken === 'string' ? params.accessToken.trim() : '';
+    if (!accessToken) {
+      return { success: false, error: 'No autenticado.' };
+    }
     try {
       const res = await this.callRpc<any>(
         'mute_user_global',
@@ -1363,8 +1367,8 @@ export class AuthService {
           p_minutes: params.minutes ?? 30,
           p_reason: params.reason ?? ''
         },
-        params.accessToken,
-        Boolean(this.serviceRoleKey && !params.accessToken)
+        accessToken,
+        false
       );
       return {
         success: Boolean(res?.success),
