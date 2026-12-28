@@ -294,7 +294,11 @@ export interface SignalingServerOptions {
 export function setupSignalingServer(wss: WebSocketServer, options?: SignalingServerOptions) {
   const peerSockets = new Map<string, WebSocket>();
   const socketToPeerId = new Map<WebSocket, string>();
-  const socketIdentity = new Map<WebSocket, { userId?: string; clientSessionId?: string }>();
+  const socketIdentity = new Map<WebSocket, { userId?: string; verified?: boolean; clientSessionId?: string }>();
+  const getVerifiedSocketUserId = (sock: WebSocket): string | undefined => {
+    const ident = socketIdentity.get(sock);
+    return ident?.verified && ident.userId ? ident.userId : undefined;
+  };
   const activeUserSockets = new Map<string, WebSocket>();
   activeSocketMapRef = activeUserSockets;
   const socketClubId = new WeakMap<WebSocket, string>();
@@ -409,23 +413,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     socket: WebSocket,
     msg: any,
     explicitUserId?: string,
-    enforceSingleSession: boolean = false
+    enforceSingleSession: boolean = false,
+    opts?: { clearUserId?: boolean }
   ): void {
-    const prevUserId = socketIdentity.get(socket)?.userId;
-    const current = { ...(socketIdentity.get(socket) ?? {}) };
+    const prevIdentity = socketIdentity.get(socket);
+    const prevUserId = prevIdentity?.verified ? prevIdentity.userId : undefined;
+    const current = { ...(prevIdentity ?? {}) };
     let changed = false;
 
-    if (explicitUserId) {
-      if (current.userId !== explicitUserId) {
-        current.userId = explicitUserId;
+    const cleanExplicitUserId =
+      typeof explicitUserId === 'string' && explicitUserId.trim() ? explicitUserId.trim() : undefined;
+
+    if (cleanExplicitUserId) {
+      if (current.userId !== cleanExplicitUserId || !current.verified) {
+        current.userId = cleanExplicitUserId;
+        current.verified = true;
         changed = true;
       }
-    } else if (msg && typeof msg === 'object' && 'userId' in msg) {
-      const nextUserId =
-        typeof msg.userId === 'string' && msg.userId.trim() ? msg.userId.trim() : undefined;
-      if (current.userId !== nextUserId) {
-        if (nextUserId) current.userId = nextUserId;
-        else delete current.userId;
+    } else if (opts?.clearUserId) {
+      if (current.userId !== undefined || current.verified) {
+        delete current.userId;
+        delete current.verified;
         changed = true;
       }
     }
@@ -453,19 +461,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     }
 
     if (changed) {
-      if (current.userId || current.clientSessionId) {
+      if ((current.verified && current.userId) || current.clientSessionId) {
         socketIdentity.set(socket, current);
       } else {
         socketIdentity.delete(socket);
       }
     }
 
-    if (
-      current.userId &&
-      (enforceSingleSession ||
-        msg?.singleSession === true ||
-        (typeof msg?.accessToken === 'string' && msg.accessToken.length > 10))
-    ) {
+    if (enforceSingleSession && current.verified && current.userId) {
       enforceSingleSessionForUser(socket, current.userId);
     }
   }
@@ -486,7 +489,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     for (const client of wss.clients) {
       if (client.readyState !== WebSocket.OPEN) continue;
       const ident = socketIdentity.get(client);
-      if (ident?.userId) {
+      if (ident?.verified && ident.userId) {
         seenKeys.add(`user:${ident.userId}`);
       } else if (ident?.clientSessionId) {
         seenKeys.add(`session:${ident.clientSessionId}`);
@@ -952,6 +955,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
 
             let hostUserId: string | undefined;
+            let verifiedHostAccessToken: string | undefined;
             if (requestedRoomType === 'ranked') {
               const sessionProfile = await authService.verifySession(accessToken);
               if (!sessionProfile || !canCreateRankedRoom(sessionProfile.role, false)) {
@@ -963,6 +967,19 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 return;
               }
               hostUserId = sessionProfile.id;
+              verifiedHostAccessToken = accessToken;
+              ws.cachedProfile = sessionProfile;
+            } else if (accessToken && accessToken.trim()) {
+              const sessionProfile = await authService.verifySession(accessToken.trim());
+              if (sessionProfile?.id) {
+                hostUserId = sessionProfile.id;
+                verifiedHostAccessToken = accessToken.trim();
+                ws.cachedProfile = sessionProfile;
+              } else {
+                hostUserId = getVerifiedSocketUserId(socket);
+              }
+            } else {
+              hostUserId = getVerifiedSocketUserId(socket);
             }
 
             const countryCode = resolveCountryCode({
@@ -986,7 +1003,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               countryCode,
               hostPingMs: ws.rttMs ?? 24,
               hostUserId,
-              hostAccessToken: accessToken,
+              hostAccessToken: verifiedHostAccessToken,
               hostClientSessionId:
                 typeof msg.clientSessionId === 'string' && msg.clientSessionId.trim()
                   ? msg.clientSessionId.trim()
@@ -1018,10 +1035,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               typeof msg.clientSessionId === 'string' && msg.clientSessionId.trim()
                 ? msg.clientSessionId.trim()
                 : socketIdentity.get(socket)?.clientSessionId;
-            let verifiedUserId = socketIdentity.get(socket)?.userId;
-            if (!verifiedUserId && typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
-              const verified = await authService.verifySession(msg.accessToken);
-              if (verified?.id) verifiedUserId = verified.id;
+            let verifiedUserId = getVerifiedSocketUserId(socket);
+            const reclaimAccessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            if (!verifiedUserId && reclaimAccessToken) {
+              const verified = await authService.verifySession(reclaimAccessToken);
+              if (verified?.id) {
+                verifiedUserId = verified.id;
+                ws.cachedProfile = verified;
+              }
             }
 
             const reclaimed = registry.reclaimRoom(roomId, effectivePeerId, {
@@ -1089,7 +1110,9 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const prevOnline = getRealOnlineCount();
             ws.cachedProfile = null;
             socketClubId.delete(socket);
-            updateSocketIdentity(socket, { userId: null, clientSessionId: msg.clientSessionId }, undefined, false);
+            updateSocketIdentity(socket, { clientSessionId: msg.clientSessionId }, undefined, false, {
+              clearUserId: true
+            });
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1099,22 +1122,30 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'AUTH_SESSION':
           case 'SET_USER_ID': {
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            const explicitSignOut =
+              !accessToken && 'userId' in msg && (msg.userId === null || msg.userId === '');
             let verifiedUserId: string | undefined;
-            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
-              const verified = await authService.verifySession(msg.accessToken);
+
+            if (accessToken) {
+              const verified = await authService.verifySession(accessToken);
               if (verified?.id) {
                 verifiedUserId = verified.id;
                 ws.cachedProfile = verified;
               } else {
-                ws.cachedProfile = null;
-                socketClubId.delete(socket);
+                break;
               }
-            } else if (!msg.userId) {
+            } else if (explicitSignOut) {
               ws.cachedProfile = null;
               socketClubId.delete(socket);
+            } else {
+              break;
             }
+
             const prevOnline = getRealOnlineCount();
-            updateSocketIdentity(socket, msg, verifiedUserId, Boolean(verifiedUserId));
+            updateSocketIdentity(socket, msg, verifiedUserId, Boolean(verifiedUserId), {
+              clearUserId: explicitSignOut
+            });
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1331,7 +1362,25 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'GET_ROOMS':
           case 'JOIN_LOBBY': {
             const prevOnline = getRealOnlineCount();
-            updateSocketIdentity(socket, msg);
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            let verifiedUserId: string | undefined;
+            if (accessToken) {
+              const verified = await authService.verifySession(accessToken);
+              if (verified?.id) {
+                verifiedUserId = verified.id;
+                ws.cachedProfile = verified;
+              }
+            }
+            const explicitSignOut =
+              normType === 'IDENTIFY' &&
+              !accessToken &&
+              'userId' in msg &&
+              (msg.userId === null || msg.userId === '');
+            if (explicitSignOut) {
+              ws.cachedProfile = null;
+              socketClubId.delete(socket);
+            }
+            updateSocketIdentity(socket, msg, verifiedUserId, false, { clearUserId: explicitSignOut });
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1394,10 +1443,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
             }
 
-            const effectiveJoinerUserId =
-              joinerUserId ??
-              socketIdentity.get(socket)?.userId ??
-              (typeof msg.userId === 'string' && msg.userId.trim() ? msg.userId.trim() : undefined);
+            const effectiveJoinerUserId = joinerUserId ?? getVerifiedSocketUserId(socket);
 
             const result = registry.joinRoom(effectivePeerId, roomId, password, {
               isGuest: joinerIsGuest,
@@ -1831,7 +1877,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               typeof msg.targetUserId === 'string' && msg.targetUserId.trim()
                 ? msg.targetUserId.trim()
                 : targetSocket
-                  ? socketIdentity.get(targetSocket)?.userId
+                  ? getVerifiedSocketUserId(targetSocket)
                   : undefined;
 
             if (action === 'ban') {
@@ -1917,7 +1963,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               ws.cachedProfile = prof;
               updateSocketIdentity(socket, msg, prof.id, false);
             }
-            const userId = prof?.id || ident?.userId;
+            const userId = prof?.id || getVerifiedSocketUserId(socket);
             if (!userId) break;
             const status =
               msg.status === 'in_room' || msg.status === 'training' ? msg.status : 'lobby';
@@ -2076,7 +2122,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               };
               send(socket, { type: 'DM_MSG', ownerUserId: prof.id, message: dmMsg });
               const targetSock = activeUserSockets.get(targetId);
-              const targetBoundUserId = targetSock ? socketIdentity.get(targetSock)?.userId : undefined;
+              const targetBoundUserId = targetSock ? getVerifiedSocketUserId(targetSock) : undefined;
               if (
                 targetSock &&
                 targetSock.readyState === WebSocket.OPEN &&
@@ -2147,7 +2193,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           }
 
           default:
-            console.warn(`[SignalingServer] Mensaje desconocido de ${effectivePeerId}:`, msg);
+            console.warn(`[SignalingServer] Mensaje desconocido de ${effectivePeerId}:`, msg?.type);
         }
       } catch (err) {
         console.error('[SignalingServer] Error processing message:', err);
@@ -2164,13 +2210,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       for (const pid of allSocketPeerIds) {
         peerSockets.delete(pid);
       }
-            const prevClosingIdentity = socketIdentity.get(socket);
-            if (prevClosingIdentity?.userId && activeUserSockets.get(prevClosingIdentity.userId) === socket) {
-              activeUserSockets.delete(prevClosingIdentity.userId);
-              socialService.removePresence(prevClosingIdentity.userId);
+            const prevClosingUserId = getVerifiedSocketUserId(socket);
+            if (prevClosingUserId && activeUserSockets.get(prevClosingUserId) === socket) {
+              activeUserSockets.delete(prevClosingUserId);
+              socialService.removePresence(prevClosingUserId);
               const offPayload = JSON.stringify({
                 type: 'PRESENCE_OFFLINE',
-                userId: prevClosingIdentity.userId
+                userId: prevClosingUserId
               });
               for (const client of wss.clients) {
                 if (client.readyState === WebSocket.OPEN && client !== socket) {

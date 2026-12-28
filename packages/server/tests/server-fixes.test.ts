@@ -3,6 +3,7 @@ import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   AuthService,
+  authService,
   startSignalingServer,
   setupSignalingServer,
   registry,
@@ -372,7 +373,20 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
   });
 
   describe('Item 28: Real Online Player Count Deduplication', () => {
-    it('deduplicates OPEN sockets sharing the same userId or clientSessionId while counting distinct users/guests accurately', async () => {
+    it('deduplicates OPEN sockets sharing the same verified userId or clientSessionId while counting distinct users/guests accurately', async () => {
+      vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+        if (token === 'valid-tok-user-1') {
+          return { id: 'user-1', username: 'UserOne', email: 'u1@example.com', role: 'jugador', isVerified: true, nameChanged: false };
+        }
+        if (token === 'valid-tok-user-2') {
+          return { id: 'user-2', username: 'UserTwo', email: 'u2@example.com', role: 'jugador', isVerified: true, nameChanged: false };
+        }
+        if (token === 'valid-tok-user-3') {
+          return { id: 'user-3', username: 'UserThree', email: 'u3@example.com', role: 'jugador', isVerified: true, nameChanged: false };
+        }
+        return null;
+      });
+
       const server = await createEphemeralSignaling();
       cleanups.push(() => server.close());
 
@@ -383,24 +397,24 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       // Two anonymous guests without identity -> 2
       expect(server.getRealOnlineCount()).toBe(2);
 
-      // Both identify as the same registered userId -> 1
+      // Both identify as the same verified registered userId -> 1
       c1.drain();
-      c1.ws.send(JSON.stringify({ type: 'IDENTIFY', userId: 'user-1', clientSessionId: 'tab-a' }));
+      c1.ws.send(JSON.stringify({ type: 'IDENTIFY', accessToken: 'valid-tok-user-1', clientSessionId: 'tab-a' }));
       await c1.waitFor((m) => m.type === 'room_list');
       c2.drain();
-      c2.ws.send(JSON.stringify({ type: 'JOIN_LOBBY', userId: 'user-1', clientSessionId: 'tab-b' }));
+      c2.ws.send(JSON.stringify({ type: 'JOIN_LOBBY', accessToken: 'valid-tok-user-1', clientSessionId: 'tab-b' }));
       const listMsg = await c2.waitFor((m) => m.type === 'room_list' && m.onlineCount === 1);
 
       expect(listMsg.onlineCount).toBe(1);
       expect(server.getRealOnlineCount()).toBe(1);
 
-      // A third connection with a different user -> 2; two more sharing guest clientSessionId -> 3
+      // A third connection with a different verified user -> 2; two more sharing guest clientSessionId -> 3
       const c3 = await connectClient(server.url);
       const c4 = await connectClient(server.url);
       const c5 = await connectClient(server.url);
       cleanups.push(() => c3.ws.close(), () => c4.ws.close(), () => c5.ws.close());
 
-      c3.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Test', stadiumId: 'mediano', maxPlayers: 6, userId: 'user-2' }));
+      c3.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Test', stadiumId: 'mediano', maxPlayers: 6, accessToken: 'valid-tok-user-2' }));
       await c3.waitFor((m) => m.type === 'ROOM_CREATED');
       c4.drain();
       c4.ws.send(JSON.stringify({ type: 'IDENTIFY', clientSessionId: 'guest-tab-99' }));
@@ -430,7 +444,7 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
 
       // Clearing userId on IDENTIFY stops deduplicating as that userId
       c4.drain();
-      c4.ws.send(JSON.stringify({ type: 'IDENTIFY', userId: 'user-3', clientSessionId: 'guest-tab-99' }));
+      c4.ws.send(JSON.stringify({ type: 'IDENTIFY', accessToken: 'valid-tok-user-3', clientSessionId: 'guest-tab-99' }));
       await c4.waitFor((m) => m.type === 'room_list' && m.onlineCount === 3);
       expect(server.getRealOnlineCount()).toBe(3);
 

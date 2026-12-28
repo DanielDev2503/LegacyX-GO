@@ -265,9 +265,16 @@ export class RoomRegistry {
     const sessionMatches = Boolean(
       auth.hostClientSessionId && room.hostClientSessionId && auth.hostClientSessionId === room.hostClientSessionId
     );
-    const sameActiveHost = room.hostPeerId === newHostPeerId && room.hostDisconnectedAt == null;
+    const hostDisconnected = room.hostDisconnectedAt != null;
+    const sameActiveHost = room.hostPeerId === newHostPeerId && !hostDisconnected;
+    const validReconnect =
+      tokenMatches ||
+      (userMatches &&
+        (hostDisconnected ||
+          (Boolean(auth.previousHostPeerId) && auth.previousHostPeerId === room.hostPeerId))) ||
+      (sessionMatches && hostDisconnected);
 
-    if (!tokenMatches && !userMatches && !sessionMatches && !sameActiveHost) {
+    if (!sameActiveHost && !validReconnect) {
       return {
         ok: false,
         code: 'UNAUTHORIZED_RECLAIM',
