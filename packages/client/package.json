@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
+    "@capacitor-community/firebase-analytics": "^8.1.1",
     "@capacitor-community/keep-awake": "^8.0.1",
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",

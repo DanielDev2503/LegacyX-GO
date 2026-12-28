@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { soundFX } from '../audio/SoundFX.js';
 import { musicPlayer } from '../audio/MusicPlayer.svelte.js';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
+import { trackEvent } from '../analytics/analytics.js';
 
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-9584137317826819';
 export const DEFAULT_ADMOB_TEST_INTERSTITIAL_ID = 'ca-app-pub-3940256099942544/1033173712';
@@ -499,6 +500,10 @@ export class AdManager {
 
       this.applyStatusPayload(data);
       const reward = data.reward_amount ?? this.rewardAmount;
+      trackEvent('ad_rewarded_completed', {
+        reward_amount: reward,
+        platform: this.isNativeFn() ? 'android' : 'web'
+      });
       this.lastNotice = `+${reward} monedas acreditadas.`;
       return { ok: true, coins: data.coins, rewardAmount: reward };
     } catch {
