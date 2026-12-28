@@ -1475,6 +1475,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               participantUserIds: participantIds
             });
             room.hostUserId = hostProfile.id;
+            room.verifiedUserIds.add(hostProfile.id);
             room.hostAccessToken = accessToken;
             room.activeMatchToken = matchToken;
 
@@ -1625,6 +1626,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                     ? ('COMPLETED' as const)
                     : (msg.status as any),
               participants: Array.isArray(msg.participants) ? msg.participants : [],
+              allowedParticipantUserIds: Array.from(room.verifiedUserIds),
               accessToken
             };
 

@@ -29,6 +29,7 @@ export interface Room {
   activeMatchToken?: string | null;
   createdAt: number;
   guests: Set<string>;
+  verifiedUserIds: Set<string>;
   bannedPeerIds: Set<string>;
   bannedUserIds: Set<string>;
 }
@@ -124,6 +125,7 @@ export class RoomRegistry {
       activeMatchToken: null,
       createdAt: Date.now(),
       guests: new Set(),
+      verifiedUserIds: new Set(opts.hostUserId ? [opts.hostUserId] : []),
       bannedPeerIds: new Set(),
       bannedUserIds: new Set()
     };
@@ -184,6 +186,9 @@ export class RoomRegistry {
       return { ok: false, code: 'INVALID_PASSWORD' };
     }
     room.guests.add(peerId);
+    if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+      room.verifiedUserIds.add(joinerAuth.userId.trim());
+    }
     if (!room.isDedicated) {
       room.currentPlayers = room.guests.size + 1;
     }

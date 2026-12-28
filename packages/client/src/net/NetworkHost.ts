@@ -80,6 +80,7 @@ export class NetworkHost {
   private probePeers = new Map<string, { peer: PeerConnection; timer: ReturnType<typeof setTimeout> }>();
   private peerToPlayerId = new Map<string, number>();
   private pendingNicknames = new Map<string, string>();
+  private pendingPeerAuth = new Map<string, { userId: string | null; isGuest: boolean }>();
   private players = new Map<number, PlayerInfo>();
   private bannedPeerIds = new Set<string>();
   private welcomedPeers = new Set<string>();
@@ -228,6 +229,17 @@ export class NetworkHost {
       if (msg.nickname && typeof msg.nickname === 'string') {
         this.pendingNicknames.set(peerId, msg.nickname);
       }
+      const verifiedUserId =
+        msg.isGuest === true
+          ? null
+          : typeof msg.userId === 'string' && msg.userId.trim() !== ''
+            ? msg.userId.trim()
+            : null;
+      const verifiedIsGuest = verifiedUserId === null || msg.isGuest === true;
+      this.pendingPeerAuth.set(peerId, {
+        userId: verifiedUserId,
+        isGuest: verifiedIsGuest
+      });
       const existingPeer = this.peers.get(peerId);
       if (existingPeer && existingPeer.linkState !== 'closed' && existingPeer.linkState !== 'failed') {
         return;
@@ -483,10 +495,13 @@ export class NetworkHost {
 
           const team = 'spectator';
           const initialNick = this.pendingNicknames.get(peerId) || `Player ${playerId}`;
+          const peerAuth = this.pendingPeerAuth.get(peerId) ?? { userId: null, isGuest: true };
 
           const playerInfo: PlayerInfo = {
             id: playerId,
             peerId,
+            userId: peerAuth.userId,
+            isGuest: peerAuth.isGuest,
             nickname: initialNick,
             name: initialNick,
             team,
@@ -545,15 +560,6 @@ export class NetworkHost {
       if (nick) {
         player.nickname = nick;
         player.name = nick;
-      }
-      if (typeof msg.userId === 'string') {
-        player.userId = msg.userId;
-      }
-      if (typeof msg.isGuest === 'boolean') {
-        player.isGuest = msg.isGuest;
-      }
-      if (typeof msg.elo === 'number' && Number.isFinite(msg.elo)) {
-        player.elo = msg.elo;
       }
       if (msg.number !== undefined) {
         player.number = Number(msg.number || player.number) % 100;
@@ -626,35 +632,35 @@ export class NetworkHost {
         this.broadcastRoomStateSync();
       }
     } else if (msg.type === 'UPDATE_PLAYER_PROFILE') {
-      const pid = Number(msg.playerId ?? playerId);
-      const target = this.players.get(pid);
-      if (target) {
-        if (typeof msg.nickname === 'string' && msg.nickname) target.nickname = msg.nickname;
-        if (typeof msg.name === 'string' && msg.name) target.name = msg.name;
-        if (typeof msg.userId === 'string') target.userId = msg.userId;
-        if (typeof msg.isGuest === 'boolean') target.isGuest = msg.isGuest;
-        if (typeof msg.elo === 'number' && Number.isFinite(msg.elo)) target.elo = msg.elo;
-        if (typeof msg.avatar === 'string') target.avatar = msg.avatar;
-        if (typeof msg.avatarType === 'string') target.avatarType = msg.avatarType as any;
-        if (msg.localKit && typeof msg.localKit === 'object') target.localKit = msg.localKit;
-        if (msg.visitorKit && typeof msg.visitorKit === 'object') target.visitorKit = msg.visitorKit;
-        if (msg.kit && typeof msg.kit === 'object') target.kit = msg.kit;
-        if (msg.avatarUrl !== undefined) target.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
-        if (typeof msg.avatarPresetId === 'string') target.avatarPresetId = msg.avatarPresetId;
-        if (typeof msg.frameId === 'string') target.frameId = msg.frameId;
-        if (msg.tagId !== undefined) target.tagId = typeof msg.tagId === 'string' ? msg.tagId : null;
-        if (typeof msg.level === 'number' && Number.isFinite(msg.level)) target.level = msg.level;
-        if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige)) target.prestige = msg.prestige;
-        if (typeof msg.countryCode === 'string') target.countryCode = msg.countryCode;
-        if (typeof msg.turboSkinId === 'string') target.turboSkinId = msg.turboSkinId;
-        if (typeof msg.magnusSkinId === 'string') target.magnusSkinId = msg.magnusSkinId;
-        if (typeof msg.goalExplosionId === 'string') target.goalExplosionId = msg.goalExplosionId;
-        if (typeof msg.goalExplosionPhysics === 'string') {
-          target.goalExplosionPhysics = msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
-        }
-        this.onPlayersUpdated?.(this.getPlayers());
-        this.broadcastRoomStateSync();
+      if (msg.playerId !== undefined && msg.playerId !== null && Number(msg.playerId) !== playerId) {
+        return;
       }
+      const target = player;
+      if (typeof msg.nickname === 'string' && msg.nickname) target.nickname = msg.nickname;
+      if (typeof msg.name === 'string' && msg.name) target.name = msg.name;
+      if (msg.number !== undefined) {
+        target.number = Number(msg.number || target.number) % 100;
+      }
+      if (typeof msg.avatar === 'string') target.avatar = msg.avatar;
+      if (typeof msg.avatarType === 'string') target.avatarType = msg.avatarType as any;
+      if (msg.localKit && typeof msg.localKit === 'object') target.localKit = msg.localKit;
+      if (msg.visitorKit && typeof msg.visitorKit === 'object') target.visitorKit = msg.visitorKit;
+      if (msg.kit && typeof msg.kit === 'object') target.kit = msg.kit;
+      if (msg.avatarUrl !== undefined) target.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
+      if (typeof msg.avatarPresetId === 'string') target.avatarPresetId = msg.avatarPresetId;
+      if (typeof msg.frameId === 'string') target.frameId = msg.frameId;
+      if (msg.tagId !== undefined) target.tagId = typeof msg.tagId === 'string' ? msg.tagId : null;
+      if (typeof msg.level === 'number' && Number.isFinite(msg.level)) target.level = msg.level;
+      if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige)) target.prestige = msg.prestige;
+      if (typeof msg.countryCode === 'string') target.countryCode = msg.countryCode;
+      if (typeof msg.turboSkinId === 'string') target.turboSkinId = msg.turboSkinId;
+      if (typeof msg.magnusSkinId === 'string') target.magnusSkinId = msg.magnusSkinId;
+      if (typeof msg.goalExplosionId === 'string') target.goalExplosionId = msg.goalExplosionId;
+      if (typeof msg.goalExplosionPhysics === 'string') {
+        target.goalExplosionPhysics = msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
+      }
+      this.onPlayersUpdated?.(this.getPlayers());
+      this.broadcastRoomStateSync();
     } else if (msg.type === 'CHAT' || msg.type === 'CHAT_MSG') {
       const text = String(msg.text || '').trim().slice(0, 140);
       if (!text || !this.tryConsumeChatCooldown(playerId)) {
@@ -1077,6 +1083,7 @@ export class NetworkHost {
       }
     }
     this.pendingNicknames.delete(peerId);
+    this.pendingPeerAuth.delete(peerId);
     this.welcomedPeers.delete(peerId);
 
     const playerId = this.peerToPlayerId.get(peerId);
@@ -1454,6 +1461,7 @@ export class NetworkHost {
     this.peers.clear();
     this.peerToPlayerId.clear();
     this.pendingNicknames.clear();
+    this.pendingPeerAuth.clear();
     this.welcomedPeers.clear();
     this.lastChatAtByPlayerId.clear();
     this.seenInputSeqByPlayer.clear();

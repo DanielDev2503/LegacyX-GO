@@ -328,9 +328,19 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       expect(result.success).toBe(false);
 
       // Now execute valid RANKED_MATCH_START -> RANKED_MATCH_REPORT and confirm single consumption (no replay)
-      const fetchSpy2 = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 })
-      );
+      const fetchSpy2 = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/rest/v1/player_rankings')) {
+          return new Response(
+            JSON.stringify([
+              { player_id: 'u1', elo: 1200 },
+              { player_id: 'u2', elo: 1200 }
+            ]),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+      });
       host.ws.send(
         JSON.stringify({
           type: 'RANKED_MATCH_START',
@@ -361,13 +371,15 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       host.ws.send(JSON.stringify(validReportMsg));
       const okRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
       expect(okRes.success).toBe(true);
-      expect(fetchSpy2).toHaveBeenCalledTimes(1);
+      const rpcCallsAfterFirst = fetchSpy2.mock.calls.filter(([u]) => String(u).includes('/rpc/report_ranked_match'));
+      expect(rpcCallsAfterFirst).toHaveLength(1);
+      const totalCallsAfterFirst = fetchSpy2.mock.calls.length;
 
       // Replay of the exact same matchToken must be rejected without calling RPC again
       host.ws.send(JSON.stringify(validReportMsg));
       const replayRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
       expect(replayRes.success).toBe(false);
-      expect(fetchSpy2).toHaveBeenCalledTimes(1);
+      expect(fetchSpy2).toHaveBeenCalledTimes(totalCallsAfterFirst);
     });
   });
 

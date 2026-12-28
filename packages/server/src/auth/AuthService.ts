@@ -977,6 +977,40 @@ export class AuthService {
     }
   }
 
+  private async fetchAuthoritativeElos(
+    userIds: string[],
+    bearerToken?: string
+  ): Promise<Map<string, number> | null> {
+    const uniqueIds = Array.from(new Set(userIds.map((id) => id.trim()).filter(Boolean)));
+    const eloMap = new Map<string, number>();
+    if (uniqueIds.length === 0) return eloMap;
+
+    try {
+      const encodedIds = uniqueIds.map((id) => encodeURIComponent(id)).join(',');
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/player_rankings?player_id=in.(${encodedIds})&select=player_id,elo`,
+        { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) {
+        return null;
+      }
+      const rows = (await res.json()) as Array<{ player_id?: unknown; elo?: unknown }>;
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (typeof row?.player_id === 'string' && row.player_id.trim()) {
+            const parsedElo = Number(row.elo);
+            if (Number.isFinite(parsedElo)) {
+              eloMap.set(row.player_id.trim(), parsedElo);
+            }
+          }
+        }
+      }
+      return eloMap;
+    } catch {
+      return null;
+    }
+  }
+
   public async reportRankedMatch(params: {
     matchToken: string;
     hostUserId: string;
@@ -987,6 +1021,7 @@ export class AuthService {
     winner: 'red' | 'blue' | 'draw';
     status?: 'COMPLETED' | 'ABORTED';
     participants: RankedParticipantStat[];
+    allowedParticipantUserIds?: string[];
     accessToken?: string;
   }): Promise<{ success: boolean; status?: string; error?: string }> {
     const verified = this.verifyMatchToken(params.matchToken);
@@ -1001,41 +1036,86 @@ export class AuthService {
 
     const status = params.status === 'ABORTED' ? 'ABORTED' : 'COMPLETED';
 
-    const redPlayers = params.participants.filter((p) => p.team === 'red' && p.userId);
-    const bluePlayers = params.participants.filter((p) => p.team === 'blue' && p.userId);
-    const redAvgElo =
-      redPlayers.length > 0
-        ? redPlayers.reduce((sum, p) => sum + (p.elo ?? 1000), 0) / redPlayers.length
-        : 1000;
-    const blueAvgElo =
-      bluePlayers.length > 0
-        ? bluePlayers.reduce((sum, p) => sum + (p.elo ?? 1000), 0) / bluePlayers.length
-        : 1000;
+    let playerUpdates: Array<{
+      player_id: string;
+      won: boolean;
+      draw: boolean;
+      result: 'win' | 'loss' | 'draw';
+      elo_delta: number;
+      goals: number;
+      assists: number;
+      saves: number;
+      is_mvp: boolean;
+    }> = [];
 
-    const playerUpdates =
-      status === 'COMPLETED'
-        ? params.participants
-            .filter((p) => Boolean(p.userId))
-            .map((p) => {
-              const isDraw = params.winner === 'draw';
-              const won = !isDraw && p.team === params.winner;
-              const outcome: 'win' | 'loss' | 'draw' = isDraw ? 'draw' : won ? 'win' : 'loss';
-              const oppElo = p.team === 'red' ? blueAvgElo : redAvgElo;
-              const eloDelta = calculateEloDelta(p.elo ?? 1000, oppElo, outcome);
+    if (status === 'COMPLETED') {
+      const allowedUserIds = new Set<string>();
+      if (Array.isArray(verified.participantUserIds)) {
+        for (const uid of verified.participantUserIds) {
+          if (typeof uid === 'string' && uid.trim()) {
+            allowedUserIds.add(uid.trim());
+          }
+        }
+      }
+      if (Array.isArray(params.allowedParticipantUserIds)) {
+        for (const uid of params.allowedParticipantUserIds) {
+          if (typeof uid === 'string' && uid.trim()) {
+            allowedUserIds.add(uid.trim());
+          }
+        }
+      }
 
-              return {
-                player_id: p.userId,
-                won,
-                draw: isDraw,
-                result: outcome,
-                elo_delta: eloDelta,
-                goals: Math.max(0, Math.floor(p.goals || 0)),
-                assists: Math.max(0, Math.floor(p.assists || 0)),
-                saves: Math.max(0, Math.floor(p.saves || 0)),
-                is_mvp: Boolean(p.isMvp)
-              };
-            })
-        : [];
+      const activeParticipants = params.participants.filter((p) => Boolean(p.userId && p.userId.trim()));
+      for (const p of activeParticipants) {
+        if (!allowedUserIds.has(p.userId.trim())) {
+          return {
+            success: false,
+            error: 'Participante no autorizado en el roster verificado de la partida.'
+          };
+        }
+      }
+
+      const authoritativeElos = await this.fetchAuthoritativeElos(
+        activeParticipants.map((p) => p.userId.trim()),
+        params.accessToken
+      );
+      if (!authoritativeElos) {
+        return { success: false, error: 'No se pudo consultar el ELO de los participantes.' };
+      }
+
+      const getAuthoritativeElo = (userId: string): number => authoritativeElos.get(userId.trim()) ?? 1000;
+
+      const redPlayers = activeParticipants.filter((p) => p.team === 'red');
+      const bluePlayers = activeParticipants.filter((p) => p.team === 'blue');
+      const redAvgElo =
+        redPlayers.length > 0
+          ? redPlayers.reduce((sum, p) => sum + getAuthoritativeElo(p.userId), 0) / redPlayers.length
+          : 1000;
+      const blueAvgElo =
+        bluePlayers.length > 0
+          ? bluePlayers.reduce((sum, p) => sum + getAuthoritativeElo(p.userId), 0) / bluePlayers.length
+          : 1000;
+
+      playerUpdates = activeParticipants.map((p) => {
+        const isDraw = params.winner === 'draw';
+        const won = !isDraw && p.team === params.winner;
+        const outcome: 'win' | 'loss' | 'draw' = isDraw ? 'draw' : won ? 'win' : 'loss';
+        const oppElo = p.team === 'red' ? blueAvgElo : redAvgElo;
+        const eloDelta = calculateEloDelta(getAuthoritativeElo(p.userId), oppElo, outcome);
+
+        return {
+          player_id: p.userId.trim(),
+          won,
+          draw: isDraw,
+          result: outcome,
+          elo_delta: eloDelta,
+          goals: Math.max(0, Math.floor(p.goals || 0)),
+          assists: Math.max(0, Math.floor(p.assists || 0)),
+          saves: Math.max(0, Math.floor(p.saves || 0)),
+          is_mvp: Boolean(p.isMvp)
+        };
+      });
+    }
 
     try {
       const rpcRes = await this.callRpc<{ success: boolean; status?: string; error?: string }>(
