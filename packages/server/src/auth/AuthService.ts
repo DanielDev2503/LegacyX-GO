@@ -430,7 +430,7 @@ export class AuthService {
           })
         });
         if (res.ok) {
-          console.info(`[AuthService] Código ${code} enviado con éxito vía Brevo a ${email}`);
+          console.info(`[AuthService] Código de verificación enviado con éxito vía Brevo a ${email}`);
           return true;
         } else {
           const errText = await res.text();
@@ -458,7 +458,7 @@ export class AuthService {
           })
         });
         if (res.ok) {
-          console.info(`[AuthService] Código ${code} enviado con éxito vía Resend a ${email}`);
+          console.info(`[AuthService] Código de verificación enviado con éxito vía Resend a ${email}`);
           return true;
         }
       } catch (err) {
@@ -466,7 +466,7 @@ export class AuthService {
       }
     }
 
-    console.info(`[AuthService] Código de verificación para ${username} <${email}>: ${code} (expira en 15m)`);
+    console.warn(`[AuthService] No se pudo enviar el código de verificación a ${email}: proveedor de correo no configurado o no disponible.`);
     return false;
   }
 
@@ -545,7 +545,6 @@ export class AuthService {
     requiresVerification?: boolean;
     email?: string;
     username?: string;
-    verificationCode?: string;
     emailDelivered?: boolean;
     error?: string;
   }> {
@@ -627,8 +626,7 @@ export class AuthService {
       requiresVerification: true,
       email: cleanEmail,
       username: cleanUsername,
-      emailDelivered: delivered,
-      verificationCode: delivered ? undefined : code
+      emailDelivered: delivered
     };
   }
 
@@ -706,7 +704,6 @@ export class AuthService {
 
   public async resendVerificationCode(email: string): Promise<{
     success: boolean;
-    verificationCode?: string;
     emailDelivered?: boolean;
     error?: string;
   }> {
@@ -737,8 +734,7 @@ export class AuthService {
     const delivered = await this.maybeSendVerificationEmail(cleanEmail, cleanEmail.split('@')[0] || 'Jugador', newCode);
     return {
       success: true,
-      emailDelivered: delivered,
-      verificationCode: delivered ? undefined : newCode
+      emailDelivered: delivered
     };
   }
 
@@ -749,7 +745,6 @@ export class AuthService {
     success: boolean;
     requiresVerification?: boolean;
     email?: string;
-    verificationCode?: string;
     accessToken?: string;
     refreshToken?: string;
     profile?: UserProfileRecord;
@@ -771,17 +766,6 @@ export class AuthService {
 
     const emailToUse = resolved?.found && resolved.email ? resolved.email : rawId.toLowerCase();
 
-    if (resolved?.found && !resolved.is_verified && resolved.email) {
-      const resend = await this.resendVerificationCode(resolved.email);
-      return {
-        success: false,
-        requiresVerification: true,
-        email: resolved.email,
-        verificationCode: resend.verificationCode,
-        error: 'Tu cuenta aún no está verificada. Ingresa el código de 6 dígitos.'
-      };
-    }
-
     const tokenRes = await fetch(`${this.supabaseUrl}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: this.buildHeaders(),
@@ -791,8 +775,18 @@ export class AuthService {
       })
     });
 
-    const tokenBody = (await tokenRes.json()) as any;
+    const tokenBody = (await tokenRes.json().catch(() => null)) as any;
     if (!tokenRes.ok || !tokenBody?.access_token) {
+      const rawErr = String(
+        tokenBody?.error_code || tokenBody?.error_description || tokenBody?.msg || tokenBody?.message || ''
+      ).toLowerCase();
+      if (rawErr.includes('email_not_confirmed') || rawErr.includes('email not confirmed')) {
+        return {
+          success: false,
+          requiresVerification: true,
+          error: 'Tu cuenta aún no está verificada. Revisa tu correo electrónico para ingresar el código de verificación.'
+        };
+      }
       return {
         success: false,
         error: 'Credenciales inválidas. Verifica tu usuario/correo y contraseña.'
@@ -806,12 +800,11 @@ export class AuthService {
     }
 
     if (!profile.isVerified) {
-      const resend = await this.resendVerificationCode(profile.email);
+      await this.resendVerificationCode(profile.email);
       return {
         success: false,
         requiresVerification: true,
         email: profile.email,
-        verificationCode: resend.verificationCode,
         error: 'Debes verificar tu correo con el código de 6 dígitos antes de ingresar.'
       };
     }
