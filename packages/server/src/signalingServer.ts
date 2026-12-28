@@ -18,7 +18,7 @@ import {
   normalizeGlobalChatRegion,
   type GlobalChatRegion
 } from './chat/GlobalChatService.js';
-import { PresenceAndSocialService } from './social/PresenceAndSocialService.js';
+import { PresenceAndSocialService, type UserPresenceRecord } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
 import type { RoomCategory } from '@legacyx/core';
 
@@ -59,6 +59,7 @@ interface AliveWebSocket extends WebSocket {
   detectedCountry?: string;
   globalRegion?: GlobalChatRegion;
   cachedProfile?: UserProfileRecord | null;
+  accessToken?: string;
 }
 
 export interface RTCIceServer {
@@ -448,6 +449,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       }
       if (!current.userId) {
         (socket as AliveWebSocket).cachedProfile = null;
+        (socket as AliveWebSocket).accessToken = undefined;
         socketClubId.delete(socket);
       }
     }
@@ -467,6 +469,86 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
         (typeof msg?.accessToken === 'string' && msg.accessToken.length > 10))
     ) {
       enforceSingleSessionForUser(socket, current.userId);
+    }
+  }
+
+  function isViewerAuthorizedForLockedRoom(
+    viewerUserId: string,
+    viewerSocket: AliveWebSocket,
+    rec: UserPresenceRecord
+  ): boolean {
+    if (!rec.isLocked) return true;
+    if (viewerUserId === rec.userId) return true;
+    if (viewerSocket.cachedProfile?.role === 'superadmin') return true;
+    if (!rec.roomId) return false;
+    const room = registry.getRoomById(rec.roomId);
+    if (!room) return false;
+    if (room.hostUserId && room.hostUserId === viewerUserId) return true;
+    const viewerPeerId = socketToPeerId.get(viewerSocket) ?? viewerSocket.peerId;
+    if (viewerPeerId && (room.hostPeerId === viewerPeerId || room.guests.has(viewerPeerId))) {
+      return true;
+    }
+    if (viewerSocket.peerIds) {
+      for (const pid of viewerSocket.peerIds) {
+        if (room.hostPeerId === pid || room.guests.has(pid)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  async function resolveVerifiedPresenceProfile(
+    socket: WebSocket,
+    msg: any
+  ): Promise<{ profile: UserProfileRecord; accessToken?: string } | null> {
+    const aliveWs = socket as AliveWebSocket;
+    const accessToken = typeof msg?.accessToken === 'string' ? msg.accessToken.trim() : '';
+    if (accessToken) {
+      const prof = await authService.verifySession(accessToken);
+      if (!prof?.id) {
+        aliveWs.cachedProfile = null;
+        aliveWs.accessToken = undefined;
+        socketClubId.delete(socket);
+        return null;
+      }
+      aliveWs.cachedProfile = prof;
+      aliveWs.accessToken = accessToken;
+      updateSocketIdentity(socket, msg, prof.id, true);
+      return { profile: prof, accessToken };
+    }
+
+    const cached = aliveWs.cachedProfile;
+    const boundUserId = socketIdentity.get(socket)?.userId;
+    if (!cached?.id || (boundUserId && boundUserId !== cached.id)) {
+      return null;
+    }
+    if (activeUserSockets.get(cached.id) !== socket) {
+      updateSocketIdentity(socket, msg, cached.id, true);
+    }
+    return { profile: cached, accessToken: aliveWs.accessToken };
+  }
+
+  function broadcastPresenceDelta(rec: UserPresenceRecord): void {
+    for (const [viewerUserId, client] of activeUserSockets.entries()) {
+      if (client.readyState !== WebSocket.OPEN) continue;
+      const viewerWs = client as AliveWebSocket;
+      if (viewerWs.cachedProfile?.id !== viewerUserId) continue;
+      if (!socialService.canViewPresence(viewerUserId, rec.userId)) continue;
+      const allowLockedRoom = isViewerAuthorizedForLockedRoom(viewerUserId, viewerWs, rec);
+      const presence = socialService.sanitizePresenceForViewer(rec, allowLockedRoom);
+      send(client, { type: 'PRESENCE_DELTA', presence });
+    }
+  }
+
+  function broadcastPresenceOffline(offlineUserId: string, excludeSocket?: WebSocket): void {
+    if (!offlineUserId) return;
+    for (const [viewerUserId, client] of activeUserSockets.entries()) {
+      if (client === excludeSocket || client.readyState !== WebSocket.OPEN) continue;
+      const viewerWs = client as AliveWebSocket;
+      if (viewerWs.cachedProfile?.id !== viewerUserId) continue;
+      if (!socialService.canViewPresence(viewerUserId, offlineUserId)) continue;
+      send(client, { type: 'PRESENCE_OFFLINE', userId: offlineUserId });
     }
   }
 
@@ -1087,9 +1169,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'AUTH_LOGOUT': {
             const prevOnline = getRealOnlineCount();
+            const prevUserId = socketIdentity.get(socket)?.userId ?? ws.cachedProfile?.id;
+            const ownedActiveSocket = Boolean(prevUserId && activeUserSockets.get(prevUserId) === socket);
             ws.cachedProfile = null;
+            ws.accessToken = undefined;
             socketClubId.delete(socket);
             updateSocketIdentity(socket, { userId: null, clientSessionId: msg.clientSessionId }, undefined, false);
+            if (prevUserId && ownedActiveSocket && socialService.removePresence(prevUserId)) {
+              broadcastPresenceOffline(prevUserId, socket);
+            }
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1105,12 +1193,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               if (verified?.id) {
                 verifiedUserId = verified.id;
                 ws.cachedProfile = verified;
+                ws.accessToken = msg.accessToken;
               } else {
                 ws.cachedProfile = null;
+                ws.accessToken = undefined;
                 socketClubId.delete(socket);
               }
             } else if (!msg.userId) {
               ws.cachedProfile = null;
+              ws.accessToken = undefined;
               socketClubId.delete(socket);
             }
             const prevOnline = getRealOnlineCount();
@@ -1910,41 +2001,54 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           }
 
           case 'PRESENCE_UPDATE': {
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const ident = socketIdentity.get(socket);
-            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
-            if (prof?.id) {
-              ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
-            }
-            const userId = prof?.id || ident?.userId;
-            if (!userId) break;
+            const auth = await resolveVerifiedPresenceProfile(socket, msg);
+            if (!auth) break;
+            const { profile: prof } = auth;
             const status =
               msg.status === 'in_room' || msg.status === 'training' ? msg.status : 'lobby';
+            const roomId = typeof msg.roomId === 'string' ? msg.roomId : undefined;
+            const registryRoom = roomId ? registry.getRoomById(roomId) : undefined;
+            const isLocked =
+              typeof msg.isLocked === 'boolean'
+                ? msg.isLocked || Boolean(registryRoom?.isLocked)
+                : registryRoom
+                  ? Boolean(registryRoom.isLocked)
+                  : undefined;
             const rec = socialService.updatePresence({
-              userId,
-              username: prof?.username || String(msg.username || 'Jugador'),
+              userId: prof.id,
+              username: prof.username || String(msg.username || 'Jugador'),
               status,
-              roomId: typeof msg.roomId === 'string' ? msg.roomId : undefined,
+              roomId,
               roomName: typeof msg.roomName === 'string' ? msg.roomName : undefined,
-              isLocked: typeof msg.isLocked === 'boolean' ? msg.isLocked : undefined,
+              isLocked,
               isFull: typeof msg.isFull === 'boolean' ? msg.isFull : undefined
             });
-            const deltaPayload = JSON.stringify({ type: 'PRESENCE_DELTA', presence: rec });
-            for (const client of wss.clients) {
-              if (client.readyState === WebSocket.OPEN) {
-                try {
-                  client.send(deltaPayload);
-                } catch {}
-              }
-            }
+            broadcastPresenceDelta(rec);
             break;
           }
 
           case 'PRESENCE_REQ': {
+            const auth = await resolveVerifiedPresenceProfile(socket, msg);
+            if (!auth) break;
+            const { profile: prof, accessToken } = auth;
+            if (accessToken) {
+              const socialState = await authService.fetchSocialState(accessToken);
+              if (socialState?.success) {
+                socialService.setUserFriends(
+                  prof.id,
+                  (socialState.friends ?? []).map((f) => f.userId)
+                );
+                socialService.setUserBlocks(
+                  prof.id,
+                  (socialState.blockedUsers ?? []).map((b) => b.userId)
+                );
+              }
+            }
             send(socket, {
               type: 'PRESENCE_SNAPSHOT',
-              presences: socialService.listOnlinePresences()
+              presences: socialService.listVisiblePresences(prof.id, (rec) =>
+                isViewerAuthorizedForLockedRoom(prof.id, ws, rec)
+              )
             });
             break;
           }
@@ -1954,12 +2058,23 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
             if (prof?.id) {
               ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
+              if (accessToken) ws.accessToken = accessToken;
+              updateSocketIdentity(socket, msg, prof.id, true);
             }
             const clubState = await authService.fetchMyClubState(accessToken);
             if (!clubState.success || !clubState.club?.id) break;
             const clubId = String(clubState.club.id);
             socketClubId.set(socket, clubId);
+            if (prof?.id) {
+              socialService.setUserClub(prof.id, clubId);
+            }
+            if (Array.isArray(clubState.members)) {
+              for (const m of clubState.members) {
+                if (m?.userId) {
+                  socialService.setUserClub(String(m.userId), clubId);
+                }
+              }
+            }
             if (socialService.getClubHistory(clubId).length === 0) {
               const rows = await authService.fetchClubMessages(accessToken, clubId);
               if (rows.length > 0) {
@@ -2168,17 +2283,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             if (prevClosingIdentity?.userId && activeUserSockets.get(prevClosingIdentity.userId) === socket) {
               activeUserSockets.delete(prevClosingIdentity.userId);
               socialService.removePresence(prevClosingIdentity.userId);
-              const offPayload = JSON.stringify({
-                type: 'PRESENCE_OFFLINE',
-                userId: prevClosingIdentity.userId
-              });
-              for (const client of wss.clients) {
-                if (client.readyState === WebSocket.OPEN && client !== socket) {
-                  try {
-                    client.send(offPayload);
-                  } catch {}
-                }
-              }
+              broadcastPresenceOffline(prevClosingIdentity.userId, socket);
             }
             socketToPeerId.delete(socket);
             socketIdentity.delete(socket);
