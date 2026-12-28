@@ -218,6 +218,10 @@ export class NetworkHost {
       if (msg.iceServers) {
         this.iceServers = msg.iceServers;
       }
+      const host = this.players.get(1);
+      if (host && typeof msg?.peerId === 'string' && msg.peerId.trim()) {
+        host.peerId = msg.peerId.trim();
+      }
     };
 
     this.boundOnPeerJoined = async (msg) => {

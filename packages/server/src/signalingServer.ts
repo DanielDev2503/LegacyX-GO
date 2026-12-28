@@ -732,14 +732,9 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           return;
         }
 
-        if (msg.peerId && typeof msg.peerId === 'string') {
-          peerSockets.set(msg.peerId, socket);
-          socketToPeerId.set(socket, msg.peerId);
-          ws.peerId = msg.peerId;
-          ws.peerIds?.add(msg.peerId);
-        }
-        const effectivePeerId = ws.peerId ?? initialPeerId;
-        ws.peerIds?.add(effectivePeerId);
+        const effectivePeerId = initialPeerId;
+        const isActiveRoomHost = (room: { hostPeerId: string } | undefined | null): boolean =>
+          Boolean(room && room.hostPeerId === effectivePeerId && peerSockets.get(room.hostPeerId) === socket);
         const normType = String(msg.type || '').toUpperCase();
 
         switch (normType) {
@@ -851,10 +846,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const requesterId = String(msg.requesterId || '');
             const probeId = typeof msg.probeId === 'string' ? msg.probeId : undefined;
             const targetRoom = registry.getRoomById(roomId);
-            if (
-              !targetRoom ||
-              (targetRoom.hostPeerId !== effectivePeerId && !ws.peerIds?.has(targetRoom.hostPeerId))
-            ) {
+            if (!targetRoom || !isActiveRoomHost(targetRoom)) {
               break;
             }
 
@@ -1069,7 +1061,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'UPDATE_ROOM':
           case 'UPDATE_ROOM_COUNT': {
             const room = (msg.roomId ? registry.getRoomById(String(msg.roomId)) : undefined) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (room && (room.hostPeerId === effectivePeerId || ws.peerIds?.has(room.hostPeerId))) {
+            if (room && isActiveRoomHost(room)) {
               const cfg = msg.config || msg.roomConfig || msg;
               registry.updateRoom(room.id, {
                 name: cfg.name,
@@ -1447,7 +1439,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'RANKED_MATCH_START': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (!room || room.hostPeerId !== effectivePeerId || room.roomType !== 'ranked') {
+            if (!room || !isActiveRoomHost(room) || room.roomType !== 'ranked') {
               send(socket, {
                 type: 'ERROR',
                 code: 'RANKED_START_DENIED',
@@ -1455,7 +1447,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               return;
             }
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room.hostAccessToken;
+            const accessToken =
+              typeof msg.accessToken === 'string'
+                ? msg.accessToken
+                : peerSockets.get(room.hostPeerId) === socket
+                  ? room.hostAccessToken
+                  : undefined;
             const hostProfile = await authService.verifySession(accessToken);
             if (!hostProfile || !canCreateRankedRoom(hostProfile.role, false)) {
               send(socket, {
@@ -1488,7 +1485,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'START_MATCH_TOKEN': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (!room || (room.hostPeerId !== effectivePeerId && !ws.peerIds?.has(room.hostPeerId))) {
+            if (!room || !isActiveRoomHost(room)) {
               send(socket, {
                 type: 'ERROR',
                 code: 'MATCH_TOKEN_DENIED',
@@ -1496,7 +1493,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               break;
             }
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room.hostAccessToken;
+            const accessToken =
+              typeof msg.accessToken === 'string'
+                ? msg.accessToken
+                : peerSockets.get(room.hostPeerId) === socket
+                  ? room.hostAccessToken
+                  : undefined;
             const hostProfile = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile;
             const hostUserId = hostProfile?.id ?? room.hostUserId ?? effectivePeerId;
             const participantIds = Array.isArray(msg.participantUserIds)
@@ -1520,10 +1522,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'REPORT_MATCH_PROGRESSION': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (
-              !room ||
-              (room.hostPeerId !== effectivePeerId && !ws.peerIds?.has(room.hostPeerId))
-            ) {
+            if (!room || !isActiveRoomHost(room)) {
               send(socket, {
                 type: 'MATCH_PROGRESSION_RESULT',
                 success: false,
@@ -1581,28 +1580,28 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'RANKED_MATCH_REPORT': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room?.hostAccessToken;
-            const hostProfile = await authService.verifySession(accessToken);
-            if (!hostProfile || !canCreateRankedRoom(hostProfile.role, false)) {
-              send(socket, {
-                type: 'RANKED_MATCH_RESULT',
-                roomId: String(msg.roomId || ''),
-                success: false,
-                error: 'No autorizado para reportar partida Clasificatoria.'
-              });
-              return;
-            }
-
-            if (
-              !room ||
-              room.roomType !== 'ranked' ||
-              (room.hostPeerId !== effectivePeerId && !ws.peerIds?.has(room.hostPeerId))
-            ) {
+            if (!room || room.roomType !== 'ranked' || !isActiveRoomHost(room)) {
               send(socket, {
                 type: 'RANKED_MATCH_RESULT',
                 roomId: String(msg.roomId || room?.id || ''),
                 success: false,
                 error: 'La sala no es Clasificatoria o no pertenece al anfitrión autorizado.'
+              });
+              return;
+            }
+            const accessToken =
+              typeof msg.accessToken === 'string'
+                ? msg.accessToken
+                : peerSockets.get(room.hostPeerId) === socket
+                  ? room.hostAccessToken
+                  : undefined;
+            const hostProfile = await authService.verifySession(accessToken);
+            if (!hostProfile || !canCreateRankedRoom(hostProfile.role, false)) {
+              send(socket, {
+                type: 'RANKED_MATCH_RESULT',
+                roomId: String(msg.roomId || room.id || ''),
+                success: false,
+                error: 'No autorizado para reportar partida Clasificatoria.'
               });
               return;
             }
@@ -1717,8 +1716,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'ROOM_LEAVE':
           case 'LEAVE_ROOM':
           case 'CLOSE_ROOM': {
-            const ids = ws.peerIds ? Array.from(ws.peerIds) : [effectivePeerId];
-            handlePeerLeave(ids, msg.roomId ? String(msg.roomId) : undefined, { allowHostGrace: false });
+            handlePeerLeave([effectivePeerId], msg.roomId ? String(msg.roomId) : undefined, { allowHostGrace: false });
             broadcastRoomList();
             break;
           }
@@ -1780,9 +1778,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               break;
             }
             const bannedSet = (targetRoom as { bannedPeerIds?: Set<string> }).bannedPeerIds;
-            const isHostSender =
-              targetRoom.hostPeerId === effectivePeerId ||
-              Boolean(ws.peerIds?.has(targetRoom.hostPeerId));
+            const isHostSender = isActiveRoomHost(targetRoom);
             if (!isHostSender && bannedSet?.has(effectivePeerId)) {
               break;
             }
@@ -1819,9 +1815,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             if (!action || !targetPeerId || !room) {
               break;
             }
-            const isHostSender =
-              room.hostPeerId === effectivePeerId ||
-              Boolean(ws.peerIds?.has(room.hostPeerId));
+            const isHostSender = isActiveRoomHost(room);
             if (!isHostSender || targetPeerId === room.hostPeerId) {
               break;
             }
@@ -2155,14 +2149,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     });
 
     ws.on('close', () => {
-      const closingPeerId = socketToPeerId.get(socket) ?? ws.peerId ?? initialPeerId;
-      const allSocketPeerIds = ws.peerIds ? Array.from(ws.peerIds) : [closingPeerId];
-      if (!allSocketPeerIds.includes(closingPeerId)) {
-        allSocketPeerIds.push(closingPeerId);
-      }
+      const allSocketPeerIds = [initialPeerId];
 
       for (const pid of allSocketPeerIds) {
-        peerSockets.delete(pid);
+        if (peerSockets.get(pid) === socket) {
+          peerSockets.delete(pid);
+        }
       }
             const prevClosingIdentity = socketIdentity.get(socket);
             if (prevClosingIdentity?.userId && activeUserSockets.get(prevClosingIdentity.userId) === socket) {

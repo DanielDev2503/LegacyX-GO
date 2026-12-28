@@ -766,6 +766,9 @@ export class SignalingClient {
                 this.setActiveHostedRoom(msg.roomId, msg.reclaimToken);
               }
             } else if (msg.type === 'ROOM_RECLAIMED' && typeof msg.roomId === 'string') {
+              if (typeof msg.hostPeerId === 'string' && msg.hostPeerId.trim()) {
+                this.peerId = msg.hostPeerId.trim();
+              }
               this.setActiveHostedRoom(msg.roomId, typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined);
             }
             if (typeof msg.onlineCount === 'number') {
@@ -869,8 +872,13 @@ export class SignalingClient {
                 this.onRoomPingResult?.(roomId, resolvedMs);
               }
             }
-            if (msg.type === 'WELCOME' && typeof msg.recaptchaSiteKey === 'string') {
-              this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
+            if (msg.type === 'WELCOME') {
+              if (typeof msg.peerId === 'string' && msg.peerId.trim()) {
+                this.peerId = msg.peerId.trim();
+              }
+              if (typeof msg.recaptchaSiteKey === 'string') {
+                this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
+              }
             }
             if ((msg.type === 'ice_config' || msg.type === 'WELCOME') && Array.isArray(msg.iceServers)) {
               console.log('[WebRTC] Servidores ICE recibidos de señalización:', msg.iceServers);
