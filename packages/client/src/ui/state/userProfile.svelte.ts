@@ -442,10 +442,7 @@ class UserProfileStore {
 
     let profile: any = null;
     for (let attempt = 0; attempt < 4; attempt++) {
-      const pRes = await fetch(
-        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=*`,
-        { headers: this.supabaseHeaders(accessToken) }
-      );
+      const pRes = await this.fetchOwnProfileRow(userId, accessToken);
       if (pRes.ok) {
         const rows = await pRes.json();
         profile = Array.isArray(rows) ? rows[0] : null;
@@ -560,6 +557,22 @@ class UserProfileStore {
       Authorization: `Bearer ${token || this.supabaseKey}`,
       'Content-Type': 'application/json'
     };
+  }
+
+  private async fetchOwnProfileRow(userId: string, bearerToken: string): Promise<Response> {
+    const ext =
+      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
+    const res = await fetch(
+      `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${ext}`,
+      { headers: this.supabaseHeaders(bearerToken) }
+    );
+    if (res.status === 400) {
+      return fetch(
+        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,username,display_name,email,role,is_verified,name_changed`,
+        { headers: this.supabaseHeaders(bearerToken) }
+      );
+    }
+    return res;
   }
 
   public setCoinsBalance(nextCoins: number): void {
@@ -774,28 +787,12 @@ class UserProfileStore {
         return true;
       }
 
-      const fetchProfileRow = async (bearerToken: string) => {
-        const ext =
-          'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
-        const res = await fetch(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=${ext}`,
-          { headers: this.supabaseHeaders(bearerToken) }
-        );
-        if (res.status === 400) {
-          return fetch(
-            `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(this.id!)}&select=id,username,display_name,email,role,is_verified,name_changed`,
-            { headers: this.supabaseHeaders(bearerToken) }
-          );
-        }
-        return res;
-      };
-
-      let pRes = await fetchProfileRow(token);
+      let pRes = await this.fetchOwnProfileRow(this.id!, token);
       if (pRes.status === 401) {
         const refreshed = await this.ensureValidAccessToken(true);
         if (!refreshed) return false;
         token = refreshed;
-        pRes = await fetchProfileRow(token);
+        pRes = await this.fetchOwnProfileRow(this.id!, token);
       }
       if (!pRes.ok) return false;
 
@@ -1434,10 +1431,7 @@ class UserProfileStore {
 
       const userId = tokenData.user?.id;
       const accessToken = tokenData.access_token as string;
-      const profileRes = await fetch(
-        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=*`,
-        { headers: this.supabaseHeaders(accessToken) }
-      );
+      const profileRes = await this.fetchOwnProfileRow(userId, accessToken);
       const profileRows = await profileRes.json();
       const profile = Array.isArray(profileRows) ? profileRows[0] : null;
       if (!profile) {
