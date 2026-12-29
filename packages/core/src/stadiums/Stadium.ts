@@ -5,9 +5,9 @@ import {
   COLLISION_GROUP_BLUE,
   COLLISION_GROUP_WALL,
   COLLISION_GROUP_ALL
-} from '../entities/Disc';
-import { Segment } from '../entities/Segment';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+} from '../entities/Disc.js';
+import { Segment } from '../entities/Segment.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface GoalDefinition {
   team: 'red' | 'blue';

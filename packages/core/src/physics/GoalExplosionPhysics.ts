@@ -4,7 +4,7 @@
  * - Ejecutado exclusivamente fuera de PLAYING.
  */
 
-import type { GoalExplosionPhysicsType } from '../protocol/ControlMessages';
+import type { GoalExplosionPhysicsType } from '../protocol/ControlMessages.js';
 
 export interface ExplosionBody {
   pos: { x: number; y: number };

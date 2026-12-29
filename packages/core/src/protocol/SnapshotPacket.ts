@@ -1,8 +1,8 @@
-import { OP_SNAPSHOT, AIM_ANGLE_BYTE_NONE, getCachedDataView } from './BinaryProtocol';
-import { GameSnapshot, DiscSnapshot } from '../game/GameState';
-import { MatchPhase, toMatchPhase } from '../game/GameFSM';
+import { OP_SNAPSHOT, AIM_ANGLE_BYTE_NONE, getCachedDataView } from './BinaryProtocol.js';
+import { GameSnapshot, DiscSnapshot } from '../game/GameState.js';
+import { MatchPhase, toMatchPhase } from '../game/GameFSM.js';
 
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface ActiveRadiusConfig {
   ballRadius?: number;

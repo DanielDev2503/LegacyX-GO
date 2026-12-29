@@ -1,5 +1,5 @@
-import { Vec2 } from './math/Vec2';
-import { clamp, lerp, closestPointOnSegment, quantizeCoord, dequantizeCoord, normalizeAngle } from './math/MathUtils';
+import { Vec2 } from './math/Vec2.js';
+import { clamp, lerp, closestPointOnSegment, quantizeCoord, dequantizeCoord, normalizeAngle } from './math/MathUtils.js';
 import {
   Disc,
   DiscOptions,
@@ -12,13 +12,13 @@ import {
   COLLISION_GROUP_ALL,
   POWER_SHOT_SPEED_THRESHOLD,
   copyDiscPrimitives
-} from './entities/Disc';
-import { Segment, SegmentOptions } from './entities/Segment';
-import { Plane, PlaneOptions } from './entities/Plane';
+} from './entities/Disc.js';
+import { Segment, SegmentOptions } from './entities/Segment.js';
+import { Plane, PlaneOptions } from './entities/Plane.js';
 import {
   PhysicsWorld,
   PhysicsWorldConfig
-} from './physics/PhysicsWorld';
+} from './physics/PhysicsWorld.js';
 import {
   resolveDiscDiscCollision,
   resolveDiscSegmentCollision,
@@ -31,24 +31,24 @@ import {
   CollisionEvent,
   KickoffPhysicsContext,
   StadiumBoundariesConfig
-} from './physics/ContinuousCollision';
+} from './physics/ContinuousCollision.js';
 import {
   stepPlayerKinematics,
   type KinematicsConfig,
   type PlayerKinematicsInput,
   type PlayerKinematicsState,
   type StepKinematicsOptions
-} from './physics/PlayerKinematics';
+} from './physics/PlayerKinematics.js';
 import {
   computeBotInput,
   type BotConfig,
   type BotDifficulty,
   type BotWorldPlayer,
   type BotDecisionContext
-} from './game/BotAI';
-import { PhysicsTicker } from './physics/PhysicsTicker';
-import { GoalNet, GoalNetOptions, NetBall } from './physics/GoalNet';
-import { Stadium, StadiumOptions, GoalDefinition, StadiumBallPhysics, StadiumPlayerPhysics } from './stadiums/Stadium';
+} from './game/BotAI.js';
+import { PhysicsTicker } from './physics/PhysicsTicker.js';
+import { GoalNet, GoalNetOptions, NetBall } from './physics/GoalNet.js';
+import { Stadium, StadiumOptions, GoalDefinition, StadiumBallPhysics, StadiumPlayerPhysics } from './stadiums/Stadium.js';
 import {
   StadiumId,
   StadiumPreset,
@@ -57,20 +57,20 @@ import {
   StadiumRegistry,
   DEFAULT_STADIUM_ID,
   createStadium
-} from './stadiums/StadiumRegistry';
+} from './stadiums/StadiumRegistry.js';
 import {
   GameFSM,
   MatchPhase,
   MatchState,
   isFrozenMatchPhase,
   isPausedOrStoppedPhase
-} from './fsm/GameFSM';
+} from './fsm/GameFSM.js';
 import {
   GameFSM as GameMatchFSM,
   MatchPhase as GameMatchPhase,
   MatchState as GameMatchState,
   toMatchPhase
-} from './game/GameFSM';
+} from './game/GameFSM.js';
 import {
   Player,
   PlayerData,
@@ -90,7 +90,7 @@ import {
   INPUT_MAGNUS_RIGHT,
   INPUT_TYPING,
   INPUT_MOUSE_AIM
-} from './game/Player';
+} from './game/Player.js';
 import {
   GameSnapshot,
   DiscSnapshot,
@@ -99,7 +99,7 @@ import {
   GoalInfo,
   KickoffState,
   MatchConfig
-} from './game/GameState';
+} from './game/GameState.js';
 import {
   GameEngine,
   SHOT_ON_GOAL_COOLDOWN_TICKS,
@@ -113,7 +113,7 @@ import {
   MIN_SAVE_BALL_SPEED_PX_SEC,
   ASSIST_WINDOW_TICKS,
   isBallOnGoalCorridor
-} from './game/GameEngine';
+} from './game/GameEngine.js';
 import {
   BinaryProtocol,
   PlayerInput,
@@ -152,14 +152,14 @@ import {
   AIM_ANGLE_BYTE_NONE,
   encodeAimAngleByte,
   decodeAimAngleByte
-} from './protocol/BinaryProtocol';
-import { InputPacket, InputData } from './protocol/InputPacket';
-import { SnapshotPacket, ActiveRadiusConfig } from './protocol/SnapshotPacket';
+} from './protocol/BinaryProtocol.js';
+import { InputPacket, InputData } from './protocol/InputPacket.js';
+import { SnapshotPacket, ActiveRadiusConfig } from './protocol/SnapshotPacket.js';
 import {
   ScoreEventCategory,
   GoalExplosionPhysicsType,
   PlayerCosmeticLoadout
-} from './protocol/ControlMessages';
+} from './protocol/ControlMessages.js';
 import {
   DEFAULT_GOAL_EXPLOSION_DURATION_TICKS,
   GoalExplosionState,
@@ -167,7 +167,7 @@ import {
   resetGoalExplosionState,
   triggerGoalExplosionState,
   stepGoalExplosionImpulse
-} from './physics/GoalExplosionPhysics';
+} from './physics/GoalExplosionPhysics.js';
 import {
   PhysicsModifiers,
   DEFAULT_PHYSICS_MODIFIERS,
@@ -184,11 +184,11 @@ import {
   defaultStadium,
   PlayerPosition,
   PLAYER_POSITIONS
-} from './game/GameConfig';
+} from './game/GameConfig.js';
 
-export type * from './protocol/Signaling';
-export type * from './protocol/ControlMessages';
-export { JitterBuffer, hermite, type BufferedSnapshot, type AnySnapshot, type InterpolationMode } from './protocol/JitterBuffer';
+export type * from './protocol/Signaling.js';
+export type * from './protocol/ControlMessages.js';
+export { JitterBuffer, hermite, type BufferedSnapshot, type AnySnapshot, type InterpolationMode } from './protocol/JitterBuffer.js';
 
 export const CORE_TICK_RATE = 60;
 export const CORE_DT = 1 / 60;
@@ -2546,6 +2546,6 @@ export type {
   GoalExplosionState
 };
 
-export * from './supabase/database.types';
-export * from './supabase/postgrest';
+export * from './supabase/database.types.js';
+export * from './supabase/postgrest.js';
 

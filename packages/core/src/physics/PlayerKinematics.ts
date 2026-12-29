@@ -9,18 +9,18 @@ import {
   INPUT_MOUSE_AIM,
   INPUT_MOUSE_ACTIVE,
   DASH_TICKS
-} from '../game/Player';
+} from '../game/Player.js';
 import {
   resolveGoalAndPitchBoundaries,
   resolveDiscSegmentCollision,
   resolveDiscDiscCollision,
   KickoffPhysicsContext,
   StadiumBoundariesConfig
-} from './ContinuousCollision';
-import { PhysicsWorld } from './PhysicsWorld';
-import { Stadium } from '../stadiums/Stadium';
-import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE, COLLISION_GROUP_ALL } from '../entities/Disc';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+} from './ContinuousCollision.js';
+import { PhysicsWorld } from './PhysicsWorld.js';
+import { Stadium } from '../stadiums/Stadium.js';
+import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE, COLLISION_GROUP_ALL } from '../entities/Disc.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface KinematicsConfig {
   playerAcceleration?: number;

@@ -1,14 +1,14 @@
-import { Disc, COLLISION_GROUP_BALL, copyDiscPrimitives } from '../entities/Disc';
-import { Segment } from '../entities/Segment';
-import { GoalNet } from './GoalNet';
-import { Stadium } from '../stadiums/Stadium';
+import { Disc, COLLISION_GROUP_BALL, copyDiscPrimitives } from '../entities/Disc.js';
+import { Segment } from '../entities/Segment.js';
+import { GoalNet } from './GoalNet.js';
+import { Stadium } from '../stadiums/Stadium.js';
 import {
   resolveDiscDiscCollision,
   resolveDiscSegmentCollision,
   CollisionEvent,
   KickoffPhysicsContext
-} from './ContinuousCollision';
-import { clamp } from '../math/MathUtils';
+} from './ContinuousCollision.js';
+import { clamp } from '../math/MathUtils.js';
 
 export interface PhysicsWorldConfig {
   gravityX?: number;

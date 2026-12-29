@@ -37,6 +37,7 @@ ARG VITE_ADMOB_ANDROID_REWARDED_ID
 
 # Compilar core primero y luego server (y cliente si aplica)
 RUN npm run build -w @legacyx/core
+RUN node -e "import('/app/packages/core/dist/index.js').then(() => console.log('CORE_ESM_OK'))"
 RUN npm run build -w @legacyx/server
 RUN npm run build -w @legacyx/client
 

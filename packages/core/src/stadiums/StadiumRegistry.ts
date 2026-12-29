@@ -1,5 +1,5 @@
-import { Stadium, StadiumOptions, StadiumBallPhysics, StadiumPlayerPhysics } from './Stadium';
-import { defaultStadium } from '../game/GameConfig';
+import { Stadium, StadiumOptions, StadiumBallPhysics, StadiumPlayerPhysics } from './Stadium.js';
+import { defaultStadium } from '../game/GameConfig.js';
 
 export type StadiumId =
   | 'individual'

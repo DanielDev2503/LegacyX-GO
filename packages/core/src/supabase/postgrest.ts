@@ -1,4 +1,4 @@
-import type { Database, Json } from './database.types';
+import type { Database, Json } from './database.types.js';
 
 export type PublicSchema = Database['public'];
 export type TableName = keyof PublicSchema['Tables'];

@@ -1,8 +1,8 @@
-import { PhysicsWorld } from '../physics/PhysicsWorld';
-import { Stadium } from '../stadiums/Stadium';
-import { GoalNet } from '../physics/GoalNet';
-import { createStadium } from '../stadiums/StadiumRegistry';
-import { Disc, COLLISION_GROUP_BALL, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE, POWER_SHOT_SPEED_THRESHOLD, copyDiscPrimitives } from '../entities/Disc';
+import { PhysicsWorld } from '../physics/PhysicsWorld.js';
+import { Stadium } from '../stadiums/Stadium.js';
+import { GoalNet } from '../physics/GoalNet.js';
+import { createStadium } from '../stadiums/StadiumRegistry.js';
+import { Disc, COLLISION_GROUP_BALL, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE, POWER_SHOT_SPEED_THRESHOLD, copyDiscPrimitives } from '../entities/Disc.js';
 import {
   Player,
   DASH_TICKS,
@@ -18,15 +18,15 @@ import {
   INPUT_TYPING,
   INPUT_MOUSE_AIM,
   INPUT_MOUSE_ACTIVE
-} from './Player';
-import { GameFSM, MatchPhase } from './GameFSM';
-import { GameSnapshot, DiscSnapshot, MatchConfig, KickoffState, TouchHistoryEntry, PlayerMatchStats, GoalInfo } from './GameState';
-import { SOUND_KICK, SOUND_POST_HIT, SOUND_GOAL, PlayerInput, AIM_ANGLE_BYTE_NONE, encodeAimAngleByte } from '../protocol/BinaryProtocol';
-import { ScoreEventCategory } from '../protocol/ControlMessages';
-import { GameplayConfig, DEFAULT_GAMEPLAY_CONFIG, sanitizeGameplayConfig, defaultStadium } from './GameConfig';
-import { Vec2 } from '../math/Vec2';
-import { stepPlayerKinematics, type PlayerKinematicsState } from '../physics/PlayerKinematics';
-import { resolveGoalAndPitchBoundaries } from '../physics/ContinuousCollision';
+} from './Player.js';
+import { GameFSM, MatchPhase } from './GameFSM.js';
+import { GameSnapshot, DiscSnapshot, MatchConfig, KickoffState, TouchHistoryEntry, PlayerMatchStats, GoalInfo } from './GameState.js';
+import { SOUND_KICK, SOUND_POST_HIT, SOUND_GOAL, PlayerInput, AIM_ANGLE_BYTE_NONE, encodeAimAngleByte } from '../protocol/BinaryProtocol.js';
+import { ScoreEventCategory } from '../protocol/ControlMessages.js';
+import { GameplayConfig, DEFAULT_GAMEPLAY_CONFIG, sanitizeGameplayConfig, defaultStadium } from './GameConfig.js';
+import { Vec2 } from '../math/Vec2.js';
+import { stepPlayerKinematics, type PlayerKinematicsState } from '../physics/PlayerKinematics.js';
+import { resolveGoalAndPitchBoundaries } from '../physics/ContinuousCollision.js';
 
 export const SHOT_ON_GOAL_COOLDOWN_TICKS = 240; // 4.0 segundos a 60 Hz
 export const COMPLETED_PASS_COOLDOWN_TICKS = 180; // 3.0 segundos a 60 Hz

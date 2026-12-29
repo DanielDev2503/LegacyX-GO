@@ -1,9 +1,9 @@
-import { lerp } from '../math/MathUtils';
-import { BinaryProtocol, type GameStateSnapshot } from './BinaryProtocol';
-import { type GameSnapshot, type DiscSnapshot } from '../game/GameState';
-import { MatchPhase, toMatchPhase } from '../game/GameFSM';
-import { clampDiscToGoalAwareBounds } from '../physics/ContinuousCollision';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+import { lerp } from '../math/MathUtils.js';
+import { BinaryProtocol, type GameStateSnapshot } from './BinaryProtocol.js';
+import { type GameSnapshot, type DiscSnapshot } from '../game/GameState.js';
+import { MatchPhase, toMatchPhase } from '../game/GameFSM.js';
+import { clampDiscToGoalAwareBounds } from '../physics/ContinuousCollision.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export type AnySnapshot = GameSnapshot | GameStateSnapshot;
 export type InterpolationMode = 'linear' | 'hermite';

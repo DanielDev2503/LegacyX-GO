@@ -1,4 +1,4 @@
-import { Vec2 } from '../math/Vec2';
+import { Vec2 } from '../math/Vec2.js';
 
 export const COLLISION_GROUP_BALL = 1 << 0;
 export const COLLISION_GROUP_RED = 1 << 1;

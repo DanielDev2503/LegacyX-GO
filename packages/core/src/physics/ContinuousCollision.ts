@@ -1,8 +1,8 @@
-import { Vec2 } from '../math/Vec2';
-import { closestPointOnSegment } from '../math/MathUtils';
-import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../entities/Disc';
-import { Segment } from '../entities/Segment';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+import { Vec2 } from '../math/Vec2.js';
+import { closestPointOnSegment } from '../math/MathUtils.js';
+import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../entities/Disc.js';
+import { Segment } from '../entities/Segment.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface KickoffPhysicsContext {
   active: boolean;

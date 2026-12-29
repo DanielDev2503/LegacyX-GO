@@ -5,9 +5,9 @@ import {
   INPUT_MAGNUS_LEFT,
   INPUT_MAGNUS_RIGHT,
   INPUT_MOUSE_AIM
-} from './Player';
-import type { PlayerPosition } from './GameConfig';
-import type { PlayerInput } from '../protocol/BinaryProtocol';
+} from './Player.js';
+import type { PlayerPosition } from './GameConfig.js';
+import type { PlayerInput } from '../protocol/BinaryProtocol.js';
 
 export type BotDifficulty = 'easy' | 'medium' | 'hard';
 

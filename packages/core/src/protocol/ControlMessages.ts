@@ -1,6 +1,6 @@
-import { MatchState } from '../game/GameFSM';
-import { GameplayConfig } from '../game/GameConfig';
-import { PlayerMatchStats } from '../game/GameState';
+import { MatchState } from '../game/GameFSM.js';
+import { GameplayConfig } from '../game/GameConfig.js';
+import { PlayerMatchStats } from '../game/GameState.js';
 
 export type ControlMessageType =
   | 'kick_player'

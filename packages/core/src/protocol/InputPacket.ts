@@ -1,4 +1,4 @@
-import { BinaryProtocol, OP_INPUT, getCachedDataView, type PlayerInput } from './BinaryProtocol';
+import { BinaryProtocol, OP_INPUT, getCachedDataView, type PlayerInput } from './BinaryProtocol.js';
 import {
   INPUT_TURBO,
   INPUT_DASH,
@@ -7,7 +7,7 @@ import {
   INPUT_TYPING,
   INPUT_MOUSE_AIM,
   INPUT_MOUSE_ACTIVE
-} from '../game/Player';
+} from '../game/Player.js';
 
 export const AIM_ANGLE_NULL_SENTINEL = 0xFF; // Sentinel para indicar aimAngle = null
 

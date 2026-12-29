@@ -4,4 +4,4 @@ export {
   type StadiumBallPhysics,
   type StadiumPlayerPhysics,
   type StadiumOptions
-} from '../stadiums/Stadium';
+} from '../stadiums/Stadium.js';
