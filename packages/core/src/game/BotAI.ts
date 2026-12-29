@@ -53,28 +53,45 @@ function deterministicJitter(tick: number, botId: number): number {
   return (seed - Math.floor(seed)) * 2 - 1;
 }
 
+const HARD_SHOT_CANDIDATE_FACTORS: readonly number[] = [-0.82, -0.45, 0, 0.45, 0.82];
+const MEDIUM_SHOT_CANDIDATE_FACTORS: readonly number[] = [-0.65, -0.25, 0.25, 0.65];
+
+interface SegmentDistResult {
+  distSq: number;
+  t: number;
+}
+
+const scratchSegResult: SegmentDistResult = { distSq: 0, t: 0 };
+const scratchTeammates: BotWorldPlayer[] = [];
+const scratchOpponents: BotWorldPlayer[] = [];
+
 function pointToSegmentDistSq(
   px: number,
   py: number,
   ax: number,
   ay: number,
   bx: number,
-  by: number
-): { distSq: number; t: number } {
+  by: number,
+  out: SegmentDistResult = scratchSegResult
+): SegmentDistResult {
   const abx = bx - ax;
   const aby = by - ay;
   const abLenSq = abx * abx + aby * aby;
   if (abLenSq <= 1e-6) {
     const dx = px - ax;
     const dy = py - ay;
-    return { distSq: dx * dx + dy * dy, t: 0 };
+    out.distSq = dx * dx + dy * dy;
+    out.t = 0;
+    return out;
   }
   const t = clampVal(((px - ax) * abx + (py - ay) * aby) / abLenSq, 0, 1);
   const cx = ax + abx * t;
   const cy = ay + aby * t;
   const dx = px - cx;
   const dy = py - cy;
-  return { distSq: dx * dx + dy * dy, t };
+  out.distSq = dx * dx + dy * dy;
+  out.t = t;
+  return out;
 }
 
 function isLaneClear(
@@ -87,10 +104,10 @@ function isLaneClear(
 ): boolean {
   for (let i = 0; i < opponents.length; i++) {
     const opp = opponents[i]!;
-    const { distSq, t } = pointToSegmentDistSq(opp.x, opp.y, ax, ay, bx, by);
-    if (t <= 0.03 || t >= 0.98) continue;
+    const seg = pointToSegmentDistSq(opp.x, opp.y, ax, ay, bx, by, scratchSegResult);
+    if (seg.t <= 0.03 || seg.t >= 0.98) continue;
     const blockRadius = opp.radius + extraMargin;
-    if (distSq < blockRadius * blockRadius) {
+    if (seg.distSq < blockRadius * blockRadius) {
       return false;
     }
   }
@@ -139,9 +156,7 @@ function evaluateGoalShotTarget(
   }
 
   const candidateFactors =
-    difficulty === 'hard'
-      ? [-0.82, -0.45, 0, 0.45, 0.82]
-      : [-0.65, -0.25, 0.25, 0.65];
+    difficulty === 'hard' ? HARD_SHOT_CANDIDATE_FACTORS : MEDIUM_SHOT_CANDIDATE_FACTORS;
 
   let bestTargetY = 0;
   let bestScore = -Infinity;
@@ -161,9 +176,9 @@ function evaluateGoalShotTarget(
     let minOppRayDist = Infinity;
     for (let j = 0; j < opponents.length; j++) {
       const opp = opponents[j]!;
-      const { distSq, t } = pointToSegmentDistSq(opp.x, opp.y, ballX, ballY, oppGoalX, cy);
-      if (t > 0.04 && t < 1.0) {
-        const d = Math.sqrt(distSq) - opp.radius;
+      const seg = pointToSegmentDistSq(opp.x, opp.y, ballX, ballY, oppGoalX, cy, scratchSegResult);
+      if (seg.t > 0.04 && seg.t < 1.0) {
+        const d = Math.sqrt(seg.distSq) - opp.radius;
         if (d < minOppRayDist) minOppRayDist = d;
       }
     }
@@ -297,8 +312,10 @@ export function computeBotInput(
   let nearestTeammateDist = Math.hypot(predBallX - bot.x, predBallY - bot.y);
   let nearestTeamFieldDist = Infinity;
 
-  const teammates: BotWorldPlayer[] = [];
-  const opponents: BotWorldPlayer[] = [];
+  const teammates = scratchTeammates;
+  const opponents = scratchOpponents;
+  teammates.length = 0;
+  opponents.length = 0;
   let oppKeeperY = 0;
 
   for (const p of ctx.players) {
@@ -335,55 +352,6 @@ export function computeBotInput(
   const myPredDist = Math.hypot(predBallX - bot.x, predBallY - bot.y);
   const isClosestTeammate = nearestTeammateId === bot.id;
   const jitterId = Number.isFinite(cfg.id) ? cfg.id : bot.id;
-
-  const shotEval = evaluateGoalShotTarget(
-    ctx.ballX,
-    ctx.ballY,
-    oppGoalX,
-    ctx.goalHalfHeight,
-    ctx.ballRadius,
-    opponents,
-    oppKeeperY,
-    cfg.difficulty,
-    ctx.currentTick,
-    jitterId
-  );
-
-  const passEval = evaluateBestPassTarget(
-    bot,
-    cfg,
-    teammates,
-    opponents,
-    ctx,
-    attackDir,
-    oppGoalX
-  );
-
-  const distToOppGoal = Math.hypot(oppGoalX - ctx.ballX, -ctx.ballY);
-  const isAcuteWideAngle =
-    distToOppGoal < ctx.halfWidth * 0.72 && Math.abs(ctx.ballY) > ctx.goalHalfHeight * 1.15;
-
-  let isPassing = false;
-  let kickTargetX = oppGoalX;
-  let kickTargetY = shotEval.targetY;
-
-  if (passEval) {
-    const shouldPassByRole =
-      cfg.position === 'GK' ||
-      (cfg.position === 'DFC' && distToOppGoal > ctx.halfWidth * 0.75) ||
-      (cfg.position === 'MC' &&
-        (distToOppGoal > ctx.halfWidth * 0.78 || (!shotEval.isClear && cfg.difficulty !== 'easy'))) ||
-      (cfg.position === 'ST' &&
-        cfg.difficulty !== 'easy' &&
-        (!shotEval.isClear || isAcuteWideAngle) &&
-        passEval.score > 45);
-
-    if (shouldPassByRole) {
-      isPassing = true;
-      kickTargetX = passEval.aimX;
-      kickTargetY = passEval.aimY;
-    }
-  }
 
   // Determine tactical destination based on role + ball state
   let targetX = predBallX;
@@ -451,31 +419,217 @@ export function computeBotInput(
     }
   }
 
-  // Raw kick direction toward target (goal corner or pass target)
-  const rawKickX = kickTargetX - ctx.ballX;
-  const rawKickY = kickTargetY - ctx.ballY;
-  const rawKickLen = Math.hypot(rawKickX, rawKickY) || 1;
-  const baseKickDirX = rawKickX / rawKickLen;
-  const baseKickDirY = rawKickY / rawKickLen;
+  const kickRange = bot.radius + ctx.ballRadius + ctx.kickMargin + 3.5;
+  const inKickWindow = myBallDist <= kickRange && !ctx.isKickoff;
 
-  // Compensate perpendicular ball velocity so moving balls still enter the intended corner/target
-  const velCompWeight =
-    cfg.difficulty === 'hard' ? 0.35 : cfg.difficulty === 'medium' ? 0.18 : 0.0;
-  let kickDirX = baseKickDirX;
-  let kickDirY = baseKickDirY;
-  if (velCompWeight > 0) {
-    const ballAlong = ctx.ballVx * baseKickDirX + ctx.ballVy * baseKickDirY;
-    const perpVx = ctx.ballVx - ballAlong * baseKickDirX;
-    const perpVy = ctx.ballVy - ballAlong * baseKickDirY;
-    const compScale = velCompWeight / 420;
-    const candX = baseKickDirX - perpVx * compScale;
-    const candY = baseKickDirY - perpVy * compScale;
-    const candLen = Math.hypot(candX, candY) || 1;
-    const nx = candX / candLen;
-    const ny = candY / candLen;
-    if (nx * baseKickDirX + ny * baseKickDirY > 0.76) {
-      kickDirX = nx;
-      kickDirY = ny;
+  let distToOppGoal = 0;
+  let isPassing = false;
+  let kickTargetX = oppGoalX;
+  let kickTargetY = 0;
+  let kickDirX = attackDir;
+  let kickDirY = 0;
+
+  if (shouldChaseBall || inKickWindow) {
+    distToOppGoal = Math.hypot(oppGoalX - ctx.ballX, -ctx.ballY);
+
+    if (
+      cfg.position === 'GK' ||
+      (cfg.position === 'DFC' && distToOppGoal > ctx.halfWidth * 0.75) ||
+      (cfg.position === 'MC' && distToOppGoal > ctx.halfWidth * 0.78)
+    ) {
+      const passEval = evaluateBestPassTarget(
+        bot,
+        cfg,
+        teammates,
+        opponents,
+        ctx,
+        attackDir,
+        oppGoalX
+      );
+      if (passEval) {
+        isPassing = true;
+        kickTargetX = passEval.aimX;
+        kickTargetY = passEval.aimY;
+      } else {
+        const shotEval = evaluateGoalShotTarget(
+          ctx.ballX,
+          ctx.ballY,
+          oppGoalX,
+          ctx.goalHalfHeight,
+          ctx.ballRadius,
+          opponents,
+          oppKeeperY,
+          cfg.difficulty,
+          ctx.currentTick,
+          jitterId
+        );
+        kickTargetY = shotEval.targetY;
+      }
+    } else if (cfg.position === 'DFC') {
+      const shotEval = evaluateGoalShotTarget(
+        ctx.ballX,
+        ctx.ballY,
+        oppGoalX,
+        ctx.goalHalfHeight,
+        ctx.ballRadius,
+        opponents,
+        oppKeeperY,
+        cfg.difficulty,
+        ctx.currentTick,
+        jitterId
+      );
+      kickTargetY = shotEval.targetY;
+    } else if (cfg.position === 'MC') {
+      const shotEval = evaluateGoalShotTarget(
+        ctx.ballX,
+        ctx.ballY,
+        oppGoalX,
+        ctx.goalHalfHeight,
+        ctx.ballRadius,
+        opponents,
+        oppKeeperY,
+        cfg.difficulty,
+        ctx.currentTick,
+        jitterId
+      );
+      kickTargetY = shotEval.targetY;
+      if (cfg.difficulty !== 'easy' && !shotEval.isClear) {
+        const passEval = evaluateBestPassTarget(
+          bot,
+          cfg,
+          teammates,
+          opponents,
+          ctx,
+          attackDir,
+          oppGoalX
+        );
+        if (passEval) {
+          isPassing = true;
+          kickTargetX = passEval.aimX;
+          kickTargetY = passEval.aimY;
+        }
+      }
+    } else if (cfg.position === 'ST') {
+      if (cfg.difficulty === 'easy') {
+        const shotEval = evaluateGoalShotTarget(
+          ctx.ballX,
+          ctx.ballY,
+          oppGoalX,
+          ctx.goalHalfHeight,
+          ctx.ballRadius,
+          opponents,
+          oppKeeperY,
+          cfg.difficulty,
+          ctx.currentTick,
+          jitterId
+        );
+        kickTargetY = shotEval.targetY;
+      } else {
+        const isAcuteWideAngle =
+          distToOppGoal < ctx.halfWidth * 0.72 && Math.abs(ctx.ballY) > ctx.goalHalfHeight * 1.15;
+        if (isAcuteWideAngle) {
+          const passEval = evaluateBestPassTarget(
+            bot,
+            cfg,
+            teammates,
+            opponents,
+            ctx,
+            attackDir,
+            oppGoalX
+          );
+          if (passEval && passEval.score > 45) {
+            isPassing = true;
+            kickTargetX = passEval.aimX;
+            kickTargetY = passEval.aimY;
+          } else {
+            const shotEval = evaluateGoalShotTarget(
+              ctx.ballX,
+              ctx.ballY,
+              oppGoalX,
+              ctx.goalHalfHeight,
+              ctx.ballRadius,
+              opponents,
+              oppKeeperY,
+              cfg.difficulty,
+              ctx.currentTick,
+              jitterId
+            );
+            kickTargetY = shotEval.targetY;
+          }
+        } else {
+          const shotEval = evaluateGoalShotTarget(
+            ctx.ballX,
+            ctx.ballY,
+            oppGoalX,
+            ctx.goalHalfHeight,
+            ctx.ballRadius,
+            opponents,
+            oppKeeperY,
+            cfg.difficulty,
+            ctx.currentTick,
+            jitterId
+          );
+          kickTargetY = shotEval.targetY;
+          if (!shotEval.isClear) {
+            const passEval = evaluateBestPassTarget(
+              bot,
+              cfg,
+              teammates,
+              opponents,
+              ctx,
+              attackDir,
+              oppGoalX
+            );
+            if (passEval && passEval.score > 45) {
+              isPassing = true;
+              kickTargetX = passEval.aimX;
+              kickTargetY = passEval.aimY;
+            }
+          }
+        }
+      }
+    } else {
+      const shotEval = evaluateGoalShotTarget(
+        ctx.ballX,
+        ctx.ballY,
+        oppGoalX,
+        ctx.goalHalfHeight,
+        ctx.ballRadius,
+        opponents,
+        oppKeeperY,
+        cfg.difficulty,
+        ctx.currentTick,
+        jitterId
+      );
+      kickTargetY = shotEval.targetY;
+    }
+
+    // Raw kick direction toward target (goal corner or pass target)
+    const rawKickX = kickTargetX - ctx.ballX;
+    const rawKickY = kickTargetY - ctx.ballY;
+    const rawKickLen = Math.hypot(rawKickX, rawKickY) || 1;
+    const baseKickDirX = rawKickX / rawKickLen;
+    const baseKickDirY = rawKickY / rawKickLen;
+
+    // Compensate perpendicular ball velocity so moving balls still enter the intended corner/target
+    const velCompWeight =
+      cfg.difficulty === 'hard' ? 0.35 : cfg.difficulty === 'medium' ? 0.18 : 0.0;
+    kickDirX = baseKickDirX;
+    kickDirY = baseKickDirY;
+    if (velCompWeight > 0) {
+      const ballAlong = ctx.ballVx * baseKickDirX + ctx.ballVy * baseKickDirY;
+      const perpVx = ctx.ballVx - ballAlong * baseKickDirX;
+      const perpVy = ctx.ballVy - ballAlong * baseKickDirY;
+      const compScale = velCompWeight / 420;
+      const candX = baseKickDirX - perpVx * compScale;
+      const candY = baseKickDirY - perpVy * compScale;
+      const candLen = Math.hypot(candX, candY) || 1;
+      const nx = candX / candLen;
+      const ny = candY / candLen;
+      if (nx * baseKickDirX + ny * baseKickDirY > 0.76) {
+        kickDirX = nx;
+        kickDirY = ny;
+      }
     }
   }
 
@@ -534,8 +688,7 @@ export function computeBotInput(
   let inputMask = aimThrottle > 0 ? INPUT_MOUSE_AIM : 0;
 
   // Kick logic: strict alignment cone so ST doesn't shank shots wide
-  const kickRange = bot.radius + ctx.ballRadius + ctx.kickMargin + 3.5;
-  if (myBallDist <= kickRange && !ctx.isKickoff) {
+  if (inKickWindow) {
     const bdx = (ctx.ballX - bot.x) / (myBallDist || 1);
     const bdy = (ctx.ballY - bot.y) / (myBallDist || 1);
     const facingForward = bdx * attackDir > -0.1 || cfg.position === 'GK';
@@ -598,6 +751,9 @@ export function computeBotInput(
       }
     }
   }
+
+  teammates.length = 0;
+  opponents.length = 0;
 
   return {
     inputMask,
