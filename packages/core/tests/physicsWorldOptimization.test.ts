@@ -1,12 +1,25 @@
 import { describe, it, expect, vi } from 'vitest';
 import { performance } from 'node:perf_hooks';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld';
-import { Disc, COLLISION_GROUP_ALL, COLLISION_GROUP_BALL, COLLISION_GROUP_RED } from '../src/entities/Disc';
+import {
+  Disc,
+  COLLISION_GROUP_ALL,
+  COLLISION_GROUP_BALL,
+  COLLISION_GROUP_RED
+} from '../src/entities/Disc';
 import { Segment } from '../src/entities/Segment';
 import { CollisionEvent } from '../src/physics/ContinuousCollision';
 import { GameEngine } from '../src/game/GameEngine';
 import { MatchPhase } from '../src/game/GameFSM';
-import { Player, INPUT_UP, INPUT_DOWN, INPUT_LEFT, INPUT_RIGHT, INPUT_KICK, INPUT_DASH } from '../src/game/Player';
+import {
+  Player,
+  INPUT_UP,
+  INPUT_DOWN,
+  INPUT_LEFT,
+  INPUT_RIGHT,
+  INPUT_KICK,
+  INPUT_DASH
+} from '../src/game/Player';
 import { SOUND_POST_HIT } from '../src/protocol/BinaryProtocol';
 
 describe('PhysicsWorld substep culling, damping cache, scratch CollisionEvent, and O(1) lookups', () => {
@@ -239,9 +252,9 @@ describe('PhysicsWorld substep culling, damping cache, scratch CollisionEvent, a
         let mask = 0;
         const r = rng();
         if (r < 0.25) mask |= INPUT_LEFT;
-        else if (r < 0.50) mask |= INPUT_RIGHT;
-        if (r > 0.40 && r < 0.65) mask |= INPUT_UP;
-        else if (r > 0.65 && r < 0.90) mask |= INPUT_DOWN;
+        else if (r < 0.5) mask |= INPUT_RIGHT;
+        if (r > 0.4 && r < 0.65) mask |= INPUT_UP;
+        else if (r > 0.65 && r < 0.9) mask |= INPUT_DOWN;
         if (r > 0.85) mask |= INPUT_KICK;
         if (r > 0.94) mask |= INPUT_DASH;
         m.set(`p${i}`, mask);

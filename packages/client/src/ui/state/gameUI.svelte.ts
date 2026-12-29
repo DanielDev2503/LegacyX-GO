@@ -5,7 +5,11 @@
 
 import { Capacitor } from '@capacitor/core';
 import { soundFX } from '../../audio/SoundFX.js';
-import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
+import {
+  resolveAnalyticsPlatform,
+  resolveRoomMode,
+  trackEvent
+} from '../../analytics/analytics.js';
 import { onPlayGamesMatchCompleted } from '../../native/playGames.js';
 import { sharedSignaling, type SignalingClient } from '../../net/SignalingClient.js';
 import {
@@ -66,14 +70,7 @@ export const PRACTICE_FORMAT_TEAM_SIZE: Record<PracticeFormatId, number> = {
 };
 
 export type LobbyTabType =
-  | 'training'
-  | 'replays'
-  | 'shop'
-  | 'missions'
-  | 'ranking'
-  | 'club'
-  | 'campaign'
-  | 'play';
+  'training' | 'replays' | 'shop' | 'missions' | 'ranking' | 'club' | 'campaign' | 'play';
 
 export const LOBBY_TABS: ReadonlyArray<{
   id: LobbyTabType;
@@ -137,14 +134,7 @@ export type BallSkinType =
 export type PitchDesignType = PitchDesignId;
 
 export type ScoreboardDesignType =
-  | 'original'
-  | 'champions'
-  | 'wc2006'
-  | 'wc2010'
-  | 'wc2014'
-  | 'wc2018'
-  | 'wc2022'
-  | 'wc2026';
+  'original' | 'champions' | 'wc2006' | 'wc2010' | 'wc2014' | 'wc2018' | 'wc2022' | 'wc2026';
 
 export const VALID_BALL_TEXTURE_SKINS: readonly Exclude<BallSkinType, 'solid'>[] = [
   'classic',
@@ -281,10 +271,7 @@ export type MobileJoystickAnchor = 'fixed' | 'dynamic';
 export type MobileTurboMode = 'hold' | 'toggle';
 export type CanvasResolutionMode = 'auto' | 'performance' | 'native';
 
-export function sanitizeKitRecord(
-  raw: unknown,
-  fallback: TeamKitConfig
-): TeamKitConfig {
+export function sanitizeKitRecord(raw: unknown, fallback: TeamKitConfig): TeamKitConfig {
   if (!raw || typeof raw !== 'object') {
     return { ...fallback };
   }
@@ -304,7 +291,8 @@ export function sanitizeKitRecord(
       : typeof src.outline === 'boolean'
         ? src.outline
         : typeof src.outlineColor === 'string' &&
-          (src.outlineColor.trim().toLowerCase() === '#000000' || src.outlineColor.trim().toLowerCase() === '#000');
+          (src.outlineColor.trim().toLowerCase() === '#000000' ||
+            src.outlineColor.trim().toLowerCase() === '#000');
 
   return {
     name: rawName || fallback.name,
@@ -802,7 +790,8 @@ export function normalizeBallSettings<
   return {
     ...raw,
     ballMode: raw.ballMode === 'color' ? 'color' : DEFAULT_SETTINGS.ballMode,
-    ballSkin: (isValidTexture ? raw.ballSkin : DEFAULT_SETTINGS.ballSkin) as BallSkinType | 'futsal',
+    ballSkin: (isValidTexture ? raw.ballSkin : DEFAULT_SETTINGS.ballSkin) as
+      BallSkinType | 'futsal',
     ballCustomColor
   };
 }
@@ -827,7 +816,9 @@ export function normalizeMobileSettings<T extends Partial<MobileSettingsFields>>
   raw: T
 ): T & MobileSettingsFields {
   const mobileControlsEnabled: MobileControlsMode =
-    raw.mobileControlsEnabled === 'on' || raw.mobileControlsEnabled === 'off' || raw.mobileControlsEnabled === 'auto'
+    raw.mobileControlsEnabled === 'on' ||
+    raw.mobileControlsEnabled === 'off' ||
+    raw.mobileControlsEnabled === 'auto'
       ? raw.mobileControlsEnabled
       : DEFAULT_SETTINGS.mobileControlsEnabled;
 
@@ -862,7 +853,11 @@ export function normalizeMobileSettings<T extends Partial<MobileSettingsFields>>
       : DEFAULT_SETTINGS.mobileHapticsEnabled;
 
   const clonedLayout: MobileHudLayoutMap = {};
-  if (raw.mobileCustomLayout && typeof raw.mobileCustomLayout === 'object' && !Array.isArray(raw.mobileCustomLayout)) {
+  if (
+    raw.mobileCustomLayout &&
+    typeof raw.mobileCustomLayout === 'object' &&
+    !Array.isArray(raw.mobileCustomLayout)
+  ) {
     for (const [key, value] of Object.entries(raw.mobileCustomLayout)) {
       if (
         key === '__proto__' ||
@@ -948,9 +943,13 @@ function detectDeviceEnvironment(): Omit<MobileLayoutEnv, 'mode'> {
     };
   }
   const viewportWidth =
-    window.innerWidth || (typeof document !== 'undefined' ? document.documentElement?.clientWidth : 0) || 0;
+    window.innerWidth ||
+    (typeof document !== 'undefined' ? document.documentElement?.clientWidth : 0) ||
+    0;
   const viewportHeight =
-    window.innerHeight || (typeof document !== 'undefined' ? document.documentElement?.clientHeight : 0) || 0;
+    window.innerHeight ||
+    (typeof document !== 'undefined' ? document.documentElement?.clientHeight : 0) ||
+    0;
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const maxTouchPoints = typeof nav?.maxTouchPoints === 'number' ? nav.maxTouchPoints : 0;
   const hasTouchCapability = 'ontouchstart' in window || maxTouchPoints > 0;
@@ -963,7 +962,8 @@ function detectDeviceEnvironment(): Omit<MobileLayoutEnv, 'mode'> {
   const ua = typeof nav?.userAgent === 'string' ? nav.userAgent : '';
   const platform = typeof nav?.platform === 'string' ? nav.platform : '';
   const isIpadDesktopUa = platform === 'MacIntel' && maxTouchPoints > 1;
-  const isMobileUserAgent = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua) || isIpadDesktopUa;
+  const isMobileUserAgent =
+    /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua) || isIpadDesktopUa;
   return {
     isCapacitorNative,
     hasTouchCapability,
@@ -974,7 +974,8 @@ function detectDeviceEnvironment(): Omit<MobileLayoutEnv, 'mode'> {
   };
 }
 
-export type ScoreFilterCategory = 'goal' | 'assist' | 'save' | 'shot' | 'pass' | 'hattrick' | 'ownGoal';
+export type ScoreFilterCategory =
+  'goal' | 'assist' | 'save' | 'shot' | 'pass' | 'hattrick' | 'ownGoal';
 
 export function classifyScoreEvent(ev: Record<string, unknown>): {
   filterCat?: ScoreFilterCategory;
@@ -990,7 +991,8 @@ export function classifyScoreEvent(ev: Record<string, unknown>): {
   const isSave = cat.includes('save') || rawText.includes('atajada');
   const isShot = cat.includes('shot') || rawText.includes('tiro');
   const isPass = cat.includes('pass') || rawText.includes('pase');
-  const isPower = !isOwn && (cat.includes('power') || Boolean(ev.isPower) || rawText.includes('potencia'));
+  const isPower =
+    !isOwn && (cat.includes('power') || Boolean(ev.isPower) || rawText.includes('potencia'));
   const isCurve = cat.includes('curve') || Boolean(ev.isCurve) || rawText.includes('efecto');
   const isGoal = !isOwn && (cat.includes('goal') || isPower || rawText.includes('gol'));
 
@@ -1233,7 +1235,8 @@ export function detectUserRegion(): string {
 
     // South America
     if (lower.includes('bogota') || lower.includes('colombia')) return 'SA - Bogotá';
-    if (lower.includes('sao_paulo') || lower.includes('brazil') || lower.includes('rio')) return 'SA - São Paulo';
+    if (lower.includes('sao_paulo') || lower.includes('brazil') || lower.includes('rio'))
+      return 'SA - São Paulo';
     if (lower.includes('buenos_aires') || lower.includes('argentina')) return 'SA - Buenos Aires';
     if (lower.includes('santiago') || lower.includes('chile')) return 'SA - Santiago';
     if (lower.includes('lima') || lower.includes('peru')) return 'SA - Lima';
@@ -1242,23 +1245,49 @@ export function detectUserRegion(): string {
     if (lower.includes('asuncion') || lower.includes('paraguay')) return 'SA - Asunción';
     if (lower.includes('la_paz') || lower.includes('bolivia')) return 'SA - La Paz';
     if (lower.includes('guayaquil') || lower.includes('ecuador')) return 'SA - Guayaquil';
-    if (lower.includes('america/') && (lower.includes('south') || lower.includes('cordoba') || lower.includes('mendoza'))) {
+    if (
+      lower.includes('america/') &&
+      (lower.includes('south') || lower.includes('cordoba') || lower.includes('mendoza'))
+    ) {
       return 'SA - Sudamérica';
     }
 
     // North America
-    if (lower.includes('new_york') || lower.includes('toronto') || lower.includes('montreal') || lower.includes('detroit') || lower.includes('indiana')) {
+    if (
+      lower.includes('new_york') ||
+      lower.includes('toronto') ||
+      lower.includes('montreal') ||
+      lower.includes('detroit') ||
+      lower.includes('indiana')
+    ) {
       return 'US - East';
     }
-    if (lower.includes('chicago') || lower.includes('mexico') || lower.includes('winnipeg') || lower.includes('houston')) {
+    if (
+      lower.includes('chicago') ||
+      lower.includes('mexico') ||
+      lower.includes('winnipeg') ||
+      lower.includes('houston')
+    ) {
       return 'US - Central';
     }
-    if (lower.includes('los_angeles') || lower.includes('vancouver') || lower.includes('seattle') || lower.includes('san_francisco')) {
+    if (
+      lower.includes('los_angeles') ||
+      lower.includes('vancouver') ||
+      lower.includes('seattle') ||
+      lower.includes('san_francisco')
+    ) {
       return 'US - West';
     }
 
     // Europe
-    if (lower.includes('frankfurt') || lower.includes('berlin') || lower.includes('zurich') || lower.includes('amsterdam') || lower.includes('brussels') || lower.includes('vienna')) {
+    if (
+      lower.includes('frankfurt') ||
+      lower.includes('berlin') ||
+      lower.includes('zurich') ||
+      lower.includes('amsterdam') ||
+      lower.includes('brussels') ||
+      lower.includes('vienna')
+    ) {
       return 'EU - Frankfurt';
     }
     if (lower.includes('madrid') || lower.includes('lisbon')) {
@@ -1488,7 +1517,8 @@ class GameUIStore {
 
   public resetControlsSubTabAutoForTests(): void {
     this.hasManualControlsSubTab = false;
-    this.activeControlsSubTab = this.isCapacitorNative || this._isMobileLayout ? 'touch' : 'keyboard';
+    this.activeControlsSubTab =
+      this.isCapacitorNative || this._isMobileLayout ? 'touch' : 'keyboard';
   }
   private _authReader = $state<(() => boolean) | null>(null);
   private _profileReader: (() => PracticeProfileSnapshot) | null = null;
@@ -1542,11 +1572,15 @@ class GameUIStore {
   }
 
   public get effectiveBallCustomColor(): string {
-    return this.isAuthenticatedUser ? this.settings.ballCustomColor : DEFAULT_SETTINGS.ballCustomColor;
+    return this.isAuthenticatedUser
+      ? this.settings.ballCustomColor
+      : DEFAULT_SETTINGS.ballCustomColor;
   }
 
   public get effectiveScoreboardDesign(): ScoreboardDesignType {
-    return this.isAuthenticatedUser ? this.settings.scoreboardDesign : DEFAULT_SETTINGS.scoreboardDesign;
+    return this.isAuthenticatedUser
+      ? this.settings.scoreboardDesign
+      : DEFAULT_SETTINGS.scoreboardDesign;
   }
 
   public get effectivePitchDesign(): PitchDesignType {
@@ -1735,10 +1769,23 @@ class GameUIStore {
   public teamsLocked = $state(false);
   public isTeamSelectForcedOpen = $state(false);
   public showPostMatchCarousel = $state(false);
-  public selectedStadiumId = $state<'small' | 'medium' | 'big' | 'af_3v3' | 'classic' | 'mediano'>('mediano');
+  public selectedStadiumId = $state<'small' | 'medium' | 'big' | 'af_3v3' | 'classic' | 'mediano'>(
+    'mediano'
+  );
   public activeStadiumName = $state('Mediano');
   public rosterPlayers = $state<RosterPlayer[]>([
-    { id: 1, peerId: 'host', nickname: 'Jugador', name: 'Jugador', number: 10, avatar: '1', team: 'spectator', isAdmin: true, isHost: true, ping: 16 }
+    {
+      id: 1,
+      peerId: 'host',
+      nickname: 'Jugador',
+      name: 'Jugador',
+      number: 10,
+      avatar: '1',
+      team: 'spectator',
+      isAdmin: true,
+      isHost: true,
+      ping: 16
+    }
   ]);
 
   // Match HUD Telemetry
@@ -1803,7 +1850,9 @@ class GameUIStore {
     this.slidingEventTimers.clear();
   }
 
-  public pushScoreEvent(event: Omit<SlidingScoreEvent, 'id' | 'timestamp'> & { id?: string; timestamp?: number }): void {
+  public pushScoreEvent(
+    event: Omit<SlidingScoreEvent, 'id' | 'timestamp'> & { id?: string; timestamp?: number }
+  ): void {
     const fullEvent: SlidingScoreEvent = {
       id: event.id || Math.random().toString(36).slice(2, 9),
       playerName: event.playerName,
@@ -1839,7 +1888,8 @@ class GameUIStore {
       this.slidingEventTimers.delete(fullEvent.id);
       this.slidingEventQueue = this.slidingEventQueue.filter((e) => e.id !== fullEvent.id);
       if (this.currentSlidingEvent?.id === fullEvent.id) {
-        this.currentSlidingEvent = this.slidingEventQueue[this.slidingEventQueue.length - 1] ?? null;
+        this.currentSlidingEvent =
+          this.slidingEventQueue[this.slidingEventQueue.length - 1] ?? null;
       }
     }, 2400);
     this.slidingEventTimers.set(fullEvent.id, timer);
@@ -1950,11 +2000,15 @@ class GameUIStore {
     }
   }
 
-  public canSendChatNow(now: number = typeof performance !== 'undefined' ? performance.now() : Date.now()): boolean {
+  public canSendChatNow(
+    now: number = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  ): boolean {
     return now - this.lastChatSentAtMs >= CHAT_COOLDOWN_MS;
   }
 
-  public markChatSent(now: number = typeof performance !== 'undefined' ? performance.now() : Date.now()): void {
+  public markChatSent(
+    now: number = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  ): void {
     this.lastChatSentAtMs = now;
     this.clearChatCooldownTimer();
     this.chatCooldownActive = false;
@@ -2006,7 +2060,8 @@ class GameUIStore {
   public onStopMatch: (() => void) | null = null;
   public onSettingsChanged: ((settings: SettingsConfig) => void) | null = null;
   public onChatSent: ((text: string) => void) | null = null;
-  public onTeamChanged: ((playerId: number, team: 'red' | 'blue' | 'spectator') => void) | null = null;
+  public onTeamChanged: ((playerId: number, team: 'red' | 'blue' | 'spectator') => void) | null =
+    null;
   public onPositionChange: ((playerId: number, position: PlayerPosition) => void) | null = null;
   public onPlayerEmote: ((playerId: number, emoji: string) => void) | null = null;
   public onLeaveRoom: (() => void) | null = null;
@@ -2014,12 +2069,16 @@ class GameUIStore {
   public onRoomConfigChanged: ((patch: any) => void) | null = null;
   public onProfileUpdated: (() => void) | null = null;
   public onSuperadminElevate: (() => void) | null = null;
-  public onAddBot: ((team: 'red' | 'blue', difficulty: 'easy' | 'medium' | 'hard') => void) | null = null;
-  public onSetBotDifficulty: ((botId: number, difficulty: 'easy' | 'medium' | 'hard') => void) | null = null;
+  public onAddBot: ((team: 'red' | 'blue', difficulty: 'easy' | 'medium' | 'hard') => void) | null =
+    null;
+  public onSetBotDifficulty:
+    ((botId: number, difficulty: 'easy' | 'medium' | 'hard') => void) | null = null;
   public onRemoveBot: ((botId: number) => void) | null = null;
   public onClearTeam: ((team: 'red' | 'blue') => void) | null = null;
   public onTriggerShake: ((intensity: number, durationMs: number) => void) | null = null;
-  public onSimLagChanged: ((cfg: { enabled: boolean; rttMs: number; jitterMs: number; lossPct: number }) => void) | null = null;
+  public onSimLagChanged:
+    ((cfg: { enabled: boolean; rttMs: number; jitterMs: number; lossPct: number }) => void) | null =
+    null;
   public isGamepadActive = $state<boolean>(false);
   public touchControlsHiddenByGamepad = $state<boolean>(false);
   public touchRestoreOverride = $state<boolean>(false);
@@ -2030,7 +2089,12 @@ class GameUIStore {
           !this.touchControlsHiddenByGamepad &&
           (!this.isGamepadActive || this.touchRestoreOverride)))
   );
-  public simLagConfig = $state<{ enabled: boolean; rttMs: number; jitterMs: number; lossPct: number }>({
+  public simLagConfig = $state<{
+    enabled: boolean;
+    rttMs: number;
+    jitterMs: number;
+    lossPct: number;
+  }>({
     enabled: false,
     rttMs: 0,
     jitterMs: 0,
@@ -2053,7 +2117,9 @@ class GameUIStore {
     lossPct: number = 0
   ): { enabled: boolean; rttMs: number; jitterMs: number; lossPct: number } {
     const safeRtt = Number.isFinite(rttMs) ? Math.max(0, Math.min(1000, Math.round(rttMs))) : 0;
-    const safeJitter = Number.isFinite(jitterMs) ? Math.max(0, Math.min(300, Math.round(jitterMs))) : 0;
+    const safeJitter = Number.isFinite(jitterMs)
+      ? Math.max(0, Math.min(300, Math.round(jitterMs)))
+      : 0;
     const safeLoss = Number.isFinite(lossPct)
       ? Math.max(0, Math.min(50, Math.round(lossPct * 10) / 10))
       : 0;
@@ -2088,7 +2154,8 @@ class GameUIStore {
   }
 
   public applyMatchBanner(banner: MatchBannerPayload | null | undefined): void {
-    const normalized: MatchBannerPayload = !banner || !banner.kind ? { kind: 'NONE' } : { ...banner };
+    const normalized: MatchBannerPayload =
+      !banner || !banner.kind ? { kind: 'NONE' } : { ...banner };
     this.activeBanner = normalized;
     this.onBannerApplied?.(normalized);
     this.emitHudStateChange('banner', normalized);
@@ -2199,7 +2266,9 @@ class GameUIStore {
 
     const arg = (match[1] ?? '').trim();
     if (!arg) {
-      this.pushLocalSystemNotice(`Extrapolación actual: ${this.extrapolationMs} ms. Uso: /extrapolation <0-250>`);
+      this.pushLocalSystemNotice(
+        `Extrapolación actual: ${this.extrapolationMs} ms. Uso: /extrapolation <0-250>`
+      );
       return true;
     }
 
@@ -2236,7 +2305,11 @@ class GameUIStore {
     const triggers = this.settings.emoteTriggers || [];
     for (const t of triggers) {
       const triggerClean = t.trigger.toLowerCase().replace(/^[:/]+|[:/]+$/g, '');
-      if (t.trigger.toLowerCase() === lower || triggerClean === cleanWord || t.trigger.toLowerCase() === cleanWord) {
+      if (
+        t.trigger.toLowerCase() === lower ||
+        triggerClean === cleanWord ||
+        t.trigger.toLowerCase() === cleanWord
+      ) {
         return t.emoji;
       }
     }
@@ -2419,7 +2492,8 @@ class GameUIStore {
     void import('./userProfile.svelte.js')
       .then((mod) => {
         if (mod?.userProfile && !this._authReader) {
-          this._authReader = () => Boolean(mod.userProfile.isAuthenticated && !mod.userProfile.isGuest);
+          this._authReader = () =>
+            Boolean(mod.userProfile.isAuthenticated && !mod.userProfile.isGuest);
         }
         if (mod?.userProfile && !this._profileReader) {
           this._profileReader = () => ({
@@ -2429,7 +2503,7 @@ class GameUIStore {
             avatarPresetId: mod.userProfile.avatarPresetId || 'preset_cyber_01',
             frameId: mod.userProfile.isGuest
               ? 'frame_default'
-              : (mod.userProfile.equippedFrameId || 'frame_default'),
+              : mod.userProfile.equippedFrameId || 'frame_default',
             tagId: mod.userProfile.isGuest ? null : (mod.userProfile.equippedTagId ?? null),
             level: mod.userProfile.isGuest ? 1 : mod.userProfile.level,
             prestige: mod.userProfile.isGuest ? 0 : mod.userProfile.prestige,
@@ -2451,14 +2525,20 @@ class GameUIStore {
     }
   };
 
-  private readonly handleSignalingTelemetry = (data: { pingMs: number | null; onlineCount: number }): void => {
+  private readonly handleSignalingTelemetry = (data: {
+    pingMs: number | null;
+    onlineCount: number;
+  }): void => {
     this.realPing = data.pingMs;
     if (typeof data.onlineCount === 'number') {
       this.onlineUsersCount = data.onlineCount;
     }
   };
 
-  private readonly handleSignalingRoomList = (data: { rooms?: Array<any>; onlineCount?: number }): void => {
+  private readonly handleSignalingRoomList = (data: {
+    rooms?: Array<any>;
+    onlineCount?: number;
+  }): void => {
     if (typeof data.onlineCount === 'number') {
       this.onlineUsersCount = data.onlineCount;
     }
@@ -2530,7 +2610,11 @@ class GameUIStore {
     }
   }
 
-  public extractRoomIdFromLocation(loc: { search?: string; hash?: string } | null = typeof window !== 'undefined' ? window.location : null): string | null {
+  public extractRoomIdFromLocation(
+    loc: { search?: string; hash?: string } | null = typeof window !== 'undefined'
+      ? window.location
+      : null
+  ): string | null {
     if (loc) {
       const hash = String(loc.hash || '');
       if (hash && !hash.includes('access_token=')) {
@@ -2596,7 +2680,9 @@ class GameUIStore {
       if (
         url.hash &&
         !url.hash.includes('access_token=') &&
-        (/^#room=/i.test(url.hash) || /^#\/?room\//i.test(url.hash) || /(?:^#|&)room=/i.test(url.hash))
+        (/^#room=/i.test(url.hash) ||
+          /^#\/?room\//i.test(url.hash) ||
+          /(?:^#|&)room=/i.test(url.hash))
       ) {
         url.hash = '';
         changed = true;
@@ -2617,7 +2703,8 @@ class GameUIStore {
     }
     if (typeof localStorage === 'undefined') return;
     try {
-      const savedNick = localStorage.getItem(LEGACYX_PLAYER_NAME_KEY) ?? localStorage.getItem('haxball_nickname');
+      const savedNick =
+        localStorage.getItem(LEGACYX_PLAYER_NAME_KEY) ?? localStorage.getItem('haxball_nickname');
       if (savedNick) {
         this.nickname = savedNick;
         const hostEntry = this.rosterPlayers.find((p) => p.id === this.localPlayerId);
@@ -2626,7 +2713,8 @@ class GameUIStore {
           hostEntry.name = savedNick;
         }
       }
-      const savedAvatar = localStorage.getItem(LEGACYX_PLAYER_AVATAR_KEY) ?? localStorage.getItem('haxball_avatar');
+      const savedAvatar =
+        localStorage.getItem(LEGACYX_PLAYER_AVATAR_KEY) ?? localStorage.getItem('haxball_avatar');
       if (savedAvatar) {
         this.avatarValue = savedAvatar;
         const hostEntry = this.rosterPlayers.find((p) => p.id === this.localPlayerId);
@@ -2661,11 +2749,13 @@ class GameUIStore {
           if (visitorKit.tag === 'VIS') visitorKit.tag = 'BLUE';
           if (visitorKit.primaryColor === '#3498db') visitorKit.primaryColor = '#00e5ff';
 
-          const rawZoom = typeof parsed.cameraZoom === 'number' ? parsed.cameraZoom : DEFAULT_SETTINGS.cameraZoom;
-          const clampedZoom = Math.max(0.40, Math.min(2.50, rawZoom));
-          const rawChatOpacity = typeof parsed.chatOpacity === 'number' && Number.isFinite(parsed.chatOpacity)
-            ? parsed.chatOpacity
-            : DEFAULT_SETTINGS.chatOpacity;
+          const rawZoom =
+            typeof parsed.cameraZoom === 'number' ? parsed.cameraZoom : DEFAULT_SETTINGS.cameraZoom;
+          const clampedZoom = Math.max(0.4, Math.min(2.5, rawZoom));
+          const rawChatOpacity =
+            typeof parsed.chatOpacity === 'number' && Number.isFinite(parsed.chatOpacity)
+              ? parsed.chatOpacity
+              : DEFAULT_SETTINGS.chatOpacity;
           const normalizedChatOpacityPct =
             rawChatOpacity > 0 && rawChatOpacity <= 1
               ? Math.round(rawChatOpacity * 100)
@@ -2686,14 +2776,38 @@ class GameUIStore {
             ? (parsed.gamepadBinds as Record<string, unknown>)
             : {};
           const gamepadBinds: GamepadBindConfig = {
-            kick: Array.isArray(parsedGamepad.kick) && parsedGamepad.kick.length > 0 ? [...parsedGamepad.kick] : [...DEFAULT_GAMEPAD_BINDS.kick],
-            dash: Array.isArray(parsedGamepad.dash) && parsedGamepad.dash.length > 0 ? [...parsedGamepad.dash] : [...DEFAULT_GAMEPAD_BINDS.dash],
-            turbo: Array.isArray(parsedGamepad.turbo) && parsedGamepad.turbo.length > 0 ? [...parsedGamepad.turbo] : [...DEFAULT_GAMEPAD_BINDS.turbo],
-            curveLeft: Array.isArray(parsedGamepad.curveLeft) && parsedGamepad.curveLeft.length > 0 ? [...parsedGamepad.curveLeft] : [...DEFAULT_GAMEPAD_BINDS.curveLeft],
-            curveRight: Array.isArray(parsedGamepad.curveRight) && parsedGamepad.curveRight.length > 0 ? [...parsedGamepad.curveRight] : [...DEFAULT_GAMEPAD_BINDS.curveRight],
-            focusBall: Array.isArray(parsedGamepad.focusBall) && parsedGamepad.focusBall.length > 0 ? [...parsedGamepad.focusBall] : [...DEFAULT_GAMEPAD_BINDS.focusBall],
-            pause: Array.isArray(parsedGamepad.pause) && parsedGamepad.pause.length > 0 ? [...parsedGamepad.pause] : [...DEFAULT_GAMEPAD_BINDS.pause],
-            menu: Array.isArray(parsedGamepad.menu) && parsedGamepad.menu.length > 0 ? [...parsedGamepad.menu] : [...DEFAULT_GAMEPAD_BINDS.menu]
+            kick:
+              Array.isArray(parsedGamepad.kick) && parsedGamepad.kick.length > 0
+                ? [...parsedGamepad.kick]
+                : [...DEFAULT_GAMEPAD_BINDS.kick],
+            dash:
+              Array.isArray(parsedGamepad.dash) && parsedGamepad.dash.length > 0
+                ? [...parsedGamepad.dash]
+                : [...DEFAULT_GAMEPAD_BINDS.dash],
+            turbo:
+              Array.isArray(parsedGamepad.turbo) && parsedGamepad.turbo.length > 0
+                ? [...parsedGamepad.turbo]
+                : [...DEFAULT_GAMEPAD_BINDS.turbo],
+            curveLeft:
+              Array.isArray(parsedGamepad.curveLeft) && parsedGamepad.curveLeft.length > 0
+                ? [...parsedGamepad.curveLeft]
+                : [...DEFAULT_GAMEPAD_BINDS.curveLeft],
+            curveRight:
+              Array.isArray(parsedGamepad.curveRight) && parsedGamepad.curveRight.length > 0
+                ? [...parsedGamepad.curveRight]
+                : [...DEFAULT_GAMEPAD_BINDS.curveRight],
+            focusBall:
+              Array.isArray(parsedGamepad.focusBall) && parsedGamepad.focusBall.length > 0
+                ? [...parsedGamepad.focusBall]
+                : [...DEFAULT_GAMEPAD_BINDS.focusBall],
+            pause:
+              Array.isArray(parsedGamepad.pause) && parsedGamepad.pause.length > 0
+                ? [...parsedGamepad.pause]
+                : [...DEFAULT_GAMEPAD_BINDS.pause],
+            menu:
+              Array.isArray(parsedGamepad.menu) && parsedGamepad.menu.length > 0
+                ? [...parsedGamepad.menu]
+                : [...DEFAULT_GAMEPAD_BINDS.menu]
           };
           const gamepadDeadzone =
             typeof parsed.gamepadDeadzone === 'number' && Number.isFinite(parsed.gamepadDeadzone)
@@ -2739,11 +2853,14 @@ class GameUIStore {
             scoreboardDesign,
             pitchDesign: normalizePitchDesignId(parsed.pitchDesign),
             fpsCap:
-              typeof parsed.fpsCap === 'number' && Number.isFinite(parsed.fpsCap) && parsed.fpsCap >= 0
+              typeof parsed.fpsCap === 'number' &&
+              Number.isFinite(parsed.fpsCap) &&
+              parsed.fpsCap >= 0
                 ? parsed.fpsCap
                 : DEFAULT_SETTINGS.fpsCap,
             canvasResolutionMode:
-              parsed.canvasResolutionMode === 'performance' || parsed.canvasResolutionMode === 'native'
+              parsed.canvasResolutionMode === 'performance' ||
+              parsed.canvasResolutionMode === 'native'
                 ? parsed.canvasResolutionMode
                 : 'auto',
             showTypingIndicator:
@@ -2762,9 +2879,10 @@ class GameUIStore {
             chatOpacity: normalizedChatOpacityPct,
             localKit,
             visitorKit,
-            emoteTriggers: Array.isArray(parsed.emoteTriggers) && parsed.emoteTriggers.length > 0
-              ? parsed.emoteTriggers
-              : [...DEFAULT_SETTINGS.emoteTriggers],
+            emoteTriggers:
+              Array.isArray(parsed.emoteTriggers) && parsed.emoteTriggers.length > 0
+                ? parsed.emoteTriggers
+                : [...DEFAULT_SETTINGS.emoteTriggers],
             mobileControlsEnabled: normalizedMobile.mobileControlsEnabled,
             mobileJoystickMode: normalizedMobile.mobileJoystickMode,
             mobileJoystickAnchor: normalizedMobile.mobileJoystickAnchor,
@@ -2808,7 +2926,10 @@ class GameUIStore {
         this.extrapolationMs = clampedExtrap;
         this.settings.extrapolationMs = clampedExtrap;
       } else {
-        const clampedExtrap = Math.max(0, Math.min(250, Math.round(this.settings.extrapolationMs || 0)));
+        const clampedExtrap = Math.max(
+          0,
+          Math.min(250, Math.round(this.settings.extrapolationMs || 0))
+        );
         this.extrapolationMs = clampedExtrap;
         this.settings.extrapolationMs = clampedExtrap;
       }
@@ -2963,7 +3084,10 @@ class GameUIStore {
     this.settings.mobileHudOpacity = normalizedMobile.mobileHudOpacity;
     this.settings.mobileHapticsEnabled = normalizedMobile.mobileHapticsEnabled;
     this.settings.mobileCustomLayout = normalizedMobile.mobileCustomLayout;
-    this.extrapolationMs = Math.max(0, Math.min(250, Math.round(Number(this.settings.extrapolationMs) || 0)));
+    this.extrapolationMs = Math.max(
+      0,
+      Math.min(250, Math.round(Number(this.settings.extrapolationMs) || 0))
+    );
     this.settings.extrapolationMs = this.extrapolationMs;
     this.isAudioMuted = this.settings.isMuted;
     this.masterVolume = this.settings.masterVolume;
@@ -3077,7 +3201,11 @@ class GameUIStore {
   }
 
   public remapKey(action: keyof KeybindConfig, code: string): keyof KeybindConfig | null {
-    const { keybinds: nextKeybinds, swappedAction } = assignUniqueKeybind(this.keybinds, action, code);
+    const { keybinds: nextKeybinds, swappedAction } = assignUniqueKeybind(
+      this.keybinds,
+      action,
+      code
+    );
     this.keybinds = nextKeybinds;
     if (swappedAction) {
       this.lastKeybindSwapNotice = `${formatKeybindCode(code)} estaba en otra acción y se intercambió automáticamente.`;
@@ -3256,9 +3384,7 @@ class GameUIStore {
     team: 'red' | 'blue',
     excludePlayerId?: number
   ): PlayerPosition {
-    const teammates = this.rosterPlayers.filter(
-      (p) => p.team === team && p.id !== excludePlayerId
-    );
+    const teammates = this.rosterPlayers.filter((p) => p.team === team && p.id !== excludePlayerId);
     const occupied = new Set(teammates.map((p) => p.position).filter(Boolean));
     for (const pos of PLAYER_POSITIONS) {
       if (!occupied.has(pos)) return pos;
@@ -3396,13 +3522,19 @@ class GameUIStore {
   public setRedKitVariant(variant: 'home' | 'away'): void {
     this.redKitVariant = variant;
     this.onRoomConfigChanged?.({ redKitVariant: variant });
-    this.emitHudStateChange('kits_updated', { redKitVariant: variant, blueKitVariant: this.blueKitVariant });
+    this.emitHudStateChange('kits_updated', {
+      redKitVariant: variant,
+      blueKitVariant: this.blueKitVariant
+    });
   }
 
   public setBlueKitVariant(variant: 'home' | 'away'): void {
     this.blueKitVariant = variant;
     this.onRoomConfigChanged?.({ blueKitVariant: variant });
-    this.emitHudStateChange('kits_updated', { redKitVariant: this.redKitVariant, blueKitVariant: variant });
+    this.emitHudStateChange('kits_updated', {
+      redKitVariant: this.redKitVariant,
+      blueKitVariant: variant
+    });
   }
 
   /** Equipación activa del capitán RED (primer jugador unido al equipo): su kit Local por defecto, o Visitante si se conmuta. */
@@ -3414,9 +3546,10 @@ class GameUIStore {
     if (this.isGuestPlayer(cap)) {
       return GameUIStore.DEFAULT_RED_KIT;
     }
-    const kit = this.redKitVariant === 'home'
-      ? (cap.localKit || cap.kit || this.effectiveLocalKit || GameUIStore.DEFAULT_RED_KIT)
-      : (cap.visitorKit || cap.kit || this.effectiveVisitorKit || GameUIStore.DEFAULT_RED_KIT);
+    const kit =
+      this.redKitVariant === 'home'
+        ? cap.localKit || cap.kit || this.effectiveLocalKit || GameUIStore.DEFAULT_RED_KIT
+        : cap.visitorKit || cap.kit || this.effectiveVisitorKit || GameUIStore.DEFAULT_RED_KIT;
     return kit;
   }
 
@@ -3429,9 +3562,10 @@ class GameUIStore {
     if (this.isGuestPlayer(cap)) {
       return GameUIStore.DEFAULT_BLUE_KIT;
     }
-    const kit = this.blueKitVariant === 'away'
-      ? (cap.visitorKit || cap.kit || this.effectiveVisitorKit || GameUIStore.DEFAULT_BLUE_KIT)
-      : (cap.localKit || cap.kit || this.effectiveLocalKit || GameUIStore.DEFAULT_BLUE_KIT);
+    const kit =
+      this.blueKitVariant === 'away'
+        ? cap.visitorKit || cap.kit || this.effectiveVisitorKit || GameUIStore.DEFAULT_BLUE_KIT
+        : cap.localKit || cap.kit || this.effectiveLocalKit || GameUIStore.DEFAULT_BLUE_KIT;
     return kit;
   }
 
@@ -3561,7 +3695,8 @@ class GameUIStore {
     for (let i = 0; i < this.pingSampleCount; i++) {
       sum += this.pingSamples[i]!;
     }
-    this.avgPingMs = this.pingSampleCount > 0 ? Math.round(sum / this.pingSampleCount) : this.pingMs;
+    this.avgPingMs =
+      this.pingSampleCount > 0 ? Math.round(sum / this.pingSampleCount) : this.pingMs;
     this.liveNetDebug.rttMs = this.pingMs;
     this.emitHudStateChange('telemetry', {
       pingMs: this.pingMs,
@@ -3598,10 +3733,14 @@ class GameUIStore {
       this.liveNetDebug.syncCorrectionAvgPx = roundedAvg;
     }
     if (typeof opts.syncCorrectionMaxPx === 'number' && Number.isFinite(opts.syncCorrectionMaxPx)) {
-      this.liveNetDebug.syncCorrectionMaxPx = Math.round(Math.max(0, opts.syncCorrectionMaxPx) * 100) / 100;
+      this.liveNetDebug.syncCorrectionMaxPx =
+        Math.round(Math.max(0, opts.syncCorrectionMaxPx) * 100) / 100;
     }
     if (typeof opts.extrapolationMs === 'number' && Number.isFinite(opts.extrapolationMs)) {
-      this.liveNetDebug.extrapolationMs = Math.max(0, Math.min(250, Math.round(opts.extrapolationMs)));
+      this.liveNetDebug.extrapolationMs = Math.max(
+        0,
+        Math.min(250, Math.round(opts.extrapolationMs))
+      );
     }
     if (typeof opts.localStepsSinceSnap === 'number' && Number.isFinite(opts.localStepsSinceSnap)) {
       this.liveNetDebug.localStepsSinceSnap = Math.max(0, Math.round(opts.localStepsSinceSnap));
@@ -3611,7 +3750,8 @@ class GameUIStore {
     }
     this.liveNetDebug.rttMs = this.pingMs;
     if (typeof window !== 'undefined') {
-      (window as unknown as { __legacyxNetDebug?: NetDebugMetrics }).__legacyxNetDebug = this.liveNetDebug;
+      (window as unknown as { __legacyxNetDebug?: NetDebugMetrics }).__legacyxNetDebug =
+        this.liveNetDebug;
     }
   }
 
@@ -3630,13 +3770,18 @@ class GameUIStore {
       this.liveNetDebug.iceRoute = opts.iceRoute;
     }
     if (typeof opts.syncCorrectionAvgPx === 'number' && Number.isFinite(opts.syncCorrectionAvgPx)) {
-      this.liveNetDebug.syncCorrectionAvgPx = Math.round(Math.max(0, opts.syncCorrectionAvgPx) * 100) / 100;
+      this.liveNetDebug.syncCorrectionAvgPx =
+        Math.round(Math.max(0, opts.syncCorrectionAvgPx) * 100) / 100;
     }
     if (typeof opts.syncCorrectionMaxPx === 'number' && Number.isFinite(opts.syncCorrectionMaxPx)) {
-      this.liveNetDebug.syncCorrectionMaxPx = Math.round(Math.max(0, opts.syncCorrectionMaxPx) * 100) / 100;
+      this.liveNetDebug.syncCorrectionMaxPx =
+        Math.round(Math.max(0, opts.syncCorrectionMaxPx) * 100) / 100;
     }
     if (typeof opts.extrapolationMs === 'number' && Number.isFinite(opts.extrapolationMs)) {
-      this.liveNetDebug.extrapolationMs = Math.max(0, Math.min(250, Math.round(opts.extrapolationMs)));
+      this.liveNetDebug.extrapolationMs = Math.max(
+        0,
+        Math.min(250, Math.round(opts.extrapolationMs))
+      );
     }
     if (typeof opts.localStepsSinceSnap === 'number' && Number.isFinite(opts.localStepsSinceSnap)) {
       this.liveNetDebug.localStepsSinceSnap = Math.max(0, Math.round(opts.localStepsSinceSnap));
@@ -3645,7 +3790,8 @@ class GameUIStore {
       this.liveNetDebug.frameTimeP99 = Math.round(Math.max(0, opts.frameTimeP99) * 100) / 100;
     }
     if (typeof window !== 'undefined') {
-      (window as unknown as { __legacyxNetDebug?: NetDebugMetrics }).__legacyxNetDebug = this.liveNetDebug;
+      (window as unknown as { __legacyxNetDebug?: NetDebugMetrics }).__legacyxNetDebug =
+        this.liveNetDebug;
     }
   }
 
@@ -3687,20 +3833,34 @@ class GameUIStore {
 
   public get matchPhase(): number {
     switch (this.fsmPhase) {
-      case 'STOPPED': return 0;
-      case 'PRE_MATCH_VS': return 0.5;
-      case 'START_COUNTDOWN': return 0.6;
-      case 'KICKOFF': return 1;
-      case 'PLAYING': return 2;
-      case 'PAUSED': return 2.1;
-      case 'RESUME_COUNTDOWN': return 2.2;
-      case 'GOAL': return 3;
-      case 'GOAL_REPLAY': return 3.5;
-      case 'CELEBRATION': return 4;
-      case 'OVERTIME': return 2;
-      case 'WARMUP': return 1;
-      case 'STATS': return 5;
-      default: return 0;
+      case 'STOPPED':
+        return 0;
+      case 'PRE_MATCH_VS':
+        return 0.5;
+      case 'START_COUNTDOWN':
+        return 0.6;
+      case 'KICKOFF':
+        return 1;
+      case 'PLAYING':
+        return 2;
+      case 'PAUSED':
+        return 2.1;
+      case 'RESUME_COUNTDOWN':
+        return 2.2;
+      case 'GOAL':
+        return 3;
+      case 'GOAL_REPLAY':
+        return 3.5;
+      case 'CELEBRATION':
+        return 4;
+      case 'OVERTIME':
+        return 2;
+      case 'WARMUP':
+        return 1;
+      case 'STATS':
+        return 5;
+      default:
+        return 0;
     }
   }
 
@@ -3774,14 +3934,21 @@ class GameUIStore {
   public openModal(modal: ModalType): void {
     soundFX.playUIClick();
     const resolved = this.resolveModalType(modal);
-    if (resolved === 'SETTINGS' && !this.hasManualControlsSubTab && (this.isCapacitorNative || this._isMobileLayout)) {
+    if (
+      resolved === 'SETTINGS' &&
+      !this.hasManualControlsSubTab &&
+      (this.isCapacitorNative || this._isMobileLayout)
+    ) {
       this.activeControlsSubTab = 'touch';
     }
     if (this.activeModal !== 'NONE' && this.activeModal !== resolved) {
       this.modalStack.push(this.activeModal);
     }
     this.activeModal = resolved;
-    this.emitHudStateChange('ui_overlay', { activeModal: this.activeModal, activeSlide: this._activeSlide });
+    this.emitHudStateChange('ui_overlay', {
+      activeModal: this.activeModal,
+      activeSlide: this._activeSlide
+    });
   }
 
   public openOverlay(modal: ModalType): void {
@@ -3790,7 +3957,13 @@ class GameUIStore {
 
   /** Overlays `#` de mayor jerarquía que nunca deben ser pisados por la FSM. */
   public get isSecondaryOverlayOpen(): boolean {
-    return ['SETTINGS', 'KEYBINDS', 'PHYSICS_MODIFIERS', 'STADIUM_SELECTOR', 'REPLAY_VIEWER'].includes(this.activeModal);
+    return [
+      'SETTINGS',
+      'KEYBINDS',
+      'PHYSICS_MODIFIERS',
+      'STADIUM_SELECTOR',
+      'REPLAY_VIEWER'
+    ].includes(this.activeModal);
   }
 
   /** Contenedor central unificado (menú de sala / estadísticas) visible. */
@@ -3839,7 +4012,10 @@ class GameUIStore {
         this.enforceStopMenu();
       }
       if (this.activeModal !== prevModal) {
-        this.emitHudStateChange('ui_overlay', { activeModal: this.activeModal, activeSlide: this._activeSlide });
+        this.emitHudStateChange('ui_overlay', {
+          activeModal: this.activeModal,
+          activeSlide: this._activeSlide
+        });
       }
       return;
     }
@@ -3922,7 +4098,10 @@ class GameUIStore {
     }
 
     if (this.activeModal !== prevModal) {
-      this.emitHudStateChange('ui_overlay', { activeModal: this.activeModal, activeSlide: this._activeSlide });
+      this.emitHudStateChange('ui_overlay', {
+        activeModal: this.activeModal,
+        activeSlide: this._activeSlide
+      });
     }
   }
 
@@ -3956,7 +4135,10 @@ class GameUIStore {
       this.modalStack = [];
       this.activeModal = 'TEAM_MANAGEMENT';
       if (this.activeModal !== prevModal) {
-        this.emitHudStateChange('ui_overlay', { activeModal: this.activeModal, activeSlide: this._activeSlide });
+        this.emitHudStateChange('ui_overlay', {
+          activeModal: this.activeModal,
+          activeSlide: this._activeSlide
+        });
       }
     }
   }
@@ -3965,18 +4147,17 @@ class GameUIStore {
     soundFX.playUIClick();
     if (this.modalStack.length > 0) {
       this.activeModal = this.modalStack.pop() as ModalType;
-    } else if (
-      this.matchPhase === 0 &&
-      this.currentScreen === 'IN_GAME' &&
-      !this.isRoomPanelOpen
-    ) {
+    } else if (this.matchPhase === 0 && this.currentScreen === 'IN_GAME' && !this.isRoomPanelOpen) {
       this.activeModal = 'TEAM_MANAGEMENT';
     } else {
       this.activeModal = 'NONE';
     }
     this.pendingPasswordRoom = null;
     this.pendingPasswordInput = '';
-    this.emitHudStateChange('ui_overlay', { activeModal: this.activeModal, activeSlide: this._activeSlide });
+    this.emitHudStateChange('ui_overlay', {
+      activeModal: this.activeModal,
+      activeSlide: this._activeSlide
+    });
   }
 
   public closeModal(): void {
@@ -3988,7 +4169,10 @@ class GameUIStore {
     this.activeModal = 'NONE';
     this.pendingPasswordRoom = null;
     this.pendingPasswordInput = '';
-    this.emitHudStateChange('ui_overlay', { activeModal: this.activeModal, activeSlide: this._activeSlide });
+    this.emitHudStateChange('ui_overlay', {
+      activeModal: this.activeModal,
+      activeSlide: this._activeSlide
+    });
   }
 
   public toggleMute(): void {
@@ -4003,7 +4187,10 @@ class GameUIStore {
     soundFX.setMasterVolume(val);
   }
 
-  public updateModifier<K extends keyof PhysicsModifiers>(key: K, value: PhysicsModifiers[K]): void {
+  public updateModifier<K extends keyof PhysicsModifiers>(
+    key: K,
+    value: PhysicsModifiers[K]
+  ): void {
     this.modifiers[key] = value;
     if (this.onModifiersChanged) {
       this.onModifiersChanged({ ...this.modifiers });
@@ -4040,9 +4227,9 @@ class GameUIStore {
     this.modifiers.dashDistance = cfg.dashDistance;
     this.modifiers.dashPower = (cfg.dashDistance / 7) * 60;
     this.modifiers.dashCooldown = cfg.dashCooldown ?? DEFAULT_GAMEPLAY_CONFIG.dashCooldown;
-    this.modifiers.dashesPerFullBar = cfg.dashesPerFullBar ?? DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar;
-    this.modifiers.dashStaminaCost =
-      cfg.dashStaminaCost ?? DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost;
+    this.modifiers.dashesPerFullBar =
+      cfg.dashesPerFullBar ?? DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar;
+    this.modifiers.dashStaminaCost = cfg.dashStaminaCost ?? DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost;
     this.modifiers.dashSlowdownDuration =
       cfg.dashSlowdownDuration ?? DEFAULT_GAMEPLAY_CONFIG.dashSlowdownDuration;
     this.modifiers.dashSlowdownPercent =
@@ -4079,7 +4266,10 @@ class GameUIStore {
     }
   }
 
-  public updateGameplayConfig<K extends keyof GameplayConfig>(key: K, value: GameplayConfig[K]): void {
+  public updateGameplayConfig<K extends keyof GameplayConfig>(
+    key: K,
+    value: GameplayConfig[K]
+  ): void {
     (this.gameplayConfig as any)[key] = value;
     gameConfigStore.set({ ...this.gameplayConfig });
     this.syncGameplayConfigToModifiers();
@@ -4092,7 +4282,10 @@ class GameUIStore {
     }
   }
 
-  public applyRemoteGameplayConfig(cfg?: Partial<GameplayConfig>, mods?: Partial<PhysicsModifiers>): void {
+  public applyRemoteGameplayConfig(
+    cfg?: Partial<GameplayConfig>,
+    mods?: Partial<PhysicsModifiers>
+  ): void {
     if (cfg && typeof cfg === 'object') {
       this.gameplayConfig = { ...this.gameplayConfig, ...cfg };
       gameConfigStore.set({ ...this.gameplayConfig });
@@ -4127,10 +4320,18 @@ class GameUIStore {
   }
 
   public selectStadium(stadiumId: StadiumPresetKey, displayName?: string): boolean {
-    if (this.currentScreen === 'IN_GAME' && this.isMatchActive && this.fsmPhase !== 'STOPPED' && this.matchPhase !== 0) {
+    if (
+      this.currentScreen === 'IN_GAME' &&
+      this.isMatchActive &&
+      this.fsmPhase !== 'STOPPED' &&
+      this.matchPhase !== 0
+    ) {
       return false;
     }
-    const idMap: Record<string, 'individual' | 'small' | 'medium' | 'big' | '7v7' | '11v11' | 'classic' | 'af_3v3'> = {
+    const idMap: Record<
+      string,
+      'individual' | 'small' | 'medium' | 'big' | '7v7' | '11v11' | 'classic' | 'af_3v3'
+    > = {
       individual: 'individual',
       '1v1': 'individual',
       'Individual (1v1)': 'individual',
@@ -4442,7 +4643,10 @@ class GameUIStore {
     const perTeam = PRACTICE_FORMAT_TEAM_SIZE[normalized.format] ?? 0;
     this.activeRoom = {
       id: 'LOCAL-PRACTICE',
-      name: normalized.format === 'solo' ? 'Práctica Libre' : `Práctica ${normalized.format.toUpperCase()}`,
+      name:
+        normalized.format === 'solo'
+          ? 'Práctica Libre'
+          : `Práctica ${normalized.format.toUpperCase()}`,
       playersCount: 1,
       maxPlayers: Math.max(1, perTeam * 2 || 1),
       ping: 0,
@@ -4544,7 +4748,10 @@ class GameUIStore {
     this.teamsLocked = teamsLocked;
     const clampedMax = Math.max(2, Math.min(30, Math.round(maxPlayers || 12)));
     const cleanTime = Math.max(0, Math.min(15, Number.isFinite(timeLimit) ? timeLimit : 3));
-    const cleanScore = Math.max(0, Math.min(15, Number.isFinite(scoreLimit) ? Math.round(scoreLimit) : 3));
+    const cleanScore = Math.max(
+      0,
+      Math.min(15, Number.isFinite(scoreLimit) ? Math.round(scoreLimit) : 3)
+    );
     this.modifiers.matchTimeMinutes = cleanTime;
     this.modifiers.timeLimit = cleanTime;
     this.modifiers.goalLimit = cleanScore;

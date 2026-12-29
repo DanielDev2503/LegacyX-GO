@@ -6,11 +6,12 @@
     "dev": "vite",
     "build": "vite build && node scripts/generate-ssr-bodies.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run --maxWorkers=4 --testTimeout=30000",
+    "test": "vitest run --config ../../vitest.config.ts --project @legacyx/client --project @legacyx/client:isolated",
+    "test:e2e": "playwright test",
     "cap:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android",
-    "android:apk": "npm run cap:sync && cd android && gradlew.bat assembleDebug --no-daemon",
-    "android:aab": "npm run cap:sync && cd android && gradlew.bat bundleRelease --no-daemon"
+    "android:apk": "npm run cap:sync && node scripts/run-gradle.mjs assembleDebug --no-daemon",
+    "android:aab": "npm run cap:sync && node scripts/run-gradle.mjs bundleRelease --no-daemon"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
@@ -27,7 +28,11 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/svelte": "^5.4.2",
+    "happy-dom": "^21.0.4",
     "svelte": "^5.57.2",
     "svelte-check": "^4.7.6",
     "typescript": "^5.4.0",

@@ -56,7 +56,8 @@ export class StatsMonitor {
 
     this.container = document.createElement('div');
     this.container.id = 'statsMonitor';
-    this.container.className = 'stats-monitor-widget fixed bottom-3 left-3 z-30 select-none pointer-events-none';
+    this.container.className =
+      'stats-monitor-widget fixed bottom-3 left-3 z-30 select-none pointer-events-none';
 
     this.connEl = document.createElement('div');
     this.connEl.id = 'statsConnText';
@@ -128,9 +129,8 @@ export class StatsMonitor {
     this.cachedAvgPing = pingSum / this.pingCount;
 
     // Registrar muestra en buffer circular estático
-    const sample = sampleVal !== undefined
-      ? sampleVal
-      : (pingMs > 0 ? pingMs : (1000 / Math.max(1, fps)));
+    const sample =
+      sampleVal !== undefined ? sampleVal : pingMs > 0 ? pingMs : 1000 / Math.max(1, fps);
 
     this.samples[this.head] = sample;
     this.head = (this.head + 1) % this.capacity;
@@ -141,7 +141,8 @@ export class StatsMonitor {
     if (now - this.lastDomUpdate >= this.UPDATE_INTERVAL_MS) {
       this.lastDomUpdate = now;
       if (this.fpsEl) this.fpsEl.textContent = `Fps: ${Math.round(this.currentFps)}`;
-      if (this.pingEl) this.pingEl.textContent = `Ping: ${Math.round(this.currentPing)}ms - ${Math.round(this.cachedAvgPing)}ms`;
+      if (this.pingEl)
+        this.pingEl.textContent = `Ping: ${Math.round(this.currentPing)}ms - ${Math.round(this.cachedAvgPing)}ms`;
       if (this.connEl) this.connEl.textContent = `Net: ${this.currentConnectionType}`;
     }
 

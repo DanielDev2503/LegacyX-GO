@@ -7,7 +7,11 @@
   import { gameApp } from '../../net/GameApp.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import { resolveApiUrl } from '../../net/apiBase.js';
-  import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
+  import {
+    resolveAnalyticsPlatform,
+    resolveRoomMode,
+    trackEvent
+  } from '../../analytics/analytics.js';
 
   type GrecaptchaApi = {
     ready: (cb: () => void) => void;
@@ -40,8 +44,10 @@
   let isCreating = $state(false);
   let createError = $state<string | null>(null);
 
-  const envSiteKey =
-    ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_RECAPTCHA_SITE_KEY ?? '').trim();
+  const envSiteKey = (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      ?.VITE_RECAPTCHA_SITE_KEY ?? ''
+  ).trim();
   let recaptchaSiteKey = $state(envSiteKey || gameApp.signaling.recaptchaSiteKey || '');
   let recaptchaHostEl = $state<HTMLDivElement | null>(null);
   let recaptchaWidgetId = $state<number | null>(null);
@@ -81,7 +87,9 @@
     if (getGrecaptcha()) return Promise.resolve();
 
     const win = window as unknown as { __legacyxRecaptchaOnLoad?: () => void };
-    const existing = document.querySelector<HTMLScriptElement>('script[data-legacyx-recaptcha="true"]');
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-legacyx-recaptcha="true"]'
+    );
     if (existing) {
       if (existing.dataset.loadFailed === 'true') {
         existing.remove();
@@ -105,7 +113,9 @@
         if (getGrecaptcha()) {
           done();
         } else {
-          void waitForGrecaptchaReady(4000).then(() => done()).catch((e) => done(e));
+          void waitForGrecaptchaReady(4000)
+            .then(() => done())
+            .catch((e) => done(e));
         }
       };
 
@@ -119,7 +129,9 @@
         if (getGrecaptcha()) {
           done();
         } else {
-          void waitForGrecaptchaReady(4500).then(() => done()).catch((e) => done(e));
+          void waitForGrecaptchaReady(4500)
+            .then(() => done())
+            .catch((e) => done(e));
         }
       };
       script.onerror = () => {
@@ -234,7 +246,8 @@
       })
       .catch((err) => {
         if (!cancelled) {
-          recaptchaLoadError = err instanceof Error ? err.message : 'Error cargando Google reCAPTCHA.';
+          recaptchaLoadError =
+            err instanceof Error ? err.message : 'Error cargando Google reCAPTCHA.';
         }
       });
 
@@ -280,11 +293,19 @@
     { id: 'big', name: 'Big Pitch', dims: '1600x720', desc: 'Gran Estadio 4v4 / 5v5' },
     { id: 'small', name: 'Small Field', dims: '1000x460', desc: 'Cancha Reducida 1v1 / 2v2' },
     { id: '7v7', name: 'Profesional (7v7)', dims: '2100x940', desc: 'Estadio Profesional 7v7' },
-    { id: '11v11', name: 'Mundialista (11v11)', dims: '2700x1200', desc: 'Estadio Mundialista 11v11' }
+    {
+      id: '11v11',
+      name: 'Mundialista (11v11)',
+      dims: '2700x1200',
+      desc: 'Estadio Mundialista 11v11'
+    }
   ];
 
   const activePreviewStadiumId = $derived(
-    gameUI.selectedStadiumId || gameUI.activeStadiumName || stadiums[selectedStadiumIndex]?.id || 'mediano'
+    gameUI.selectedStadiumId ||
+      gameUI.activeStadiumName ||
+      stadiums[selectedStadiumIndex]?.id ||
+      'mediano'
   );
 
   $effect(() => {
@@ -436,7 +457,13 @@
       onclick={() => gameUI.navigateTo('LOBBY')}
       title="Volver"
     >
-      <svg class="back-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <svg
+        class="back-arrow-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+      >
         <line x1="19" y1="12" x2="5" y2="12"></line>
         <polyline points="12 19 5 12 12 5"></polyline>
       </svg>
@@ -450,7 +477,9 @@
         <div class="accent-bar"></div>
         <div>
           <h1 class="card-title">Ajustes de la sala</h1>
-          <p class="card-subtitle">Define el tipo de sala, accesos, normativa de partido y terreno de juego</p>
+          <p class="card-subtitle">
+            Define el tipo de sala, accesos, normativa de partido y terreno de juego
+          </p>
         </div>
       </div>
     </div>
@@ -478,7 +507,14 @@
               class:selected={roomType === 'casual'}
               onclick={() => selectRoomType('casual')}
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="9"></circle>
                 <polygon points="10 8 16 12 10 16 10 8"></polygon>
               </svg>
@@ -490,19 +526,33 @@
               class="type-btn ranked-opt"
               class:selected={roomType === 'ranked'}
               disabled={!userProfile.canCreateRanked}
-              title={
-                userProfile.canCreateRanked
-                  ? 'Partida oficial con actualización de ELO y estadísticas globales'
-                  : 'Solo cuentas con rol Representante o Superadmin pueden abrir salas Clasificatorias'
-              }
+              title={userProfile.canCreateRanked
+                ? 'Partida oficial con actualización de ELO y estadísticas globales'
+                : 'Solo cuentas con rol Representante o Superadmin pueden abrir salas Clasificatorias'}
               onclick={() => selectRoomType('ranked')}
             >
               {#if userProfile.canCreateRanked}
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2l2.9 6.1L22 9.2l-5 4.8 1.2 6.9L12 17.7 5.8 20.9 7 14 2 9.2l7.1-1.1L12 2z"></path>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M12 2l2.9 6.1L22 9.2l-5 4.8 1.2 6.9L12 17.7 5.8 20.9 7 14 2 9.2l7.1-1.1L12 2z"
+                  ></path>
                 </svg>
               {:else}
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <rect x="3" y="11" width="18" height="11" rx="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
@@ -537,7 +587,14 @@
           <div class="param-row">
             <div class="toggle-row">
               <span class="toggle-label">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#00e5ff" stroke-width="2">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="#00e5ff"
+                  stroke-width="2"
+                >
                   <rect x="3" y="11" width="18" height="11" rx="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
@@ -570,19 +627,21 @@
         <div class="config-section">
           <div class="param-row">
             <div class="param-label-row">
-              <span class="param-name">Límite de jugadores <small class="param-sub">(con suplentes)</small></span>
+              <span class="param-name"
+                >Límite de jugadores <small class="param-sub">(con suplentes)</small></span
+              >
             </div>
-          <div class="stepper-box">
-            <button type="button" class="stepper-btn" onclick={decreasePlayers}>−</button>
-            <div class="stepper-display">
-              <span class="stepper-num">{playerCount}</span>
-              <span class="stepper-sub">Máximo 30 jugadores</span>
+            <div class="stepper-box">
+              <button type="button" class="stepper-btn" onclick={decreasePlayers}>−</button>
+              <div class="stepper-display">
+                <span class="stepper-num">{playerCount}</span>
+                <span class="stepper-sub">Máximo 30 jugadores</span>
+              </div>
+              <button type="button" class="stepper-btn" onclick={increasePlayers}>+</button>
             </div>
-            <button type="button" class="stepper-btn" onclick={increasePlayers}>+</button>
           </div>
         </div>
       </div>
-    </div>
 
       <!-- RIGHT COLUMN: ESTADIO -->
       <div class="config-column">
@@ -616,7 +675,9 @@
             <StadiumPreviewCanvas stadiumId={activePreviewStadiumId} />
 
             <div class="stadium-overlay">
-              <span class="stadium-name">{gameUI.activeStadiumName || stadiums[selectedStadiumIndex]!.name}</span>
+              <span class="stadium-name"
+                >{gameUI.activeStadiumName || stadiums[selectedStadiumIndex]!.name}</span
+              >
               <span class="stadium-action-text">Click para cambiar de estadio</span>
             </div>
           </div>
@@ -633,7 +694,15 @@
           }}
         >
           <span class="adv-left">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#00e5ff" stroke-width="2" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="#00e5ff"
+              stroke-width="2"
+              aria-hidden="true"
+            >
               <line x1="4" y1="21" x2="4" y2="14"></line>
               <line x1="4" y1="10" x2="4" y2="3"></line>
               <line x1="12" y1="21" x2="12" y2="12"></line>
@@ -644,7 +713,9 @@
             <span class="adv-title">Más ajustes de sala</span>
           </span>
           <span class="adv-summary-pill">
-            {formatTimeLimit(selectedTimeMinutes)} · {formatGoalsLimit(selectedGoalsLimit)} · {isPublic ? 'Pública' : 'Privada'}
+            {formatTimeLimit(selectedTimeMinutes)} · {formatGoalsLimit(selectedGoalsLimit)} · {isPublic
+              ? 'Pública'
+              : 'Privada'}
           </span>
           <span class="adv-chevron" aria-hidden="true">›</span>
         </button>
@@ -660,7 +731,13 @@
         onmouseenter={() => soundFX.playUIHover()}
         onclick={handleCreateRoom}
       >
-        <span>{isCreating ? 'CREANDO...' : roomType === 'ranked' ? 'CREAR SALA CLASIFICATORIA' : 'CREAR SALA'}</span>
+        <span
+          >{isCreating
+            ? 'CREANDO...'
+            : roomType === 'ranked'
+              ? 'CREAR SALA CLASIFICATORIA'
+              : 'CREAR SALA'}</span
+        >
       </button>
     </div>
   </main>
@@ -703,10 +780,19 @@
             <div class="toggle-row">
               <div class="label-with-tooltip">
                 <span class="toggle-label">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#00e5ff" stroke-width="2">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="#00e5ff"
+                    stroke-width="2"
+                  >
                     <circle cx="12" cy="12" r="10"></circle>
                     <line x1="2" y1="12" x2="22" y2="12"></line>
-                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                    <path
+                      d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                    ></path>
                   </svg>
                   <span>Mostrar en lista pública</span>
                 </span>
@@ -717,7 +803,13 @@
                   aria-label="Información sobre visibilidad en lista pública"
                   use:tooltip={'Si se desactiva, la sala no aparecerá en la lista pública y solo se podrá acceder por su ID.'}
                 >
-                  <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg
+                    class="info-help-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
                     <circle cx="12" cy="12" r="10"></circle>
                     <line x1="12" y1="16" x2="12" y2="12"></line>
                     <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -737,7 +829,13 @@
 
           <div class="rules-grid">
             <div class="rule-select-box" title="Tiempo de partido">
-              <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                class="rule-svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="9"></circle>
                 <polyline points="12 7 12 12 15 15"></polyline>
               </svg>
@@ -750,7 +848,13 @@
             </div>
 
             <div class="rule-select-box" title="Límite de goles">
-              <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                class="rule-svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="9"></circle>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
@@ -772,7 +876,14 @@
               }}
             >
               <span class="lock-label">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                >
                   <rect x="3" y="11" width="18" height="11" rx="2"></rect>
                   {#if teamsLocked}
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -795,8 +906,17 @@
               }}
             >
               <span class="lock-label">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"
+                  ></path>
                 </svg>
                 <span>{allowCaptainKitSwitch ? 'Kits Libres' : 'Kits Bloq.'}</span>
               </span>
@@ -811,7 +931,14 @@
                 gameUI.openModal('PHYSICS_MODIFIERS');
               }}
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+              >
                 <line x1="4" y1="21" x2="4" y2="14"></line>
                 <line x1="4" y1="10" x2="4" y2="3"></line>
                 <line x1="12" y1="21" x2="12" y2="12"></line>
@@ -875,9 +1002,15 @@
           {#if recaptchaSiteKey.trim()}
             <div class="recaptcha-widget-row">
               {#if !recaptchaIframeLoaded && !recaptchaLoadError}
-                <span class="recaptcha-loading-note">Cargando casilla de seguridad de Google...</span>
+                <span class="recaptcha-loading-note"
+                  >Cargando casilla de seguridad de Google...</span
+                >
               {/if}
-              <div bind:this={recaptchaHostEl} class="recaptcha-box" data-testid="google-recaptcha-widget"></div>
+              <div
+                bind:this={recaptchaHostEl}
+                class="recaptcha-box"
+                data-testid="google-recaptcha-widget"
+              ></div>
             </div>
             {#if recaptchaLoadError}
               <p class="captcha-error-text" role="alert">{recaptchaLoadError}</p>

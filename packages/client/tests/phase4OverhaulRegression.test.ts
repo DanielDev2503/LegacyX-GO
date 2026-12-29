@@ -16,7 +16,10 @@ import { isReplayTimerWarning } from '../src/recorder/ReplayHudCompositor.js';
 import { buildUniqueRecordingName } from '../src/recorder/MatchRecorder.svelte.js';
 import { AVATAR_UPLOAD_COOLDOWN_MS, canUploadCustomAvatar } from '../src/ui/utils/progression.js';
 import { PITCH_CATALOG } from '../src/ui/config/cosmeticsCatalog.js';
-import { engineTutorialController, ENGINE_TUTORIAL_STAGES } from '../src/game/EngineTutorialController.svelte.js';
+import {
+  engineTutorialController,
+  ENGINE_TUTORIAL_STAGES
+} from '../src/game/EngineTutorialController.svelte.js';
 import LobbyTrainingView from '../src/ui/components/LobbyTrainingView.svelte';
 import ShopView from '../src/ui/components/ShopView.svelte';
 import LobbyRankingView from '../src/ui/components/LobbyRankingView.svelte';
@@ -28,7 +31,7 @@ import { gameUI } from '../src/ui/state/gameUI.svelte.js';
 import { musicPlayer } from '../src/audio/MusicPlayer.svelte.js';
 
 function readClientSrc(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+  return readFileSync(resolve(import.meta.dirname, '../src', rel), 'utf8');
 }
 
 describe('Phase 4 Overhaul Regression Suite', () => {
@@ -106,7 +109,9 @@ describe('Phase 4 Overhaul Regression Suite', () => {
     expect(ctrl.retryFeedback).toContain('Dash');
 
     ctrl.selectStage(3);
-    const dashInputs = new Map<number, PlayerInput>([[1, { inputMask: INPUT_FLAG_DASH | INPUT_FLAG_RIGHT }]]);
+    const dashInputs = new Map<number, PlayerInput>([
+      [1, { inputMask: INPUT_FLAG_DASH | INPUT_FLAG_RIGHT }]
+    ]);
     ctrl.beforePhysicsTick(dashInputs, 1);
     engine.step(dashInputs);
     p1.pos.set(250, 0);
@@ -116,11 +121,15 @@ describe('Phase 4 Overhaul Regression Suite', () => {
     // Stage 4: installs physical barrier & requires kick+Magnus spin on 1 touch
     ctrl.selectStage(4);
     expect(engine.getTutorialSegments().length).toBe(1);
-    const curveInputs = new Map<number, PlayerInput>([[1, { inputMask: INPUT_FLAG_KICK | INPUT_FLAG_MAGNUS_LEFT }]]);
+    const curveInputs = new Map<number, PlayerInput>([
+      [1, { inputMask: INPUT_FLAG_KICK | INPUT_FLAG_MAGNUS_LEFT }]
+    ]);
     p1.pos.set(engine.ball.pos.x - 10, engine.ball.pos.y);
     ctrl.beforePhysicsTick(curveInputs, 1);
     expect(ctrl.stageIndex).toBe(4);
-    const turboInputs = new Map<number, PlayerInput>([[1, { inputMask: INPUT_FLAG_TURBO | INPUT_FLAG_RIGHT }]]);
+    const turboInputs = new Map<number, PlayerInput>([
+      [1, { inputMask: INPUT_FLAG_TURBO | INPUT_FLAG_RIGHT }]
+    ]);
     ctrl.beforePhysicsTick(turboInputs, 1);
     ctrl.stop();
     expect(engine.getTutorialSegments().length).toBe(0);
@@ -137,7 +146,9 @@ describe('Phase 4 Overhaul Regression Suite', () => {
     expect(gameUI.isTutorialMode).toBe(false);
     expect(gameUI.rosterPlayers.filter((r) => r.team === 'red').length).toBe(2);
     expect(gameUI.rosterPlayers.filter((r) => r.team === 'blue').length).toBe(2);
-    expect(gameUI.rosterPlayers.filter((r) => r.isBot && r.botDifficulty === 'hard').length).toBe(3);
+    expect(gameUI.rosterPlayers.filter((r) => r.isBot && r.botDifficulty === 'hard').length).toBe(
+      3
+    );
     gameUI.enterTutorialMode();
     expect(gameUI.isTutorialMode).toBe(true);
     gameUI.leaveRoom();
@@ -220,9 +231,13 @@ describe('Phase 4 Overhaul Regression Suite', () => {
   });
 
   it('supports channelOverride in UnifiedChat, mobile min-height reset in Training, and music mute buttons in Lobby & HUD', () => {
-    const uGlobal = render(UnifiedChat, { props: { hideChannelTabs: true, channelOverride: 'global' } });
+    const uGlobal = render(UnifiedChat, {
+      props: { hideChannelTabs: true, channelOverride: 'global' }
+    });
     expect(uGlobal.body).toContain('uc-region-bar');
-    const uClub = render(UnifiedChat, { props: { hideChannelTabs: true, channelOverride: 'club' } });
+    const uClub = render(UnifiedChat, {
+      props: { hideChannelTabs: true, channelOverride: 'club' }
+    });
     expect(uClub.body).toContain('Chat de Club');
     const uDm = render(UnifiedChat, { props: { hideChannelTabs: true, channelOverride: 'dm' } });
     expect(uDm.body).toContain('Lista de conversaciones privadas');

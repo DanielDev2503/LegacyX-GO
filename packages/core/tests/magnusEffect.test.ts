@@ -59,7 +59,10 @@ describe('Directed 2D Magnus Effect', () => {
     engine.tick(new Map());
 
     // In Euler physics: vy_next = vy * ballFriction
-    expect(engine.ball.vel.y).toBeCloseTo(vyAfterRelease * (engine.gameplayConfig.ballFriction ?? 0.988), 4);
+    expect(engine.ball.vel.y).toBeCloseTo(
+      vyAfterRelease * (engine.gameplayConfig.ballFriction ?? 0.988),
+      4
+    );
     expect(engine.ball.isCurving).toBe(false);
     expect(engine.ball.curvePerp).toBe(0);
   });
@@ -141,4 +144,3 @@ describe('Directed 2D Magnus Effect', () => {
     expect(ball.curvePerp).toBe(0);
   });
 });
-

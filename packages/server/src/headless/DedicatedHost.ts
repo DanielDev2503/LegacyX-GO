@@ -66,7 +66,10 @@ export interface DedicatedHostConfig {
 }
 
 export const DEFAULT_DEDICATED_CONFIG: DedicatedHostConfig = {
-  signalingUrl: process.env.PUBLIC_SIGNALING_URL || process.env.SIGNALING_URL || `ws://localhost:${process.env.PORT || 8080}`,
+  signalingUrl:
+    process.env.PUBLIC_SIGNALING_URL ||
+    process.env.SIGNALING_URL ||
+    `ws://localhost:${process.env.PORT || 8080}`,
   roomName: 'LegacyX 24/7 Community VPS',
   stadiumId: 'AF 3v3',
   password: '',
@@ -218,8 +221,12 @@ export class DedicatedHost {
 
     this.engine.on('score_event', (payload: any) => {
       const pidNum = Number(payload?.playerId);
-      const fallbackName = Number.isFinite(pidNum) ? this.engine.playerNames.get(pidNum) : undefined;
-      const fallbackTeam = Number.isFinite(pidNum) ? this.engine.playerTeams.get(pidNum) : undefined;
+      const fallbackName = Number.isFinite(pidNum)
+        ? this.engine.playerNames.get(pidNum)
+        : undefined;
+      const fallbackTeam = Number.isFinite(pidNum)
+        ? this.engine.playerTeams.get(pidNum)
+        : undefined;
       const eventPacket: DedicatedScoreEvent = {
         type: 'SCORE_EVENT',
         playerId: String(payload?.playerId ?? ''),
@@ -240,17 +247,23 @@ export class DedicatedHost {
     });
 
     this.engine.on('state_change', ({ newState, prevState }) => {
-      console.log(`[DedicatedHost] Transición de Fase: ${MatchPhase[prevState] ?? prevState} -> ${MatchPhase[newState] ?? newState}`);
+      console.log(
+        `[DedicatedHost] Transición de Fase: ${MatchPhase[prevState] ?? prevState} -> ${MatchPhase[newState] ?? newState}`
+      );
 
       // Al terminar el partido (STATS), programar auto-reinicio tras 5 segundos
       if (newState === MatchPhase.STATS) {
-        console.log(`[DedicatedHost] Fin del partido. Reinicio automático en ${this.config.autoRestartDelayMs / 1000}s...`);
+        console.log(
+          `[DedicatedHost] Fin del partido. Reinicio automático en ${this.config.autoRestartDelayMs / 1000}s...`
+        );
         this.scheduleAutoRestart();
       }
     });
 
     this.engine.on('match_end', ({ winner }) => {
-      console.log(`[DedicatedHost] Partido finalizado. Ganador: ${winner ? winner.toUpperCase() : 'EMPATE'}`);
+      console.log(
+        `[DedicatedHost] Partido finalizado. Ganador: ${winner ? winner.toUpperCase() : 'EMPATE'}`
+      );
     });
   }
 
@@ -275,7 +288,8 @@ export class DedicatedHost {
     // Limpiar inputs transitorios (patadas, dashes)
     for (const [id, input] of this.pendingInputs.entries()) {
       const hasTransientMask =
-        typeof input.inputMask === 'number' && (input.inputMask & (INPUT_FLAG_KICK | INPUT_FLAG_DASH)) !== 0;
+        typeof input.inputMask === 'number' &&
+        (input.inputMask & (INPUT_FLAG_KICK | INPUT_FLAG_DASH)) !== 0;
       if (input.kick || input.dash || hasTransientMask) {
         this.pendingInputs.set(id, {
           ...input,
@@ -314,7 +328,9 @@ export class DedicatedHost {
     const assignedTeam: 'red' | 'blue' = redCount <= blueCount ? 'red' : 'blue';
     this.engine.addPlayer(playerId, assignedTeam);
 
-    console.log(`[DedicatedHost] Jugador ${peerId} (ID: ${playerId}) asignado al equipo ${assignedTeam.toUpperCase()} (Rojo: ${assignedTeam === 'red' ? redCount + 1 : redCount}, Azul: ${assignedTeam === 'blue' ? blueCount + 1 : blueCount})`);
+    console.log(
+      `[DedicatedHost] Jugador ${peerId} (ID: ${playerId}) asignado al equipo ${assignedTeam.toUpperCase()} (Rojo: ${assignedTeam === 'red' ? redCount + 1 : redCount}, Azul: ${assignedTeam === 'blue' ? blueCount + 1 : blueCount})`
+    );
 
     if ((this.config.targetPlayersPerTeam ?? 0) > 0) {
       this.syncBotRoster();
@@ -335,7 +351,9 @@ export class DedicatedHost {
       this.engine.removePlayer(playerId);
       this.peerToIdMap.delete(peerId);
       this.pendingInputs.delete(playerId);
-      console.log(`[DedicatedHost] Jugador ${peerId} (ID: ${playerId}) eliminado de la simulación.`);
+      console.log(
+        `[DedicatedHost] Jugador ${peerId} (ID: ${playerId}) eliminado de la simulación.`
+      );
       if ((this.config.targetPlayersPerTeam ?? 0) > 0) {
         this.syncBotRoster();
       }
@@ -372,7 +390,9 @@ export class DedicatedHost {
     if (this.isRunning) return;
     this.isRunning = true;
 
-    console.log(`[DedicatedHost] Arrancando sala dedicada "${this.config.roomName}" (${this.config.stadiumId}) a ${CORE_TICK_RATE} Hz...`);
+    console.log(
+      `[DedicatedHost] Arrancando sala dedicada "${this.config.roomName}" (${this.config.stadiumId}) a ${CORE_TICK_RATE} Hz...`
+    );
 
     // Iniciar bucle físico a 60 Hz exactos
     const tickIntervalMs = 1000 / CORE_TICK_RATE;
@@ -388,7 +408,9 @@ export class DedicatedHost {
 
   private connectSignaling(): void {
     try {
-      console.log(`[DedicatedHost] Conectando al servidor de señalización: ${this.config.signalingUrl}`);
+      console.log(
+        `[DedicatedHost] Conectando al servidor de señalización: ${this.config.signalingUrl}`
+      );
       this.ws = new WebSocket(this.config.signalingUrl);
 
       this.ws.on('open', () => {
@@ -423,7 +445,9 @@ export class DedicatedHost {
 
           case 'ROOM_CREATED': {
             this.roomId = (msg as any).roomId;
-            console.log(`[DedicatedHost] ¡SALA DEDICADA REGISTRADA EXITOSAMENTE! ID: ${this.roomId}`);
+            console.log(
+              `[DedicatedHost] ¡SALA DEDICADA REGISTRADA EXITOSAMENTE! ID: ${this.roomId}`
+            );
             break;
           }
 
@@ -531,7 +555,10 @@ function parseCliArgs(): Partial<DedicatedHostConfig> {
           Object.assign(result, parsed);
           console.log(`[DedicatedHost] Configuración cargada desde ${configPath}`);
         } catch (e: any) {
-          console.error(`[DedicatedHost] Error al leer archivo de configuración ${configPath}:`, e.message);
+          console.error(
+            `[DedicatedHost] Error al leer archivo de configuración ${configPath}:`,
+            e.message
+          );
         }
       }
     } else if (arg === '--name' && i + 1 < args.length) {
@@ -557,10 +584,9 @@ function parseCliArgs(): Partial<DedicatedHostConfig> {
   return result;
 }
 
-const isDirectExecution = process.argv[1] && (
-  process.argv[1].endsWith('DedicatedHost.ts') || 
-  process.argv[1].endsWith('DedicatedHost.js')
-);
+const isDirectExecution =
+  process.argv[1] &&
+  (process.argv[1].endsWith('DedicatedHost.ts') || process.argv[1].endsWith('DedicatedHost.js'));
 
 if (isDirectExecution) {
   const cliConfig = parseCliArgs();

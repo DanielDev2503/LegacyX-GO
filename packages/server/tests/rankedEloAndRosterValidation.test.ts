@@ -91,7 +91,14 @@ describe('AuthService.reportRankedMatch: Server-Authoritative ELO & Participant 
       allowedParticipantUserIds: ['host-uuid-1', 'u-red', 'u-blue'],
       participants: [
         { userId: 'u-red', team: 'red', goals: 2, assists: 0, saves: 0, isMvp: true },
-        { userId: 'CANARY_FORGED_PEER_UID', team: 'blue', goals: 0, assists: 0, saves: 0, isMvp: false }
+        {
+          userId: 'CANARY_FORGED_PEER_UID',
+          team: 'blue',
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          isMvp: false
+        }
       ]
     });
 
@@ -129,7 +136,15 @@ describe('AuthService.reportRankedMatch: Server-Authoritative ELO & Participant 
       allowedParticipantUserIds: ['host-uuid-1', 'u-red', 'u-late-joiner'],
       participants: [
         { userId: 'u-red', team: 'red', elo: 5000, goals: 1, assists: 0, saves: 0, isMvp: false },
-        { userId: 'u-late-joiner', team: 'blue', elo: 100, goals: 1, assists: 0, saves: 0, isMvp: false }
+        {
+          userId: 'u-late-joiner',
+          team: 'blue',
+          elo: 100,
+          goals: 1,
+          assists: 0,
+          saves: 0,
+          isMvp: false
+        }
       ]
     });
 

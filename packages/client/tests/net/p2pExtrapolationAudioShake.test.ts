@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  EngineInstance,
-  INPUT_FLAG_RIGHT,
-  MatchPhase
-} from '@legacyx/core';
+import { EngineInstance, INPUT_FLAG_RIGHT, MatchPhase } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync.js';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { gameApp } from '../../src/net/GameApp.js';
@@ -83,7 +79,9 @@ describe('P2P SharedSimSync Real Extrapolation (0-250ms), Smoothing & Non-Host A
     );
     const bounced = sync.buildRenderSnapshot(250, 1016)!;
     const bouncedBall = bounced.discs.find((d) => d.id === 0)!;
-    expect(bouncedBall.x).toBeLessThanOrEqual(sync.simWorld.stadium.halfWidth - sync.simWorld.ball.radius + 0.01);
+    expect(bouncedBall.x).toBeLessThanOrEqual(
+      sync.simWorld.stadium.halfWidth - sync.simWorld.ball.radius + 0.01
+    );
     expect(bouncedBall.vx).toBeLessThan(0);
 
     // 4. Disabled completely during MatchPhase.PAUSE

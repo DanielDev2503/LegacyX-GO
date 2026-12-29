@@ -90,7 +90,9 @@ describe('4G Mobile High-Ping (260 ms RTT + ±40 ms Jitter + 3–5% Loss) Verifi
       sync.update(1 / 60, staleBase + k * TICK_MS);
     }
     const stalledTel = sync.getTelemetry(undefined, staleBase + 500);
-    expect(stalledTel.localStepsSinceSnap).toBeLessThanOrEqual(SharedSimSync.MAX_LOCAL_STEPS_SINCE_SNAP);
+    expect(stalledTel.localStepsSinceSnap).toBeLessThanOrEqual(
+      SharedSimSync.MAX_LOCAL_STEPS_SINCE_SNAP
+    );
     expect(stalledTel.networkStalled).toBe(true);
   });
 
@@ -110,7 +112,10 @@ describe('4G Mobile High-Ping (260 ms RTT + ±40 ms Jitter + 3–5% Loss) Verifi
     // Deliver snapshot 1 carrying held INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO
     inputMap.set(2, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO });
     hostEngine.step(inputMap);
-    sync.onSnapshot(BinaryProtocol.decodeSnapshot(BinaryProtocol.encodeSnapshot(hostEngine.getState()))!, 1000);
+    sync.onSnapshot(
+      BinaryProtocol.decodeSnapshot(BinaryProtocol.encodeSnapshot(hostEngine.getState()))!,
+      1000
+    );
 
     // Simulate 10 dropped ticks (166 ms): Host and SharedSimSync step independently from shared snapshot inputMask!
     for (let i = 1; i <= 10; i++) {

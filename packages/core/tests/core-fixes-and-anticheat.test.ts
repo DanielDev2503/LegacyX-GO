@@ -34,7 +34,9 @@ import {
   type ScoreEventPayload
 } from '../src';
 
-function createKinematicsPlayer(overrides: Partial<PlayerKinematicsState> = {}): PlayerKinematicsState {
+function createKinematicsPlayer(
+  overrides: Partial<PlayerKinematicsState> = {}
+): PlayerKinematicsState {
   return {
     pos: { x: 0, y: 0 },
     vel: { x: 0, y: 0 },
@@ -108,7 +110,10 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       }
       expect(pStationary.stamina).toBeCloseTo(75, 5);
 
-      const pEnabledRateOmitted = createKinematicsPlayer({ stamina: 50, staminaRegenUnlocked: true });
+      const pEnabledRateOmitted = createKinematicsPlayer({
+        stamina: 50,
+        staminaRegenUnlocked: true
+      });
       for (let i = 0; i < 60; i++) {
         stepPlayerKinematics(
           pEnabledRateOmitted,
@@ -313,9 +318,7 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
         isGoldenGoal: true,
         isNeutralKickoff: false,
         kickoffPossessingTeam: 'blue',
-        discs: [
-          { id: 0, team: 0, x: 0, y: 0, vx: 0, vy: 0, flags: 0, spin: 0 }
-        ]
+        discs: [{ id: 0, team: 0, x: 0, y: 0, vx: 0, vy: 0, flags: 0, spin: 0 }]
       });
 
       const view = new DataView(encoded);
@@ -523,7 +526,8 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       ge.fsm.currentState = GameMatchPhase.PLAYING;
       expect(ge.canAwardPoints()).toBe(true);
 
-      const geEvents: Array<{ playerId: string; text: string; points: number; category?: string }> = [];
+      const geEvents: Array<{ playerId: string; text: string; points: number; category?: string }> =
+        [];
       ge.onScoreEvent = (playerId, text, points, _x, _y, _color, category) => {
         geEvents.push({ playerId, text, points, category });
       };
@@ -534,7 +538,9 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       ge.ball.pos.set(ge.stadium.halfWidth + ge.ball.radius + 4, 0);
       ge.tick(new Map());
       expect(geEvents.some((e) => e.category === 'shot' && e.points === 20)).toBe(true);
-      expect(geEvents.some((e) => e.category === 'goal' && e.points >= 100 && !/km\/h/i.test(e.text))).toBe(true);
+      expect(
+        geEvents.some((e) => e.category === 'goal' && e.points >= 100 && !/km\/h/i.test(e.text))
+      ).toBe(true);
     });
 
     it('awards ZERO points and emits ZERO score_event outside MatchPhase.PLAYING (STOP, KICKOFF, PAUSED, GOAL, CELEBRATION)', () => {

@@ -34,7 +34,8 @@
       </h3>
       <p class="test-ad-sub">
         {#if ov.kind === 'rewarded'}
-          En producción aquí se mostrará un video de Google AdSense H5 / AdMob antes de acreditar monedas.
+          En producción aquí se mostrará un video de Google AdSense H5 / AdMob antes de acreditar
+          monedas.
         {:else}
           Nunca mostramos anuncios dentro de un partido activo.
         {/if}
@@ -98,7 +99,9 @@
     border-radius: 14px;
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(0, 229, 255, 0.45);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 28px rgba(0, 229, 255, 0.16);
+    box-shadow:
+      0 20px 50px rgba(0, 0, 0, 0.7),
+      0 0 28px rgba(0, 229, 255, 0.16);
     padding: 1.5rem;
     text-align: center;
     display: flex;

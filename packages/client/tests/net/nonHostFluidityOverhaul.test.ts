@@ -73,6 +73,8 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
 
   afterEach(() => {
     (globalThis as any).RTCPeerConnection = originalRTC;
+    gameUI.onStadiumChanged = null;
+    vi.restoreAllMocks();
   });
 
   it('SimulationTicker.pump + getInterpolationAlpha steps fixed 60 Hz across 60/120/144Hz monitors without beat-frequency jumps', () => {
@@ -169,6 +171,7 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
     (globalThis as any).RTCPeerConnection = vi.fn(() => mockPc);
 
     const sig = new SignalingClient('ws://localhost:8080', false);
+    vi.spyOn(sig, 'whenIceReady').mockResolvedValue([{ urls: ['stun:stun.l.google.com:19302'] }]);
     const client = new NetworkClient(sig, 'Guest', 7);
     const decodedTicks: number[] = [];
     client.onSnapshotDecoded = (snap) => decodedTicks.push(snap.tick);
@@ -240,7 +243,11 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
     expect(configSpy).toHaveBeenCalledTimes(1);
 
     // Actual stadium change DOES propagate once
-    (client as any).handleReliableMessage({ ...payload, stadiumId: 'big', matchPhase: MatchPhase.STOP });
+    (client as any).handleReliableMessage({
+      ...payload,
+      stadiumId: 'big',
+      matchPhase: MatchPhase.STOP
+    });
     expect(stadiumSpy).toHaveBeenCalledTimes(2);
 
     // 3. RTT median window recovers quickly from initial 330ms handshake congestion spike
@@ -302,7 +309,7 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
 
   it('integrated Host + SharedSimSync dribble simulation keeps ball ahead of player without hard snaps at 40ms and 160ms RTT', () => {
     for (const rttMs of [40, 160]) {
-      const halfTicks = Math.max(1, Math.round((rttMs / 2) / (1000 / 60)));
+      const halfTicks = Math.max(1, Math.round(rttMs / 2 / (1000 / 60)));
       const sig = new SignalingClient('ws://localhost:8080', false);
       const app = new GameApp(sig);
       (app as any).setupHostState('Sim', 'mediano', 8, true, `r-${rttMs}`);
@@ -318,7 +325,10 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
 
       const sync = new SharedSimSync('mediano');
       sync.configure('mediano', hostEngine.modifiers, true);
-      sync.onSnapshot(BinaryProtocol.decodeSnapshot(BinaryProtocol.encodeSnapshot(hostEngine.getState()))!, 0);
+      sync.onSnapshot(
+        BinaryProtocol.decodeSnapshot(BinaryProtocol.encodeSnapshot(hostEngine.getState()))!,
+        0
+      );
 
       const inFlightInputs: Array<{ deliverTick: number; seq: number; mask: number }> = [];
       const inFlightSnaps: Array<{ deliverTick: number; snap: GameStateSnapshot }> = [];

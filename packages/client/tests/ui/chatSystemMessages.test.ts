@@ -90,8 +90,12 @@ describe('ChatBox System Messages and Notifications', () => {
     chatBox.addSystemMessage('Cheater2 fue baneado de la sala por un administrador.');
 
     expect(createdElements.length).toBe(2);
-    expect(createdElements[0].textContent).toBe('Troll1 fue expulsado de la sala por un administrador.');
-    expect(createdElements[1].textContent).toBe('Cheater2 fue baneado de la sala por un administrador.');
+    expect(createdElements[0].textContent).toBe(
+      'Troll1 fue expulsado de la sala por un administrador.'
+    );
+    expect(createdElements[1].textContent).toBe(
+      'Cheater2 fue baneado de la sala por un administrador.'
+    );
   });
 
   it('clears container innerHTML when clear() is invoked', () => {

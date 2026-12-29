@@ -4,7 +4,11 @@ import { Camera } from '../../src/renderer/Camera';
 import { MinimapRenderer, DEFAULT_MINIMAP_SETTINGS } from '../../src/renderer/MinimapRenderer';
 import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
 import { GameSnapshot } from '../../../core/src/game/GameState';
-import { SettingsModal, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '../../src/controllers/components/SettingsModal';
+import {
+  SettingsModal,
+  DEFAULT_SETTINGS,
+  SETTINGS_STORAGE_KEY
+} from '../../src/controllers/components/SettingsModal';
 import { InputManager } from '../../src/controllers/InputManager';
 
 describe('MinimapRenderer - Real-time Radar & Coordinate Projections', () => {
@@ -242,11 +246,19 @@ describe('MinimapRenderer - Real-time Radar & Coordinate Projections', () => {
         ]
       } as unknown as GameSnapshot;
 
-      minimap.render(mockCtx, snapshot, camera, 1, {
-        minimapEnabled: true,
-        minimapOpacity: 0.7,
-        minimapCameraFrustum: true
-      }, 800, 600);
+      minimap.render(
+        mockCtx,
+        snapshot,
+        camera,
+        1,
+        {
+          minimapEnabled: true,
+          minimapOpacity: 0.7,
+          minimapCameraFrustum: true
+        },
+        800,
+        600
+      );
 
       // Verificación de recorte
       expect(mockCtx.clip).toHaveBeenCalled();

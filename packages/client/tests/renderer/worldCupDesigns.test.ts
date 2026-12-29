@@ -108,10 +108,24 @@ function createRecordedCtx() {
     createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
   };
 
-  return { ctx, fillStyles, strokeStyles, fillTexts, strokeTexts, fillRects, setTransforms, lineTos };
+  return {
+    ctx,
+    fillStyles,
+    strokeStyles,
+    fillTexts,
+    strokeTexts,
+    fillRects,
+    setTransforms,
+    lineTos
+  };
 }
 
-function makeSnapshot(tick: number, ballX: number, ballY: number, playerX: number): GameStateSnapshot {
+function makeSnapshot(
+  tick: number,
+  ballX: number,
+  ballY: number,
+  playerX: number
+): GameStateSnapshot {
   return {
     tick,
     phase: MatchPhase.PLAYING,
@@ -207,41 +221,41 @@ describe('World Cup Ball Designs, Replay Overrides, Kit Patterns & Scoreboards',
 
       // Verify specific tournament palette signatures inside the baked UV atlases
       const wc2006 = collectAtlasColors('wc2006');
-      expect(wc2006.has(0x0F172A)).toBe(true); // Teamgeist figure-8 black
-      expect(wc2006.has(0xD4AF37)).toBe(true); // Teamgeist championship gold
-      expect(wc2006.has(0xF8FAFC)).toBe(true); // Pearl white
+      expect(wc2006.has(0x0f172a)).toBe(true); // Teamgeist figure-8 black
+      expect(wc2006.has(0xd4af37)).toBe(true); // Teamgeist championship gold
+      expect(wc2006.has(0xf8fafc)).toBe(true); // Pearl white
 
       const wc2010 = collectAtlasColors('wc2010');
-      expect(wc2010.has(0x0F172A)).toBe(true);
-      expect(wc2010.has(0xDC2626)).toBe(true);
-      expect(wc2010.has(0x16A34A)).toBe(true);
-      expect(wc2010.has(0xFACC15)).toBe(true);
-      expect(wc2010.has(0x2563EB)).toBe(true);
+      expect(wc2010.has(0x0f172a)).toBe(true);
+      expect(wc2010.has(0xdc2626)).toBe(true);
+      expect(wc2010.has(0x16a34a)).toBe(true);
+      expect(wc2010.has(0xfacc15)).toBe(true);
+      expect(wc2010.has(0x2563eb)).toBe(true);
 
       const wc2014 = collectAtlasColors('wc2014');
-      expect(wc2014.has(0x1D4ED8)).toBe(true);
-      expect(wc2014.has(0xEA580C)).toBe(true);
-      expect(wc2014.has(0x16A34A)).toBe(true);
-      expect(wc2014.has(0xF8FAFC)).toBe(true);
+      expect(wc2014.has(0x1d4ed8)).toBe(true);
+      expect(wc2014.has(0xea580c)).toBe(true);
+      expect(wc2014.has(0x16a34a)).toBe(true);
+      expect(wc2014.has(0xf8fafc)).toBe(true);
 
       const wc2018 = collectAtlasColors('wc2018');
-      expect(wc2018.has(0x0F172A)).toBe(true);
+      expect(wc2018.has(0x0f172a)).toBe(true);
       expect(wc2018.has(0x334155)).toBe(true);
-      expect(wc2018.has(0x64748B)).toBe(true);
-      expect(wc2018.has(0xD97706)).toBe(true);
+      expect(wc2018.has(0x64748b)).toBe(true);
+      expect(wc2018.has(0xd97706)).toBe(true);
 
       const wc2022 = collectAtlasColors('wc2022');
-      expect(wc2022.has(0xE11D48)).toBe(true);
-      expect(wc2022.has(0x38BDF8)).toBe(true);
-      expect(wc2022.has(0x1E3A8A)).toBe(true);
-      expect(wc2022.has(0xF59E0B)).toBe(true);
+      expect(wc2022.has(0xe11d48)).toBe(true);
+      expect(wc2022.has(0x38bdf8)).toBe(true);
+      expect(wc2022.has(0x1e3a8a)).toBe(true);
+      expect(wc2022.has(0xf59e0b)).toBe(true);
 
       const wc2026 = collectAtlasColors('wc2026');
-      expect(wc2026.has(0x15803D)).toBe(true);
-      expect(wc2026.has(0xDC2626)).toBe(true);
-      expect(wc2026.has(0x1D4ED8)).toBe(true);
-      expect(wc2026.has(0xF59E0B)).toBe(true);
-      expect(wc2026.has(0xF8FAFC)).toBe(true);
+      expect(wc2026.has(0x15803d)).toBe(true);
+      expect(wc2026.has(0xdc2626)).toBe(true);
+      expect(wc2026.has(0x1d4ed8)).toBe(true);
+      expect(wc2026.has(0xf59e0b)).toBe(true);
+      expect(wc2026.has(0xf8fafc)).toBe(true);
     });
 
     it('restores World Cup ballSkin from localStorage in DiscRenderer', () => {

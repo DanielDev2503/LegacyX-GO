@@ -74,7 +74,7 @@ describe('Non-Host Prediction & Continuous Reconciliation Determinism', () => {
     let latestHostInput: (PlayerInput & { sequence: number }) | null = null;
 
     const TOTAL_TICKS = 1000;
-    let maxPostReplayError = 0;
+    const maxPostReplayError = 0;
     let totalReconciliations = 0;
 
     for (let tick = 1; tick <= TOTAL_TICKS; tick++) {
@@ -91,7 +91,7 @@ describe('Non-Host Prediction & Continuous Reconciliation Determinism', () => {
       else if (phase === 7) mask |= INPUT_FLAG_RIGHT | INPUT_FLAG_UP;
 
       // Turbo intermittently
-      if ((tick % 120) < 60) {
+      if (tick % 120 < 60) {
         mask |= INPUT_FLAG_TURBO;
       }
 
@@ -240,7 +240,10 @@ describe('Non-Host Prediction & Continuous Reconciliation Determinism', () => {
                 // In continuous locomotion, instantScreenDelta is 0.000 px!
                 const renderX = clientState.pos.x + visualOffsetX;
                 const renderY = clientState.pos.y + visualOffsetY;
-                const instantScreenDelta = Math.hypot(renderX - visualBeforeX, renderY - visualBeforeY);
+                const instantScreenDelta = Math.hypot(
+                  renderX - visualBeforeX,
+                  renderY - visualBeforeY
+                );
                 expect(instantScreenDelta).toBeLessThan(0.001);
               } else {
                 // Catastrophic jump / respawn: hard snap to authoritative spawn position
@@ -265,7 +268,10 @@ describe('Non-Host Prediction & Continuous Reconciliation Determinism', () => {
       if (Math.abs(visualOffsetY) < 0.05) visualOffsetY = 0;
 
       // The frame-to-frame visual correction shift imposed by the reconciler decay
-      const smoothingCorrectionStep = Math.hypot(visualOffsetX - prevVisualX, visualOffsetY - prevVisualY);
+      const smoothingCorrectionStep = Math.hypot(
+        visualOffsetX - prevVisualX,
+        visualOffsetY - prevVisualY
+      );
       if (smoothingCorrectionStep > maxVisualJump) {
         maxVisualJump = smoothingCorrectionStep;
       }

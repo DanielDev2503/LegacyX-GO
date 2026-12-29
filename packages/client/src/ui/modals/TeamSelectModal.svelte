@@ -19,7 +19,7 @@
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
 
-  let {
+  const {
     onStartMatch = () => {},
     onStopMatch = () => {},
     onTogglePause = () => {},
@@ -44,15 +44,16 @@
   };
 
   // Solo se puede mostrar STATS en escritorio si el partido está detenido y hay estadísticas de un partido concluido
-  let canShowStats = $derived(
+  const canShowStats = $derived(
     gameUI.matchPhase === 0 && gameUI.hasCompletedMatch === true && gameUI.lastMatchStats !== null
   );
   let mobileStatsTeam = $state<'red' | 'blue'>('red');
   let mobileStatsLastKey = '';
   $effect(() => {
-    const snap = gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
-      ? (gameUI.lastMatchStats as MatchStatsSnapshot)
-      : null;
+    const snap =
+      gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
+        ? (gameUI.lastMatchStats as MatchStatsSnapshot)
+        : null;
     if (!snap) return;
     const key = `${snap.redScore}-${snap.blueScore}-${snap.matchDuration}-${gameUI.redTeamStats.length}-${gameUI.blueTeamStats.length}`;
     if (key !== mobileStatsLastKey) {
@@ -62,15 +63,11 @@
   });
 
   // Ajustes de Sala es visible y deslizable siempre, PERO únicamente para Admins y Host
-  let canSeeRoomSettings = $derived(gameUI.isAdmin || gameUI.isHost);
+  const canSeeRoomSettings = $derived(gameUI.isAdmin || gameUI.isHost);
 
   // Slides: 0 = STATS, 1 = LISTA DE JUGADORES, 2 = AJUSTES DE SALA (Solo Admins), 3 = CHAT (Móvil)
-  let desktopActiveSlide = $state<0 | 1 | 2>(
-    gameUI.activeSlide === 'STATS' ? 0 : 1
-  );
-  let mobileActiveSlide = $state<0 | 1 | 2 | 3>(
-    gameUI.activeSlide === 'STATS' ? 0 : 1
-  );
+  let desktopActiveSlide = $state<0 | 1 | 2>(gameUI.activeSlide === 'STATS' ? 0 : 1);
+  let mobileActiveSlide = $state<0 | 1 | 2 | 3>(gameUI.activeSlide === 'STATS' ? 0 : 1);
 
   $effect(() => {
     if (gameUI.isMobileLayout) {
@@ -94,11 +91,13 @@
     }
   });
 
-  let chatSlideIndex = 3 as const;
+  const chatSlideIndex = 3 as const;
 
-  let currentSlide = $derived<0 | 1 | 2 | 3>(
+  const currentSlide = $derived<0 | 1 | 2 | 3>(
     gameUI.isMobileLayout
-      ? (!canSeeRoomSettings && mobileActiveSlide === 2 ? 1 : mobileActiveSlide)
+      ? !canSeeRoomSettings && mobileActiveSlide === 2
+        ? 1
+        : mobileActiveSlide
       : canShowStats && desktopActiveSlide === 0
         ? 0
         : canSeeRoomSettings && desktopActiveSlide === 2
@@ -142,10 +141,12 @@
       (r) => r.name === player.nickname || r.nickname === player.nickname
     );
   }
-  let unreadChatCount = $derived(
-    currentSlide === chatSlideIndex ? 0 : Math.max(0, gameUI.chatMessages.length - lastSeenChatCount)
+  const unreadChatCount = $derived(
+    currentSlide === chatSlideIndex
+      ? 0
+      : Math.max(0, gameUI.chatMessages.length - lastSeenChatCount)
   );
-  let mobilePingClass = $derived(
+  const mobilePingClass = $derived(
     gameUI.pingMs < 60 ? 'is-good' : gameUI.pingMs <= 120 ? 'is-mid' : 'is-high'
   );
 
@@ -196,7 +197,11 @@
     if (!gameUI.isMobileLayout || e.touches.length !== 1) return;
     if (draggedPlayerId !== null || pointerDragPlayerId !== null) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('input, select, textarea, .room-slider, .player-slot-card, .pitch-player-token, .bench-seat-slot, .stats-mobile-team-tabs, .table-scroll-body')) {
+    if (
+      target?.closest(
+        'input, select, textarea, .room-slider, .player-slot-card, .pitch-player-token, .bench-seat-slot, .stats-mobile-team-tabs, .table-scroll-body'
+      )
+    ) {
       swipeTracking = false;
       return;
     }
@@ -277,13 +282,13 @@
   let copyStatus = $state<'idle' | 'copied'>('idle');
 
   // Orden estricta por orden de unión al equipo (primero que se unió = índice 0 = Capitán)
-  let redPlayers = $derived(gameUI.getTeamPlayers('red'));
-  let specPlayers = $derived(gameUI.getTeamPlayers('spectator'));
-  let bluePlayers = $derived(gameUI.getTeamPlayers('blue'));
+  const redPlayers = $derived(gameUI.getTeamPlayers('red'));
+  const specPlayers = $derived(gameUI.getTeamPlayers('spectator'));
+  const bluePlayers = $derived(gameUI.getTeamPlayers('blue'));
 
-  let localPlayer = $derived(gameUI.players.find((p) => p.id === gameUI.localPlayerId));
-  let localTeam = $derived<TeamSlot>(localPlayer?.team ?? gameUI.myTeam);
-  let canSwitchOwnTeam = $derived(!gameUI.teamsLocked || gameUI.isAdmin || gameUI.isHost);
+  const localPlayer = $derived(gameUI.players.find((p) => p.id === gameUI.localPlayerId));
+  const localTeam = $derived<TeamSlot>(localPlayer?.team ?? gameUI.myTeam);
+  const canSwitchOwnTeam = $derived(!gameUI.teamsLocked || gameUI.isAdmin || gameUI.isHost);
 
   function resolvePlayerZone(p: RosterPlayer, idxInTeam: number): PlayerPosition {
     if (p.position && PLAYER_POSITIONS.includes(p.position)) {
@@ -313,12 +318,12 @@
     return `${dfc} - ${mc} - ${st}`;
   }
 
-  let canManageBots = $derived(
+  const canManageBots = $derived(
     (gameUI.isPracticeMode || gameUI.isHost) && gameUI.roomType !== 'ranked'
   );
-  let canClearTeams = $derived(gameUI.isPracticeMode || gameUI.isHost || gameUI.isAdmin);
-  let redFormation = $derived(computeFormationLabel(redPlayers));
-  let blueFormation = $derived(computeFormationLabel(bluePlayers));
+  const canClearTeams = $derived(gameUI.isPracticeMode || gameUI.isHost || gameUI.isAdmin);
+  const redFormation = $derived(computeFormationLabel(redPlayers));
+  const blueFormation = $derived(computeFormationLabel(bluePlayers));
 
   function botDifficultyLabel(diff?: 'easy' | 'medium' | 'hard'): string {
     if (diff === 'easy') return 'FÁC';
@@ -344,42 +349,58 @@
     }
   }
 
-  let redCaptain = $derived(redPlayers[0] ?? null);
-  let blueCaptain = $derived(bluePlayers[0] ?? null);
-  let redActiveKit = $derived(gameUI.redCaptainKit);
-  let blueActiveKit = $derived(gameUI.blueCaptainKit);
+  const redCaptain = $derived(redPlayers[0] ?? null);
+  const blueCaptain = $derived(bluePlayers[0] ?? null);
+  const redActiveKit = $derived(gameUI.redCaptainKit);
+  const blueActiveKit = $derived(gameUI.blueCaptainKit);
 
-  let redTeamName = $derived(redPlayers.length > 0 ? (redActiveKit?.name || 'ROJO') : 'ROJO');
-  let redTeamTag = $derived(redPlayers.length > 0 ? (redActiveKit?.tag || 'RED') : 'RED');
-  let redPrimaryColor = $derived(redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c');
-  let redSecondaryColor = $derived(redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#b02a1c');
-  let redKitTertiary = $derived(redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff');
-  let redHasOutline = $derived(
+  const redTeamName = $derived(redPlayers.length > 0 ? redActiveKit?.name || 'ROJO' : 'ROJO');
+  const redTeamTag = $derived(redPlayers.length > 0 ? redActiveKit?.tag || 'RED' : 'RED');
+  const redPrimaryColor = $derived(
+    redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c'
+  );
+  const redSecondaryColor = $derived(
+    redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#b02a1c'
+  );
+  const redKitTertiary = $derived(
+    redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff'
+  );
+  const redHasOutline = $derived(
     Boolean(redActiveKit?.outline === true || redActiveKit?.hasOutline === true)
   );
 
-  let blueTeamName = $derived(bluePlayers.length > 0 ? (blueActiveKit?.name || 'AZUL') : 'AZUL');
-  let blueTeamTag = $derived(bluePlayers.length > 0 ? (blueActiveKit?.tag || 'BLU') : 'BLU');
-  let bluePrimaryColor = $derived(blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#3498db');
-  let blueSecondaryColor = $derived(blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#217dbb');
-  let blueKitTertiary = $derived(blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff');
-  let blueHasOutline = $derived(
+  const blueTeamName = $derived(bluePlayers.length > 0 ? blueActiveKit?.name || 'AZUL' : 'AZUL');
+  const blueTeamTag = $derived(bluePlayers.length > 0 ? blueActiveKit?.tag || 'BLU' : 'BLU');
+  const bluePrimaryColor = $derived(
+    blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#3498db'
+  );
+  const blueSecondaryColor = $derived(
+    blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#217dbb'
+  );
+  const blueKitTertiary = $derived(
+    blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff'
+  );
+  const blueHasOutline = $derived(
     Boolean(blueActiveKit?.outline === true || blueActiveKit?.hasOutline === true)
   );
 
-  let redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
-  let blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
-  let redKitBg = $derived(getKitPatternCss(redResolvedKit, redPrimaryColor));
-  let blueKitBg = $derived(getKitPatternCss(blueResolvedKit, bluePrimaryColor));
+  const redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
+  const blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
+  const redKitBg = $derived(getKitPatternCss(redResolvedKit, redPrimaryColor));
+  const blueKitBg = $derived(getKitPatternCss(blueResolvedKit, bluePrimaryColor));
 
-  let matchStatsSnapshot = $derived<MatchStatsSnapshot | null>(
+  const matchStatsSnapshot = $derived<MatchStatsSnapshot | null>(
     gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
       ? (gameUI.lastMatchStats as MatchStatsSnapshot)
       : null
   );
-  let matchRedScore = $derived(matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore);
-  let matchBlueScore = $derived(matchStatsSnapshot ? matchStatsSnapshot.blueScore : gameUI.blueScore);
-  let matchDurationFormatted = $derived.by(() => {
+  const matchRedScore = $derived(
+    matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore
+  );
+  const matchBlueScore = $derived(
+    matchStatsSnapshot ? matchStatsSnapshot.blueScore : gameUI.blueScore
+  );
+  const matchDurationFormatted = $derived.by(() => {
     if (matchStatsSnapshot && Number.isFinite(matchStatsSnapshot.matchDuration)) {
       const secs = Math.max(0, Math.floor(matchStatsSnapshot.matchDuration));
       return `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
@@ -387,11 +408,15 @@
     return gameUI.matchTimeFormatted;
   });
 
-  let isRedCaptainOrAdmin = $derived(
-    gameUI.isHost || gameUI.isAdmin || (gameUI.allowCaptainKitSwitch && redCaptain && redCaptain.id === gameUI.localPlayerId)
+  const isRedCaptainOrAdmin = $derived(
+    gameUI.isHost ||
+      gameUI.isAdmin ||
+      (gameUI.allowCaptainKitSwitch && redCaptain && redCaptain.id === gameUI.localPlayerId)
   );
-  let isBlueCaptainOrAdmin = $derived(
-    gameUI.isHost || gameUI.isAdmin || (gameUI.allowCaptainKitSwitch && blueCaptain && blueCaptain.id === gameUI.localPlayerId)
+  const isBlueCaptainOrAdmin = $derived(
+    gameUI.isHost ||
+      gameUI.isAdmin ||
+      (gameUI.allowCaptainKitSwitch && blueCaptain && blueCaptain.id === gameUI.localPlayerId)
   );
 
   function handleSetRedKitVariant(variant: 'home' | 'away') {
@@ -440,24 +465,24 @@
     }
   }
 
-  let isMatchStopped = $derived(
+  const isMatchStopped = $derived(
     gameUI.fsmPhase === 'STOPPED' ||
-    gameUI.matchPhase === 0 ||
-    gameUI.matchState === 'STOPPED' ||
-    gameUI.matchState === 'STATS'
+      gameUI.matchPhase === 0 ||
+      gameUI.matchState === 'STOPPED' ||
+      gameUI.matchState === 'STATS'
   );
-  let isMatchPaused = $derived(gameUI.fsmPhase === 'PAUSED' || gameUI.matchPhase === 2.1);
-  let isResumeCountdown = $derived(
+  const isMatchPaused = $derived(gameUI.fsmPhase === 'PAUSED' || gameUI.matchPhase === 2.1);
+  const isResumeCountdown = $derived(
     gameUI.fsmPhase === 'RESUME_COUNTDOWN' || gameUI.matchPhase === 2.2
   );
-  let isPauseLocked = $derived(
+  const isPauseLocked = $derived(
     isResumeCountdown ||
       gameUI.fsmPhase === 'PRE_MATCH_VS' ||
       gameUI.fsmPhase === 'START_COUNTDOWN' ||
       gameUI.fsmPhase === 'GOAL' ||
       gameUI.fsmPhase === 'CELEBRATION'
   );
-  let canClose = $derived(!gameUI.isTeamSelectForcedOpen && gameUI.matchPhase !== 0);
+  const canClose = $derived(!gameUI.isTeamSelectForcedOpen && gameUI.matchPhase !== 0);
 
   let isRoomPublic = $state(gameUI.activeRoom ? !gameUI.activeRoom.isPrivate : true);
   let roomPassword = $state(gameUI.activeRoom?.password || '');
@@ -519,9 +544,17 @@
     return { team: null, zone: null };
   }
 
-  function applyDropMove(player: RosterPlayer, targetTeam: TeamSlot | null, targetZone: PlayerPosition | null) {
+  function applyDropMove(
+    player: RosterPlayer,
+    targetTeam: TeamSlot | null,
+    targetZone: PlayerPosition | null
+  ) {
     if (!targetTeam) return;
-    if (targetTeam === player.team && targetZone && (targetTeam === 'red' || targetTeam === 'blue')) {
+    if (
+      targetTeam === player.team &&
+      targetZone &&
+      (targetTeam === 'red' || targetTeam === 'blue')
+    ) {
       gameUI.changePlayerPosition(player.id, targetZone);
       return;
     }
@@ -574,9 +607,10 @@
 
     const hit = resolveDropTargetAtPoint(e.clientX, e.clientY);
     dragOverTeam = hit.team;
-    dragOverZone = hit.zone && (hit.team === 'red' || hit.team === 'blue')
-      ? { team: hit.team, pos: hit.zone }
-      : null;
+    dragOverZone =
+      hit.zone && (hit.team === 'red' || hit.team === 'blue')
+        ? { team: hit.team, pos: hit.zone }
+        : null;
   }
 
   function handlePlayerPointerUp(e: PointerEvent, player: RosterPlayer) {
@@ -756,11 +790,7 @@
     const isPlayerCap =
       (player.team === 'red' && redCaptain?.id === player.id) ||
       (player.team === 'blue' && blueCaptain?.id === player.id);
-    void playerCardStore.openFromRosterPlayer(
-      player,
-      { x: e.clientX, y: e.clientY },
-      isPlayerCap
-    );
+    void playerCardStore.openFromRosterPlayer(player, { x: e.clientX, y: e.clientY }, isPlayerCap);
   }
 
   function closeContextMenu() {
@@ -840,14 +870,18 @@
     }
   });
 
-  let benchSeats = $derived(
-    Array.from({ length: Math.max(2, Math.min(30, roomCapacity)) }, (_, i) => specPlayers[i] ?? null)
+  const benchSeats = $derived(
+    Array.from(
+      { length: Math.max(2, Math.min(30, roomCapacity)) },
+      (_, i) => specPlayers[i] ?? null
+    )
   );
 
   function handleCopyLink() {
     soundFX.playUIClick();
     const roomCode = gameUI.matchId || gameUI.activeRoom?.id || 'CTNYRS';
-    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}/play#room=${roomCode}` : roomCode;
+    const fullUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/play#room=${roomCode}` : roomCode;
     navigator.clipboard?.writeText(fullUrl).catch(() => {});
     copyStatus = 'copied';
     setTimeout(() => {
@@ -941,43 +975,83 @@
             <div class="drawer-grid">
               <div class="drawer-chip">
                 <span class="chip-label">Gol (+100)</span>
-                <span class="chip-val" class:text-green={goalsPts > 0} class:text-muted={goalsPts === 0}>+{goalsPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-green={goalsPts > 0}
+                  class:text-muted={goalsPts === 0}>+{goalsPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Gol Pot. (+30)</span>
-                <span class="chip-val" class:text-gold={powerGoalsPts > 0} class:text-muted={powerGoalsPts === 0}>+{powerGoalsPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-gold={powerGoalsPts > 0}
+                  class:text-muted={powerGoalsPts === 0}>+{powerGoalsPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Gol Ef. (+30)</span>
-                <span class="chip-val" class:text-cyan={curveGoalsPts > 0} class:text-muted={curveGoalsPts === 0}>+{curveGoalsPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-cyan={curveGoalsPts > 0}
+                  class:text-muted={curveGoalsPts === 0}>+{curveGoalsPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Asist. (+50)</span>
-                <span class="chip-val" class:text-green={assistsPts > 0} class:text-muted={assistsPts === 0}>+{assistsPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-green={assistsPts > 0}
+                  class:text-muted={assistsPts === 0}>+{assistsPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Asist. Ef. (+20)</span>
-                <span class="chip-val" class:text-cyan={curveAssistsPts > 0} class:text-muted={curveAssistsPts === 0}>+{curveAssistsPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-cyan={curveAssistsPts > 0}
+                  class:text-muted={curveAssistsPts === 0}>+{curveAssistsPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Atajada (+100)</span>
-                <span class="chip-val" class:text-green={savesPts > 0} class:text-muted={savesPts === 0}>+{savesPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-green={savesPts > 0}
+                  class:text-muted={savesPts === 0}>+{savesPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Tiro (+20)</span>
-                <span class="chip-val" class:text-cyan={shotsPts > 0} class:text-muted={shotsPts === 0}>+{shotsPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-cyan={shotsPts > 0}
+                  class:text-muted={shotsPts === 0}>+{shotsPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Pase (+10)</span>
-                <span class="chip-val" class:text-cyan={passesPts > 0} class:text-muted={passesPts === 0}>+{passesPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-cyan={passesPts > 0}
+                  class:text-muted={passesPts === 0}>+{passesPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Hattrick (+100)</span>
-                <span class="chip-val" class:text-gold={hattrickPts > 0} class:text-muted={hattrickPts === 0}>+{hattrickPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-gold={hattrickPts > 0}
+                  class:text-muted={hattrickPts === 0}>+{hattrickPts}</span
+                >
               </div>
               <div class="drawer-chip">
                 <span class="chip-label">Autogol (-50)</span>
-                <span class="chip-val" class:text-error={ownGoalPts < 0} class:text-muted={ownGoalPts === 0}>{ownGoalPts}</span>
+                <span
+                  class="chip-val"
+                  class:text-error={ownGoalPts < 0}
+                  class:text-muted={ownGoalPts === 0}>{ownGoalPts}</span
+                >
               </div>
             </div>
           </div>
@@ -1008,8 +1082,10 @@
               <div class="table-header-left">
                 <span
                   class="col-team-name-hdr"
-                  style="color: {tertiaryColor}; {hasOutline ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill; text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;' : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}"
-                >{teamName}</span>
+                  style="color: {tertiaryColor}; {hasOutline
+                    ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill; text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;'
+                    : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}">{teamName}</span
+                >
                 <button
                   type="button"
                   class="team-expand-all-btn"
@@ -1022,7 +1098,9 @@
               </div>
               <div
                 class="col-headers-right"
-                style="color: {tertiaryColor}; {hasOutline ? 'text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;' : ''}"
+                style="color: {tertiaryColor}; {hasOutline
+                  ? 'text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;'
+                  : ''}"
               >
                 <span class="col-pts">PTS</span>
                 <span class="col-stat">G</span>
@@ -1034,7 +1112,11 @@
               </div>
             </div>
 
-            <div class="table-scroll-body {team === 'red' ? 'custom-scrollbar-red' : 'custom-scrollbar'}">
+            <div
+              class="table-scroll-body {team === 'red'
+                ? 'custom-scrollbar-red'
+                : 'custom-scrollbar'}"
+            >
               {#each statsList as player, idx (getPlayerStatKey(team, idx, player))}
                 {@const rowKey = getPlayerStatKey(team, idx, player)}
                 {@const isExpanded = expandedPlayers.has(rowKey)}
@@ -1062,8 +1144,12 @@
                         <AvatarWithFrame
                           avatarUrl={statRoster?.isGuest ? null : (statRoster?.avatarUrl ?? null)}
                           avatarPresetId={statRoster?.avatarPresetId ?? 'preset_cyber_01'}
-                          fallbackText={String(statRoster?.avatar || player.nickname.slice(0, 2).toUpperCase())}
-                          frameId={statRoster?.isGuest ? 'frame_default' : (statRoster?.frameId ?? 'frame_default')}
+                          fallbackText={String(
+                            statRoster?.avatar || player.nickname.slice(0, 2).toUpperCase()
+                          )}
+                          frameId={statRoster?.isGuest
+                            ? 'frame_default'
+                            : (statRoster?.frameId ?? 'frame_default')}
                           level={statRoster?.level ?? 1}
                           prestige={statRoster?.prestige ?? 0}
                           size="xs"
@@ -1071,7 +1157,12 @@
                         />
                       {/if}
                       {#if player.isMvp}
-                        <svg class="crown-svg-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <svg
+                          class="crown-svg-sm"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          aria-hidden="true"
+                        >
                           <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
                         </svg>
                       {:else if player.isCaptain}
@@ -1112,7 +1203,8 @@
             <div class="stats-empty-mobile">
               <div class="stats-empty-badge">ESTADÍSTICAS DEL PARTIDO</div>
               <p class="stats-empty-desc">
-                Las estadísticas detalladas, MVP y desglose por jugador aparecerán aquí al finalizar el partido.
+                Las estadísticas detalladas, MVP y desglose por jugador aparecerán aquí al finalizar
+                el partido.
               </p>
               <button type="button" class="stats-empty-back-btn" onclick={() => goToSlide(1)}>
                 Volver a Lista de Jugadores &gt;
@@ -1129,7 +1221,9 @@
                       border: {redHasOutline ? '1.5px solid #000000' : 'none'};
                       box-shadow: {redHasOutline ? '0 0 0 1.5px #000000' : 'none'};
                       color: {redKitTertiary};
-                      {redHasOutline ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
+                      {redHasOutline
+                      ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);'
+                      : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
                     "
                   >
                     {redTeamTag}
@@ -1152,7 +1246,9 @@
                       border: {blueHasOutline ? '1.5px solid #000000' : 'none'};
                       box-shadow: {blueHasOutline ? '0 0 0 1.5px #000000' : 'none'};
                       color: {blueKitTertiary};
-                      {blueHasOutline ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
+                      {blueHasOutline
+                      ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);'
+                      : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
                     "
                   >
                     {blueTeamTag}
@@ -1163,13 +1259,19 @@
               <div class="stats-center-zone">
                 {#if gameUI.mvp}
                   <div class="mvp-golden-plaque">
-                    <svg class="crown-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg
+                      class="crown-svg"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
                       <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
                     </svg>
                     <span class="mvp-title">MVP: {gameUI.mvp.nickname}</span>
                     <span class="mvp-points-chip">({gameUI.mvp.points} pts)</span>
                     <span class="mvp-mini-line">
-                      {gameUI.mvp.goals}G · {gameUI.mvp.assists}A · {(gameUI.mvp as any).saves ?? 0}S
+                      {gameUI.mvp.goals}G · {gameUI.mvp.assists}A · {(gameUI.mvp as any).saves ??
+                        0}S
                     </span>
                   </div>
                 {/if}
@@ -1187,7 +1289,11 @@
               </div>
             </header>
 
-            <div class="stats-mobile-team-tabs" role="tablist" aria-label="Seleccionar equipo de estadísticas">
+            <div
+              class="stats-mobile-team-tabs"
+              role="tablist"
+              aria-label="Seleccionar equipo de estadísticas"
+            >
               <button
                 type="button"
                 role="tab"
@@ -1219,7 +1325,8 @@
               <button
                 type="button"
                 class="sm-expand-btn"
-                disabled={(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).length === 0}
+                disabled={(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats)
+                  .length === 0}
                 onclick={() => toggleAllTeam(mobileStatsTeam)}
               >
                 {isTeamAllExpanded(mobileStatsTeam) ? 'Contraer ▲' : 'Desplegar ▼'}
@@ -1227,8 +1334,24 @@
             </div>
 
             <div class="tables-parallel-grid">
-              {@render statsTeamTable('red', redTeamName, redPrimaryColor, redSecondaryColor, redKitTertiary, redHasOutline, gameUI.redTeamStats)}
-              {@render statsTeamTable('blue', blueTeamName, bluePrimaryColor, blueSecondaryColor, blueKitTertiary, blueHasOutline, gameUI.blueTeamStats)}
+              {@render statsTeamTable(
+                'red',
+                redTeamName,
+                redPrimaryColor,
+                redSecondaryColor,
+                redKitTertiary,
+                redHasOutline,
+                gameUI.redTeamStats
+              )}
+              {@render statsTeamTable(
+                'blue',
+                blueTeamName,
+                bluePrimaryColor,
+                blueSecondaryColor,
+                blueKitTertiary,
+                blueHasOutline,
+                gameUI.blueTeamStats
+              )}
             </div>
           {/if}
         </div>
@@ -1297,7 +1420,9 @@
                 handlePlayerCardClick(e as unknown as MouseEvent, p);
               }
             }}
-            title={canOpenContextMenuFor(p) ? 'Haz clic o arrastra para organizar posición' : (p.name || p.nickname)}
+            title={canOpenContextMenuFor(p)
+              ? 'Haz clic o arrastra para organizar posición'
+              : p.name || p.nickname}
           >
             <div class="token-avatar-wrap">
               {#if !p.isBot}
@@ -1312,20 +1437,27 @@
                   showLevelBadge={false}
                 />
               {:else}
-                <div class="slot-avatar {team}" style="color: {tertiary};">{p.avatar || p.number || '1'}</div>
+                <div class="slot-avatar {team}" style="color: {tertiary};">
+                  {p.avatar || p.number || '1'}
+                </div>
               {/if}
               {#if p.isAdmin || p.isHost}
-                <span class="token-crown" title={p.isHost ? 'Anfitrión de la sala' : 'Administrador'}>👑</span>
+                <span
+                  class="token-crown"
+                  title={p.isHost ? 'Anfitrión de la sala' : 'Administrador'}>👑</span
+                >
               {/if}
               {#if isCaptain}
                 <span
                   class="token-captain-c"
                   style="background-color: {primary}; color: {tertiary};"
-                  title="Capitán del equipo"
-                >C</span>
+                  title="Capitán del equipo">C</span
+                >
               {/if}
               {#if p.isBot}
-                <span class="token-bot-badge" title="Bot IA ({botDifficultyLabel(p.botDifficulty)})">{botDifficultyLabel(p.botDifficulty)}</span>
+                <span class="token-bot-badge" title="Bot IA ({botDifficultyLabel(p.botDifficulty)})"
+                  >{botDifficultyLabel(p.botDifficulty)}</span
+                >
               {/if}
             </div>
             <span class="token-nickname">{p.name || p.nickname}</span>
@@ -1355,24 +1487,41 @@
                   MODO ENTRENAMIENTO (OFFLINE)
                 </span>
               {:else}
-                <span class="room-id-badge">ID: {gameUI.matchId || gameUI.activeRoom?.id || 'CTNYRS'}</span>
+                <span class="room-id-badge"
+                  >ID: {gameUI.matchId || gameUI.activeRoom?.id || 'CTNYRS'}</span
+                >
               {/if}
 
               <!-- Mini tarjeta de Goles y Minutos configurados -->
-              <div class="match-rules-minicard" data-testid="match-rules-minicard" title="Reglas configuradas para el partido">
+              <div
+                class="match-rules-minicard"
+                data-testid="match-rules-minicard"
+                title="Reglas configuradas para el partido"
+              >
                 <span class="minicard-item">
                   <span aria-hidden="true">⚽</span>
-                  <span>{gameUI.scoreLimitGoals === 0 ? '∞ Goles' : `${gameUI.scoreLimitGoals} ${gameUI.scoreLimitGoals === 1 ? 'Gol' : 'Goles'}`}</span>
+                  <span
+                    >{gameUI.scoreLimitGoals === 0
+                      ? '∞ Goles'
+                      : `${gameUI.scoreLimitGoals} ${gameUI.scoreLimitGoals === 1 ? 'Gol' : 'Goles'}`}</span
+                  >
                 </span>
                 <span class="minicard-sep">·</span>
                 <span class="minicard-item">
                   <span aria-hidden="true">⏱️</span>
-                  <span>{gameUI.timeLimitMinutes === 0 ? '∞ Min' : `${gameUI.timeLimitMinutes} Min`}</span>
+                  <span
+                    >{gameUI.timeLimitMinutes === 0
+                      ? '∞ Min'
+                      : `${gameUI.timeLimitMinutes} Min`}</span
+                  >
                 </span>
               </div>
 
               {#if gameUI.isMobileLayout}
-                <span class="mobile-menu-telemetry {mobilePingClass}" aria-label="Ping y FPS en vivo">
+                <span
+                  class="mobile-menu-telemetry {mobilePingClass}"
+                  aria-label="Ping y FPS en vivo"
+                >
                   <span class="m-tel-dot" aria-hidden="true"></span>
                   <span>{gameUI.pingMs} ms</span>
                   <span class="m-tel-sep">·</span>
@@ -1403,7 +1552,13 @@
                   onclick={handleCopyLink}
                   title="Copiar enlace directo a la sala"
                 >
-                  <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg
+                    class="header-btn-svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                   </svg>
@@ -1418,7 +1573,13 @@
                 onclick={handleLeave}
                 title="Abandonar la sala"
               >
-                <svg class="header-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg
+                  class="header-btn-svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                   <polyline points="16 17 21 12 16 7"></polyline>
                   <line x1="21" y1="12" x2="9" y2="12"></line>
@@ -1454,35 +1615,44 @@
             >
               <div
                 class="pitch-team-bar red-bar captain-bicolor-header"
-                style="--captain-local-primary: {redPrimaryColor}; background: {redKitBg}; border: {redHasOutline ? '1.5px solid #000000' : 'none'};"
+                style="--captain-local-primary: {redPrimaryColor}; background: {redKitBg}; border: {redHasOutline
+                  ? '1.5px solid #000000'
+                  : 'none'};"
               >
                 <span
                   class="team-name"
-                  style="color: {redKitTertiary}; {redHasOutline ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill;' : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);'}"
-                >{redTeamName} ({redPlayers.length})</span>
+                  style="color: {redKitTertiary}; {redHasOutline
+                    ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill;'
+                    : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);'}"
+                  >{redTeamName} ({redPlayers.length})</span
+                >
                 <div class="bench-header-actions">
-                  <div class="kit-variant-toggles" role="group" aria-label="Equipación del equipo rojo">
+                  <div
+                    class="kit-variant-toggles"
+                    role="group"
+                    aria-label="Equipación del equipo rojo"
+                  >
                     <button
                       type="button"
                       class="kit-variant-btn"
                       class:active={gameUI.redKitVariant === 'home'}
                       disabled={!isRedCaptainOrAdmin}
-                      onclick={() => handleSetRedKitVariant('home')}
-                    >Local</button>
+                      onclick={() => handleSetRedKitVariant('home')}>Local</button
+                    >
                     <button
                       type="button"
                       class="kit-variant-btn"
                       class:active={gameUI.redKitVariant === 'away'}
                       disabled={!isRedCaptainOrAdmin}
-                      onclick={() => handleSetRedKitVariant('away')}
-                    >Visit.</button>
+                      onclick={() => handleSetRedKitVariant('away')}>Visit.</button
+                    >
                   </div>
                   <button
                     type="button"
                     class="bench-join-btn"
                     disabled={localTeam === 'red' || !canSwitchOwnTeam}
-                    onclick={() => handleQuickJoinTeam('red')}
-                  >+ Unirse</button>
+                    onclick={() => handleQuickJoinTeam('red')}>+ Unirse</button
+                  >
                 </div>
               </div>
 
@@ -1500,19 +1670,24 @@
                 {/if}
                 <div class="formation-badge red-formation">{redFormation}</div>
                 {#if clubStore.myClub && (isLocalCaptainOf('red') || (gameUI.isHost && localTeam === 'red'))}
-                  <div class="kit-source-toggle" role="group" aria-label="Origen de equipación roja">
+                  <div
+                    class="kit-source-toggle"
+                    role="group"
+                    aria-label="Origen de equipación roja"
+                  >
                     <button
                       type="button"
                       class="kit-src-btn"
                       class:active={gameUI.kitSource === 'personal'}
-                      onclick={() => selectTeamKitSource('personal', 'red')}
-                    >Personal</button>
+                      onclick={() => selectTeamKitSource('personal', 'red')}>Personal</button
+                    >
                     <button
                       type="button"
                       class="kit-src-btn"
                       class:active={gameUI.kitSource === 'club'}
                       onclick={() => selectTeamKitSource('club', 'red')}
-                    >Club [{clubStore.myClub.acronym}]</button>
+                      >Club [{clubStore.myClub.acronym}]</button
+                    >
                   </div>
                 {/if}
                 {#if canClearTeams}
@@ -1541,11 +1716,15 @@
                     data-zone-pos={zonePos}
                     role="region"
                     aria-label="Zona {POSITION_META[zonePos].title} Rojo"
-                    class:is-zone-hover={dragOverZone?.team === 'red' && dragOverZone?.pos === zonePos}
+                    class:is-zone-hover={dragOverZone?.team === 'red' &&
+                      dragOverZone?.pos === zonePos}
                     ondragover={(e) => handleZoneDragOver(e, 'red', zonePos)}
                     ondrop={(e) => handleZoneDrop(e, 'red', zonePos)}
                   >
-                    <span class="zone-header-pill role-{zonePos.toLowerCase()}" title={POSITION_META[zonePos].title}>
+                    <span
+                      class="zone-header-pill role-{zonePos.toLowerCase()}"
+                      title={POSITION_META[zonePos].title}
+                    >
                       {POSITION_META[zonePos].label}
                     </span>
                     <div class="zone-players-stack vertical-stack">
@@ -1570,7 +1749,8 @@
             >
               <div class="center-spec-heading">
                 <span class="banquillo-title">ESPECTADORES</span>
-                <span class="banquillo-cap-badge">{specPlayers.length} / {roomCapacity} sillas</span>
+                <span class="banquillo-cap-badge">{specPlayers.length} / {roomCapacity} sillas</span
+                >
               </div>
 
               <div class="dugout-middle-row">
@@ -1581,16 +1761,16 @@
                     disabled={localTeam === 'red' || !canSwitchOwnTeam}
                     onclick={() => handleQuickJoinTeam('red')}
                     title="Unirse a Rojo"
-                    aria-label="Ir a Equipo Rojo"
-                  >&lt;</button>
+                    aria-label="Ir a Equipo Rojo">&lt;</button
+                  >
                   <button
                     type="button"
                     class="rail-arrow-btn is-spec"
                     disabled={localTeam === 'spectator' || !canSwitchOwnTeam}
                     onclick={() => handleQuickJoinTeam('spectator')}
                     title="Ir al Banquillo"
-                    aria-label="Ir al Banquillo"
-                  >&gt;</button>
+                    aria-label="Ir al Banquillo">&gt;</button
+                  >
                 </div>
 
                 <div class="banquillo-dugout broadcast-dugout">
@@ -1600,11 +1780,14 @@
                       type="button"
                       class="bench-join-btn"
                       disabled={localTeam === 'spectator' || !canSwitchOwnTeam}
-                      onclick={() => handleQuickJoinTeam('spectator')}
-                    >Sentarse</button>
+                      onclick={() => handleQuickJoinTeam('spectator')}>Sentarse</button
+                    >
                   </div>
 
-                  <div id="specPlayersList" class="banquillo-chairs-grid broadcast-chairs custom-scrollbar">
+                  <div
+                    id="specPlayersList"
+                    class="banquillo-chairs-grid broadcast-chairs custom-scrollbar"
+                  >
                     {#each benchSeats as chairPlayer, seatIdx (seatIdx)}
                       {#if chairPlayer}
                         {@const isDraggable = canDragPlayer(chairPlayer)}
@@ -1636,21 +1819,32 @@
                               <AvatarWithFrame
                                 avatarUrl={chairPlayer.isGuest ? null : chairPlayer.avatarUrl}
                                 avatarPresetId={chairPlayer.avatarPresetId ?? 'preset_cyber_01'}
-                                fallbackText={String(chairPlayer.avatar || chairPlayer.number || 'S')}
-                                frameId={chairPlayer.isGuest ? 'frame_default' : (chairPlayer.frameId ?? 'frame_default')}
+                                fallbackText={String(
+                                  chairPlayer.avatar || chairPlayer.number || 'S'
+                                )}
+                                frameId={chairPlayer.isGuest
+                                  ? 'frame_default'
+                                  : (chairPlayer.frameId ?? 'frame_default')}
                                 level={chairPlayer.level ?? 1}
                                 prestige={chairPlayer.prestige ?? 0}
                                 size="xs"
                                 showLevelBadge={false}
                               />
                             {:else}
-                              <div class="slot-avatar spec">{chairPlayer.avatar || chairPlayer.number || 'S'}</div>
+                              <div class="slot-avatar spec">
+                                {chairPlayer.avatar || chairPlayer.number || 'S'}
+                              </div>
                             {/if}
                             {#if chairPlayer.isAdmin || chairPlayer.isHost}
-                              <span class="seat-crown" title={chairPlayer.isHost ? 'Anfitrión' : 'Admin'}>👑</span>
+                              <span
+                                class="seat-crown"
+                                title={chairPlayer.isHost ? 'Anfitrión' : 'Admin'}>👑</span
+                              >
                             {/if}
                           </div>
-                          <span class="seat-player-name">{chairPlayer.name || chairPlayer.nickname}</span>
+                          <span class="seat-player-name"
+                            >{chairPlayer.name || chairPlayer.nickname}</span
+                          >
                         </div>
                       {:else}
                         <div
@@ -1682,16 +1876,16 @@
                     disabled={localTeam === 'blue' || !canSwitchOwnTeam}
                     onclick={() => handleQuickJoinTeam('blue')}
                     title="Unirse a Azul"
-                    aria-label="Ir a Equipo Azul"
-                  >&gt;</button>
+                    aria-label="Ir a Equipo Azul">&gt;</button
+                  >
                   <button
                     type="button"
                     class="rail-arrow-btn is-spec"
                     disabled={localTeam === 'spectator' || !canSwitchOwnTeam}
                     onclick={() => handleQuickJoinTeam('spectator')}
                     title="Ir al Banquillo"
-                    aria-label="Ir al Banquillo"
-                  >&lt;</button>
+                    aria-label="Ir al Banquillo">&lt;</button
+                  >
                 </div>
               </div>
 
@@ -1745,35 +1939,44 @@
             >
               <div
                 class="pitch-team-bar blue-bar captain-bicolor-header"
-                style="--captain-visitor-primary: {bluePrimaryColor}; background: {blueKitBg}; border: {blueHasOutline ? '1.5px solid #000000' : 'none'};"
+                style="--captain-visitor-primary: {bluePrimaryColor}; background: {blueKitBg}; border: {blueHasOutline
+                  ? '1.5px solid #000000'
+                  : 'none'};"
               >
                 <span
                   class="team-name"
-                  style="color: {blueKitTertiary}; {blueHasOutline ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill;' : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);'}"
-                >{blueTeamName} ({bluePlayers.length})</span>
+                  style="color: {blueKitTertiary}; {blueHasOutline
+                    ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill;'
+                    : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);'}"
+                  >{blueTeamName} ({bluePlayers.length})</span
+                >
                 <div class="bench-header-actions">
-                  <div class="kit-variant-toggles" role="group" aria-label="Equipación del equipo azul">
+                  <div
+                    class="kit-variant-toggles"
+                    role="group"
+                    aria-label="Equipación del equipo azul"
+                  >
                     <button
                       type="button"
                       class="kit-variant-btn"
                       class:active={gameUI.blueKitVariant === 'home'}
                       disabled={!isBlueCaptainOrAdmin}
-                      onclick={() => handleSetBlueKitVariant('home')}
-                    >Local</button>
+                      onclick={() => handleSetBlueKitVariant('home')}>Local</button
+                    >
                     <button
                       type="button"
                       class="kit-variant-btn"
                       class:active={gameUI.blueKitVariant === 'away'}
                       disabled={!isBlueCaptainOrAdmin}
-                      onclick={() => handleSetBlueKitVariant('away')}
-                    >Visit.</button>
+                      onclick={() => handleSetBlueKitVariant('away')}>Visit.</button
+                    >
                   </div>
                   <button
                     type="button"
                     class="bench-join-btn"
                     disabled={localTeam === 'blue' || !canSwitchOwnTeam}
-                    onclick={() => handleQuickJoinTeam('blue')}
-                  >+ Unirse</button>
+                    onclick={() => handleQuickJoinTeam('blue')}>+ Unirse</button
+                  >
                 </div>
               </div>
 
@@ -1790,19 +1993,24 @@
                   </button>
                 {/if}
                 {#if clubStore.myClub && (isLocalCaptainOf('blue') || (gameUI.isHost && localTeam === 'blue'))}
-                  <div class="kit-source-toggle" role="group" aria-label="Origen de equipación azul">
+                  <div
+                    class="kit-source-toggle"
+                    role="group"
+                    aria-label="Origen de equipación azul"
+                  >
                     <button
                       type="button"
                       class="kit-src-btn"
                       class:active={gameUI.kitSource === 'personal'}
-                      onclick={() => selectTeamKitSource('personal', 'blue')}
-                    >Personal</button>
+                      onclick={() => selectTeamKitSource('personal', 'blue')}>Personal</button
+                    >
                     <button
                       type="button"
                       class="kit-src-btn"
                       class:active={gameUI.kitSource === 'club'}
                       onclick={() => selectTeamKitSource('club', 'blue')}
-                    >Club [{clubStore.myClub.acronym}]</button>
+                      >Club [{clubStore.myClub.acronym}]</button
+                    >
                   </div>
                 {/if}
                 <div class="formation-badge blue-formation">{blueFormation}</div>
@@ -1832,11 +2040,15 @@
                     data-zone-pos={zonePos}
                     role="region"
                     aria-label="Zona {POSITION_META[zonePos].title} Azul"
-                    class:is-zone-hover={dragOverZone?.team === 'blue' && dragOverZone?.pos === zonePos}
+                    class:is-zone-hover={dragOverZone?.team === 'blue' &&
+                      dragOverZone?.pos === zonePos}
                     ondragover={(e) => handleZoneDragOver(e, 'blue', zonePos)}
                     ondrop={(e) => handleZoneDrop(e, 'blue', zonePos)}
                   >
-                    <span class="zone-header-pill role-{zonePos.toLowerCase()}" title={POSITION_META[zonePos].title}>
+                    <span
+                      class="zone-header-pill role-{zonePos.toLowerCase()}"
+                      title={POSITION_META[zonePos].title}
+                    >
                       {POSITION_META[zonePos].label}
                     </span>
                     <div class="zone-players-stack vertical-stack">
@@ -1884,11 +2096,7 @@
                 <span class="room-id-badge">{gameUI.isHost ? 'ANFITRIÓN' : 'ADMIN'}</span>
               </div>
               <div class="header-actions">
-                <button
-                  type="button"
-                  class="btn-copy-link"
-                  onclick={() => goToSlide(1)}
-                >
+                <button type="button" class="btn-copy-link" onclick={() => goToSlide(1)}>
                   &lt; Ver Cancha
                 </button>
                 {#if canClose}
@@ -1914,7 +2122,14 @@
                     <!-- Tiempo -->
                     <div class="rule-cartouche" title="Tiempo de partido">
                       <span class="rule-cartouche-content">
-                        <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg
+                          class="rule-svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          aria-hidden="true"
+                        >
                           <circle cx="12" cy="13" r="8"></circle>
                           <polyline points="12 9 12 13 14.5 14.5"></polyline>
                           <line x1="9" y1="2" x2="15" y2="2"></line>
@@ -1948,9 +2163,17 @@
                     <!-- Goles -->
                     <div class="rule-cartouche" title="Límite de goles">
                       <span class="rule-cartouche-content">
-                        <svg class="rule-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg
+                          class="rule-svg"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          aria-hidden="true"
+                        >
                           <circle cx="12" cy="12" r="9"></circle>
-                          <polygon points="12 7.5 15.8 10.3 14.4 14.8 9.6 14.8 8.2 10.3 12 7.5"></polygon>
+                          <polygon points="12 7.5 15.8 10.3 14.4 14.8 9.6 14.8 8.2 10.3 12 7.5"
+                          ></polygon>
                         </svg>
                         <span class="rule-value">{formatGoalsLimit(gameUI.scoreLimitGoals)}</span>
                       </span>
@@ -1991,7 +2214,9 @@
                           gameUI.onRoomConfigChanged?.({ teamsLocked: gameUI.teamsLocked });
                         }}
                       >
-                        <span class="lock-label">{gameUI.teamsLocked ? 'Bloqueados' : 'Equipos Libres'}</span>
+                        <span class="lock-label"
+                          >{gameUI.teamsLocked ? 'Bloqueados' : 'Equipos Libres'}</span
+                        >
                         <span class="lock-tag">{gameUI.teamsLocked ? 'ADMINS' : 'TODOS'}</span>
                       </button>
 
@@ -2005,14 +2230,22 @@
                           soundFX.playUIClick();
                           gameUI.allowCaptainKitSwitch = !gameUI.allowCaptainKitSwitch;
                           if (gameUI.isHost) {
-                            gameApp.updateRoomConfig({ allowCaptainKitSwitch: gameUI.allowCaptainKitSwitch });
+                            gameApp.updateRoomConfig({
+                              allowCaptainKitSwitch: gameUI.allowCaptainKitSwitch
+                            });
                           } else {
-                            gameApp.dispatchAdminAction('TOGGLE_CAPTAIN_KIT_SWITCH', { allowCaptainKitSwitch: gameUI.allowCaptainKitSwitch });
+                            gameApp.dispatchAdminAction('TOGGLE_CAPTAIN_KIT_SWITCH', {
+                              allowCaptainKitSwitch: gameUI.allowCaptainKitSwitch
+                            });
                           }
                         }}
                       >
-                        <span class="lock-label">{gameUI.allowCaptainKitSwitch ? 'Kits Libres' : 'Kits Fijos'}</span>
-                        <span class="lock-tag">{gameUI.allowCaptainKitSwitch ? 'CAPITÁN' : 'FIJO'}</span>
+                        <span class="lock-label"
+                          >{gameUI.allowCaptainKitSwitch ? 'Kits Libres' : 'Kits Fijos'}</span
+                        >
+                        <span class="lock-tag"
+                          >{gameUI.allowCaptainKitSwitch ? 'CAPITÁN' : 'FIJO'}</span
+                        >
                       </button>
                     {/if}
 
@@ -2031,7 +2264,8 @@
                         type="button"
                         id="btn-reset-teams"
                         class="rule-cartouche-btn btn-reset-teams h-full w-full flex items-center justify-center"
-                        disabled={(!gameUI.isAdmin && !gameUI.isHost) || (redPlayers.length === 0 && bluePlayers.length === 0)}
+                        disabled={(!gameUI.isAdmin && !gameUI.isHost) ||
+                          (redPlayers.length === 0 && bluePlayers.length === 0)}
                         onclick={() => gameUI.resetTeamsToSpectators()}
                       >
                         <span class="lock-label">Reset</span>
@@ -2048,7 +2282,12 @@
                         gameUI.openOverlay('MODIFIERS');
                       }}
                     >
-                      <svg class="rule-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <svg
+                        class="rule-svg"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                       </svg>
                       <span>Modifiers</span>
@@ -2071,7 +2310,11 @@
                         }
                       }}
                       onkeydown={(e) => {
-                        if ((e.key === 'Enter' || e.key === ' ') && (gameUI.isAdmin || gameUI.isHost) && !gameUI.isMatchActive) {
+                        if (
+                          (e.key === 'Enter' || e.key === ' ') &&
+                          (gameUI.isAdmin || gameUI.isHost) &&
+                          !gameUI.isMatchActive
+                        ) {
                           e.preventDefault();
                           soundFX.playUIClick();
                           gameUI.openOverlay('STADIUM_SELECT');
@@ -2079,7 +2322,10 @@
                       }}
                     >
                       <div class="stadium-canvas-wrap">
-                        <StadiumPreviewCanvas stadiumId={gameUI.selectedStadiumId || 'mediano'} compact={true} />
+                        <StadiumPreviewCanvas
+                          stadiumId={gameUI.selectedStadiumId || 'mediano'}
+                          compact={true}
+                        />
                       </div>
                       <div class="stadium-overlay">
                         <span class="stadium-name">{gameUI.activeStadiumName || 'Mediano'}</span>
@@ -2093,7 +2339,11 @@
                 <div class="settings-panel-box">
                   {#if !gameUI.isPracticeMode}
                     <div class="advanced-settings-card w-full">
-                      <span class="card-micro-title">CONFIGURACIÓN DE LA SALA {#if !gameUI.isHost}<span class="text-xs text-muted">(Solo Host)</span>{/if}</span>
+                      <span class="card-micro-title"
+                        >CONFIGURACIÓN DE LA SALA {#if !gameUI.isHost}<span
+                            class="text-xs text-muted">(Solo Host)</span
+                          >{/if}</span
+                      >
 
                       <div class="adv-row">
                         <label for="room-name-input">Nombre de Sala</label>
@@ -2104,7 +2354,8 @@
                           class="styled-adv-input"
                           bind:value={gameUI.activeRoomName}
                           disabled={!gameUI.isHost || gameUI.isMatchActive}
-                          oninput={() => gameUI.onRoomConfigChanged?.({ name: gameUI.activeRoomName })}
+                          oninput={() =>
+                            gameUI.onRoomConfigChanged?.({ name: gameUI.activeRoomName })}
                         />
                       </div>
 
@@ -2116,21 +2367,23 @@
                             id="btn-cap-minus"
                             class="cap-step-btn"
                             disabled={!gameUI.isHost || gameUI.isMatchActive}
-                            onclick={() => changeCapacity(-1)}
-                          >-</button>
+                            onclick={() => changeCapacity(-1)}>-</button
+                          >
                           <span id="capacity-value" class="cap-num-val">{roomCapacity}</span>
                           <button
                             type="button"
                             id="btn-cap-plus"
                             class="cap-step-btn"
                             disabled={!gameUI.isHost || gameUI.isMatchActive}
-                            onclick={() => changeCapacity(1)}
-                          >+</button>
+                            onclick={() => changeCapacity(1)}>+</button
+                          >
                         </div>
                       </div>
 
                       <div class="toggle-row">
-                        <span class="toggle-label">{isRoomPublic ? 'Sala pública' : 'Sala privada'}</span>
+                        <span class="toggle-label"
+                          >{isRoomPublic ? 'Sala pública' : 'Sala privada'}</span
+                        >
                         <label class="switch">
                           <input
                             type="checkbox"
@@ -2218,7 +2471,13 @@
                           disabled={(!gameUI.isAdmin && !gameUI.isHost) || isPauseLocked}
                           onclick={handlePauseToggle}
                         >
-                          <span>{isResumeCountdown ? 'REANUDANDO...' : isMatchPaused ? 'REANUDAR' : 'PAUSAR'}</span>
+                          <span
+                            >{isResumeCountdown
+                              ? 'REANUDANDO...'
+                              : isMatchPaused
+                                ? 'REANUDAR'
+                                : 'PAUSAR'}</span
+                          >
                         </button>
                       </div>
                     {/if}
@@ -2349,10 +2608,7 @@
               </form>
             {:else}
               <div class="mobile-unified-chat-host">
-                <UnifiedChat
-                  hideChannelTabs={true}
-                  channelOverride={mobileChatTab}
-                />
+                <UnifiedChat hideChannelTabs={true} channelOverride={mobileChatTab} />
               </div>
             {/if}
           </div>
@@ -2416,7 +2672,9 @@
   <!-- Menú Contextual: Organización de Posición (Capitán en su equipo) + Moderación (Admin/Host) -->
   {#if contextMenu.visible && contextMenu.player}
     {@const ctxPlayer = contextMenu.player}
-    {@const canAssignPos = (ctxPlayer.team === 'red' || ctxPlayer.team === 'blue') && gameUI.canManageTeamPositions(ctxPlayer.team)}
+    {@const canAssignPos =
+      (ctxPlayer.team === 'red' || ctxPlayer.team === 'blue') &&
+      gameUI.canManageTeamPositions(ctxPlayer.team)}
     {@const canModerate = gameUI.isAdmin || gameUI.isHost}
     <div
       class="context-menu-backdrop"
@@ -2424,13 +2682,15 @@
       tabindex="-1"
       aria-label="Cerrar menú contextual"
       onclick={closeContextMenu}
-      onkeydown={(e) => { if (e.key === 'Escape') closeContextMenu(); }}
-      oncontextmenu={(e) => { e.preventDefault(); closeContextMenu(); }}
+      onkeydown={(e) => {
+        if (e.key === 'Escape') closeContextMenu();
+      }}
+      oncontextmenu={(e) => {
+        e.preventDefault();
+        closeContextMenu();
+      }}
     ></div>
-    <div
-      class="admin-context-menu"
-      style="left: {contextMenu.x}px; top: {contextMenu.y}px;"
-    >
+    <div class="admin-context-menu" style="left: {contextMenu.x}px; top: {contextMenu.y}px;">
       <div class="menu-target-header">
         <span class="target-name">{ctxPlayer.name || ctxPlayer.nickname}</span>
       </div>
@@ -2598,7 +2858,9 @@
     align-items: center;
     justify-content: center;
     pointer-events: none;
-    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+    transition:
+      transform 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 0.25s ease;
   }
 
   .corridor-slide.is-active {
@@ -2633,7 +2895,9 @@
     flex-direction: column;
     overflow: hidden;
     color: #dde2f1;
-    box-shadow: 0 0 35px rgba(0, 229, 255, 0.22), 0 10px 30px rgba(0, 0, 0, 0.8);
+    box-shadow:
+      0 0 35px rgba(0, 229, 255, 0.22),
+      0 10px 30px rgba(0, 0, 0, 0.8);
     font-family: 'Chivo', system-ui, sans-serif;
     pointer-events: auto;
   }
@@ -2749,7 +3013,10 @@
     background: rgba(220, 38, 38, 0.2);
     color: #fca5a5;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
   }
 
   .btn-title-leave:hover {
@@ -2925,9 +3192,16 @@
     transition: border-color 0.15s ease;
   }
 
-  .broadcast-team-col.red-col { border-color: rgba(239, 68, 68, 0.38); }
-  .broadcast-team-col.blue-col { border-color: rgba(56, 189, 248, 0.38); }
-  .broadcast-team-col.is-drag-over { border-color: #00e5ff; box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.15); }
+  .broadcast-team-col.red-col {
+    border-color: rgba(239, 68, 68, 0.38);
+  }
+  .broadcast-team-col.blue-col {
+    border-color: rgba(56, 189, 248, 0.38);
+  }
+  .broadcast-team-col.is-drag-over {
+    border-color: #00e5ff;
+    box-shadow: inset 0 0 18px rgba(0, 229, 255, 0.15);
+  }
 
   .formation-controls-row {
     display: flex;
@@ -2992,7 +3266,10 @@
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease,
+      color 0.15s ease;
   }
 
   .formation-action-btn.is-add-bot:hover:not(:disabled) {
@@ -3159,9 +3436,18 @@
     justify-content: center;
   }
 
-  .rail-arrow-btn.is-red { border-color: rgba(239, 68, 68, 0.55); background: rgba(153, 27, 27, 0.5); }
-  .rail-arrow-btn.is-blue { border-color: rgba(56, 189, 248, 0.55); background: rgba(30, 64, 175, 0.5); }
-  .rail-arrow-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .rail-arrow-btn.is-red {
+    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(153, 27, 27, 0.5);
+  }
+  .rail-arrow-btn.is-blue {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(30, 64, 175, 0.5);
+  }
+  .rail-arrow-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
 
   .banquillo-dugout.broadcast-dugout {
     height: 100%;
@@ -3234,7 +3520,10 @@
     text-transform: uppercase;
     cursor: pointer;
     border: 1px solid transparent;
-    transition: transform 0.12s ease, opacity 0.12s ease, filter 0.12s ease;
+    transition:
+      transform 0.12s ease,
+      opacity 0.12s ease,
+      filter 0.12s ease;
   }
 
   .slide1-match-btn:disabled {
@@ -3304,10 +3593,18 @@
     flex-shrink: 0;
   }
 
-  .role-gk { color: #fbbf24; }
-  .role-dfc { color: #38bdf8; }
-  .role-mc { color: #34d399; }
-  .role-st { color: #ff6b81; }
+  .role-gk {
+    color: #fbbf24;
+  }
+  .role-dfc {
+    color: #38bdf8;
+  }
+  .role-mc {
+    color: #34d399;
+  }
+  .role-st {
+    color: #ff6b81;
+  }
 
   .pitch-player-token {
     display: flex;
@@ -3321,7 +3618,10 @@
     min-width: 58px;
     max-width: 92px;
     flex-shrink: 0;
-    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    transition:
+      transform 0.12s ease,
+      border-color 0.12s ease,
+      background 0.12s ease;
   }
 
   .pitch-player-token:hover {
@@ -3398,7 +3698,9 @@
     border: 1px solid rgba(148, 163, 184, 0.32);
     border-radius: 0.6rem;
     padding: 0.42rem 0.6rem;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease;
   }
 
   .banquillo-dugout.is-drag-over {
@@ -3615,9 +3917,15 @@
     box-shadow: 0 0 8px var(--captain-visitor-primary, rgba(0, 229, 255, 0.5));
   }
 
-  .cursor-grab { cursor: grab; }
-  .cursor-grab:active { cursor: grabbing; }
-  .cursor-not-allowed { cursor: default; }
+  .cursor-grab {
+    cursor: grab;
+  }
+  .cursor-grab:active {
+    cursor: grabbing;
+  }
+  .cursor-not-allowed {
+    cursor: default;
+  }
 
   .rules-4btn-grid {
     display: grid;
@@ -3859,7 +4167,9 @@
     font-size: 0.72rem;
   }
 
-  .adv-label { color: #cbd5e1; }
+  .adv-label {
+    color: #cbd5e1;
+  }
 
   .cap-stepper {
     display: flex;
@@ -3895,7 +4205,11 @@
     justify-content: space-between;
   }
 
-  .toggle-label { font-size: 11px; font-weight: 600; color: #dde2f1; }
+  .toggle-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #dde2f1;
+  }
 
   .switch {
     position: relative;
@@ -3904,7 +4218,11 @@
     height: 18px;
   }
 
-  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
 
   .slider {
     position: absolute;
@@ -3918,7 +4236,7 @@
 
   .slider:before {
     position: absolute;
-    content: "";
+    content: '';
     height: 12px;
     width: 12px;
     left: 2px;
@@ -3960,7 +4278,10 @@
     cursor: pointer;
   }
 
-  .btn-start-match:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-start-match:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 
   .fsm-running-grid {
     display: grid;
@@ -3992,7 +4313,9 @@
 
   /* Kit toggles & Headers */
   .captain-bicolor-header {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.9),
+      0 0 6px rgba(0, 0, 0, 0.8);
   }
 
   .bench-header-actions {
@@ -4030,7 +4353,10 @@
     font-weight: 800;
   }
 
-  .kit-variant-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .kit-variant-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 
   .team-name {
     font-family: 'Space Grotesk', system-ui, sans-serif;
@@ -4062,7 +4388,10 @@
     border-color: #00e5ff;
   }
 
-  .bench-join-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .bench-join-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
 
   /* Context Menu */
   .context-menu-backdrop {
@@ -4079,7 +4408,9 @@
     background: rgba(10, 16, 26, 0.98);
     border: 1px solid rgba(0, 229, 255, 0.45);
     border-radius: 0.55rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 229, 255, 0.25);
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.85),
+      0 0 16px rgba(0, 229, 255, 0.25);
     min-width: 195px;
     padding: 0.45rem;
     display: flex;
@@ -4153,11 +4484,22 @@
     color: #00e5ff;
   }
 
-  .context-menu-item.item-move-red { color: #ff6b81; }
-  .context-menu-item.item-move-spec { color: #cbd5e1; }
-  .context-menu-item.item-move-blue { color: #38bdf8; }
-  .context-menu-item.item-danger { color: #ff4757; }
-  .context-menu-item.disabled { opacity: 0.5; cursor: not-allowed; }
+  .context-menu-item.item-move-red {
+    color: #ff6b81;
+  }
+  .context-menu-item.item-move-spec {
+    color: #cbd5e1;
+  }
+  .context-menu-item.item-move-blue {
+    color: #38bdf8;
+  }
+  .context-menu-item.item-danger {
+    color: #ff4757;
+  }
+  .context-menu-item.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 
   /* Stats Slide */
   .stats-header-row {
@@ -4182,7 +4524,11 @@
     padding: 0.35rem 0.7rem;
   }
 
-  .hero-team-side { display: flex; align-items: center; gap: 0.45rem; }
+  .hero-team-side {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
 
   .hero-team-label {
     font-size: 0.82rem;
@@ -4210,9 +4556,16 @@
     color: #ffffff;
   }
 
-  .stats-score-sep { color: #849396; font-weight: 700; }
+  .stats-score-sep {
+    color: #849396;
+    font-weight: 700;
+  }
 
-  .stats-center-zone { justify-self: center; display: flex; align-items: center; }
+  .stats-center-zone {
+    justify-self: center;
+    display: flex;
+    align-items: center;
+  }
 
   .stats-acronym-badge {
     min-width: 64px;
@@ -4264,11 +4617,31 @@
     border-radius: 0.42rem;
   }
 
-  .crown-svg { width: 1rem; height: 1rem; color: #ffe16d; }
-  .crown-svg-sm { width: 0.85rem; height: 0.85rem; color: #ffe16d; }
-  .mvp-title { font-size: 0.82rem; font-weight: 800; color: #ffe16d; }
-  .mvp-points-chip { font-size: 0.72rem; font-weight: 700; color: #ffe16d; }
-  .mvp-mini-line { font-size: 0.7rem; font-weight: 700; color: #f8fafc; }
+  .crown-svg {
+    width: 1rem;
+    height: 1rem;
+    color: #ffe16d;
+  }
+  .crown-svg-sm {
+    width: 0.85rem;
+    height: 0.85rem;
+    color: #ffe16d;
+  }
+  .mvp-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #ffe16d;
+  }
+  .mvp-points-chip {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #ffe16d;
+  }
+  .mvp-mini-line {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #f8fafc;
+  }
 
   .tables-parallel-grid {
     display: grid;
@@ -4287,8 +4660,12 @@
     overflow: hidden;
   }
 
-  .team-table-box.red-box { border: 1px solid var(--captain-local-primary, #e74c3c); }
-  .team-table-box.blue-box { border: 1px solid var(--captain-visitor-primary, #3498db); }
+  .team-table-box.red-box {
+    border: 1px solid var(--captain-local-primary, #e74c3c);
+  }
+  .team-table-box.blue-box {
+    border: 1px solid var(--captain-visitor-primary, #3498db);
+  }
 
   .table-header {
     display: flex;
@@ -4299,8 +4676,15 @@
     font-weight: 800;
   }
 
-  .table-header-left { display: flex; align-items: center; gap: 0.45rem; }
-  .col-team-name-hdr { font-size: 0.78rem; font-weight: 800; }
+  .table-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .col-team-name-hdr {
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
 
   .team-expand-all-btn {
     padding: 0.14rem 0.45rem;
@@ -4313,11 +4697,26 @@
     cursor: pointer;
   }
 
-  .col-headers-right { display: flex; align-items: center; }
-  .col-player { flex: 1; text-align: left; }
-  .col-pts { width: 44px; text-align: right; }
-  .col-stat { width: 26px; text-align: center; }
-  .col-arrow { width: 20px; text-align: center; }
+  .col-headers-right {
+    display: flex;
+    align-items: center;
+  }
+  .col-player {
+    flex: 1;
+    text-align: left;
+  }
+  .col-pts {
+    width: 44px;
+    text-align: right;
+  }
+  .col-stat {
+    width: 26px;
+    text-align: center;
+  }
+  .col-arrow {
+    width: 20px;
+    text-align: center;
+  }
 
   .table-scroll-body {
     flex: 1;
@@ -4352,14 +4751,40 @@
     cursor: pointer;
   }
 
-  .col-player.bold { font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 0.3rem; }
-  .col-player.gold-player { color: #ffe16d; }
-  .badge-cap.red { color: #ff4757; font-weight: 900; }
-  .badge-cap.blue { color: #00e5ff; font-weight: 900; }
-  .host-tag { font-size: 0.64rem; color: #849396; }
-  .col-pts.red-txt { color: #ff4757; font-weight: 800; }
-  .col-pts.blue-txt { color: #00e5ff; font-weight: 800; }
-  .col-pts.gold-txt { color: #ffe16d; font-weight: 900; }
+  .col-player.bold {
+    font-weight: 700;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .col-player.gold-player {
+    color: #ffe16d;
+  }
+  .badge-cap.red {
+    color: #ff4757;
+    font-weight: 900;
+  }
+  .badge-cap.blue {
+    color: #00e5ff;
+    font-weight: 900;
+  }
+  .host-tag {
+    font-size: 0.64rem;
+    color: #849396;
+  }
+  .col-pts.red-txt {
+    color: #ff4757;
+    font-weight: 800;
+  }
+  .col-pts.blue-txt {
+    color: #00e5ff;
+    font-weight: 800;
+  }
+  .col-pts.gold-txt {
+    color: #ffe16d;
+    font-weight: 900;
+  }
 
   .accordion-drawer {
     padding: 0.4rem 0.6rem;
@@ -4382,13 +4807,29 @@
     flex-direction: column;
   }
 
-  .chip-label { font-size: 0.62rem; color: #849396; }
-  .chip-val { font-size: 0.72rem; font-weight: 800; }
-  .text-cyan { color: #00e5ff; }
-  .text-green { color: #2ecc71; }
-  .text-gold { color: #ffe16d; }
-  .text-error { color: #ff4757; }
-  .text-muted { color: #849396; }
+  .chip-label {
+    font-size: 0.62rem;
+    color: #849396;
+  }
+  .chip-val {
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+  .text-cyan {
+    color: #00e5ff;
+  }
+  .text-green {
+    color: #2ecc71;
+  }
+  .text-gold {
+    color: #ffe16d;
+  }
+  .text-error {
+    color: #ff4757;
+  }
+  .text-muted {
+    color: #849396;
+  }
 
   /* Mobile Carousel & Chat */
   .mobile-menu-telemetry {
@@ -4405,11 +4846,22 @@
     color: #67e8f9;
   }
 
-  .mobile-menu-telemetry.is-good { color: #4ade80; }
-  .mobile-menu-telemetry.is-mid { color: #fbbf24; }
-  .mobile-menu-telemetry.is-high { color: #f87171; }
+  .mobile-menu-telemetry.is-good {
+    color: #4ade80;
+  }
+  .mobile-menu-telemetry.is-mid {
+    color: #fbbf24;
+  }
+  .mobile-menu-telemetry.is-high {
+    color: #f87171;
+  }
 
-  .m-tel-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .m-tel-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
 
   .mobile-carousel-indicator {
     position: fixed;
@@ -4525,26 +4977,105 @@
     gap: 0.35rem;
   }
 
-  .mobile-chat-empty { margin: auto; text-align: center; font-size: 0.8rem; color: #94a3b8; }
-  .mobile-chat-row { font-size: 0.78rem; padding: 0.26rem 0.5rem; border-radius: 6px; background: rgba(15, 23, 42, 0.65); }
-  .mchat-sender { font-weight: 800; margin-right: 0.35rem; }
-  .mchat-sender.is-red { color: #ff6b81; }
-  .mchat-sender.is-blue { color: #38bdf8; }
-  .mchat-sender.is-spec { color: #cbd5e1; }
-  .mchat-sender.is-sys { color: #facc15; }
-  .mobile-menu-chat-form { display: flex; gap: 0.45rem; padding: 0.5rem 0.7rem; background: rgba(8, 14, 24, 0.92); }
-  .mobile-chat-input { flex: 1; height: 34px; padding: 0 0.65rem; border-radius: 8px; border: 1px solid rgba(0, 229, 255, 0.35); background: rgba(15, 23, 42, 0.9); color: #ffffff; font-size: 0.8rem; }
-  .mobile-chat-send-btn { height: 34px; padding: 0 0.8rem; border-radius: 8px; border: 1px solid rgba(0, 229, 255, 0.65); background: rgba(0, 229, 255, 0.2); color: #e0f2fe; font-size: 0.75rem; font-weight: 800; cursor: pointer; }
+  .mobile-chat-empty {
+    margin: auto;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+  .mobile-chat-row {
+    font-size: 0.78rem;
+    padding: 0.26rem 0.5rem;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.65);
+  }
+  .mchat-sender {
+    font-weight: 800;
+    margin-right: 0.35rem;
+  }
+  .mchat-sender.is-red {
+    color: #ff6b81;
+  }
+  .mchat-sender.is-blue {
+    color: #38bdf8;
+  }
+  .mchat-sender.is-spec {
+    color: #cbd5e1;
+  }
+  .mchat-sender.is-sys {
+    color: #facc15;
+  }
+  .mobile-menu-chat-form {
+    display: flex;
+    gap: 0.45rem;
+    padding: 0.5rem 0.7rem;
+    background: rgba(8, 14, 24, 0.92);
+  }
+  .mobile-chat-input {
+    flex: 1;
+    height: 34px;
+    padding: 0 0.65rem;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    background: rgba(15, 23, 42, 0.9);
+    color: #ffffff;
+    font-size: 0.8rem;
+  }
+  .mobile-chat-send-btn {
+    height: 34px;
+    padding: 0 0.8rem;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 229, 255, 0.65);
+    background: rgba(0, 229, 255, 0.2);
+    color: #e0f2fe;
+    font-size: 0.75rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
 
-  .stats-empty-mobile { margin: auto; max-width: 360px; padding: 1.25rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
-  .stats-empty-badge { font-size: 0.68rem; font-weight: 800; color: #ffd700; }
-  .stats-empty-desc { margin: 0; font-size: 0.8rem; color: #94a3b8; }
-  .stats-empty-back-btn { padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid rgba(0, 229, 255, 0.55); background: rgba(0, 229, 255, 0.16); color: #67e8f9; font-weight: 700; cursor: pointer; }
+  .stats-empty-mobile {
+    margin: auto;
+    max-width: 360px;
+    padding: 1.25rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .stats-empty-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #ffd700;
+  }
+  .stats-empty-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+  .stats-empty-back-btn {
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 229, 255, 0.55);
+    background: rgba(0, 229, 255, 0.16);
+    color: #67e8f9;
+    font-weight: 700;
+    cursor: pointer;
+  }
 
   .custom-scrollbar::-webkit-scrollbar,
-  .custom-scrollbar-red::-webkit-scrollbar { width: 4px; height: 4px; }
-  .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.35); border-radius: 4px; }
-  .custom-scrollbar-red::-webkit-scrollbar-thumb { background: rgba(255, 51, 102, 0.35); border-radius: 4px; }
+  .custom-scrollbar-red::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(0, 229, 255, 0.35);
+    border-radius: 4px;
+  }
+  .custom-scrollbar-red::-webkit-scrollbar-thumb {
+    background: rgba(255, 51, 102, 0.35);
+    border-radius: 4px;
+  }
 
   /* Responsive Mobile Landscape & Compact Touch Viewports */
   @media (max-height: 520px), (max-width: 960px) {
@@ -4558,7 +5089,9 @@
       top: calc(46px + env(safe-area-inset-top, 0px));
       bottom: calc(36px + env(safe-area-inset-bottom, 0px));
       width: min(96vw, 1040px);
-      max-height: calc(100dvh - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(
+        100dvh - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
     }
 
     .modal-header {
@@ -4602,7 +5135,9 @@
       padding: 0 0.4rem;
     }
 
-    .team-name { font-size: 0.65rem; }
+    .team-name {
+      font-size: 0.65rem;
+    }
 
     .zone-header-pill {
       font-size: 0.56rem;
@@ -4610,8 +5145,16 @@
       margin-bottom: 0.2rem;
     }
 
-    .slot-avatar { width: 22px; height: 22px; min-width: 22px; font-size: 0.62rem; }
-    .token-nickname { font-size: 0.58rem; max-width: 58px; }
+    .slot-avatar {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      font-size: 0.62rem;
+    }
+    .token-nickname {
+      font-size: 0.58rem;
+      max-width: 58px;
+    }
 
     .banquillo-dugout {
       padding: 0.26rem 0.45rem;
@@ -4831,9 +5374,20 @@
       font-size: 0.72rem;
     }
 
-    .col-pts { width: 40px; font-size: 0.68rem; flex-shrink: 0; }
-    .col-stat { width: 24px; font-size: 0.68rem; flex-shrink: 0; }
-    .col-arrow { width: 18px; flex-shrink: 0; }
+    .col-pts {
+      width: 40px;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+    }
+    .col-stat {
+      width: 24px;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+    }
+    .col-arrow {
+      width: 18px;
+      flex-shrink: 0;
+    }
 
     .table-scroll-body {
       flex: 1;
@@ -4869,8 +5423,16 @@
       gap: 0.25rem;
     }
 
-    .slot-avatar.spec { width: 20px; height: 20px; min-width: 20px; font-size: 0.56rem; }
-    .seat-player-name { font-size: 0.58rem; max-width: 100%; }
+    .slot-avatar.spec {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      font-size: 0.56rem;
+    }
+    .seat-player-name {
+      font-size: 0.58rem;
+      max-width: 100%;
+    }
 
     .settings-2col-grid {
       grid-template-columns: 1fr 1fr;
@@ -4933,7 +5495,9 @@
       padding: 0.14rem 0.32rem;
       font-size: 0.58rem;
     }
-    .side-transfer-rail { display: none; }
+    .side-transfer-rail {
+      display: none;
+    }
     .settings-2col-grid,
     .tables-parallel-grid {
       grid-template-columns: 1fr;

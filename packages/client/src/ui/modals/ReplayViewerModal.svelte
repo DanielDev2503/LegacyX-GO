@@ -87,18 +87,27 @@
       : null
   );
 
-  const hudRedKit = $derived(timelineHud?.redKit ?? activeReplay?.redKit ?? { tag: 'RED', primaryColor: '#ef4444' });
-  const hudBlueKit = $derived(timelineHud?.blueKit ?? activeReplay?.blueKit ?? { tag: 'BLUE', primaryColor: '#3b82f6' });
+  const hudRedKit = $derived(
+    timelineHud?.redKit ?? activeReplay?.redKit ?? { tag: 'RED', primaryColor: '#ef4444' }
+  );
+  const hudBlueKit = $derived(
+    timelineHud?.blueKit ?? activeReplay?.blueKit ?? { tag: 'BLUE', primaryColor: '#3b82f6' }
+  );
   const redAcronym = $derived(timelineHud?.redAcronym ?? 'RED');
   const blueAcronym = $derived(timelineHud?.blueAcronym ?? 'BLUE');
   const redColor = $derived(timelineHud?.redColor ?? '#ef4444');
   const blueColor = $derived(timelineHud?.blueColor ?? '#3b82f6');
 
   const hudMatchTimer = $derived(
-    timelineHud?.matchTimer ?? currentFrameSnapshot?.matchTimer ?? activeCamMeta?.timeLimitSeconds ?? 0
+    timelineHud?.matchTimer ??
+      currentFrameSnapshot?.matchTimer ??
+      activeCamMeta?.timeLimitSeconds ??
+      0
   );
   const hudPhase = $derived(timelineHud?.phase ?? currentFrameSnapshot?.phase ?? 2);
-  const hudIsGoldenGoal = $derived(timelineHud?.isGoldenGoal ?? Boolean(currentFrameSnapshot?.isGoldenGoal));
+  const hudIsGoldenGoal = $derived(
+    timelineHud?.isGoldenGoal ?? Boolean(currentFrameSnapshot?.isGoldenGoal)
+  );
   const hudIsWarning = $derived(
     timelineHud?.isWarning30s ??
       isReplayTimerWarning(
@@ -108,8 +117,12 @@
         timelineHud?.timeLimitSeconds ?? activeCamMeta?.timeLimitSeconds ?? 0
       )
   );
-  const hudRedScore = $derived(timelineHud?.redScore ?? currentFrameSnapshot?.redScore ?? activeReplay?.redScore ?? 0);
-  const hudBlueScore = $derived(timelineHud?.blueScore ?? currentFrameSnapshot?.blueScore ?? activeReplay?.blueScore ?? 0);
+  const hudRedScore = $derived(
+    timelineHud?.redScore ?? currentFrameSnapshot?.redScore ?? activeReplay?.redScore ?? 0
+  );
+  const hudBlueScore = $derived(
+    timelineHud?.blueScore ?? currentFrameSnapshot?.blueScore ?? activeReplay?.blueScore ?? 0
+  );
 
   const hudRoomType = $derived(timelineHud?.roomType ?? 'casual');
   const hudScoreboardDesign = $derived(timelineHud?.scoreboardDesign ?? 'original');
@@ -117,7 +130,12 @@
   const hudTelemetry = $derived(timelineHud?.telemetry ?? { pingMs: 0, fps: 60 });
   const hudSlidingEvents = $derived(timelineHud?.slidingEvents ?? []);
   const hudUiOverlay = $derived(
-    timelineHud?.uiOverlay ?? { overlay: 'NONE', activeSlide: 'GAME', isPaused: false, postMatchStats: null }
+    timelineHud?.uiOverlay ?? {
+      overlay: 'NONE',
+      activeSlide: 'GAME',
+      isPaused: false,
+      postMatchStats: null
+    }
   );
   const hudOverlayView = $derived(resolveReplayOverlayView(hudUiOverlay));
   const hudShowExtended = $derived(timelineHud?.showExtendedHud ?? false);
@@ -391,7 +409,8 @@
     const canvas = replayCanvas;
     const stageEl = stageWrapEl;
     const replay = activeReplay;
-    if (viewMode !== 'player' || !canvas || !stageEl || !replay || replay.frames.length === 0) return;
+    if (viewMode !== 'player' || !canvas || !stageEl || !replay || replay.frames.length === 0)
+      return;
 
     return untrack(() => {
       const v3 = replay.magic === 'LXR3' ? (replay as LxrReplayV3) : null;
@@ -399,14 +418,11 @@
       const camMeta = v3 ?? v2;
       const stadium = createStadium((replay.stadiumId || 'mediano') as StadiumId);
       const playerInfos = buildReplayPlayerInfos(replay);
-      const renderer = new GameRenderer(
-        canvas,
-        {
-          stadium,
-          playerInfos,
-          theme: v3?.theme === 'light' ? 'light' : 'dark'
-        } as ConstructorParameters<typeof GameRenderer>[1]
-      );
+      const renderer = new GameRenderer(canvas, {
+        stadium,
+        playerInfos,
+        theme: v3?.theme === 'light' ? 'light' : 'dark'
+      } as ConstructorParameters<typeof GameRenderer>[1]);
 
       applyReplayRendererConfig(renderer, replay, currentTimeSec);
 
@@ -417,7 +433,13 @@
       let lastKitSig = JSON.stringify(getActiveReplayKitsAtTime(replay, currentTimeSec));
 
       renderer.minimapEnabled = false;
-      let effectiveZoom = computeReplayEffectiveZoom(recordedZoom, recordedW, recordedH, stageWidth, stageHeight);
+      let effectiveZoom = computeReplayEffectiveZoom(
+        recordedZoom,
+        recordedW,
+        recordedH,
+        stageWidth,
+        stageHeight
+      );
 
       const syncSize = () => {
         const rect = stageEl.getBoundingClientRect();
@@ -447,13 +469,16 @@
       const firedExplosionKeys = new Set<string>();
       const replayEmotesMap = new Map<number, { emoji: string; progress: number }>();
       const replayEmoteLatestT = new Map<number, number>();
-      const initialDiscRenderer = (renderer as unknown as { discRenderer?: Record<string, unknown> }).discRenderer;
+      const initialDiscRenderer = (
+        renderer as unknown as { discRenderer?: Record<string, unknown> }
+      ).discRenderer;
       const fallbackBallRadius =
         typeof initialDiscRenderer?.ballRadius === 'number' && initialDiscRenderer.ballRadius > 0
           ? initialDiscRenderer.ballRadius
           : undefined;
       const fallbackPlayerRadius =
-        typeof initialDiscRenderer?.playerRadius === 'number' && initialDiscRenderer.playerRadius > 0
+        typeof initialDiscRenderer?.playerRadius === 'number' &&
+        initialDiscRenderer.playerRadius > 0
           ? initialDiscRenderer.playerRadius
           : undefined;
 
@@ -510,7 +535,11 @@
             if (ev.type !== 'emote' || ev.t > tSec) continue;
             const durSec = Math.max(0.1, (ev.payload.durationMs ?? 2200) / 1000);
             const elapsed = tSec - ev.t;
-            if (elapsed >= 0 && elapsed <= durSec && ev.t >= (replayEmoteLatestT.get(ev.payload.playerId) ?? -1)) {
+            if (
+              elapsed >= 0 &&
+              elapsed <= durSec &&
+              ev.t >= (replayEmoteLatestT.get(ev.payload.playerId) ?? -1)
+            ) {
               replayEmoteLatestT.set(ev.payload.playerId, ev.t);
               replayEmotesMap.set(ev.payload.playerId, {
                 emoji: ev.payload.emoji,
@@ -555,7 +584,8 @@
           playerRadius = timelineState.playerRadius;
         }
 
-        const discRenderer = (renderer as unknown as { discRenderer?: Record<string, unknown> }).discRenderer;
+        const discRenderer = (renderer as unknown as { discRenderer?: Record<string, unknown> })
+          .discRenderer;
         if (discRenderer) {
           if (discRenderer.replayEmotes instanceof Map) {
             discRenderer.replayEmotes.clear();
@@ -614,7 +644,11 @@
             const ev = v3.hudEvents[idx]!;
             if (ev.type !== 'goal_explosion') continue;
             const key = `${idx}:${ev.t}`;
-            if (ev.t <= currentTimeSec && currentTimeSec - ev.t <= 0.35 && !firedExplosionKeys.has(key)) {
+            if (
+              ev.t <= currentTimeSec &&
+              currentTimeSec - ev.t <= 0.35 &&
+              !firedExplosionKeys.has(key)
+            ) {
               firedExplosionKeys.add(key);
               renderer.triggerGoalExplosion(
                 ev.payload.x,
@@ -631,15 +665,28 @@
             for (let gIdx = 0; gIdx < replay.goals.length; gIdx++) {
               const g = replay.goals[gIdx]!;
               const key = `legacy:${gIdx}:${g.t}`;
-              if (g.t <= currentTimeSec && currentTimeSec - g.t <= 0.35 && !firedExplosionKeys.has(key)) {
+              if (
+                g.t <= currentTimeSec &&
+                currentTimeSec - g.t <= 0.35 &&
+                !firedExplosionKeys.has(key)
+              ) {
                 firedExplosionKeys.add(key);
-                renderer.triggerGoalExplosion(ball.x, ball.y, 'explosion_cyber_wave', undefined, undefined);
+                renderer.triggerGoalExplosion(
+                  ball.x,
+                  ball.y,
+                  'explosion_cyber_wave',
+                  undefined,
+                  undefined
+                );
               }
             }
           }
         }
 
-        const { ballRadius, playerRadius } = syncReplayEmotesAndModifiers(f0.snapshot, currentTimeSec);
+        const { ballRadius, playerRadius } = syncReplayEmotesAndModifiers(
+          f0.snapshot,
+          currentTimeSec
+        );
         const renderF0 = applyDiscRadii(f0.snapshot, ballRadius, playerRadius);
         const renderF1 = applyDiscRadii(f1.snapshot, ballRadius, playerRadius);
 
@@ -666,24 +713,56 @@
 
 <svelte:window onkeydown={handleWindowKeyDown} />
 
-<div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Visor de Repeticiones en la Nube">
+<div
+  class="modal-backdrop"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Visor de Repeticiones en la Nube"
+>
   <div class="replay-shell">
     <header class="replay-header">
       <div class="header-left">
         {#if viewMode === 'player'}
-          <button type="button" class="cyber-btn ghost" onclick={handleBackToList} title="Volver a la lista" aria-label="Volver a la lista">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <button
+            type="button"
+            class="cyber-btn ghost"
+            onclick={handleBackToList}
+            title="Volver a la lista"
+            aria-label="Volver a la lista"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
             <span>Volver</span>
           </button>
         {/if}
         <div class="header-title">
-          <svg class="icon-cyan" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            class="icon-cyan"
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <polygon points="5 3 19 12 5 21 5 3"></polygon>
           </svg>
           <div>
-            <h2>{viewMode === 'list' ? 'MIS REPETICIONES EN LA NUBE' : activeReplay?.roomName || 'REPRODUCTOR 16:9'}</h2>
+            <h2>
+              {viewMode === 'list'
+                ? 'MIS REPETICIONES EN LA NUBE'
+                : activeReplay?.roomName || 'REPRODUCTOR 16:9'}
+            </h2>
             <p class="subtitle">
               {#if viewMode === 'list'}
                 Grabaciones guardadas automáticamente en tu cuenta (GZIP Lossless)
@@ -705,17 +784,30 @@
               type="button"
               class="cyber-btn"
               class:active-cam={followRecorder}
-              title={followRecorder ? `Siguiendo a ${activeCamMeta?.recordingPlayerName || 'Jugador'}` : 'Siguiendo al Balón'}
+              title={followRecorder
+                ? `Siguiendo a ${activeCamMeta?.recordingPlayerName || 'Jugador'}`
+                : 'Siguiendo al Balón'}
               onclick={() => {
                 soundFX.playUIClick();
                 followRecorder = !followRecorder;
               }}
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <path d="M23 7l-7 5 7 5V7z"></path>
                 <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
               </svg>
-              <span>{followRecorder ? activeCamMeta?.recordingPlayerName || 'Jugador' : 'Balón'}</span>
+              <span
+                >{followRecorder ? activeCamMeta?.recordingPlayerName || 'Jugador' : 'Balón'}</span
+              >
             </button>
           {/if}
 
@@ -726,15 +818,22 @@
             title="Exportar video .webm 16:9"
             onclick={() => runWebmExport(activeReplay, 'player-export', '16:9')}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
             <span>
-              {exportingReplayId === 'player-export'
-                ? `${exportProgress}%`
-                : 'Video .webm'}
+              {exportingReplayId === 'player-export' ? `${exportProgress}%` : 'Video .webm'}
             </span>
           </button>
 
@@ -747,9 +846,7 @@
             onclick={() => runWebmExport(activeReplay, 'player-export-9x16', '9:16')}
           >
             <span>
-              {exportingReplayId === 'player-export-9x16'
-                ? `${exportProgress}%`
-                : '9:16 Shorts'}
+              {exportingReplayId === 'player-export-9x16' ? `${exportProgress}%` : '9:16 Shorts'}
             </span>
           </button>
         {:else if viewMode === 'list' && userProfile.isAuthenticated}
@@ -765,7 +862,16 @@
               void userProfile.fetchUserReplays();
             }}
           >
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polyline points="23 4 23 10 17 10"></polyline>
               <polyline points="1 20 1 14 7 14"></polyline>
               <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
@@ -774,7 +880,14 @@
         {/if}
 
         <button type="button" class="close-btn" onclick={closeModal} aria-label="Cerrar">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -803,13 +916,22 @@
       <div class="cloud-replays-container">
         {#if !userProfile.isAuthenticated}
           <div class="auth-gate-box">
-            <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#fbbf24" stroke-width="1.8">
+            <svg
+              viewBox="0 0 24 24"
+              width="46"
+              height="46"
+              fill="none"
+              stroke="#fbbf24"
+              stroke-width="1.8"
+            >
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
             <h3>CUENTA REQUERIDA PARA REPETICIONES</h3>
             <p>
-              Carga archivos locales <code>.lxr</code> para reproducirlos ahora mismo, o inicia sesión para guardar automáticamente hasta 10 grabaciones en la nube y exportarlas a video WebM con HUD.
+              Carga archivos locales <code>.lxr</code> para reproducirlos ahora mismo, o inicia sesión
+              para guardar automáticamente hasta 10 grabaciones en la nube y exportarlas a video WebM
+              con HUD.
             </p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
               <label class="cyber-btn" style="cursor:pointer;">
@@ -835,7 +957,8 @@
             </div>
             {#if userProfile.userReplays.length >= 9}
               <div class="quota-warn-text">
-                Casi lleno ({userProfile.userReplays.length}/10): al grabar otra partida se rotará la más antigua.
+                Casi lleno ({userProfile.userReplays.length}/10): al grabar otra partida se rotará
+                la más antigua.
               </div>
             {/if}
           </div>
@@ -847,11 +970,21 @@
             </div>
           {:else if userProfile.userReplays.length === 0}
             <div class="empty-cloud">
-              <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="#8fa3bf" stroke-width="1.6">
+              <svg
+                viewBox="0 0 24 24"
+                width="42"
+                height="42"
+                fill="none"
+                stroke="#8fa3bf"
+                stroke-width="1.6"
+              >
                 <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
               </svg>
               <h4>Aún no tienes grabaciones guardadas</h4>
-              <p>Pulsa <strong>Grabar</strong> durante cualquier partido; al detenerlo se guardará automáticamente aquí.</p>
+              <p>
+                Pulsa <strong>Grabar</strong> durante cualquier partido; al detenerlo se guardará automáticamente
+                aquí.
+              </p>
             </div>
           {:else}
             <div class="replays-table-wrap custom-scrollbar">
@@ -891,7 +1024,16 @@
                               disabled={isActionLoading}
                               onclick={() => confirmRename(replay.id)}
                             >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.4"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <polyline points="20 6 9 17 4 12"></polyline>
                               </svg>
                             </button>
@@ -902,7 +1044,16 @@
                               aria-label="Cancelar"
                               onclick={cancelRename}
                             >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.4"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
                               </svg>
@@ -919,9 +1070,19 @@
                               disabled={isActionLoading || Boolean(exportingReplayId)}
                               onclick={() => startRenaming(replay)}
                             >
-                              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="13"
+                                height="13"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <path d="M12 20h9"></path>
-                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path>
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"
+                                ></path>
                               </svg>
                             </button>
                           </div>
@@ -950,7 +1111,16 @@
                               disabled={isActionLoading}
                               onclick={() => confirmDelete(replay)}
                             >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <polyline points="20 6 9 17 4 12"></polyline>
                               </svg>
                             </button>
@@ -964,7 +1134,16 @@
                                 confirmDeleteId = null;
                               }}
                             >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
                               </svg>
@@ -988,12 +1167,25 @@
                               type="button"
                               class="icon-action video"
                               class:exporting={exportingReplayId === replay.id}
-                              title={exportingReplayId === replay.id ? `Exportando ${exportProgress}%` : 'Exportar video .webm'}
-                              aria-label={exportingReplayId === replay.id ? `Exportando ${exportProgress}%` : 'Exportar video .webm'}
+                              title={exportingReplayId === replay.id
+                                ? `Exportando ${exportProgress}%`
+                                : 'Exportar video .webm'}
+                              aria-label={exportingReplayId === replay.id
+                                ? `Exportando ${exportProgress}%`
+                                : 'Exportar video .webm'}
                               disabled={isActionLoading || Boolean(exportingReplayId)}
                               onclick={() => handleExportCloudVideo(replay)}
                             >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
                                 <path d="M12 8v6"></path>
                                 <polyline points="9.5 11.5 12 14 14.5 11.5"></polyline>
@@ -1010,7 +1202,16 @@
                               disabled={isActionLoading || Boolean(exportingReplayId)}
                               onclick={() => requestDelete(replay.id)}
                             >
-                              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="14"
+                                height="14"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
                                 <polyline points="3 6 5 6 21 6"></polyline>
                                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
                                 <path d="M10 11v6"></path>
@@ -1061,9 +1262,21 @@
                 />
 
                 {#if hudIsGoldenGoal}
-                  <svg class="replay-golden-goal-ball" viewBox="0 0 28 28" role="img" aria-label="Balón dorado">
+                  <svg
+                    class="replay-golden-goal-ball"
+                    viewBox="0 0 28 28"
+                    role="img"
+                    aria-label="Balón dorado"
+                  >
                     <defs>
-                      <radialGradient id="replay-gold-ball-grad" cx="35%" cy="32%" r="72%" fx="33%" fy="30%">
+                      <radialGradient
+                        id="replay-gold-ball-grad"
+                        cx="35%"
+                        cy="32%"
+                        r="72%"
+                        fx="33%"
+                        fy="30%"
+                      >
                         <stop offset="0%" stop-color="#FEF9C3"></stop>
                         <stop offset="30%" stop-color="#FACC15"></stop>
                         <stop offset="65%" stop-color="#CA8A04"></stop>
@@ -1073,7 +1286,14 @@
                         <circle cx="14" cy="14" r="11.5"></circle>
                       </clipPath>
                     </defs>
-                    <circle cx="14" cy="14" r="12" fill="url(#replay-gold-ball-grad)" stroke="#854D0E" stroke-width="1"></circle>
+                    <circle
+                      cx="14"
+                      cy="14"
+                      r="12"
+                      fill="url(#replay-gold-ball-grad)"
+                      stroke="#854D0E"
+                      stroke-width="1"
+                    ></circle>
                     <g clip-path="url(#replay-gold-ball-clip)">
                       <path
                         d="M14 9.8 L14 4.2 M18 12.7 L23.2 10.9 M16.5 17.4 L19.6 22 M11.5 17.4 L8.4 22 M10 12.7 L4.8 10.9"
@@ -1082,7 +1302,8 @@
                         stroke-linecap="round"
                         fill="none"
                       ></path>
-                      <polygon points="14,9.8 18,12.7 16.5,17.4 11.5,17.4 10,12.7" fill="#451A03"></polygon>
+                      <polygon points="14,9.8 18,12.7 16.5,17.4 11.5,17.4 10,12.7" fill="#451A03"
+                      ></polygon>
                       <polygon points="11.4,2.2 16.6,2.2 14,5.2" fill="#451A03"></polygon>
                       <polygon points="24.5,8.4 25.5,13.6 22,11.1" fill="#451A03"></polygon>
                       <polygon points="22.1,20.8 18.6,24.8 19.2,20.8" fill="#451A03"></polygon>
@@ -1098,7 +1319,14 @@
               {#if hudShowExtended}
                 <div class="hud-top-right-card" aria-hidden="true">
                   <span class="hud-icon-pill">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="13"
+                      height="13"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
                   </span>
@@ -1107,22 +1335,45 @@
                     <span>REC</span>
                   </span>
                   <span class="hud-icon-pill">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="13"
+                      height="13"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                       <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                     </svg>
                   </span>
                   <span class="hud-icon-pill">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="13"
+                      height="13"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <line x1="3" y1="6" x2="21" y2="6"></line>
                       <line x1="3" y1="12" x2="21" y2="12"></line>
                       <line x1="3" y1="18" x2="21" y2="18"></line>
                     </svg>
                   </span>
                   <span class="hud-icon-pill">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="13"
+                      height="13"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
                       <circle cx="12" cy="12" r="3"></circle>
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                      <path
+                        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                      ></path>
                     </svg>
                   </span>
                 </div>
@@ -1158,13 +1409,25 @@
                     </div>
                   {:else if activeBanner.kind === 'PAUSED'}
                     <div class="banner-card paused">
-                      <span>{activeBanner.isResume ? 'REANUDANDO' : activeBanner.label || 'PARTIDO EN PAUSA'}</span>
+                      <span
+                        >{activeBanner.isResume
+                          ? 'REANUDANDO'
+                          : activeBanner.label || 'PARTIDO EN PAUSA'}</span
+                      >
                     </div>
                   {:else if activeBanner.kind === 'VS'}
                     <div class="banner-card vs vs-rich">
-                      <KitPatternBadge kit={hudRedKit} label={redAcronym} fallbackColor={redColor} />
+                      <KitPatternBadge
+                        kit={hudRedKit}
+                        label={redAcronym}
+                        fallbackColor={redColor}
+                      />
                       <span class="vs-label">{activeBanner.label || 'VS'}</span>
-                      <KitPatternBadge kit={hudBlueKit} label={blueAcronym} fallbackColor={blueColor} />
+                      <KitPatternBadge
+                        kit={hudBlueKit}
+                        label={blueAcronym}
+                        fallbackColor={blueColor}
+                      />
                     </div>
                   {:else if activeBanner.kind === 'GOAL'}
                     <div
@@ -1179,7 +1442,9 @@
                           compact={true}
                           fallbackColor={activeBanner.scoringTeam === 'blue' ? blueColor : redColor}
                         />
-                        <div class="goal-heading">{activeBanner.isOwnGoal ? '¡AUTOGOL!' : '¡GOOOL!'}</div>
+                        <div class="goal-heading">
+                          {activeBanner.isOwnGoal ? '¡AUTOGOL!' : '¡GOOOL!'}
+                        </div>
                       </div>
                       <div class="goal-scorer">
                         {activeBanner.scorerName || 'Jugador'}
@@ -1189,7 +1454,9 @@
                       </div>
                       {#if typeof activeBanner.speedKmh === 'number' && activeBanner.speedKmh > 0}
                         <div class="goal-telemetry">
-                          <span class="tele-chip speed">{Math.round(activeBanner.speedKmh)} km/h</span>
+                          <span class="tele-chip speed"
+                            >{Math.round(activeBanner.speedKmh)} km/h</span
+                          >
                         </div>
                       {/if}
                     </div>
@@ -1203,7 +1470,8 @@
                             : `VICTORIA ${blueAcronym}`}
                       </div>
                       <div class="victory-score">
-                        {activeBanner.redScore ?? hudRedScore} - {activeBanner.blueScore ?? hudBlueScore}
+                        {activeBanner.redScore ?? hudRedScore} - {activeBanner.blueScore ??
+                          hudBlueScore}
                       </div>
                     </div>
                   {/if}
@@ -1215,8 +1483,16 @@
                 <div class="hud-ui-overlay-panel stats">
                   <div class="ui-panel-title">ESTADÍSTICAS DEL PARTIDO</div>
                   <div class="ui-panel-teams">
-                    <KitPatternBadge kit={hudRedKit} label={`${redAcronym} ${hudRedScore}`} fallbackColor={redColor} />
-                    <KitPatternBadge kit={hudBlueKit} label={`${hudBlueScore} ${blueAcronym}`} fallbackColor={blueColor} />
+                    <KitPatternBadge
+                      kit={hudRedKit}
+                      label={`${redAcronym} ${hudRedScore}`}
+                      fallbackColor={redColor}
+                    />
+                    <KitPatternBadge
+                      kit={hudBlueKit}
+                      label={`${hudBlueScore} ${blueAcronym}`}
+                      fallbackColor={blueColor}
+                    />
                   </div>
                   {#if typeof hudUiOverlay.postMatchStats?.mvpName === 'string'}
                     <div class="ui-mvp-badge">MVP: {hudUiOverlay.postMatchStats.mvpName}</div>
@@ -1225,8 +1501,14 @@
                     <div class="ui-stats-rows">
                       {#each hudStatsPlayers as row, idx (`${row.nickname}-${idx}`)}
                         <div class="ui-stat-row">
-                          <span class="stat-name" class:blue={row.team === 'blue'}>{String(row.nickname || 'Jugador')}</span>
-                          <span class="stat-vals">G:{Number(row.goals ?? 0)} · A:{Number(row.assists ?? 0)} · {Number(row.points ?? row.score ?? 0)} pts</span>
+                          <span class="stat-name" class:blue={row.team === 'blue'}
+                            >{String(row.nickname || 'Jugador')}</span
+                          >
+                          <span class="stat-vals"
+                            >G:{Number(row.goals ?? 0)} · A:{Number(row.assists ?? 0)} · {Number(
+                              row.points ?? row.score ?? 0
+                            )} pts</span
+                          >
                         </div>
                       {/each}
                     </div>
@@ -1236,8 +1518,16 @@
                 <div class="hud-ui-overlay-panel menu">
                   <div class="ui-panel-title">MENÚ DE SALA</div>
                   <div class="ui-panel-teams">
-                    <KitPatternBadge kit={hudRedKit} label={`${redAcronym} (${hudRedScore})`} fallbackColor={redColor} />
-                    <KitPatternBadge kit={hudBlueKit} label={`${blueAcronym} (${hudBlueScore})`} fallbackColor={blueColor} />
+                    <KitPatternBadge
+                      kit={hudRedKit}
+                      label={`${redAcronym} (${hudRedScore})`}
+                      fallbackColor={redColor}
+                    />
+                    <KitPatternBadge
+                      kit={hudBlueKit}
+                      label={`${blueAcronym} (${hudBlueScore})`}
+                      fallbackColor={blueColor}
+                    />
                   </div>
                   <div class="ui-menu-status">
                     {hudUiOverlay.isPaused ? 'Partido en pausa' : activeReplay.roomName}
@@ -1254,8 +1544,8 @@
                     class="tel-val"
                     class:good={hudTelemetry.pingMs <= 65}
                     class:warn={hudTelemetry.pingMs > 65 && hudTelemetry.pingMs <= 130}
-                    class:bad={hudTelemetry.pingMs > 130}
-                  >{hudTelemetry.pingMs} ms</span>
+                    class:bad={hudTelemetry.pingMs > 130}>{hudTelemetry.pingMs} ms</span
+                  >
                   <span class="tel-sep">|</span>
                   <span class="tel-lbl">FPS:</span>
                   <span class="tel-fps">{hudTelemetry.fps}</span>
@@ -1289,7 +1579,12 @@
           </div>
 
           <footer class="controls-bar">
-            <button type="button" class="play-btn" onclick={togglePlay} aria-label={isPlaying ? 'Pausar' : 'Reproducir'}>
+            <button
+              type="button"
+              class="play-btn"
+              onclick={togglePlay}
+              aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+            >
               {#if isPlaying}
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
                   <rect x="6" y="4" width="4" height="16"></rect>
@@ -1302,7 +1597,9 @@
               {/if}
             </button>
 
-            <span class="time-readout">{formatSec(currentTimeSec)} / {formatSec(totalDuration)}</span>
+            <span class="time-readout"
+              >{formatSec(currentTimeSec)} / {formatSec(totalDuration)}</span
+            >
 
             <div class="timeline-wrap">
               <input
@@ -1315,7 +1612,10 @@
                 class="timeline-slider"
               />
               {#each activeReplay.goals as goal, gIdx (`${goal.t}-${gIdx}`)}
-                {@const pct = totalDuration > 0 ? Math.min(99.5, Math.max(0.5, (goal.t / totalDuration) * 100)) : 0}
+                {@const pct =
+                  totalDuration > 0
+                    ? Math.min(99.5, Math.max(0.5, (goal.t / totalDuration) * 100))
+                    : 0}
                 <button
                   type="button"
                   class="goal-marker"
@@ -1440,7 +1740,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .cyber-btn:hover:not(:disabled) {
@@ -1739,7 +2041,12 @@
     justify-content: center;
     gap: 5px;
     padding: 0;
-    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, color 0.14s ease;
+    transition:
+      transform 0.14s ease,
+      border-color 0.14s ease,
+      box-shadow 0.14s ease,
+      background 0.14s ease,
+      color 0.14s ease;
   }
 
   .icon-action:hover:not(:disabled) {
@@ -2223,16 +2530,19 @@
     width: 28px;
     height: 28px;
     overflow: visible;
-    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85)) drop-shadow(0 0 16px rgba(202, 138, 4, 0.5));
+    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85))
+      drop-shadow(0 0 16px rgba(202, 138, 4, 0.5));
     animation: replayGoldBallPulse 1.5s ease-in-out infinite alternate;
   }
 
   @keyframes replayGoldBallPulse {
     from {
-      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6)) drop-shadow(0 0 12px rgba(202, 138, 4, 0.35));
+      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6))
+        drop-shadow(0 0 12px rgba(202, 138, 4, 0.35));
     }
     to {
-      filter: drop-shadow(0 0 12px rgba(254, 249, 195, 0.95)) drop-shadow(0 0 22px rgba(250, 204, 21, 0.8));
+      filter: drop-shadow(0 0 12px rgba(254, 249, 195, 0.95))
+        drop-shadow(0 0 22px rgba(250, 204, 21, 0.8));
     }
   }
 
@@ -2475,15 +2785,15 @@
   /* Responsive — Mobile Landscape & Compact Touch Viewports */
   @media (max-height: 520px), (max-width: 960px) {
     .modal-backdrop {
-      padding: max(6px, env(safe-area-inset-top, 6px))
-        max(10px, env(safe-area-inset-right, 10px))
-        max(6px, env(safe-area-inset-bottom, 6px))
-        max(10px, env(safe-area-inset-left, 10px));
+      padding: max(6px, env(safe-area-inset-top, 6px)) max(10px, env(safe-area-inset-right, 10px))
+        max(6px, env(safe-area-inset-bottom, 6px)) max(10px, env(safe-area-inset-left, 10px));
     }
 
     .replay-shell {
       width: 100%;
-      height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(
+        100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
       max-height: 98dvh;
       border-radius: 10px;
     }

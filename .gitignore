@@ -11,3 +11,5 @@ _raw_export/
 release-keys/
 builds/
 packages/client/android/app/google-services.json
+playwright-report/
+test-results/

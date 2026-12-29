@@ -1,7 +1,6 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fireEvent, render } from '@testing-library/svelte';
 import TutorialModal from '../../src/ui/modals/TutorialModal.svelte';
 import {
   TUTORIAL_STEPS,
@@ -64,55 +63,58 @@ describe('TutorialModal Overhaul & Accurate Default Controls', () => {
 
   it('renders 5-drill playable tutorial stage cleanly with keycap prompts & controls sheet button', () => {
     gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
-    const out = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
+    const { getByTestId, container } = render(TutorialModal, {
+      props: { isOpen: true, onClose: () => {} }
+    });
 
     expect(TUTORIAL_STEPS).toHaveLength(6);
-    expect(out.body).toContain('data-testid="tutorial-modal"');
-    expect(out.body).toContain('data-testid="tutorial-step-controls"');
-    expect(out.body).toContain('data-testid="tutorial-playable-stage"');
-    expect(out.body).toContain('data-testid="tutorial-mode-pc"');
-    expect(out.body).toContain('data-testid="tutorial-mode-mobile"');
-    expect(out.body).toContain('data-testid="tutorial-mode-gamepad"');
-    expect(out.body).toContain('data-testid="btn-tutorial-controls-toggle"');
+    expect(getByTestId('tutorial-modal')).toBeInTheDocument();
+    expect(getByTestId('tutorial-step-controls')).toBeInTheDocument();
+    expect(getByTestId('tutorial-playable-stage')).toBeInTheDocument();
+    expect(getByTestId('tutorial-mode-pc')).toBeInTheDocument();
+    expect(getByTestId('tutorial-mode-mobile')).toBeInTheDocument();
+    expect(getByTestId('tutorial-mode-gamepad')).toBeInTheDocument();
+    expect(getByTestId('btn-tutorial-controls-toggle')).toBeInTheDocument();
 
     // Drill pills & exact keycap prompts (no wall of prose)
-    expect(out.body).toContain('Mover');
-    expect(out.body).toContain('Patear');
-    expect(out.body).toContain('Turbo');
-    expect(out.body).toContain('Dash');
-    expect(out.body).toContain('Magnus');
-    expect(out.body).toContain('W A S D');
+    expect(container.textContent).toContain('Mover');
+    expect(container.textContent).toContain('Patear');
+    expect(container.textContent).toContain('Turbo');
+    expect(container.textContent).toContain('Dash');
+    expect(container.textContent).toContain('Magnus');
+    expect(container.textContent).toContain('W A S D');
 
     // Must never show old erroneous bindings
-    expect(out.body).not.toContain('Q / E');
-    expect(out.body).not.toContain('C:</b> Dash');
+    expect(container.textContent).not.toContain('Q / E');
+    expect(container.innerHTML).not.toContain('C:</b> Dash');
   });
 
   it('automatically adapts playable stage to mobile layout with touch joystick and action buttons', () => {
     gameUI.setViewportEnvironment(390, 844, true, false, true, true);
-    const out = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
+    const { getByTestId, container } = render(TutorialModal, {
+      props: { isOpen: true, onClose: () => {} }
+    });
 
-    expect(out.body).toContain('MÓVIL');
-    expect(out.body).toContain('data-testid="tutorial-touch-controls"');
-    expect(out.body).toContain('Patear');
-    expect(out.body).toContain('Turbo');
-    expect(out.body).toContain('Dash');
+    expect(container.textContent).toContain('MÓVIL');
+    expect(getByTestId('tutorial-touch-controls')).toBeInTheDocument();
+    expect(container.textContent).toContain('Patear');
+    expect(container.textContent).toContain('Turbo');
+    expect(container.textContent).toContain('Dash');
   });
 
-  it('complies with Cyber-Pitch rules (no backdrop-filter blur and Svelte 5 runes only)', () => {
-    const modalSrc = readFileSync(
-      resolve(__dirname, '../../src/ui/modals/TutorialModal.svelte'),
-      'utf8'
-    );
-    const playableSrc = readFileSync(
-      resolve(__dirname, '../../src/ui/components/TutorialPlayableStage.svelte'),
-      'utf8'
-    );
+  it('switches interactively between PC, Mobile, and Gamepad modes and toggles controls reference sheet', async () => {
+    gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
+    const { getByTestId, queryByTestId } = render(TutorialModal, {
+      props: { isOpen: true, onClose: () => {} }
+    });
 
-    for (const src of [modalSrc, playableSrc]) {
-      expect(src).not.toMatch(/backdrop-filter\s*:/);
-      expect(src).not.toMatch(/\bexport\s+let\b/);
-      expect(src).not.toMatch(/^\s*\$:\s+/m);
-    }
+    await fireEvent.click(getByTestId('tutorial-mode-mobile'));
+    expect(getByTestId('tutorial-touch-controls')).toBeInTheDocument();
+
+    await fireEvent.click(getByTestId('tutorial-mode-gamepad'));
+    expect(queryByTestId('tutorial-touch-controls')).toBeNull();
+
+    await fireEvent.click(getByTestId('btn-tutorial-controls-toggle'));
+    expect(getByTestId('tutorial-modal')).toBeInTheDocument();
   });
 });

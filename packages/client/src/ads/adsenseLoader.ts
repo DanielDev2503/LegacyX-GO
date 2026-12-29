@@ -1,7 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-9584137317826819';
-export const ADSENSE_SCRIPT_BASE_URL = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
+export const ADSENSE_SCRIPT_BASE_URL =
+  'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
 const DEFAULT_LOAD_TIMEOUT_MS = 8_000;
 
 let adSenseLoadPromise: Promise<boolean> | null = null;
@@ -60,7 +61,9 @@ export function loadAdSenseScript(
   }
 
   const timeoutMs =
-    typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+    typeof options.timeoutMs === 'number' &&
+    Number.isFinite(options.timeoutMs) &&
+    options.timeoutMs > 0
       ? options.timeoutMs
       : DEFAULT_LOAD_TIMEOUT_MS;
 

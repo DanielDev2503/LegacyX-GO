@@ -53,8 +53,8 @@ describe('UIStateMachine Navigation & Lifecycle', () => {
 
   it('applies and removes .u-hidden correctly to DOM elements during state transitions', () => {
     const mockClassList = (classes: Set<string>) => ({
-      add: vi.fn((...c: string[]) => c.forEach(cls => classes.add(cls))),
-      remove: vi.fn((...c: string[]) => c.forEach(cls => classes.delete(cls))),
+      add: vi.fn((...c: string[]) => c.forEach((cls) => classes.add(cls))),
+      remove: vi.fn((...c: string[]) => c.forEach((cls) => classes.delete(cls))),
       contains: vi.fn((cls: string) => classes.has(cls))
     });
 
@@ -114,8 +114,8 @@ describe('UIStateMachine Navigation & Lifecycle', () => {
 
   it('normalizes NICKNAME_GATEKEEPER to STATE_NICKNAME and hides any residual stats panel', () => {
     const mockClassList = (classes: Set<string>) => ({
-      add: vi.fn((...c: string[]) => c.forEach(cls => classes.add(cls))),
-      remove: vi.fn((...c: string[]) => c.forEach(cls => classes.delete(cls))),
+      add: vi.fn((...c: string[]) => c.forEach((cls) => classes.add(cls))),
+      remove: vi.fn((...c: string[]) => c.forEach((cls) => classes.delete(cls))),
       contains: vi.fn((cls: string) => classes.has(cls))
     });
 

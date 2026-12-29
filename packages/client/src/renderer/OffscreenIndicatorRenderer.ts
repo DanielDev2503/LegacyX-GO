@@ -188,7 +188,13 @@ export class OffscreenIndicatorRenderer {
       let inExclusionZone = false;
       for (let z = 0; z < zoneCount; z++) {
         const zone = paddedZones[z]!;
-        if (zone.occludesDisc && sx >= zone.x && sx <= zone.right && sy >= zone.y && sy <= zone.bottom) {
+        if (
+          zone.occludesDisc &&
+          sx >= zone.x &&
+          sx <= zone.right &&
+          sy >= zone.y &&
+          sy <= zone.bottom
+        ) {
           inExclusionZone = true;
           break;
         }
@@ -218,7 +224,8 @@ export class OffscreenIndicatorRenderer {
           const [ux, uy] = cardinals[d]!;
           const dirOuter = this.computeOuterT(cx, cy, ux, uy, xmin, ymin, xmax, ymax);
           if (dirOuter <= 1e-6) continue;
-          const dirEsc = zoneCount > 0 ? this.computeRayZoneBounds(cx, cy, ux, uy, paddedZones).tEsc : 0;
+          const dirEsc =
+            zoneCount > 0 ? this.computeRayZoneBounds(cx, cy, ux, uy, paddedZones).tEsc : 0;
           if (dirEsc > 0) {
             if (dirEsc <= dirOuter + 1e-6 && dirEsc < bestDist) {
               bestDist = dirEsc;

@@ -5,25 +5,25 @@ import { UIStateMachine } from '../UIStateMachine';
 
 const GOLDEN_GOAL_BALL_SVG =
   '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 0 6px rgba(250, 204, 21, 0.9))">' +
-    '<defs>' +
-      '<radialGradient id="scoreboard-gold-ball-grad" cx="35%" cy="30%" r="68%">' +
-        '<stop offset="0%" stop-color="#FEF9C3"/>' +
-        '<stop offset="30%" stop-color="#FACC15"/>' +
-        '<stop offset="65%" stop-color="#CA8A04"/>' +
-        '<stop offset="100%" stop-color="#713F12"/>' +
-      '</radialGradient>' +
-      '<clipPath id="scoreboard-gold-ball-clip"><circle cx="12" cy="12" r="10"/></clipPath>' +
-    '</defs>' +
-    '<circle cx="12" cy="12" r="10" fill="url(#scoreboard-gold-ball-grad)" stroke="#CA8A04" stroke-width="1.3"/>' +
-    '<g clip-path="url(#scoreboard-gold-ball-clip)">' +
-      '<path d="M12 7.5L12 2M15.8 10.6L21.2 8.8M14.4 15.2L18 20.5M9.6 15.2L6 20.5M8.2 10.6L2.8 8.8" stroke="#854D0E" stroke-width="1" stroke-linecap="round"/>' +
-      '<polygon points="12,7.8 15.8,10.6 14.4,15.1 9.6,15.1 8.2,10.6" fill="#451A03"/>' +
-      '<circle cx="12" cy="2" r="2.2" fill="#451A03"/>' +
-      '<circle cx="21" cy="9" r="2.2" fill="#451A03"/>' +
-      '<circle cx="18" cy="20" r="2.2" fill="#451A03"/>' +
-      '<circle cx="6" cy="20" r="2.2" fill="#451A03"/>' +
-      '<circle cx="3" cy="9" r="2.2" fill="#451A03"/>' +
-    '</g>' +
+  '<defs>' +
+  '<radialGradient id="scoreboard-gold-ball-grad" cx="35%" cy="30%" r="68%">' +
+  '<stop offset="0%" stop-color="#FEF9C3"/>' +
+  '<stop offset="30%" stop-color="#FACC15"/>' +
+  '<stop offset="65%" stop-color="#CA8A04"/>' +
+  '<stop offset="100%" stop-color="#713F12"/>' +
+  '</radialGradient>' +
+  '<clipPath id="scoreboard-gold-ball-clip"><circle cx="12" cy="12" r="10"/></clipPath>' +
+  '</defs>' +
+  '<circle cx="12" cy="12" r="10" fill="url(#scoreboard-gold-ball-grad)" stroke="#CA8A04" stroke-width="1.3"/>' +
+  '<g clip-path="url(#scoreboard-gold-ball-clip)">' +
+  '<path d="M12 7.5L12 2M15.8 10.6L21.2 8.8M14.4 15.2L18 20.5M9.6 15.2L6 20.5M8.2 10.6L2.8 8.8" stroke="#854D0E" stroke-width="1" stroke-linecap="round"/>' +
+  '<polygon points="12,7.8 15.8,10.6 14.4,15.1 9.6,15.1 8.2,10.6" fill="#451A03"/>' +
+  '<circle cx="12" cy="2" r="2.2" fill="#451A03"/>' +
+  '<circle cx="21" cy="9" r="2.2" fill="#451A03"/>' +
+  '<circle cx="18" cy="20" r="2.2" fill="#451A03"/>' +
+  '<circle cx="6" cy="20" r="2.2" fill="#451A03"/>' +
+  '<circle cx="3" cy="9" r="2.2" fill="#451A03"/>' +
+  '</g>' +
   '</svg>';
 
 export class ScoreboardHUD {
@@ -86,10 +86,16 @@ export class ScoreboardHUD {
   private ensureCarousel(): void {
     if (typeof document === 'undefined') return;
 
-    this.carouselViewportEl = (document.querySelector('.carousel-viewport') || document.getElementById('carouselViewport')) as HTMLElement | null;
-    this.carouselTrackEl = (document.querySelector('.carousel-track') || document.getElementById('carouselTrack')) as HTMLElement | null;
-    this.slideStatsEl = document.getElementById('slide-stats') || (document.querySelector('.carousel-slide#slide-stats') as HTMLElement | null);
-    this.slideLobbyEl = document.getElementById('slide-lobby') || (document.querySelector('.carousel-slide#slide-lobby') as HTMLElement | null);
+    this.carouselViewportEl = (document.querySelector('.carousel-viewport') ||
+      document.getElementById('carouselViewport')) as HTMLElement | null;
+    this.carouselTrackEl = (document.querySelector('.carousel-track') ||
+      document.getElementById('carouselTrack')) as HTMLElement | null;
+    this.slideStatsEl =
+      document.getElementById('slide-stats') ||
+      (document.querySelector('.carousel-slide#slide-stats') as HTMLElement | null);
+    this.slideLobbyEl =
+      document.getElementById('slide-lobby') ||
+      (document.querySelector('.carousel-slide#slide-lobby') as HTMLElement | null);
 
     if (!this.carouselViewportEl && document.body) {
       const parent = document.getElementById('app-root') || document.body;
@@ -124,12 +130,15 @@ export class ScoreboardHUD {
   private ensureTopBanner(): void {
     if (typeof document === 'undefined') return;
 
-    let banner = (document.querySelector('.hud-top-banner') || document.querySelector('.hud-container')) as HTMLElement | null;
+    const banner = (document.querySelector('.hud-top-banner') ||
+      document.querySelector('.hud-container')) as HTMLElement | null;
     if (banner && !banner.classList.contains('hud-top-banner')) {
       banner.classList.add('hud-top-banner');
     }
 
-    const hasScores = Boolean(document.getElementById('redScore') && document.getElementById('blueScore'));
+    const hasScores = Boolean(
+      document.getElementById('redScore') && document.getElementById('blueScore')
+    );
     if (!hasScores && banner) {
       // 1. Izquierda: Contenedor del nombre de sala y código: [ <Nombre Sala> - ID: <RoomID> ]
       const topLeft = document.createElement('div');
@@ -171,7 +180,8 @@ export class ScoreboardHUD {
 
       // 2. Centro: Marcador continuo con acrónimos coloreados y reloj digital de partido
       const capsule = document.createElement('div');
-      capsule.className = 'scoreboard-capsule hud-scoreboard-center bg-slate-900/10 border-slate-900/15 text-slate-800 dark:bg-slate-950/70 dark:border-cyan-500/20 dark:text-slate-100 dark:shadow-[0_4px_20px_rgba(0,229,255,0.08)]';
+      capsule.className =
+        'scoreboard-capsule hud-scoreboard-center bg-slate-900/10 border-slate-900/15 text-slate-800 dark:bg-slate-950/70 dark:border-cyan-500/20 dark:text-slate-100 dark:shadow-[0_4px_20px_rgba(0,229,255,0.08)]';
       capsule.id = 'scoreboardCapsule';
 
       const scoreDisplay = document.createElement('div');
@@ -295,9 +305,12 @@ export class ScoreboardHUD {
   private cacheElements(): void {
     if (typeof document === 'undefined') return;
 
-    this.capsuleEl = (document.querySelector('.scoreboard-capsule') || document.querySelector('.scoreboard')) as HTMLElement | null;
-    this.hudContainerEl = (document.querySelector('.hud-top-banner') || document.querySelector('.hud-container')) as HTMLElement | null;
-    this.matchClockContainerEl = (document.querySelector('.match-clock-container') || document.getElementById('matchClockContainer')) as HTMLElement | null;
+    this.capsuleEl = (document.querySelector('.scoreboard-capsule') ||
+      document.querySelector('.scoreboard')) as HTMLElement | null;
+    this.hudContainerEl = (document.querySelector('.hud-top-banner') ||
+      document.querySelector('.hud-container')) as HTMLElement | null;
+    this.matchClockContainerEl = (document.querySelector('.match-clock-container') ||
+      document.getElementById('matchClockContainer')) as HTMLElement | null;
     this.clockSlot = document.getElementById('clockIconSlot');
     this.wifiSlot = document.getElementById('wifiIconSlot');
 
@@ -323,7 +336,9 @@ export class ScoreboardHUD {
       console.warn('[ScoreboardHUD] Element "#pingValue" was not found in DOM.');
     }
 
-    this.pingDotEl = document.getElementById('pingDot') || (document.querySelector('.stat-dot') as HTMLElement | null);
+    this.pingDotEl =
+      document.getElementById('pingDot') ||
+      (document.querySelector('.stat-dot') as HTMLElement | null);
 
     this.fpsEl = document.getElementById('fpsValue');
     if (!this.fpsEl) {
@@ -331,7 +346,9 @@ export class ScoreboardHUD {
     }
 
     // Top banner elements
-    this.roomInfoEl = document.getElementById('hudRoomInfo') || (document.querySelector('.hud-room-info') as HTMLElement | null);
+    this.roomInfoEl =
+      document.getElementById('hudRoomInfo') ||
+      (document.querySelector('.hud-room-info') as HTMLElement | null);
     this.roomNameBadgeEl = document.getElementById('roomNameBadge');
     this.roomIdEl = document.getElementById('roomIdBadge') || document.getElementById('roomIdText');
     this.redTeamTagEl = document.getElementById('redTeamTag');
@@ -339,15 +356,23 @@ export class ScoreboardHUD {
 
     // Botones top right
     this.audioBtnEl = document.getElementById('audio-toggle-btn');
-    this.menuBtnEl = document.getElementById('btn-menu') || document.getElementById('menu-toggle-btn');
-    this.settingsBtnEl = document.getElementById('top-settings-btn') || document.getElementById('btn-settings-toggle');
+    this.menuBtnEl =
+      document.getElementById('btn-menu') || document.getElementById('menu-toggle-btn');
+    this.settingsBtnEl =
+      document.getElementById('top-settings-btn') || document.getElementById('btn-settings-toggle');
     this.themeBtnEl = document.getElementById('theme-toggle-btn');
 
     // Carrusel
-    this.carouselViewportEl = (document.querySelector('.carousel-viewport') || document.getElementById('carouselViewport')) as HTMLElement | null;
-    this.carouselTrackEl = (document.querySelector('.carousel-track') || document.getElementById('carouselTrack')) as HTMLElement | null;
-    this.slideStatsEl = document.getElementById('slide-stats') || (document.querySelector('.carousel-slide#slide-stats') as HTMLElement | null);
-    this.slideLobbyEl = document.getElementById('slide-lobby') || (document.querySelector('.carousel-slide#slide-lobby') as HTMLElement | null);
+    this.carouselViewportEl = (document.querySelector('.carousel-viewport') ||
+      document.getElementById('carouselViewport')) as HTMLElement | null;
+    this.carouselTrackEl = (document.querySelector('.carousel-track') ||
+      document.getElementById('carouselTrack')) as HTMLElement | null;
+    this.slideStatsEl =
+      document.getElementById('slide-stats') ||
+      (document.querySelector('.carousel-slide#slide-stats') as HTMLElement | null);
+    this.slideLobbyEl =
+      document.getElementById('slide-lobby') ||
+      (document.querySelector('.carousel-slide#slide-lobby') as HTMLElement | null);
 
     // Goal notification banner
     this.goalBannerEl = document.getElementById('hudGoalBanner');
@@ -413,7 +438,11 @@ export class ScoreboardHUD {
           const isDark = theme === 'dark';
           if (this.themeBtnEl) {
             this.themeBtnEl.innerHTML = '';
-            renderIcon(this.themeBtnEl, isDark ? Sun : Moon, { width: 16, height: 16, stroke: isDark ? '#F59E0B' : '#0284C7' });
+            renderIcon(this.themeBtnEl, isDark ? Sun : Moon, {
+              width: 16,
+              height: 16,
+              stroke: isDark ? '#F59E0B' : '#0284C7'
+            });
             this.themeBtnEl.title = isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro';
           }
         })
@@ -523,7 +552,7 @@ export class ScoreboardHUD {
   }
 
   public toggleMenu(): void {
-    const phase = this.gameApp?.matchPhase ?? ($matchPhase.get());
+    const phase = this.gameApp?.matchPhase ?? $matchPhase.get();
     if (phase === MatchPhase.STOPPED) return;
     if (this.uiStateMachine) {
       this.uiStateMachine.toggleModal('teamSelect');
@@ -581,7 +610,11 @@ export class ScoreboardHUD {
     // Inyectar iconos con el tono cromático adecuado según el modo
     const iconStroke = isDark ? '#00E5FF' : '#0EA5E9';
     if (this.clockSlot) {
-      this.clockSlot.innerHTML = renderIconHTML(Timer, { width: 14, height: 14, stroke: iconStroke });
+      this.clockSlot.innerHTML = renderIconHTML(Timer, {
+        width: 14,
+        height: 14,
+        stroke: iconStroke
+      });
     }
     if (this.wifiSlot) {
       this.wifiSlot.innerHTML = renderIconHTML(Wifi, { width: 14, height: 14, stroke: iconStroke });
@@ -595,7 +628,12 @@ export class ScoreboardHUD {
 
       // Compatibilidad con pruebas reactivas de clases de Tailwind
       const lightTokens = ['bg-slate-900/10', 'border-slate-900/15', 'text-slate-800'];
-      const darkTokens = ['dark:bg-slate-950/70', 'dark:border-cyan-500/20', 'dark:text-slate-100', 'dark:shadow-[0_4px_20px_rgba(0,229,255,0.08)]'];
+      const darkTokens = [
+        'dark:bg-slate-950/70',
+        'dark:border-cyan-500/20',
+        'dark:text-slate-100',
+        'dark:shadow-[0_4px_20px_rgba(0,229,255,0.08)]'
+      ];
 
       for (const t of [...lightTokens, ...darkTokens]) {
         if (!this.capsuleEl.classList.contains(t)) {

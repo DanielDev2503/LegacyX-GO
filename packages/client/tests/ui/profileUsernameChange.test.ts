@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  AUTH_SESSION_STORAGE_KEY,
-  userProfile
-} from '../../src/ui/state/userProfile.svelte.js';
+import { AUTH_SESSION_STORAGE_KEY, userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 
 function makeJwt(payload: Record<string, unknown>): string {
@@ -309,7 +306,19 @@ describe('userProfile username change RPC & authoritative profile hydration', ()
             ok: true,
             status: 200,
             headers: new Headers({ 'content-type': 'application/json' }),
-            json: async () => [{ elo: 1210, matches_played: 6, wins: 4, losses: 2, draws: 0, goals: 8, assists: 3, saves: 2, mvp_count: 1 }]
+            json: async () => [
+              {
+                elo: 1210,
+                matches_played: 6,
+                wins: 4,
+                losses: 2,
+                draws: 0,
+                goals: 8,
+                assists: 3,
+                saves: 2,
+                mvp_count: 1
+              }
+            ]
           };
         }
         return {
@@ -328,7 +337,9 @@ describe('userProfile username change RPC & authoritative profile hydration', ()
     expect(userProfile.displayName).toBe('Yami');
     expect(userProfile.elo).toBe(1210);
     expect(gameUI.nickname).toBe('Yami');
-    expect(JSON.parse(memoryStorage.getItem(AUTH_SESSION_STORAGE_KEY) || '{}').username).toBe('Yami');
+    expect(JSON.parse(memoryStorage.getItem(AUTH_SESSION_STORAGE_KEY) || '{}').username).toBe(
+      'Yami'
+    );
 
     // OAuth redirect must also prefer profiles.username over auth.users user_metadata
     vi.stubGlobal('window', {

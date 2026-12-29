@@ -174,7 +174,9 @@ export function pollGamepadInput(
   const hasActivity =
     down.size > 0 ||
     stickActive ||
-    (gp.axes || []).some((a) => Number.isFinite(Number(a)) && Math.abs(Number(a)) > clampedDeadzone);
+    (gp.axes || []).some(
+      (a) => Number.isFinite(Number(a)) && Math.abs(Number(a)) > clampedDeadzone
+    );
 
   return {
     connected: true,
@@ -313,9 +315,15 @@ export class InputManager {
           kick: Array.isArray(parsed.kick) ? parsed.kick : DEFAULT_KEYBINDS.kick,
           turbo: Array.isArray(parsed.turbo) ? parsed.turbo : DEFAULT_KEYBINDS.turbo,
           dash: Array.isArray(parsed.dash) ? parsed.dash : DEFAULT_KEYBINDS.dash,
-          curveLeft: Array.isArray(parsed.curveLeft) ? parsed.curveLeft : DEFAULT_KEYBINDS.curveLeft,
-          curveRight: Array.isArray(parsed.curveRight) ? parsed.curveRight : DEFAULT_KEYBINDS.curveRight,
-          focusBall: Array.isArray(parsed.focusBall) ? parsed.focusBall : DEFAULT_KEYBINDS.focusBall,
+          curveLeft: Array.isArray(parsed.curveLeft)
+            ? parsed.curveLeft
+            : DEFAULT_KEYBINDS.curveLeft,
+          curveRight: Array.isArray(parsed.curveRight)
+            ? parsed.curveRight
+            : DEFAULT_KEYBINDS.curveRight,
+          focusBall: Array.isArray(parsed.focusBall)
+            ? parsed.focusBall
+            : DEFAULT_KEYBINDS.focusBall,
           menu: Array.isArray(parsed.menu) ? parsed.menu : DEFAULT_KEYBINDS.menu,
           pause: Array.isArray(parsed.pause) ? parsed.pause : DEFAULT_KEYBINDS.pause,
           chat: Array.isArray(parsed.chat) ? parsed.chat : DEFAULT_KEYBINDS.chat
@@ -371,7 +379,11 @@ export class InputManager {
         e.preventDefault();
         // Si el chat tiene el foco, desenfocar y no abrir/cerrar menús
         const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-        const chatInputEl = this.chatInput || (typeof document !== 'undefined' ? (document.getElementById('chat-input') || document.getElementById('chatInput')) : null);
+        const chatInputEl =
+          this.chatInput ||
+          (typeof document !== 'undefined'
+            ? document.getElementById('chat-input') || document.getElementById('chatInput')
+            : null);
         if (activeEl && (activeEl === this.chatInput || activeEl === chatInputEl)) {
           if (this.chatInput) {
             this.chatInput.blur();
@@ -382,15 +394,21 @@ export class InputManager {
         }
 
         // Si el modal de teclas/ajustes está abierto, cerrarlo
-        const settingsModal = typeof document !== 'undefined' ? document.getElementById('settingsModal') : null;
-        if (settingsModal && settingsModal.style.display !== 'none' && !settingsModal.classList.contains('ui-screen-hidden') && !settingsModal.classList.contains('u-hidden')) {
+        const settingsModal =
+          typeof document !== 'undefined' ? document.getElementById('settingsModal') : null;
+        if (
+          settingsModal &&
+          settingsModal.style.display !== 'none' &&
+          !settingsModal.classList.contains('ui-screen-hidden') &&
+          !settingsModal.classList.contains('u-hidden')
+        ) {
           settingsModal.style.display = 'none';
           settingsModal.classList.add('u-hidden');
           return;
         }
 
         // En STOPPED el menú es obligatorio; no se cierra
-        const phase = this.gameApp?.matchPhase ?? ($matchPhase.get());
+        const phase = this.gameApp?.matchPhase ?? $matchPhase.get();
         if (phase === MatchPhase.STOPPED) return;
         this.uiStateMachine?.toggleModal('teamSelect');
         return;
@@ -427,7 +445,9 @@ export class InputManager {
 
         // Despacho inmediato de input (sin esperar acumulador de 60 Hz)
         if (this.isGameplayKey(e.code)) {
-          const immediateMask = this.dashTriggered ? (this.currentMask | INPUT_DASH) : this.currentMask;
+          const immediateMask = this.dashTriggered
+            ? this.currentMask | INPUT_DASH
+            : this.currentMask;
           this.onImmediateInput?.(immediateMask);
         }
 
@@ -461,7 +481,8 @@ export class InputManager {
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLButtonElement ||
-        (e.target instanceof HTMLElement && e.target.closest('button, input, textarea, select, [role="dialog"]'))
+        (e.target instanceof HTMLElement &&
+          e.target.closest('button, input, textarea, select, [role="dialog"]'))
       ) {
         return;
       }
@@ -477,7 +498,9 @@ export class InputManager {
         this.keyStates[mCode] = true;
         this.updateMask();
         if (this.isGameplayKey(mCode)) {
-          const immediateMask = this.dashTriggered ? (this.currentMask | INPUT_DASH) : this.currentMask;
+          const immediateMask = this.dashTriggered
+            ? this.currentMask | INPUT_DASH
+            : this.currentMask;
           this.onImmediateInput?.(immediateMask);
         }
         if (this.isActionKey('kick', mCode)) {
@@ -511,10 +534,7 @@ export class InputManager {
 
     // Reset inputs immediately if any text field gains focus
     document.addEventListener('focusin', (e) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         this.resetMovement();
       }
     });
@@ -566,7 +586,9 @@ export class InputManager {
   }
 
   public sampleMouseAimPacket(
-    camera: { screenToWorld: (sx: number, sy: number, safeBottom?: number) => { x: number; y: number } },
+    camera: {
+      screenToWorld: (sx: number, sy: number, safeBottom?: number) => { x: number; y: number };
+    },
     playerX: number,
     playerY: number,
     canvasRect?: { left: number; top: number; width: number; height: number },
@@ -620,7 +642,8 @@ export class InputManager {
    */
   public getCurveInput(): number {
     const left = this.isAnyCodePressed(this.keyBinds.curveLeft) || Boolean(this.keyStates['KeyZ']);
-    const right = this.isAnyCodePressed(this.keyBinds.curveRight) || Boolean(this.keyStates['KeyC']);
+    const right =
+      this.isAnyCodePressed(this.keyBinds.curveRight) || Boolean(this.keyStates['KeyC']);
     if (left && !right) return 1; // 01: Left (Z)
     if (right && !left) return 2; // 10: Right (C)
     return 0; // 00: Ninguno

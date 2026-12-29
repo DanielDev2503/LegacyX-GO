@@ -71,10 +71,7 @@ describe('Phase 2 Server PresenceAndSocialService (Presence, Club Chat & DM Poli
   it('tracks online presences across lobby, open rooms, and training, removing on disconnect', () => {
     const svc = new PresenceAndSocialService();
 
-    svc.updatePresence(
-      { userId: 'u1', username: 'Capitan1', status: 'lobby' },
-      1000
-    );
+    svc.updatePresence({ userId: 'u1', username: 'Capitan1', status: 'lobby' }, 1000);
     svc.updatePresence(
       {
         userId: 'u2',
@@ -105,11 +102,20 @@ describe('Phase 2 Server PresenceAndSocialService (Presence, Club Chat & DM Poli
     const emptyRes = svc.publishClubMessage('club-1', { userId: 'u1', username: 'A' }, '   ');
     expect(emptyRes.ok).toBe(false);
 
-    const tooLong = svc.publishClubMessage('club-1', { userId: 'u1', username: 'A' }, 'x'.repeat(401));
+    const tooLong = svc.publishClubMessage(
+      'club-1',
+      { userId: 'u1', username: 'A' },
+      'x'.repeat(401)
+    );
     expect(tooLong.ok).toBe(false);
 
     for (let i = 1; i <= 165; i++) {
-      const res = svc.publishClubMessage('club-1', { userId: 'u1', username: 'A' }, `msg-${i}`, 1000 + i);
+      const res = svc.publishClubMessage(
+        'club-1',
+        { userId: 'u1', username: 'A' },
+        `msg-${i}`,
+        1000 + i
+      );
       expect(res.ok).toBe(true);
     }
 
@@ -321,7 +327,10 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
     await new Promise((r) => setTimeout(r, 120));
 
     const leaked = anon.messages.filter(
-      (m) => m.type === 'PRESENCE_DELTA' || m.type === 'PRESENCE_SNAPSHOT' || m.type === 'PRESENCE_OFFLINE'
+      (m) =>
+        m.type === 'PRESENCE_DELTA' ||
+        m.type === 'PRESENCE_SNAPSHOT' ||
+        m.type === 'PRESENCE_OFFLINE'
     );
     expect(leaked).toHaveLength(0);
     expect(JSON.stringify(anon.messages)).not.toContain('CANARY_LOCKED_ROOM');
@@ -401,7 +410,13 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
           blockedUsers: []
         };
       }
-      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [] };
+      return {
+        success: false,
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        blockedUsers: []
+      };
     });
 
     // Put victim-1 and club-1 in the same club
@@ -449,10 +464,14 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
 
     await vi.waitFor(() => {
       expect(
-        friend.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.roomId === 'PUBLIC_ROOM_7')
+        friend.messages.some(
+          (m) => m.type === 'PRESENCE_DELTA' && m.presence?.roomId === 'PUBLIC_ROOM_7'
+        )
       ).toBe(true);
       expect(
-        clubmate.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.roomId === 'PUBLIC_ROOM_7')
+        clubmate.messages.some(
+          (m) => m.type === 'PRESENCE_DELTA' && m.presence?.roomId === 'PUBLIC_ROOM_7'
+        )
       ).toBe(true);
     });
 
@@ -494,7 +513,9 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
       expect(victim.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT')).toBe(true);
     });
 
-    const friendDeltaCountBeforeBlock = friend.messages.filter((m) => m.type === 'PRESENCE_DELTA').length;
+    const friendDeltaCountBeforeBlock = friend.messages.filter(
+      (m) => m.type === 'PRESENCE_DELTA'
+    ).length;
     victim.ws.send(
       JSON.stringify({
         type: 'PRESENCE_UPDATE',
@@ -505,7 +526,9 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
 
     await vi.waitFor(() => {
       expect(
-        clubmate.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.status === 'training')
+        clubmate.messages.some(
+          (m) => m.type === 'PRESENCE_DELTA' && m.presence?.status === 'training'
+        )
       ).toBe(true);
     });
     await new Promise((r) => setTimeout(r, 80));
@@ -516,7 +539,9 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
     );
 
     // Blocked friend's PRESENCE_REQ snapshot excludes victim-1
-    const friendSnapCountBefore = friend.messages.filter((m) => m.type === 'PRESENCE_SNAPSHOT').length;
+    const friendSnapCountBefore = friend.messages.filter(
+      (m) => m.type === 'PRESENCE_SNAPSHOT'
+    ).length;
     friend.ws.send(JSON.stringify({ type: 'PRESENCE_REQ', accessToken: 'tok-friend-12345' }));
     await vi.waitFor(() => {
       expect(friend.messages.filter((m) => m.type === 'PRESENCE_SNAPSHOT').length).toBeGreaterThan(

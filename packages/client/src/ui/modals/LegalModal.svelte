@@ -3,7 +3,7 @@
   import { LEGAL_DOCUMENTS, LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { soundFX } from '../../audio/SoundFX.js';
 
-  let activeDoc = $derived(
+  const activeDoc = $derived(
     LEGAL_DOCUMENTS.find((d) => d.id === gameUI.activeLegalDoc) ?? LEGAL_DOCUMENTS[0]!
   );
 
@@ -35,12 +35,7 @@
 
 {#if gameUI.activeLegalDoc !== null}
   <div class="legal-backdrop" role="presentation" onclick={handleBackdropClick}>
-    <div
-      class="legal-card"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="legal-modal-title"
-    >
+    <div class="legal-card" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
       <header class="legal-header">
         <div class="legal-brand">
           <span class="legal-badge">CENTRO LEGAL GLOBAL</span>
@@ -93,9 +88,7 @@
         >
           Contacto: {LEGAL_OPERATOR.supportEmail}
         </a>
-        <button type="button" class="legal-accept-btn" onclick={handleClose}>
-          Entendido
-        </button>
+        <button type="button" class="legal-accept-btn" onclick={handleClose}> Entendido </button>
       </footer>
     </div>
   </div>
@@ -124,7 +117,9 @@
     border-radius: 14px;
     background: linear-gradient(165deg, rgba(11, 18, 34, 0.98), rgba(6, 10, 20, 0.99));
     border: 1px solid rgba(0, 229, 255, 0.45);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 28px rgba(0, 229, 255, 0.16);
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.72),
+      0 0 28px rgba(0, 229, 255, 0.16);
     color: #e2e8f0;
   }
 

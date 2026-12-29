@@ -36,7 +36,7 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
   });
 
   it('absorbs residual error in visualOffset when discrepancy <= 50 px', () => {
-    let visualOffset = { x: 0, y: 0 };
+    const visualOffset = { x: 0, y: 0 };
     const prevPredicted = { x: 102, y: 50 };
     const resimulated = { x: 100, y: 50 };
 
@@ -66,7 +66,7 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
   });
 
   it('triggers hard snap and resets visualOffset when post-replay discrepancy exceeds 50 px', () => {
-    let visualOffset = { x: 5, y: 5 };
+    const visualOffset = { x: 5, y: 5 };
     const prevPredicted = { x: 200, y: 150 };
     const resimulated = { x: 100, y: 50 }; // Teleport or goal respawn: 100px discrepancy
 
@@ -108,7 +108,7 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
   it('flushes input buffer and directly snaps on catastrophic error (> 50px / 2500 sq)', () => {
     const CATASTROPHIC_ERROR_SQ = 2500;
     const inputBuffer = [{ tick: 105 }, { tick: 106 }, { tick: 107 }];
-    let visualOffset = { x: 3, y: 2 };
+    const visualOffset = { x: 3, y: 2 };
     const predicted = { x: 200, y: 150 };
     const authSnapshot = { x: 100, y: 50 };
 
@@ -138,8 +138,14 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
   it('caps pending inputs to MAX_REPLAY_TICKS (5) during intermediate reconciliation', () => {
     const MAX_REPLAY_TICKS = 5;
     let inputBuffer = [
-      { tick: 105 }, { tick: 106 }, { tick: 107 }, { tick: 108 },
-      { tick: 109 }, { tick: 110 }, { tick: 111 }, { tick: 112 }
+      { tick: 105 },
+      { tick: 106 },
+      { tick: 107 },
+      { tick: 108 },
+      { tick: 109 },
+      { tick: 110 },
+      { tick: 111 },
+      { tick: 112 }
     ];
 
     expect(inputBuffer.length).toBe(8);
@@ -153,4 +159,3 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
     expect(inputBuffer[inputBuffer.length - 1].tick).toBe(112);
   });
 });
-

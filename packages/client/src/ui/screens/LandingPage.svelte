@@ -9,14 +9,19 @@
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
   const copy = $derived(i18nState.t);
-  const discordUrl = SOCIAL_LINKS.find((s) => s.id === 'discord')?.url ?? LEGAL_OPERATOR.discordInvite;
+  const discordUrl =
+    SOCIAL_LINKS.find((s) => s.id === 'discord')?.url ?? LEGAL_OPERATOR.discordInvite;
 
   onMount(() => {
     trackEvent('landing_view', { locale: i18nState.locale, platform: resolveAnalyticsPlatform() });
   });
 
   function trackPlayClick(source: string): void {
-    trackEvent('play_click', { source, locale: i18nState.locale, platform: resolveAnalyticsPlatform() });
+    trackEvent('play_click', {
+      source,
+      locale: i18nState.locale,
+      platform: resolveAnalyticsPlatform()
+    });
   }
 
   function scrollToAbout(event: MouseEvent): void {
@@ -41,22 +46,37 @@
 
   <header class="landing-header">
     <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)} class="brand">
-      <img src="/icons/logo-72.webp" alt="Logo de LegacyX-GO" width="36" height="36" decoding="async" />
+      <img
+        src="/icons/logo-72.webp"
+        alt="Logo de LegacyX-GO"
+        width="36"
+        height="36"
+        decoding="async"
+      />
       <span>LegacyX-GO</span>
     </a>
 
     <nav class="header-nav" aria-label="Navegación principal">
-      <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, i18nState.locale)} class="nav-link">
+      <a
+        href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, i18nState.locale)}
+        class="nav-link"
+      >
         {copy.nav.haxball}
       </a>
       <a href={getLocalizedPath({ kind: 'seo', slug: 'howto' }, i18nState.locale)} class="nav-link">
         {copy.nav.howto}
       </a>
       <a href="/novedades" class="nav-link">{copy.nav.devlog}</a>
-      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)} class="nav-link">
+      <a
+        href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)}
+        class="nav-link"
+      >
         {copy.nav.about}
       </a>
-      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)} class="nav-link">
+      <a
+        href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)}
+        class="nav-link"
+      >
         {copy.nav.contact}
       </a>
       <a href="#about" class="nav-link" onclick={scrollToAbout}>{copy.nav.legal}</a>
@@ -78,7 +98,9 @@
         {/each}
       </div>
 
-      <a href="/play" class="nav-play" onclick={() => trackPlayClick('landing_nav')}>{copy.nav.play}</a>
+      <a href="/play" class="nav-play" onclick={() => trackPlayClick('landing_nav')}
+        >{copy.nav.play}</a
+      >
     </nav>
   </header>
 
@@ -89,7 +111,9 @@
         <h1 id="hero-title">{copy.hero.title}</h1>
         <p class="hero-subtitle">{copy.hero.subtitle}</p>
         <div class="hero-actions">
-          <a href="/play" class="cta-play" onclick={() => trackPlayClick('landing_hero')}>{copy.hero.ctaPrimary}</a>
+          <a href="/play" class="cta-play" onclick={() => trackPlayClick('landing_hero')}
+            >{copy.hero.ctaPrimary}</a
+          >
           <a href={discordUrl} target="_blank" rel="noopener noreferrer" class="cta-discord">
             {copy.hero.ctaDiscord}
           </a>
@@ -138,7 +162,10 @@
       <p class="section-intro">{copy.guidesSection.subtitle}</p>
       <div class="guides-grid">
         {#each copy.guidesSection.cards as card (card.slug)}
-          <a href={getLocalizedPath({ kind: 'seo', slug: card.slug }, i18nState.locale)} class="guide-card">
+          <a
+            href={getLocalizedPath({ kind: 'seo', slug: card.slug }, i18nState.locale)}
+            class="guide-card"
+          >
             <span class="guide-badge">{card.badge}</span>
             <h3>{card.title}</h3>
             <p>{card.summary}</p>
@@ -185,7 +212,12 @@
     <div class="social-row" aria-label={copy.footer.community}>
       {#each SOCIAL_LINKS as social (social.id)}
         {#if social.url}
-          <a href={social.url} target="_blank" rel="noopener noreferrer" class="social-chip is-live">
+          <a
+            href={social.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="social-chip is-live"
+          >
             <span>{social.label}</span>
           </a>
         {:else}
@@ -197,8 +229,12 @@
     </div>
 
     <div class="footer-links">
-      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)}>{copy.footer.about}</a>
-      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)}>{copy.footer.contact}</a>
+      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)}
+        >{copy.footer.about}</a
+      >
+      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)}
+        >{copy.footer.contact}</a
+      >
       <a href="/novedades">{copy.footer.devlog}</a>
       <a href="/legal/privacy">{copy.footer.privacy}</a>
       <a href="/legal/terms">{copy.footer.terms}</a>
@@ -221,10 +257,15 @@
     touch-action: pan-y;
     user-select: text;
     scroll-behavior: smooth;
-    background: radial-gradient(circle at 22% 8%, rgba(0, 229, 255, 0.14), transparent 50%),
+    background:
+      radial-gradient(circle at 22% 8%, rgba(0, 229, 255, 0.14), transparent 50%),
       radial-gradient(circle at 86% 18%, rgba(46, 204, 113, 0.08), transparent 45%), #050811;
     color: #dde2f1;
-    font-family: 'Chivo', system-ui, -apple-system, sans-serif;
+    font-family:
+      'Chivo',
+      system-ui,
+      -apple-system,
+      sans-serif;
     display: flex;
     flex-direction: column;
   }
@@ -294,7 +335,10 @@
     font-family: 'Space Grotesk', system-ui, sans-serif;
     font-weight: 600;
     font-size: 0.88rem;
-    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.15s ease;
   }
 
   .nav-link {
@@ -430,7 +474,10 @@
     font-family: 'Space Grotesk', system-ui, sans-serif;
     font-weight: 700;
     font-size: 1rem;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .cta-play {
@@ -569,7 +616,9 @@
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
-    transition: border-color 0.15s ease, transform 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      transform 0.15s ease;
   }
 
   .guide-card:hover {
@@ -790,8 +839,7 @@
       flex-wrap: wrap;
       justify-content: center;
       padding: max(0.55rem, env(safe-area-inset-top, 0.55rem))
-        max(0.85rem, env(safe-area-inset-right, 0.85rem))
-        0.55rem
+        max(0.85rem, env(safe-area-inset-right, 0.85rem)) 0.55rem
         max(0.85rem, env(safe-area-inset-left, 0.85rem));
     }
 

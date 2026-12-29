@@ -9,7 +9,9 @@ import { musicPlayer } from '../../src/audio/MusicPlayer.svelte.js';
 import IntroVideoOverlay from '../../src/ui/components/IntroVideoOverlay.svelte';
 import LegalPage from '../../src/ui/screens/LegalPage.svelte';
 import EmojiPickerPopover from '../../src/ui/components/EmojiPickerPopover.svelte';
-import MatchScoreboard, { SCOREBOARD_DESIGNS } from '../../src/ui/components/MatchScoreboard.svelte';
+import MatchScoreboard, {
+  SCOREBOARD_DESIGNS
+} from '../../src/ui/components/MatchScoreboard.svelte';
 import TutorialModal from '../../src/ui/modals/TutorialModal.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
 import PhysicsModal from '../../src/ui/modals/PhysicsModal.svelte';
@@ -154,8 +156,12 @@ describe('Mega Update 25 Features Verification', () => {
     gameUI.isAdmin = true;
     gameUI.isPracticeMode = true;
     expect(gameUI.addBotToTeam('red', 'hard')).toBe(true);
-    expect(gameUI.rosterPlayers.some((p) => p.isBot && p.team === 'red' && p.botDifficulty === 'hard')).toBe(true);
-    expect(gameUI.setBotDifficulty(gameUI.rosterPlayers.find((p) => p.isBot)!.id, 'easy')).toBe(true);
+    expect(
+      gameUI.rosterPlayers.some((p) => p.isBot && p.team === 'red' && p.botDifficulty === 'hard')
+    ).toBe(true);
+    expect(gameUI.setBotDifficulty(gameUI.rosterPlayers.find((p) => p.isBot)!.id, 'easy')).toBe(
+      true
+    );
     expect(gameUI.rosterPlayers.find((p) => p.isBot)!.botDifficulty).toBe('easy');
 
     gameUI.isPracticeMode = false;

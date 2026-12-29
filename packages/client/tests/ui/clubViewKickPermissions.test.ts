@@ -1,54 +1,124 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { fireEvent, render, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import ClubView from '../../src/ui/components/ClubView.svelte';
+import { clubStore } from '../../src/ui/state/ClubStore.svelte.js';
+import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
+import { DEFAULT_SETTINGS } from '../../src/ui/state/gameUI.svelte.js';
 
-function readClubView(): string {
-  return readFileSync(resolve(process.cwd(), 'src/ui/components/ClubView.svelte'), 'utf8');
-}
+const MOCK_MEMBERS = [
+  {
+    userId: 'u-pres',
+    username: 'PresidenteClub',
+    role: 'president' as const,
+    avatarUrl: null,
+    avatarPresetId: 'preset_cyber_01',
+    equippedFrameId: 'frame_default',
+    level: 20,
+    prestige: 1
+  },
+  {
+    userId: 'u-cap1',
+    username: 'CapitanUno',
+    role: 'captain' as const,
+    avatarUrl: null,
+    avatarPresetId: 'preset_cyber_02',
+    equippedFrameId: 'frame_default',
+    level: 15,
+    prestige: 0
+  },
+  {
+    userId: 'u-cap2',
+    username: 'CapitanDos',
+    role: 'captain' as const,
+    avatarUrl: null,
+    avatarPresetId: 'preset_cyber_03',
+    equippedFrameId: 'frame_default',
+    level: 14,
+    prestige: 0
+  },
+  {
+    userId: 'u-mem',
+    username: 'MiembroBase',
+    role: 'member' as const,
+    avatarUrl: null,
+    avatarPresetId: 'preset_cyber_04',
+    equippedFrameId: 'frame_default',
+    level: 8,
+    prestige: 0
+  }
+];
 
-describe('ClubView roster Expulsar permission rules', () => {
-  it('compiles ClubView.svelte cleanly under Svelte 5', () => {
-    const src = readClubView();
-    const compiled = compile(src, { filename: 'ClubView.svelte', generate: 'client' });
-    expect(compiled.js.code.length).toBeGreaterThan(0);
+describe('ClubView roster Expulsar permission rules (Rendered DOM)', () => {
+  beforeEach(() => {
+    vi.spyOn(clubStore, 'loadClubState').mockResolvedValue(undefined);
+    userProfile.isAuthenticated = true;
+    userProfile.isGuest = false;
+    userProfile.isVerified = true;
+    clubStore.myClub = {
+      id: 'club-1',
+      name: 'Cyber FC',
+      tag: 'CYB',
+      description: 'Test club',
+      memberCount: MOCK_MEMBERS.length,
+      kit: { ...DEFAULT_SETTINGS.localKit },
+      crest: {
+        shape: 'shield',
+        primaryColor: '#00f0ff',
+        secondaryColor: '#0f172a',
+        icon: 'bolt'
+      }
+    } as any;
+    clubStore.members = [...MOCK_MEMBERS] as any;
   });
 
-  it('restricts canKick to presidents targeting non-presidents or captains targeting regular members', () => {
-    const src = readClubView();
+  afterEach(() => {
+    vi.restoreAllMocks();
+    clubStore.myClub = null;
+    clubStore.members = [];
+    clubStore.myRole = null;
+  });
 
-    // Must not use the overly broad canManageClub && m.role !== 'president' check
-    expect(src).not.toMatch(/const\s+canKick\s*=\s*clubStore\.canManageClub\s*&&/);
+  async function canKickInRenderedRow(container: HTMLElement, username: string): Promise<boolean> {
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.club-member-item'));
+    const row = items.find((el) => el.textContent?.includes(username));
+    expect(row, `Row for ${username} should exist`).toBeDefined();
+    const manageBtn = within(row!).queryByRole('button', { name: 'Gestionar miembro' });
+    if (!manageBtn) return false;
+    await fireEvent.click(manageBtn);
+    return within(row!).queryByRole('button', { name: /Expulsar/i }) !== null;
+  }
 
-    // Must explicitly allow president -> non-president and captain -> member only
-    expect(src).toMatch(
-      /const\s+canKick\s*=[\s\S]*?m\.userId\s*!==\s*userProfile\.id[\s\S]*?clubStore\.myRole\s*===\s*'president'\s*&&\s*m\.role\s*!==\s*'president'[\s\S]*?clubStore\.myRole\s*===\s*'captain'\s*&&\s*m\.role\s*===\s*'member'/
-    );
+  it('allows president to kick captains and members, but never self/president', async () => {
+    userProfile.id = 'u-pres';
+    clubStore.myRole = 'president';
 
-    // Verify the exact boolean truth table for all role combinations
-    const evaluateCanKick = (
-      myRole: 'president' | 'captain' | 'member' | null,
-      myUserId: string,
-      target: { userId: string; role: 'president' | 'captain' | 'member' }
-    ): boolean =>
-      target.userId !== myUserId &&
-      ((myRole === 'president' && target.role !== 'president') ||
-        (myRole === 'captain' && target.role === 'member'));
+    const { container } = render(ClubView);
+    expect(await canKickInRenderedRow(container, 'PresidenteClub')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'CapitanUno')).toBe(true);
+    expect(await canKickInRenderedRow(container, 'CapitanDos')).toBe(true);
+    expect(await canKickInRenderedRow(container, 'MiembroBase')).toBe(true);
+  });
 
-    // President can kick captains and members, not self/president
-    expect(evaluateCanKick('president', 'u-pres', { userId: 'u-pres', role: 'president' })).toBe(false);
-    expect(evaluateCanKick('president', 'u-pres', { userId: 'u-cap', role: 'captain' })).toBe(true);
-    expect(evaluateCanKick('president', 'u-pres', { userId: 'u-mem', role: 'member' })).toBe(true);
+  it('allows captain to kick regular members only, never peer captains or president', async () => {
+    userProfile.id = 'u-cap1';
+    clubStore.myRole = 'captain';
 
-    // Captain can kick regular members only, never peer captains or president
-    expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-pres', role: 'president' })).toBe(false);
-    expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-cap1', role: 'captain' })).toBe(false);
-    expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-cap2', role: 'captain' })).toBe(false);
-    expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-mem', role: 'member' })).toBe(true);
+    const { container } = render(ClubView);
+    expect(await canKickInRenderedRow(container, 'PresidenteClub')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'CapitanUno')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'CapitanDos')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'MiembroBase')).toBe(true);
+  });
 
-    // Regular member cannot kick anyone
-    expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-mem2', role: 'member' })).toBe(false);
-    expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-cap1', role: 'captain' })).toBe(false);
-    expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-pres', role: 'president' })).toBe(false);
+  it('prevents regular members from kicking anyone', async () => {
+    userProfile.id = 'u-mem';
+    clubStore.myRole = 'member';
+
+    const { container } = render(ClubView);
+    expect(await canKickInRenderedRow(container, 'PresidenteClub')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'CapitanUno')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'CapitanDos')).toBe(false);
+    expect(await canKickInRenderedRow(container, 'MiembroBase')).toBe(false);
   });
 });

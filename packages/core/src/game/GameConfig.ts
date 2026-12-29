@@ -4,35 +4,35 @@ export type PlayerPosition = 'GK' | 'DFC' | 'MC' | 'ST';
 export const PLAYER_POSITIONS: readonly PlayerPosition[] = ['GK', 'DFC', 'MC', 'ST'] as const;
 
 export interface GameplayConfig {
-  playerMaxSpeed: number;          // min: 0.7, max: 11.2, def: 2.6 (px/tick)
-  playerSpeed: number;             // min: 0.25, max: 4.0, def: 0.93 (multiplicador base de velocidad)
-  playerAcceleration: number;      // min: 0.03, max: 0.55, def: 0.09
-  kickingAcceleration: number;     // min: 0.02, max: 0.55, def: 0.09 (sin penalización)
-  kickStrength: number;            // min: 0.9, max: 18.2, def: 3.5 (0.2x - 4.0x)
-  kickMargin: number;              // min: 0.0, max: 15.0, def: 4.0 (px)
-  playerRadius: number;            // min: 8.0, max: 30.0, def: 15.0 (px)
-  ballRadius: number;              // min: 3.0, max: 16.0, def: 10.0 (px)
-  ballRestitution: number;         // min: 0.0, max: 1.8, def: 0.50 (bCoef)
-  boostMultiplier: number;         // min: 1.1, max: 4.0, def: 1.40 (Turbo Multiplier)
-  turboStaminaDrain: number;       // min: 5, max: 100, def: 40 (%/s consumo del Turbo)
-  dashDistance: number;            // min: 3.75, max: 112.5, def: 42.0 (px, ~7 ticks continuos)
-  dashCooldown: number;            // min: 0.0, max: 5.0, def: 1.25 (s)
-  dashStaminaCost: number;         // min: 10, max: 100, def: 33 (% estamina que consume el Dash)
-  dashSlowdownDuration: number;    // min: 0.0, max: 3.0, def: 1.0 (s penalización temporal post-dash)
-  dashSlowdownPercent: number;     // min: 0, max: 70, def: 35 (% reducción velocidad máxima tras dash)
-  staminaRechargeRate: number;     // min: 5.0, max: 100.0, def: 30.0 (%/s)
-  staminaRechargeDelay: number;    // min: 0.0, max: 5.0, def: 1.0 (s)
-  staminaRegenMoving: boolean;     // default: false
-  staminaRegenMovingRate: number;  // min: 0, max: 200, def: 25 (% respecto a reposo)
-  magnusCurveStrength: number;     // min: 0.0, max: 5.0, def: 1.25 (0.0x - 5.0x)
-  ballMass: number;                // min: 0.1, max: 10.0, def: 1.0
-  playerMass: number;              // min: 0.1, max: 10.0, def: 2.0
-  playerFriction: number;          // min: 0.80, max: 0.999, def: 0.96 (damping jugador)
-  ballFriction: number;            // min: 0.80, max: 0.999, def: 0.99 (damping balón)
-  turboEnabled: boolean;           // default: true
-  dashEnabled: boolean;            // default: true
-  magnusEnabled: boolean;          // default: true
-  dashesPerFullBar: number;        // min: 1, max: 6, def: 3 (dashes con 100% de estamina)
+  playerMaxSpeed: number; // min: 0.7, max: 11.2, def: 2.6 (px/tick)
+  playerSpeed: number; // min: 0.25, max: 4.0, def: 0.93 (multiplicador base de velocidad)
+  playerAcceleration: number; // min: 0.03, max: 0.55, def: 0.09
+  kickingAcceleration: number; // min: 0.02, max: 0.55, def: 0.09 (sin penalización)
+  kickStrength: number; // min: 0.9, max: 18.2, def: 3.5 (0.2x - 4.0x)
+  kickMargin: number; // min: 0.0, max: 15.0, def: 4.0 (px)
+  playerRadius: number; // min: 8.0, max: 30.0, def: 15.0 (px)
+  ballRadius: number; // min: 3.0, max: 16.0, def: 10.0 (px)
+  ballRestitution: number; // min: 0.0, max: 1.8, def: 0.50 (bCoef)
+  boostMultiplier: number; // min: 1.1, max: 4.0, def: 1.40 (Turbo Multiplier)
+  turboStaminaDrain: number; // min: 5, max: 100, def: 40 (%/s consumo del Turbo)
+  dashDistance: number; // min: 3.75, max: 112.5, def: 42.0 (px, ~7 ticks continuos)
+  dashCooldown: number; // min: 0.0, max: 5.0, def: 1.25 (s)
+  dashStaminaCost: number; // min: 10, max: 100, def: 33 (% estamina que consume el Dash)
+  dashSlowdownDuration: number; // min: 0.0, max: 3.0, def: 1.0 (s penalización temporal post-dash)
+  dashSlowdownPercent: number; // min: 0, max: 70, def: 35 (% reducción velocidad máxima tras dash)
+  staminaRechargeRate: number; // min: 5.0, max: 100.0, def: 30.0 (%/s)
+  staminaRechargeDelay: number; // min: 0.0, max: 5.0, def: 1.0 (s)
+  staminaRegenMoving: boolean; // default: false
+  staminaRegenMovingRate: number; // min: 0, max: 200, def: 25 (% respecto a reposo)
+  magnusCurveStrength: number; // min: 0.0, max: 5.0, def: 1.25 (0.0x - 5.0x)
+  ballMass: number; // min: 0.1, max: 10.0, def: 1.0
+  playerMass: number; // min: 0.1, max: 10.0, def: 2.0
+  playerFriction: number; // min: 0.80, max: 0.999, def: 0.96 (damping jugador)
+  ballFriction: number; // min: 0.80, max: 0.999, def: 0.99 (damping balón)
+  turboEnabled: boolean; // default: true
+  dashEnabled: boolean; // default: true
+  magnusEnabled: boolean; // default: true
+  dashesPerFullBar: number; // min: 1, max: 6, def: 3 (dashes con 100% de estamina)
 }
 
 export interface ConfigLimits {
@@ -46,10 +46,7 @@ export interface ConfigLimits {
 }
 
 export type BooleanGameplayConfigKey =
-  | 'turboEnabled'
-  | 'dashEnabled'
-  | 'magnusEnabled'
-  | 'staminaRegenMoving';
+  'turboEnabled' | 'dashEnabled' | 'magnusEnabled' | 'staminaRegenMoving';
 
 export const GAMEPLAY_CONFIG_LIMITS: Record<
   keyof Omit<GameplayConfig, BooleanGameplayConfigKey>,
@@ -62,7 +59,8 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     default: 2.6,
     label: 'Velocidad Jugador',
     unit: 'px/tick',
-    description: 'Escala 0.25x - 4.0x sobre velocidad terminal del jugador (2.6 = 156 px/s, estándar Haxball).'
+    description:
+      'Escala 0.25x - 4.0x sobre velocidad terminal del jugador (2.6 = 156 px/s, estándar Haxball).'
   },
   playerSpeed: {
     min: 0.25,
@@ -104,7 +102,8 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     default: 4.0,
     label: 'Distancia de Pateo',
     unit: 'px',
-    description: 'Margen de distancia extra para patear sobre el contacto físico (0 = contacto exacto).'
+    description:
+      'Margen de distancia extra para patear sobre el contacto físico (0 = contacto exacto).'
   },
   playerRadius: {
     min: 8.0,
@@ -210,7 +209,8 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     default: 0.1,
     label: 'Retardo Recarga Estamina',
     unit: 's',
-    description: 'Tiempo quieto sin movimiento ni turbo/dash antes de iniciar la recarga de estamina.'
+    description:
+      'Tiempo quieto sin movimiento ni turbo/dash antes de iniciar la recarga de estamina.'
   },
   staminaRegenMovingRate: {
     min: 0,
@@ -219,7 +219,8 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     default: 25,
     label: 'Velocidad Recarga en Movimiento',
     unit: '%',
-    description: 'Porcentaje de recarga al desplazarse sin usar Turbo tras cumplir el retardo inicial.'
+    description:
+      'Porcentaje de recarga al desplazarse sin usar Turbo tras cumplir el retardo inicial.'
   },
   magnusCurveStrength: {
     min: 0.0,
@@ -246,7 +247,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     description: 'Masa inercial del jugador para colisiones de cuerpo y tackle.'
   },
   playerFriction: {
-    min: 0.80,
+    min: 0.8,
     max: 0.999,
     step: 0.005,
     default: 0.96,
@@ -254,7 +255,7 @@ export const GAMEPLAY_CONFIG_LIMITS: Record<
     description: 'Factor de amortiguamiento/damping en el movimiento de jugadores.'
   },
   ballFriction: {
-    min: 0.80,
+    min: 0.8,
     max: 0.999,
     step: 0.005,
     default: 0.99,
@@ -322,7 +323,12 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
     badge: 'Por defecto',
     description:
       'Tacto clásico de Haxball calibrado (control natural del balón, arranques limpios y pases precisos) con Turbo, Dash y efecto Magnus.',
-    highlights: ['Balón 10.0 px', 'Vel. base 2.6 · Acel. 0.09', 'Fricción 0.96/0.99 · Rebote 0.50', 'Patada 3.5 · Turbo/Dash/Magnus'],
+    highlights: [
+      'Balón 10.0 px',
+      'Vel. base 2.6 · Acel. 0.09',
+      'Fricción 0.96/0.99 · Rebote 0.50',
+      'Patada 3.5 · Turbo/Dash/Magnus'
+    ],
     config: DEFAULT_GAMEPLAY_CONFIG
   },
   futsal: {
@@ -331,7 +337,12 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
     badge: 'Regate fino',
     description:
       'Balón más compacto y rápido, menor rebote en vallas y pases cortos de precisión para juego asociado al pie.',
-    highlights: ['Balón 6.5 px', 'Vel. base 4.0 / Turbo 1.35x', 'Acel. 0.17 · Fricción 0.955', 'Rebote 0.50 · Tiro 4.9'],
+    highlights: [
+      'Balón 6.5 px',
+      'Vel. base 4.0 / Turbo 1.35x',
+      'Acel. 0.17 · Fricción 0.955',
+      'Rebote 0.50 · Tiro 4.9'
+    ],
     config: Object.freeze({
       ...DEFAULT_GAMEPLAY_CONFIG,
       ballRadius: 6.5,
@@ -359,7 +370,12 @@ export const GAMEPLAY_PRESETS: Readonly<Record<GameplayPresetId, GameplayPreset>
     badge: 'Accesible',
     description:
       'Balón grande muy legible con mayor velocidad base, rebote elástico alto, patada potente y margen de disparo amplio.',
-    highlights: ['Balón 10.0 px', 'Vel. base 3.6 / Turbo 1.45x', 'Rebote 0.65 · Tiro 5.0', 'Margen patada 5.0 px'],
+    highlights: [
+      'Balón 10.0 px',
+      'Vel. base 3.6 / Turbo 1.45x',
+      'Rebote 0.65 · Tiro 5.0',
+      'Margen patada 5.0 px'
+    ],
     config: Object.freeze({
       ...DEFAULT_GAMEPLAY_CONFIG,
       ballRadius: 10.0,
@@ -392,12 +408,18 @@ export function sanitizeGameplayConfig(partial?: Partial<GameplayConfig> | null)
   const result: GameplayConfig = { ...DEFAULT_GAMEPLAY_CONFIG };
   if (!partial) return result;
 
-  const hasMaxSpeed = typeof partial.playerMaxSpeed === 'number' && Number.isFinite(partial.playerMaxSpeed);
-  const hasPlayerSpeed = typeof partial.playerSpeed === 'number' && Number.isFinite(partial.playerSpeed);
-  const hasAccel = typeof partial.playerAcceleration === 'number' && Number.isFinite(partial.playerAcceleration);
-  const hasKickAccel = typeof partial.kickingAcceleration === 'number' && Number.isFinite(partial.kickingAcceleration);
-  const hasDashCost = typeof partial.dashStaminaCost === 'number' && Number.isFinite(partial.dashStaminaCost);
-  const hasDashes = typeof partial.dashesPerFullBar === 'number' && Number.isFinite(partial.dashesPerFullBar);
+  const hasMaxSpeed =
+    typeof partial.playerMaxSpeed === 'number' && Number.isFinite(partial.playerMaxSpeed);
+  const hasPlayerSpeed =
+    typeof partial.playerSpeed === 'number' && Number.isFinite(partial.playerSpeed);
+  const hasAccel =
+    typeof partial.playerAcceleration === 'number' && Number.isFinite(partial.playerAcceleration);
+  const hasKickAccel =
+    typeof partial.kickingAcceleration === 'number' && Number.isFinite(partial.kickingAcceleration);
+  const hasDashCost =
+    typeof partial.dashStaminaCost === 'number' && Number.isFinite(partial.dashStaminaCost);
+  const hasDashes =
+    typeof partial.dashesPerFullBar === 'number' && Number.isFinite(partial.dashesPerFullBar);
 
   for (const key of Object.keys(DEFAULT_GAMEPLAY_CONFIG) as Array<keyof GameplayConfig>) {
     const val = partial[key];
@@ -435,19 +457,36 @@ export function sanitizeGameplayConfig(partial?: Partial<GameplayConfig> | null)
   if (hasAccel && !hasKickAccel) {
     result.kickingAcceleration = Math.max(
       GAMEPLAY_CONFIG_LIMITS.kickingAcceleration.min,
-      Math.min(GAMEPLAY_CONFIG_LIMITS.kickingAcceleration.max, Number(result.playerAcceleration.toFixed(4)))
+      Math.min(
+        GAMEPLAY_CONFIG_LIMITS.kickingAcceleration.max,
+        Number(result.playerAcceleration.toFixed(4))
+      )
     );
   }
 
-  if (hasDashes && !hasDashCost && result.dashesPerFullBar !== DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar) {
+  if (
+    hasDashes &&
+    !hasDashCost &&
+    result.dashesPerFullBar !== DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar
+  ) {
     result.dashStaminaCost = Math.max(
       GAMEPLAY_CONFIG_LIMITS.dashStaminaCost.min,
-      Math.min(GAMEPLAY_CONFIG_LIMITS.dashStaminaCost.max, Math.round(100 / result.dashesPerFullBar))
+      Math.min(
+        GAMEPLAY_CONFIG_LIMITS.dashStaminaCost.max,
+        Math.round(100 / result.dashesPerFullBar)
+      )
     );
-  } else if (hasDashCost && !hasDashes && result.dashStaminaCost !== DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost) {
+  } else if (
+    hasDashCost &&
+    !hasDashes &&
+    result.dashStaminaCost !== DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost
+  ) {
     result.dashesPerFullBar = Math.max(
       GAMEPLAY_CONFIG_LIMITS.dashesPerFullBar.min,
-      Math.min(GAMEPLAY_CONFIG_LIMITS.dashesPerFullBar.max, Math.round(100 / result.dashStaminaCost))
+      Math.min(
+        GAMEPLAY_CONFIG_LIMITS.dashesPerFullBar.max,
+        Math.round(100 / result.dashStaminaCost)
+      )
     );
   }
 
@@ -459,25 +498,25 @@ export function sanitizeGameplayConfig(partial?: Partial<GameplayConfig> | null)
  * Definidos en docs/GDD.md (mantenido para compatibilidad con EngineInstance y DedicatedHost)
  */
 export interface PhysicsModifiers {
-  gravity: number;                 // 1. Gravedad / inclinación (px/s^2) [-50..50]
-  pitchFriction: number;           // 2. Fricción del campo (0.900..0.999)
-  wallBounciness: number;          // 3. Rebote de vallas (0.10..1.20)
-  postBounciness: number;          // 4. Rebote de postes (0.20..1.30)
-  baseKickStrength: number;        // 5. Fuerza de patada base (200..900)
-  dashPower: number;               // 6. Potencia de Dash / Sprint (100..600)
-  dashCooldown: number;            // 7. Cooldown de Dash en segundos (0.0..5.0)
-  playerMass: number;              // 8. Masa de jugadores (0.5..3.0)
-  playerRadius: number;            // 9. Radio de jugadores (10.0..25.0)
-  ballMass: number;                // 10. Masa del balón (0.05..1.00)
-  ballRadius: number;              // 11. Radio del balón (6.0..20.0)
-  magnusCoefficient: number;       // 12. Coeficiente Magnus (0.0..0.010)
-  netElasticity: number;           // 13. Elasticidad de redes (0.10..0.90)
-  netDamping: number;              // 14. Amortiguamiento de redes (0.02..0.50)
+  gravity: number; // 1. Gravedad / inclinación (px/s^2) [-50..50]
+  pitchFriction: number; // 2. Fricción del campo (0.900..0.999)
+  wallBounciness: number; // 3. Rebote de vallas (0.10..1.20)
+  postBounciness: number; // 4. Rebote de postes (0.20..1.30)
+  baseKickStrength: number; // 5. Fuerza de patada base (200..900)
+  dashPower: number; // 6. Potencia de Dash / Sprint (100..600)
+  dashCooldown: number; // 7. Cooldown de Dash en segundos (0.0..5.0)
+  playerMass: number; // 8. Masa de jugadores (0.5..3.0)
+  playerRadius: number; // 9. Radio de jugadores (10.0..25.0)
+  ballMass: number; // 10. Masa del balón (0.05..1.00)
+  ballRadius: number; // 11. Radio del balón (6.0..20.0)
+  magnusCoefficient: number; // 12. Coeficiente Magnus (0.0..0.010)
+  netElasticity: number; // 13. Elasticidad de redes (0.10..0.90)
+  netDamping: number; // 14. Amortiguamiento de redes (0.02..0.50)
   goalCelebrationDuration: number; // 15. Tiempo de celebración de gol en segundos (1.0..6.0)
-  goalLimit: number;               // 16. Límite de goles por partido (0 = sin límite)
-  matchTimeMinutes: number;        // 17. Tiempo reglamentario en minutos (0 = indefinido)
-  goldenGoalOvertime: boolean;     // 18. Modo Overtime / Gol de Oro (true/false)
-  airDensity: number;              // 19. Densidad del aire (0.0..3.0)
+  goalLimit: number; // 16. Límite de goles por partido (0 = sin límite)
+  matchTimeMinutes: number; // 17. Tiempo reglamentario en minutos (0 = indefinido)
+  goldenGoalOvertime: boolean; // 18. Modo Overtime / Gol de Oro (true/false)
+  airDensity: number; // 19. Densidad del aire (0.0..3.0)
 }
 
 export const DEFAULT_PHYSICS_MODIFIERS: PhysicsModifiers = {

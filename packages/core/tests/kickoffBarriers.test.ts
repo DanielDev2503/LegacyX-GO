@@ -390,7 +390,7 @@ describe('Regulatory Kickoff Barriers & Contact Deactivation', () => {
       x1: 0,
       y1: 270,
       cGroup: COLLISION_GROUP_WALL,
-      cMask: 0xFFFFFFFF
+      cMask: 0xffffffff
     });
 
     const blueDisc = engine.playerDiscs.get(pBlue.id)!;
@@ -428,5 +428,3 @@ describe('Regulatory Kickoff Barriers & Contact Deactivation', () => {
     expect(snap.possessingTeam).toBe('red');
   });
 });
-
-

@@ -277,4 +277,3 @@ describe('Goal Net Depth & Client Predictive Anti-Clipping', () => {
     });
   });
 });
-

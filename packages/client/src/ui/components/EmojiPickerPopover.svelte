@@ -10,7 +10,7 @@
     testId?: string;
   }
 
-  let {
+  const {
     value = '⚽',
     onSelect,
     ariaLabel = 'Elegir emoji',
@@ -22,7 +22,11 @@
 
   const CATEGORIES: ReadonlyArray<{ id: CategoryId; label: string; emojis: readonly string[] }> = [
     { id: 'all', label: 'Todos', emojis: EMOJI_CATALOG },
-    { id: 'futbol', label: 'Fútbol', emojis: ['⚽', '🥅', '🧤', '👟', '🏆', '🥇', '🟨', '🟥', '⏱️', '🎯'] },
+    {
+      id: 'futbol',
+      label: 'Fútbol',
+      emojis: ['⚽', '🥅', '🧤', '👟', '🏆', '🥇', '🟨', '🟥', '⏱️', '🎯']
+    },
     { id: 'manos', label: 'Manos', emojis: ['✋', '🙌', '👏', '🤝', '💪', '🛡️'] },
     { id: 'expresiones', label: 'Cara', emojis: ['😮', '🥶', '😤', '😂', '👀', '🤫', '🐐', '👑'] },
     { id: 'varios', label: 'Varios', emojis: ['🔥', '⚡', '🚀', '⭐', '💨', '🌀', '💔'] }
@@ -67,9 +71,8 @@
   let searchQuery = $state('');
   let rootEl = $state<HTMLDivElement | null>(null);
 
-  let visibleEmojis = $derived.by(() => {
-    const base =
-      CATEGORIES.find((c) => c.id === activeCategory)?.emojis ?? EMOJI_CATALOG;
+  const visibleEmojis = $derived.by(() => {
+    const base = CATEGORIES.find((c) => c.id === activeCategory)?.emojis ?? EMOJI_CATALOG;
     const pool = base.filter((e) => (EMOJI_CATALOG as readonly string[]).includes(e) || e === '🥇');
     const q = searchQuery.trim().toLowerCase();
     if (!q) return pool;
@@ -118,7 +121,12 @@
   </button>
 
   {#if isOpen}
-    <div class="emoji-popover-panel" role="dialog" aria-label={ariaLabel} data-testid="{testId}-panel">
+    <div
+      class="emoji-popover-panel"
+      role="dialog"
+      aria-label={ariaLabel}
+      data-testid="{testId}-panel"
+    >
       <div class="popover-tabs" role="tablist">
         {#each CATEGORIES as cat (cat.id)}
           <button
@@ -181,7 +189,9 @@
     font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease;
   }
 
   .is-compact .emoji-trigger-btn {
@@ -286,7 +296,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.1s ease, border-color 0.1s ease;
+    transition:
+      transform 0.1s ease,
+      border-color 0.1s ease;
   }
 
   .popover-emoji-btn:hover {

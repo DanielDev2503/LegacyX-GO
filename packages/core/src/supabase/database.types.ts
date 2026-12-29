@@ -937,6 +937,12 @@ export interface Database {
         };
         Returns: Array<{ club_id: string; name: string; acronym: string; crest_id: string; primary_color: string; accent_color: string; club_elo: number; matches_played: number; wins: number; member_count: number }>;
       };
+      get_daily_missions_for_date: {
+        Args: {
+          p_date_utc: string;
+        };
+        Returns: string[];
+      };
       get_direct_messages: {
         Args: {
           p_peer_user_id: string;

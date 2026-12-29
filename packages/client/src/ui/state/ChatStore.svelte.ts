@@ -1,3 +1,9 @@
+import type {
+  ClubChatMessageRecord,
+  DirectMessageRecord,
+  GlobalChatMessage,
+  GlobalChatRegion
+} from '@legacyx/core';
 import { sharedSignaling } from '../../net/SignalingClient.js';
 import { gameUI } from './gameUI.svelte.js';
 import { userProfile } from './userProfile.svelte.js';
@@ -7,48 +13,12 @@ import { clubStore } from './ClubStore.svelte.js';
 
 export type ChatChannel = 'room' | 'global' | 'club' | 'dm';
 export type LobbyChatChannel = 'global' | 'club' | 'dm';
-export type GlobalChatRegion = 'canal_1' | 'canal_2' | 'canal_3';
+export type { GlobalChatRegion };
 export const GLOBAL_CHAT_CHANNELS = ['canal_1', 'canal_2', 'canal_3'] as const;
 
-export interface GlobalChatItem {
-  id: string;
-  region: GlobalChatRegion | string;
-  senderId: string;
-  senderUsername: string;
-  senderLevel: number;
-  senderPrestige: number;
-  senderRole: string;
-  senderAvatarUrl: string | null;
-  senderAvatarPresetId: string;
-  senderFrameId: string;
-  senderTagId: string | null;
-  content: string;
-  createdAt: number;
-  isSystem?: boolean;
-}
-
-export interface ClubChatItem {
-  id: string;
-  clubId: string;
-  senderId: string;
-  senderUsername: string;
-  senderRole?: string;
-  senderAvatarUrl?: string | null;
-  senderAvatarPresetId?: string;
-  senderFrameId?: string;
-  senderTagId?: string | null;
-  content: string;
-  createdAt: number;
-}
-
-export interface DirectMessageItem {
-  id: string;
-  senderId: string;
-  senderUsername?: string;
-  receiverId: string;
-  content: string;
-  createdAt: number;
-}
+export type GlobalChatItem = GlobalChatMessage;
+export type ClubChatItem = ClubChatMessageRecord;
+export type DirectMessageItem = DirectMessageRecord;
 
 export interface DmContactSummary {
   userId: string;
@@ -147,7 +117,7 @@ class ChatStore {
         username: nick,
         online: presenceStore.isOnline(peerId),
         unread: this.unreadDmByUserId[peerId] ?? 0,
-        lastActivityAt: lastMsg ? lastMsg.createdAt : existing?.lastActivityAt ?? 0
+        lastActivityAt: lastMsg ? lastMsg.createdAt : (existing?.lastActivityAt ?? 0)
       });
     }
     return Array.from(map.values()).sort((a, b) => {
@@ -181,7 +151,7 @@ class ChatStore {
       sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
     });
 
-    sharedSignaling.on('GLOBAL_CHAT_HISTORY', (msg: any) => {
+    sharedSignaling.on('GLOBAL_CHAT_HISTORY', (msg) => {
       const region = this.normalizeRegion(msg?.region);
       const list = Array.isArray(msg?.messages) ? msg.messages : [];
       this.globalMessagesByRegion = {
@@ -190,13 +160,13 @@ class ChatStore {
       };
     });
 
-    sharedSignaling.on('GLOBAL_CHAT_MSG', (msg: any) => {
-      const item = msg?.message as GlobalChatItem | undefined;
+    sharedSignaling.on('GLOBAL_CHAT_MSG', (msg) => {
+      const item = msg?.message;
       if (!item || !item.id) return;
       this.receiveGlobalMessage(item);
     });
 
-    sharedSignaling.on('GLOBAL_CHAT_SYSTEM', (msg: any) => {
+    sharedSignaling.on('GLOBAL_CHAT_SYSTEM', (msg) => {
       const region = this.normalizeRegion(msg?.region);
       const sysItem: GlobalChatItem = {
         id: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -217,39 +187,40 @@ class ChatStore {
       this.receiveGlobalMessage(sysItem);
     });
 
-    sharedSignaling.on('GLOBAL_CHAT_ERROR', (msg: any) => {
+    sharedSignaling.on('GLOBAL_CHAT_ERROR', (msg) => {
       this.lastGlobalError = String(msg?.error || 'No se pudo enviar el mensaje global.');
       if (msg?.code === 'SLOW_MODE' && typeof msg?.retryAfterMs === 'number') {
         this.slowModeUntilMs = Date.now() + msg.retryAfterMs;
       }
     });
 
-    sharedSignaling.on('GLOBAL_CHAT_MUTE_NOTICE', (msg: any) => {
+    sharedSignaling.on('GLOBAL_CHAT_MUTE_NOTICE', (msg) => {
       this.mutedUntilNotice = String(msg?.message || 'Has sido silenciado en el Chat Global.');
       this.lastGlobalError = this.mutedUntilNotice;
     });
 
-    sharedSignaling.on('CLUB_CHAT_HISTORY', (msg: any) => {
-      const list = Array.isArray(msg?.messages) ? (msg.messages as ClubChatItem[]) : [];
+    sharedSignaling.on('CLUB_CHAT_HISTORY', (msg) => {
+      const list = Array.isArray(msg?.messages) ? msg.messages : [];
       this.clubMessages = list.slice(-MAX_CLUB_HISTORY);
     });
 
-    sharedSignaling.on('CLUB_CHAT_MSG', (msg: any) => {
-      const item = msg?.message as ClubChatItem | undefined;
+    sharedSignaling.on('CLUB_CHAT_MSG', (msg) => {
+      const item = msg?.message;
       if (!item?.id) return;
       this.receiveClubMessage(item);
     });
 
-    sharedSignaling.on('CLUB_CHAT_ERROR', (msg: any) => {
+    sharedSignaling.on('CLUB_CHAT_ERROR', (msg) => {
       this.lastClubError = String(msg?.error || 'No se pudo enviar al chat del club.');
     });
 
-    sharedSignaling.on('DM_HISTORY', (msg: any) => {
+    sharedSignaling.on('DM_HISTORY', (msg) => {
       const myId = userProfile.id;
       const peerId = String(msg?.peerUserId || '').trim();
       if (!myId || !peerId || peerId === myId) return;
-      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId) return;
-      const rawList = Array.isArray(msg?.messages) ? (msg.messages as DirectMessageItem[]) : [];
+      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId)
+        return;
+      const rawList = Array.isArray(msg?.messages) ? msg.messages : [];
       const list = rawList.filter(
         (m) =>
           (m.senderId === myId && m.receiverId === peerId) ||
@@ -262,26 +233,27 @@ class ChatStore {
       this.syncDmPresencePeers();
     });
 
-    sharedSignaling.on('DM_MSG', (msg: any) => {
-      const item = msg?.message as DirectMessageItem | undefined;
+    sharedSignaling.on('DM_MSG', (msg) => {
+      const item = msg?.message;
       if (!item?.id) return;
       this.receiveDirectMessage(item);
     });
 
-    sharedSignaling.on('DM_ERROR', (msg: any) => {
+    sharedSignaling.on('DM_ERROR', (msg) => {
       this.lastDmError = String(msg?.error || 'No se pudo enviar el mensaje privado.');
     });
 
-    sharedSignaling.on('DM_CONVERSATIONS', (msg: any) => {
+    sharedSignaling.on('DM_CONVERSATIONS', (msg) => {
       const myId = userProfile.id;
       if (!myId) {
         this.resetSession();
         return;
       }
-      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId) return;
+      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId)
+        return;
       this.ownerUserId = myId;
-      const threads = (msg?.threadsByPeerId ?? {}) as Record<string, DirectMessageItem[]>;
-      const names = (msg?.usernamesById ?? {}) as Record<string, string>;
+      const threads = msg?.threadsByPeerId ?? {};
+      const names = msg?.usernamesById ?? {};
       const nextNames: Record<string, string> = {};
       for (const [uid, uname] of Object.entries(names)) {
         if (uid && uid !== myId && typeof uname === 'string' && uname) {
@@ -349,10 +321,15 @@ class ChatStore {
   }
 
   public normalizeRegion(raw?: string | null): GlobalChatRegion {
-    const clean = String(raw || '').trim().toLowerCase();
-    if (clean === 'canal_1' || clean === 'canal 1' || clean === '1' || clean === 'latam') return 'canal_1';
-    if (clean === 'canal_2' || clean === 'canal 2' || clean === '2' || clean === 'na') return 'canal_2';
-    if (clean === 'canal_3' || clean === 'canal 3' || clean === '3' || clean === 'eu') return 'canal_3';
+    const clean = String(raw || '')
+      .trim()
+      .toLowerCase();
+    if (clean === 'canal_1' || clean === 'canal 1' || clean === '1' || clean === 'latam')
+      return 'canal_1';
+    if (clean === 'canal_2' || clean === 'canal 2' || clean === '2' || clean === 'na')
+      return 'canal_2';
+    if (clean === 'canal_3' || clean === 'canal 3' || clean === '3' || clean === 'eu')
+      return 'canal_3';
     return 'canal_1';
   }
 
@@ -471,7 +448,13 @@ class ChatStore {
   }
 
   public joinClubChat(): void {
-    if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt || !clubStore.myClub) return;
+    if (
+      userProfile.isGuest ||
+      !userProfile.isAuthenticated ||
+      !userProfile.jwt ||
+      !clubStore.myClub
+    )
+      return;
     void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
       .then(([token]) => {
         sharedSignaling.send({
@@ -592,7 +575,10 @@ class ChatStore {
     }
   }
 
-  public sendGlobalMessage(rawText: string, nowMs: number = Date.now()): { ok: boolean; error?: string } {
+  public sendGlobalMessage(
+    rawText: string,
+    nowMs: number = Date.now()
+  ): { ok: boolean; error?: string } {
     this.lastGlobalError = null;
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.isVerified) {
       const err = 'Solo cuentas verificadas pueden escribir en el Chat Global.';
@@ -817,8 +803,7 @@ class ChatStore {
 
   public isSenderMuted(accountId?: string | null, nickname?: string | null): boolean {
     return (
-      playerCardStore.isMuted(accountId, nickname) ||
-      presenceStore.isBlocked(accountId, nickname)
+      playerCardStore.isMuted(accountId, nickname) || presenceStore.isBlocked(accountId, nickname)
     );
   }
 
@@ -835,7 +820,8 @@ class ChatStore {
   }
 
   public syncSessionOwner(accountId: string | null): void {
-    const next = typeof accountId === 'string' && accountId.trim().length > 0 ? accountId.trim() : null;
+    const next =
+      typeof accountId === 'string' && accountId.trim().length > 0 ? accountId.trim() : null;
     if (this.ownerUserId !== next) {
       this.resetSession();
       this.ownerUserId = next;

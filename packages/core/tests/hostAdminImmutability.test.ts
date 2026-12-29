@@ -89,7 +89,13 @@ describe('Host Admin Immutability Guarantee', () => {
   it('preserves host admin immutability inside GameEngine', () => {
     const engine = new GameEngine();
     const host = new Player({ id: 'h1', name: 'Host', team: 'red', isHost: true });
-    const peer = new Player({ id: 'p1', name: 'Peer', team: 'blue', isHost: false, isAdmin: false });
+    const peer = new Player({
+      id: 'p1',
+      name: 'Peer',
+      team: 'blue',
+      isHost: false,
+      isAdmin: false
+    });
 
     engine.addPlayer(host);
     engine.addPlayer(peer);
@@ -110,4 +116,3 @@ describe('Host Admin Immutability Guarantee', () => {
     expect(enginePeer.isAdmin).toBe(false);
   });
 });
-

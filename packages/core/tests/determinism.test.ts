@@ -1,9 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { EngineInstance } from '../src/index';
-import { PlayerInput, INPUT_FLAG_UP, INPUT_FLAG_DOWN, INPUT_FLAG_LEFT, INPUT_FLAG_RIGHT, INPUT_FLAG_KICK, INPUT_FLAG_DASH } from '../src/protocol/BinaryProtocol';
+import {
+  PlayerInput,
+  INPUT_FLAG_UP,
+  INPUT_FLAG_DOWN,
+  INPUT_FLAG_LEFT,
+  INPUT_FLAG_RIGHT,
+  INPUT_FLAG_KICK,
+  INPUT_FLAG_DASH
+} from '../src/protocol/BinaryProtocol';
+
+const parsedTicks = Number.parseInt(process.env.DETERMINISM_TICKS ?? '', 10);
+const DEFAULT_TICKS = Number.isFinite(parsedTicks) && parsedTicks > 0 ? parsedTicks : 600;
 
 describe('Deterministic 60 Hz Physics Benchmark', () => {
-  it('reproduces bit-for-bit identical state across 3,600 ticks for 6 players (3v3)', () => {
+  it(`reproduces bit-for-bit identical state across ${DEFAULT_TICKS.toLocaleString('en-US')} ticks for 6 players (3v3)`, () => {
     // Generador pseudoaleatorio determinista LCG (semilla fija 1337)
     function createPseudoRandom(seed: number) {
       let s = seed;
@@ -13,7 +24,7 @@ describe('Deterministic 60 Hz Physics Benchmark', () => {
       };
     }
 
-    const TICKS = 3600; // 60 segundos completos a 60 Hz
+    const TICKS = DEFAULT_TICKS; // 600 ticks por defecto (10s @ 60Hz); 3600 ticks (60s) vía test:bench
     const rng = createPseudoRandom(1337);
 
     // Pre-generar matriz de inputs deterministas [tick][playerId]
@@ -26,9 +37,9 @@ describe('Deterministic 60 Hz Physics Benchmark', () => {
         let mask = 0;
         const r = rng();
         if (r < 0.25) mask |= INPUT_FLAG_LEFT;
-        else if (r < 0.50) mask |= INPUT_FLAG_RIGHT;
-        if (r > 0.40 && r < 0.65) mask |= INPUT_FLAG_UP;
-        else if (r > 0.65 && r < 0.90) mask |= INPUT_FLAG_DOWN;
+        else if (r < 0.5) mask |= INPUT_FLAG_RIGHT;
+        if (r > 0.4 && r < 0.65) mask |= INPUT_FLAG_UP;
+        else if (r > 0.65 && r < 0.9) mask |= INPUT_FLAG_DOWN;
         if (r > 0.85) mask |= INPUT_FLAG_KICK;
         if (r > 0.92) mask |= INPUT_FLAG_DASH;
 

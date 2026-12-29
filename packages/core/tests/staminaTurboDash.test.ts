@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GameEngine } from '../src/game/GameEngine';
-import { Player, INPUT_UP, INPUT_RIGHT, INPUT_KICK, INPUT_TURBO, INPUT_DASH } from '../src/game/Player';
+import {
+  Player,
+  INPUT_UP,
+  INPUT_RIGHT,
+  INPUT_KICK,
+  INPUT_TURBO,
+  INPUT_DASH
+} from '../src/game/Player';
 import { MatchPhase } from '../src/game/GameFSM';
 import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../src/entities/Disc';
 import { resolveDiscDiscCollision } from '../src/physics/Collision';
@@ -308,7 +315,6 @@ describe('Shared Stamina System (Turbo, Dash, Immobility Recharge & Tackle)', ()
     resolveDiscDiscCollision(attacker, defender);
 
     expect(defender.vel.x).toBeGreaterThan(85); // Significantly greater than 75
-    expect(attacker.vel.x).toBeGreaterThan( attacker.vel.x - 75 ); // Attacker slows down less
+    expect(attacker.vel.x).toBeGreaterThan(attacker.vel.x - 75); // Attacker slows down less
   });
 });
-

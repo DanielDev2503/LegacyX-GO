@@ -15,7 +15,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   let isCompactTopBar = $state(false);
 
@@ -32,9 +32,7 @@
 
   const isOfficialUser = $derived(!userProfile.isGuest && userProfile.isAuthenticated);
   const unreadChatTotal = $derived(
-    chatStore.unreadByChannel.global +
-      chatStore.unreadByChannel.club +
-      chatStore.unreadByChannel.dm
+    chatStore.unreadByChannel.global + chatStore.unreadByChannel.club + chatStore.unreadByChannel.dm
   );
   const friendsOnlineCount = $derived(
     presenceStore.friends.filter((f) => presenceStore.isOnline(f.userId)).length
@@ -117,13 +115,17 @@
         class="profile-main-btn"
         data-testid="topbar-profile-btn"
         onclick={handleProfileClick}
-        title={isOfficialUser ? 'Editar perfil, foto, marco y etiqueta' : 'Personalizar avatar en cancha'}
+        title={isOfficialUser
+          ? 'Editar perfil, foto, marco y etiqueta'
+          : 'Personalizar avatar en cancha'}
       >
         <div class="capsule-avatar">
           <AvatarWithFrame
             avatarUrl={isOfficialUser ? userProfile.avatarUrl : null}
             avatarPresetId={isOfficialUser ? userProfile.avatarPresetId : null}
-            fallbackText={isOfficialUser ? (userProfile.username || gameUI.nickname) : (gameUI.avatarValue || 'INV')}
+            fallbackText={isOfficialUser
+              ? userProfile.username || gameUI.nickname
+              : gameUI.avatarValue || 'INV'}
             frameId={isOfficialUser ? userProfile.equippedFrameId : 'frame_default'}
             level={userProfile.level}
             prestige={userProfile.prestige}
@@ -222,7 +224,11 @@
       use:tooltip={'Chat Multicanal (Global, Club y Privado)'}
       onclick={handleToggleChat}
     >
-      <LobbyIcons name="chat" size={isCompactTopBar ? 18 : 20} active={chatStore.isMobileLobbyDrawerOpen} />
+      <LobbyIcons
+        name="chat"
+        size={isCompactTopBar ? 18 : 20}
+        active={chatStore.isMobileLobbyDrawerOpen}
+      />
       {#if unreadChatTotal > 0}
         <span class="util-badge is-cyan">{unreadChatTotal > 9 ? '9+' : unreadChatTotal}</span>
       {/if}
@@ -237,9 +243,15 @@
       use:tooltip={'Amigos y Presencia en tiempo real'}
       onclick={handleToggleFriends}
     >
-      <LobbyIcons name="friends" size={isCompactTopBar ? 18 : 20} active={presenceStore.isDrawerOpen} />
+      <LobbyIcons
+        name="friends"
+        size={isCompactTopBar ? 18 : 20}
+        active={presenceStore.isDrawerOpen}
+      />
       {#if isOfficialUser && friendsOnlineCount > 0}
-        <span class="util-badge is-online">{friendsOnlineCount > 9 ? '9+' : friendsOnlineCount}</span>
+        <span class="util-badge is-online"
+          >{friendsOnlineCount > 9 ? '9+' : friendsOnlineCount}</span
+        >
       {/if}
     </button>
 
@@ -268,7 +280,11 @@
       use:tooltip={isMusicMuted ? 'Activar música' : 'Silenciar música'}
       onclick={handleToggleMusic}
     >
-      <LobbyIcons name={isMusicMuted ? 'music_off' : 'music_on'} size={isCompactTopBar ? 18 : 20} active={!isMusicMuted} />
+      <LobbyIcons
+        name={isMusicMuted ? 'music_off' : 'music_on'}
+        size={isCompactTopBar ? 18 : 20}
+        active={!isMusicMuted}
+      />
     </button>
 
     <button
@@ -446,7 +462,9 @@
     font-size: 0.94rem;
     font-weight: 800;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .coins-tile-btn:hover {
@@ -475,7 +493,10 @@
     font-weight: 800;
     letter-spacing: 0.02em;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .inventory-tile-btn:hover {
@@ -542,7 +563,10 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease,
+      color 0.15s ease;
   }
 
   .util-icon-btn:hover {
@@ -590,7 +614,9 @@
     color: #03150e;
   }
 
-  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
     .hud-topbar {
       gap: 6px;
     }

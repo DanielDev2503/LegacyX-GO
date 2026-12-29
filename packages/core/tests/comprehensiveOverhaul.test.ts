@@ -32,9 +32,11 @@ describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitbox
       engine.applyModifiers({ staminaRechargeDelay: 1.0, staminaRechargeRate: 25 });
       engine.addPlayer(1, 'red');
       engine.fsm.state = MatchPhase.PLAYING;
-      const rt = (engine as unknown as {
-        getRuntime(id: number): { staminaIdleTimer: number; staminaRegenUnlocked: boolean };
-      }).getRuntime(1);
+      const rt = (
+        engine as unknown as {
+          getRuntime(id: number): { staminaIdleTimer: number; staminaRegenUnlocked: boolean };
+        }
+      ).getRuntime(1);
       const player = engine.players.get(1)!;
       player.stamina = 40;
       rt.staminaIdleTimer = 0;
@@ -143,7 +145,9 @@ describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitbox
 
         for (let t = 0; t < 45; t++) {
           engA.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_UP }]]));
-          engB.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_UP | INPUT_FLAG_KICK }]]));
+          engB.step(
+            new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_UP | INPUT_FLAG_KICK }]])
+          );
         }
 
         const pA = engA.players.get(1)!;
@@ -219,10 +223,21 @@ describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitbox
       simB.fsm.state = MatchPhase.PLAYING;
 
       for (let t = 0; t < 3600; t++) {
-        const m1 = t % 2 === 0 ? INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO : INPUT_FLAG_UP | INPUT_FLAG_KICK;
+        const m1 =
+          t % 2 === 0 ? INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO : INPUT_FLAG_UP | INPUT_FLAG_KICK;
         const m2 = t % 3 === 0 ? INPUT_FLAG_LEFT | INPUT_FLAG_DASH : INPUT_FLAG_DOWN;
-        simA.step(new Map([[1, { inputMask: m1 }], [2, { inputMask: m2 }]]));
-        simB.step(new Map([[1, { inputMask: m1 }], [2, { inputMask: m2 }]]));
+        simA.step(
+          new Map([
+            [1, { inputMask: m1 }],
+            [2, { inputMask: m2 }]
+          ])
+        );
+        simB.step(
+          new Map([
+            [1, { inputMask: m1 }],
+            [2, { inputMask: m2 }]
+          ])
+        );
       }
 
       expect(simA.ball.pos.x).toBe(simB.ball.pos.x);
