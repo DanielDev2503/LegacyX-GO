@@ -21,6 +21,7 @@ import {
   type SupabaseHealthCheckResult
 } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
+import { tryHandleAuthAttributionRoutes } from './auth/profileAttribution.js';
 import {
   validateServerEnv,
   type EnvValidationIssue,
@@ -983,16 +984,15 @@ export function createHttpServer(
       // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
       if (parsedUrl.pathname.startsWith('/api/')) {
         try {
-          if (parsedUrl.pathname === '/api/auth/register' && req.method === 'POST') {
-            const body = asJsonRecord(await readJsonBody(req));
-            const result = await authService.register({
-              username: readStringField(body, 'username'),
-              email: readStringField(body, 'email'),
-              password: readStringField(body, 'password')
-            });
-            return sendJson(res, result.success ? 200 : 400, result);
-          }
-
+          const authAttrRes = await tryHandleAuthAttributionRoutes({
+            pathname: parsedUrl.pathname,
+            method: req.method,
+            req,
+            readBody: async () => asJsonRecord(await readJsonBody(req)),
+            readStringField,
+            authService
+          });
+          if (authAttrRes) return sendJson(res, authAttrRes.status, authAttrRes.payload);
           if (parsedUrl.pathname === '/api/auth/verify' && req.method === 'POST') {
             const body = asJsonRecord(await readJsonBody(req));
             const result = await authService.verifyCode({

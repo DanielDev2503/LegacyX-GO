@@ -4,7 +4,13 @@
   import LandingPage from './ui/screens/LandingPage.svelte';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import { i18nState } from './i18n/locale.svelte.js';
-  import { initAnalytics, trackPageView } from './analytics/analytics.js';
+  import {
+    appendAttributionParamsToHref,
+    captureAttributionFromLocation,
+    initAnalytics,
+    initAnalyticsSync,
+    trackPageView
+  } from './analytics/analytics.js';
   import {
     resolveAppRoute,
     resolveSeoGuideFromPath,
@@ -147,12 +153,15 @@
 
   function navigateTo(href: string): void {
     if (typeof window === 'undefined') return;
-    window.history.pushState(null, '', href);
+    const nextHref = appendAttributionParamsToHref(href, window.location.search);
+    window.history.pushState(null, '', nextHref);
     syncRoute(false);
     window.scrollTo?.(0, 0);
   }
 
   if (typeof window !== 'undefined') {
+    captureAttributionFromLocation();
+    initAnalyticsSync();
     syncRoute(false);
   }
 

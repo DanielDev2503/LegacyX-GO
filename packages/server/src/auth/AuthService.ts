@@ -48,6 +48,7 @@ export type {
   UserRole
 };
 import { isPlaceholderEnvValue, validateServerEnv } from '../envValidation.js';
+import * as ProfileAttr from './profileAttribution.js';
 import {
   fetchWithTimeout,
   getEmailHttpTimeoutMs,
@@ -1067,7 +1068,7 @@ export class AuthService {
     }
   }
 
-  public async register(params: { username: string; email: string; password: string }): Promise<{
+  public async register(params: ProfileAttr.RegisterAccountParams): Promise<{
     success: boolean;
     requiresVerification?: boolean;
     email?: string;
@@ -1121,14 +1122,12 @@ export class AuthService {
         {
           method: 'POST',
           headers: this.buildHeaders(),
-          body: JSON.stringify({
+          body: ProfileAttr.buildGoTrueSignupBody({
             email: cleanEmail,
             password,
-            data: {
-              username: cleanUsername,
-              display_name: cleanUsername,
-              verification_code: code
-            }
+            username: cleanUsername,
+            verificationCode: code,
+            attribution: params.attribution
           })
         },
         getUpstreamHttpTimeoutMs()
@@ -1145,19 +1144,9 @@ export class AuthService {
     const parsedSignup = await safeParseJson<GoTrueSignupResponse>(signupRes);
     const signupBody = parsedSignup.ok ? parsedSignup.data : null;
     if (!signupRes.ok) {
-      const rawErr =
-        (signupBody && typeof signupBody === 'object'
-          ? signupBody.msg || signupBody.error_description || signupBody.message
-          : '') || '';
-      const isSmtpErr =
-        rawErr.toLowerCase().includes('mail') ||
-        rawErr.toLowerCase().includes('smtp') ||
-        signupRes.status >= 500;
       return {
         success: false,
-        error: isSmtpErr
-          ? 'Error al enviar el correo (SMTP): Verifica en Supabase la clave SMTP de Brevo (o desactiva "Confirm email" en Authentication > Providers > Email para permitir registro directo).'
-          : rawErr || `Error al registrar la cuenta (${signupRes.status}).`
+        error: ProfileAttr.formatGoTrueSignupError(signupBody, signupRes.status)
       };
     }
     if (!parsedSignup.ok) {
@@ -1193,6 +1182,15 @@ export class AuthService {
       username: cleanUsername,
       emailDelivered: delivered
     };
+  }
+
+  public saveProfileAttribution(params: ProfileAttr.SaveProfileAttributionParams) {
+    return ProfileAttr.executeSaveProfileAttribution({
+      ...params,
+      callRpc: (args, token) => this.callRpc('set_profile_attribution_once', args, token),
+      isTimeoutError,
+      getErrorMessage
+    });
   }
 
   public async verifyCode(params: { email: string; code: string; password?: string }): Promise<{

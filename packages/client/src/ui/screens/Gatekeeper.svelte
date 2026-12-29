@@ -11,6 +11,7 @@
   import { CONSENT_STORAGE_KEY, getLegalHref } from '../../legal/legalContent.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
+  import { emitGatekeeperAuth } from '../../analytics/profileAttributionSync.js';
   import type { SupportedLocale } from '../../routing/appRoutes.js';
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
@@ -87,9 +88,7 @@
     soundFX.playUIClick();
     const res = await userProfile.login(loginIdentifier, loginPassword);
     if (res.ok) {
-      const platform = resolveAnalyticsPlatform();
-      trackEvent('gatekeeper_pass', { auth_mode: 'email', platform });
-      trackEvent('signup_completed', { auth_mode: 'email', platform });
+      emitGatekeeperAuth('login', 'email');
       gameUI.navigateTo('LOBBY');
     }
   }
@@ -100,6 +99,11 @@
     persistLegalConsent();
     soundFX.ensureContext();
     soundFX.playUIClick();
+    trackEvent('sign_up_started', {
+      method: 'email',
+      auth_mode: 'email',
+      platform: resolveAnalyticsPlatform()
+    });
     const res = await userProfile.register(regUsername, regEmail, regPassword);
     if (res.ok) {
       otpDigits = ['', '', '', '', '', ''];
@@ -162,9 +166,7 @@
       regPassword || loginPassword
     );
     if (res.ok) {
-      const platform = resolveAnalyticsPlatform();
-      trackEvent('gatekeeper_pass', { auth_mode: 'email', platform });
-      trackEvent('signup_completed', { auth_mode: 'email', platform });
+      emitGatekeeperAuth('sign_up', 'email');
       gameUI.navigateTo('LOBBY');
     }
   }
@@ -219,9 +221,7 @@
     soundFX.playUIClick();
     const chosenAvatar = effectiveAvatar || guestRawName.trim().slice(0, 2).toUpperCase() || 'JG';
     userProfile.enterAsGuest(guestRawName, chosenAvatar, gameUI.avatarMode);
-    const platform = resolveAnalyticsPlatform();
-    trackEvent('gatekeeper_pass', { auth_mode: 'guest', platform });
-    trackEvent('signup_completed', { auth_mode: 'guest', platform });
+    emitGatekeeperAuth('guest_enter', 'guest');
     gameUI.navigateTo('LOBBY');
   }
 
@@ -240,9 +240,7 @@
     } catch {
       // Ignore sessionStorage errors
     }
-    const platform = resolveAnalyticsPlatform();
-    trackEvent('gatekeeper_pass', { auth_mode: authMode, platform });
-    trackEvent('signup_completed', { auth_mode: authMode, platform });
+    emitGatekeeperAuth('login', authMode);
     gameUI.setPlayerNickname(userProfile.username);
     gameUI.navigateTo('LOBBY');
   }

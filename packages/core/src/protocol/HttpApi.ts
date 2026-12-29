@@ -28,6 +28,7 @@ import type {
   UserProfileRecord,
   UserRole
 } from './DomainDtos.js';
+import type { ProfileAttribution } from '../analytics/attribution.js';
 
 export interface ApiErrorResponse {
   success: false;
@@ -86,7 +87,18 @@ export interface HttpApiContract {
       username: string;
       email: string;
       password: string;
+      attribution?: ProfileAttribution;
     }
+  >;
+
+  '/api/auth/attribution': HttpApiEndpointSpec<
+    'POST',
+    {
+      success: boolean;
+      updated?: boolean;
+      error?: string;
+    },
+    ProfileAttribution
   >;
 
   '/api/auth/verify': HttpApiEndpointSpec<
