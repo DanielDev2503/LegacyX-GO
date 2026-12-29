@@ -38,9 +38,9 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
     gameUI.chatMessages = [];
     gameUI.settings.chatOpacity = 0.95;
     gameUI.rosterPlayers = [
-      { id: 1, name: 'CyberHost', nickname: 'CyberHost', team: 'red', avatar: 'CH', isHost: true },
-      { id: 2, name: 'Striker', nickname: 'Striker', team: 'blue', avatar: 'ST' },
-      { id: 3, name: 'Keeper', nickname: 'Keeper', team: 'red', avatar: 'KP' }
+      { id: 1, peerId: 'p1', name: 'CyberHost', nickname: 'CyberHost', team: 'red', avatar: 'CH', isAdmin: true, isHost: true, ping: 0 },
+      { id: 2, peerId: 'p2', name: 'Striker', nickname: 'Striker', team: 'blue', avatar: 'ST', isAdmin: false, isHost: false, ping: 20 },
+      { id: 3, peerId: 'p3', name: 'Keeper', nickname: 'Keeper', team: 'red', avatar: 'KP', isAdmin: false, isHost: false, ping: 25 }
     ];
     gameUI.players = [...gameUI.rosterPlayers];
     gameUI.hasCompletedMatch = false;
@@ -56,7 +56,7 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
     userProfile.isGuest = true;
     userProfile.username = '';
     userProfile.email = '';
-    userProfile.role = 'player';
+    userProfile.role = 'jugador';
     userProfile.isVerified = false;
     userProfile.elo = 1000;
     userProfile.stats = {
@@ -123,8 +123,8 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
 
     it('InGameHUD passes gameUI.nickname to getMentionCandidates and msg.sender to segmentChatMentions', () => {
       gameUI.chatMessages = [
-        { id: 'm1', sender: 'CyberHost', team: 'RED', text: 'Yo @CyberHost probando', timestamp: 1 },
-        { id: 'm2', sender: 'Striker', team: 'BLUE', text: 'Oye @CyberHost pasa', timestamp: 2 }
+        { id: 'm1', sender: 'CyberHost', team: 'RED', text: 'Yo @CyberHost probando' },
+        { id: 'm2', sender: 'Striker', team: 'BLUE', text: 'Oye @CyberHost pasa' }
       ];
       const { html } = render(InGameHUD);
       const ownLine = html.slice(html.indexOf('Yo '), html.indexOf('probando'));
@@ -210,7 +210,7 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
 
     it('Item 10: removes sys-bolt-svg from system chat notices and CSS', () => {
       gameUI.chatMessages = [
-        { id: 's1', sender: 'Sistema', team: 'SYSTEM', text: 'Partido iniciado', timestamp: 1, isSystem: true }
+        { id: 's1', sender: 'Sistema', team: 'SYSTEM', text: 'Partido iniciado', isSystem: true }
       ];
       const { html } = render(InGameHUD);
       expect(html).toContain('chat-system-notice');
@@ -289,7 +289,6 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
 
       const makePlayer = (overrides: Partial<PlayerStatEntry>): PlayerStatEntry => ({
         nickname: 'Player',
-        team: 'red',
         points: 100,
         goals: 1,
         assists: 0,
@@ -300,10 +299,10 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       });
 
       const red1 = makePlayer({ nickname: 'Alpha', points: 240, goals: 2, assists: 1, saves: 3, passes: 5, shots: 4 });
-      const blue1 = makePlayer({ nickname: 'Beta', team: 'blue', points: 180, goals: 1, assists: 1, saves: 6, passes: 2, shots: 3, isMvp: true });
+      const blue1 = makePlayer({ nickname: 'Beta', points: 180, goals: 1, assists: 1, saves: 6, passes: 2, shots: 3, isMvp: true });
       gameUI.redTeamStats = [red1];
       gameUI.blueTeamStats = [blue1];
-      gameUI.mvp = blue1;
+      gameUI.mvp = { nickname: blue1.nickname, points: blue1.points, goals: blue1.goals, assists: blue1.assists, team: 'blue' };
       gameUI.lastMatchStats = {
         redScore: 2,
         blueScore: 1,
@@ -312,9 +311,12 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
         winnerTeamName: 'RED',
         redTeamName: 'RED',
         blueTeamName: 'BLUE',
-        redTeam: [red1],
-        blueTeam: [blue1],
-        mvp: blue1
+        redAcronym: 'RED',
+        blueAcronym: 'BLU',
+        mvpPlayerId: null,
+        mvpName: blue1.nickname,
+        mvpScore: blue1.points,
+        players: [red1, blue1]
       };
 
       const { html } = render(TeamSelectModal);
@@ -417,7 +419,7 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       userProfile.isGuest = false;
       userProfile.username = 'Campeon10';
       userProfile.email = 'campeon@legacyx.gg';
-      userProfile.role = 'admin';
+      userProfile.role = 'superadmin';
       userProfile.isVerified = true;
       userProfile.elo = 1420;
       userProfile.stats = {

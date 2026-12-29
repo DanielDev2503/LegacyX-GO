@@ -84,9 +84,17 @@ describe('P2P WebRTC Handshake & Role Hierarchy Integration Tests', () => {
       gameUI.rosterPlayers = [
         {
           id: 1,
+          peerId: 'p1',
           name: 'RedCaptain',
+          nickname: 'RedCaptain',
           team: 'red',
+          avatar: 'RC',
+          isAdmin: true,
+          isHost: true,
+          ping: 0,
           localKit: {
+            name: 'RedHome',
+            tag: 'RED',
             primaryColor: '#ff0000',
             secondaryColor: '#ffffff',
             tertiaryColor: '#ffff00',
@@ -96,19 +104,36 @@ describe('P2P WebRTC Handshake & Role Hierarchy Integration Tests', () => {
         },
         {
           id: 2,
+          peerId: 'p2',
           name: 'RedPlayer2',
+          nickname: 'RedPlayer2',
           team: 'red',
+          avatar: 'R2',
+          isAdmin: false,
+          isHost: false,
+          ping: 15,
           localKit: {
+            name: 'RedAlt',
+            tag: 'R2',
             primaryColor: '#000000',
             secondaryColor: '#000000',
-            tertiaryColor: '#000000'
+            tertiaryColor: '#000000',
+            pattern: 'solid'
           }
         },
         {
           id: 3,
+          peerId: 'p3',
           name: 'BlueCaptain',
+          nickname: 'BlueCaptain',
           team: 'blue',
+          avatar: 'BC',
+          isAdmin: false,
+          isHost: false,
+          ping: 20,
           visitorKit: {
+            name: 'BlueAway',
+            tag: 'BLU',
             primaryColor: '#0000ff',
             secondaryColor: '#ffffff',
             tertiaryColor: '#00ffff',
@@ -165,8 +190,8 @@ describe('P2P WebRTC Handshake & Role Hierarchy Integration Tests', () => {
         avatarType: 'letters'
       });
 
-      expect(host.players.size).toBe(1);
-      const hostPlayer = host.players.get(1);
+      expect((host as any).players.size).toBe(1);
+      const hostPlayer = (host as any).players.get(1);
       expect(hostPlayer).toBeDefined();
       expect(hostPlayer?.name).toBe('HostBoss');
       expect(hostPlayer?.isAdmin).toBe(true);
@@ -179,7 +204,7 @@ describe('P2P WebRTC Handshake & Role Hierarchy Integration Tests', () => {
           type: 'ROOM_CLOSED'
         })
       );
-      expect(host.peers.size).toBe(0);
+      expect((host as any).peers.size).toBe(0);
     });
   });
 });

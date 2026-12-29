@@ -11,7 +11,6 @@ import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
-import { compressReplayGzip, decompressReplayGzip } from '../../recorder/MatchRecorder.svelte.js';
 import {
   AVATAR_MAX_BYTES,
   canUploadCustomAvatar,
@@ -2039,6 +2038,7 @@ class UserProfileStore {
     }
 
     // 2. Comprimir con GZIP
+    const { compressReplayGzip } = await import('../../recorder/MatchRecorder.svelte.js');
     const compressed = await compressReplayGzip(replayFile);
     const replayId =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -2122,6 +2122,7 @@ class UserProfileStore {
       throw new Error('No se pudo descargar la repetición del servidor.');
     }
     const buf = await res.arrayBuffer();
+    const { decompressReplayGzip } = await import('../../recorder/MatchRecorder.svelte.js');
     return decompressReplayGzip(buf);
   }
 

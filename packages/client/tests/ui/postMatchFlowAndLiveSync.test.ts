@@ -153,10 +153,10 @@ describe('Post-Match Flow, Practice Mode, Live Kit/Stadium Sync, Auto Balance & 
       gameUI.isAdmin = true;
       // Setup: Red has 1, Blue has 0, 3 spectators
       gameUI.rosterPlayers = [
-        { id: 1, peerId: 'p1', nickname: 'Host', name: 'Host', team: 'red', number: 1, isAdmin: true, isHost: true, ping: 10 },
-        { id: 2, peerId: 'p2', nickname: 'Spec1', name: 'Spec1', team: 'spectator', number: 2, isAdmin: false, isHost: false, ping: 20 },
-        { id: 3, peerId: 'p3', nickname: 'Spec2', name: 'Spec2', team: 'spectator', number: 3, isAdmin: false, isHost: false, ping: 30 },
-        { id: 4, peerId: 'p4', nickname: 'Spec3', name: 'Spec3', team: 'spectator', number: 4, isAdmin: false, isHost: false, ping: 40 }
+        { id: 1, peerId: 'p1', nickname: 'Host', name: 'Host', team: 'red', avatar: 'H', number: 1, isAdmin: true, isHost: true, ping: 10 },
+        { id: 2, peerId: 'p2', nickname: 'Spec1', name: 'Spec1', team: 'spectator', avatar: 'S1', number: 2, isAdmin: false, isHost: false, ping: 20 },
+        { id: 3, peerId: 'p3', nickname: 'Spec2', name: 'Spec2', team: 'spectator', avatar: 'S2', number: 3, isAdmin: false, isHost: false, ping: 30 },
+        { id: 4, peerId: 'p4', nickname: 'Spec3', name: 'Spec3', team: 'spectator', avatar: 'S3', number: 4, isAdmin: false, isHost: false, ping: 40 }
       ];
 
       // Priority 1: redCount (1) > blueCount (0) -> moves Spec1 to BLUE
@@ -181,9 +181,9 @@ describe('Post-Match Flow, Practice Mode, Live Kit/Stadium Sync, Auto Balance & 
       gameUI.isHost = true;
       gameUI.isAdmin = true;
       gameUI.rosterPlayers = [
-        { id: 1, peerId: 'p1', nickname: 'R1', name: 'R1', team: 'red', number: 1, isAdmin: true, isHost: true, ping: 10 },
-        { id: 2, peerId: 'p2', nickname: 'B1', name: 'B1', team: 'blue', number: 2, isAdmin: false, isHost: false, ping: 10 },
-        { id: 3, peerId: 'p3', nickname: 'Spec1', name: 'Spec1', team: 'spectator', number: 3, isAdmin: false, isHost: false, ping: 20 }
+        { id: 1, peerId: 'p1', nickname: 'R1', name: 'R1', team: 'red', avatar: 'R1', number: 1, isAdmin: true, isHost: true, ping: 10 },
+        { id: 2, peerId: 'p2', nickname: 'B1', name: 'B1', team: 'blue', avatar: 'B1', number: 2, isAdmin: false, isHost: false, ping: 10 },
+        { id: 3, peerId: 'p3', nickname: 'Spec1', name: 'Spec1', team: 'spectator', avatar: 'S1', number: 3, isAdmin: false, isHost: false, ping: 20 }
       ];
 
       // Priority 2 with 1 spectator -> moves to red
@@ -195,9 +195,9 @@ describe('Post-Match Flow, Practice Mode, Live Kit/Stadium Sync, Auto Balance & 
       gameUI.isHost = true;
       gameUI.isAdmin = true;
       gameUI.rosterPlayers = [
-        { id: 1, peerId: 'p1', nickname: 'R1', name: 'R1', team: 'red', number: 1, isAdmin: true, isHost: true, ping: 10 },
-        { id: 2, peerId: 'p2', nickname: 'B1', name: 'B1', team: 'blue', number: 2, isAdmin: false, isHost: false, ping: 10 },
-        { id: 3, peerId: 'p3', nickname: 'S1', name: 'S1', team: 'spectator', number: 3, isAdmin: false, isHost: false, ping: 20 }
+        { id: 1, peerId: 'p1', nickname: 'R1', name: 'R1', team: 'red', avatar: 'R1', number: 1, isAdmin: true, isHost: true, ping: 10 },
+        { id: 2, peerId: 'p2', nickname: 'B1', name: 'B1', team: 'blue', avatar: 'B1', number: 2, isAdmin: false, isHost: false, ping: 10 },
+        { id: 3, peerId: 'p3', nickname: 'S1', name: 'S1', team: 'spectator', avatar: 'S1', number: 3, isAdmin: false, isHost: false, ping: 20 }
       ];
 
       const changed = gameUI.resetTeamsToSpectators();

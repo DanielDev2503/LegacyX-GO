@@ -190,10 +190,20 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
       return {
         id: entry.id,
         username: entry.username,
+        displayName: entry.username,
         email: `${entry.id}@example.com`,
         role: 'jugador',
         isVerified: true,
-        nameChanged: false
+        nameChanged: false,
+        elo: 1000,
+        matchesPlayed: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        goals: 0,
+        assists: 0,
+        saves: 0,
+        mvpCount: 0
       };
     });
 
@@ -221,7 +231,7 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
 
     vi.spyOn(authService, 'fetchClubMessages').mockResolvedValue([]);
     vi.spyOn(authService, 'fetchFullProfile').mockResolvedValue(null);
-    vi.spyOn(authService, 'persistClubMessage').mockResolvedValue(true);
+    vi.spyOn(authService, 'persistClubMessage').mockResolvedValue(undefined);
 
     vi.spyOn(authService, 'leaveOrKickClubMember').mockImplementation(
       async (token?: string | null, targetUserId?: string | null) => {

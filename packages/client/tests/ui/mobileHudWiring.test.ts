@@ -17,8 +17,7 @@ describe('Mobile HUD & App Wiring (Phase 5)', () => {
     gameUI.currentScreen = 'IN_GAME';
     gameUI.fsmPhase = 'PLAYING';
     gameUI.matchPhase = 2;
-    gameUI.activeModal = 'NONE';
-    gameUI.overlayStack = [];
+    gameUI.closeModal();
     gameUI.isHudEditorOpen = false;
     gameUI.isHost = true;
     gameUI.isAdmin = true;

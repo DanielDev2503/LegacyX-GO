@@ -983,8 +983,8 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       const bodyEl = makeMockEl('body', 'body');
       const appEl = makeMockEl('div', 'app-root');
       const bannerEl = makeMockEl('header', 'hudTopBanner', 'hud-container hud-top-banner');
-      bodyEl.appendChild(appEl);
-      appEl.appendChild(bannerEl);
+      (bodyEl as any).appendChild(appEl);
+      (appEl as any).appendChild(bannerEl);
 
       vi.stubGlobal('document', {
         documentElement: docEl,

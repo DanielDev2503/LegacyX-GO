@@ -106,11 +106,15 @@ describe('Option 3 Core Protocol (inputMask + aimAngleByte) & Silent Zero-Alloc 
     const legacyBuf = SnapshotPacket.encode({
       tick: 42,
       matchPhase: 1,
+      matchState: 1,
       timerSeconds: 50,
+      matchTimerSeconds: 50,
       subStateTimer: 0,
       targetTeam: 0,
       scoreRed: 1,
+      redScore: 1,
       scoreBlue: 2,
+      blueScore: 2,
       discs: [
         {
           id: 2,
@@ -161,7 +165,8 @@ describe('Option 3 Core Protocol (inputMask + aimAngleByte) & Silent Zero-Alloc 
     const netStepSpies = extrap.world.goalNets.map((net) => vi.spyOn(net, 'step'));
     const soundEvents: number[] = [];
     const scoreEvents: unknown[] = [];
-    extrap.on('sound', (s) => soundEvents.push(s));
+    extrap.on('wall_hit', (s) => soundEvents.push(s));
+    extrap.on('post_hit', (s) => soundEvents.push(s));
     extrap.on('score_event', (e) => scoreEvents.push(e));
 
     const inputs = new Map([

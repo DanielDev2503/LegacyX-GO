@@ -103,7 +103,7 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       ctxMisaligned
     );
-    expect(misalignedOut.inputMask & INPUT_KICK).toBe(0);
+    expect((misalignedOut.inputMask ?? 0) & INPUT_KICK).toBe(0);
 
     const alignedBot = {
       id: 2,
@@ -129,10 +129,10 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       ctxAligned
     );
-    expect(alignedOut.inputMask & INPUT_KICK).toBeTruthy();
+    expect((alignedOut.inputMask ?? 0) & INPUT_KICK).toBeTruthy();
     expect(
-      (alignedOut.inputMask & INPUT_MAGNUS_LEFT) !== 0 ||
-        (alignedOut.inputMask & INPUT_MAGNUS_RIGHT) !== 0
+      ((alignedOut.inputMask ?? 0) & INPUT_MAGNUS_LEFT) !== 0 ||
+        ((alignedOut.inputMask ?? 0) & INPUT_MAGNUS_RIGHT) !== 0
     ).toBe(true);
   });
 
@@ -191,7 +191,7 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       ctxClearBottom
     );
-    expect(kickBottomOut.inputMask & INPUT_KICK).toBeTruthy();
+    expect((kickBottomOut.inputMask ?? 0) & INPUT_KICK).toBeTruthy();
 
     // Flip opponent onto bottom lane -> bot now selects topMate (-Y) so current alignment refuses kick & orbits
     const oppBlockingBottom = {
@@ -215,7 +215,7 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       ctxClearTop
     );
-    expect(reAimTopOut.inputMask & INPUT_KICK).toBe(0);
+    expect((reAimTopOut.inputMask ?? 0) & INPUT_KICK).toBe(0);
 
     // Sprint chase comparison: easy never triggers turbo, hard does when stamina > 20
     const distantCtx = makeBaseCtx({
@@ -235,8 +235,8 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       distantCtx
     );
-    expect(easyOut.inputMask & INPUT_TURBO).toBe(0);
-    expect(hardOut.inputMask & INPUT_TURBO).toBeTruthy();
+    expect((easyOut.inputMask ?? 0) & INPUT_TURBO).toBe(0);
+    expect((hardOut.inputMask ?? 0) & INPUT_TURBO).toBeTruthy();
   });
 
   it('produces deterministic, scratch-isolated outputs across all roles, difficulties, and near/far ball positions', () => {
@@ -331,7 +331,7 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       gkKickRangeCtx
     );
-    expect(gkKickOut.inputMask & INPUT_KICK).toBeTruthy();
+    expect((gkKickOut.inputMask ?? 0) & INPUT_KICK).toBeTruthy();
 
     const gkKickoffOut = computeBotInput(
       gkBot,
@@ -339,7 +339,7 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       100,
       { ...gkKickRangeCtx, isKickoff: true }
     );
-    expect(gkKickoffOut.inputMask & INPUT_KICK).toBe(0);
+    expect((gkKickoffOut.inputMask ?? 0) & INPUT_KICK).toBe(0);
 
     // Verify scratch arrays do not leak stale players between a large-roster call and a solo-player call
     const soloBot = {
@@ -447,8 +447,8 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
         ctx.ballY = Math.cos(t * 0.07) * 350;
         for (let i = 0; i < players.length; i++) {
           const out = computeBotInput(players[i]!, configs[i]!, 80, ctx);
-          maskChecksum += out.inputMask * (i + 1);
-          if (out.aimAngle !== null) {
+          maskChecksum += (out.inputMask ?? 0) * (i + 1);
+          if (out.aimAngle != null) {
             angleChecksum += out.aimAngle;
           }
         }

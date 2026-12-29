@@ -224,10 +224,10 @@ describe('Phase 2 VFXRegistry Object Pooling, Competitive Modes & Zero shadowBlu
 
     const snap = {
       tick: 10,
-      phase: MatchPhase.PLAY,
-      scoreRed: 0,
-      scoreBlue: 0,
-      timeRemaining: 120,
+      phase: MatchPhase.PLAYING,
+      redScore: 0,
+      blueScore: 0,
+      matchTimer: 120,
       soundMask: 0,
       discs: [
         { id: 1, team: 1, x: -50, y: 0, vx: 220, vy: 0, flags: 16, stamina: 80 },

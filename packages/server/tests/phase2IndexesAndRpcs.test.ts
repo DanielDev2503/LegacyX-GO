@@ -118,10 +118,20 @@ describe('AuthService.fetchDirectMessages RPC integration', () => {
     vi.spyOn(svc, 'verifySession').mockResolvedValue({
       id: myId,
       username: 'PlayerOne',
+      displayName: 'PlayerOne',
       email: 'p1@example.com',
       role: 'jugador',
       isVerified: true,
-      nameChanged: false
+      nameChanged: false,
+      elo: 1000,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      goals: 0,
+      assists: 0,
+      saves: 0,
+      mvpCount: 0
     });
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -209,10 +219,20 @@ describe('AuthService.fetchDirectMessages RPC integration', () => {
     verifySpy.mockResolvedValue({
       id: myId,
       username: 'PlayerOne',
+      displayName: 'PlayerOne',
       email: 'p1@example.com',
       role: 'jugador',
       isVerified: true,
-      nameChanged: false
+      nameChanged: false,
+      elo: 1000,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      goals: 0,
+      assists: 0,
+      saves: 0,
+      mvpCount: 0
     });
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
