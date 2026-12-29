@@ -14,3 +14,7 @@ musica
 video intro
 *.min.js
 *.tsbuildinfo
+AGENTS.md
+docs
+packages/client/docs
+supabase

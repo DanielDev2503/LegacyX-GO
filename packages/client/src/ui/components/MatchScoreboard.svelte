@@ -33,7 +33,7 @@
     compact?: boolean;
   }
 
-  let {
+  const {
     design = 'original',
     redScore = 0,
     blueScore = 0,

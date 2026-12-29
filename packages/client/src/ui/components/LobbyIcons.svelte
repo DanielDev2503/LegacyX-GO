@@ -48,7 +48,7 @@
     active?: boolean;
   }
 
-  let { name, size = 20, active = false }: Props = $props();
+  const { name, size = 20, active = false }: Props = $props();
 </script>
 
 <svg

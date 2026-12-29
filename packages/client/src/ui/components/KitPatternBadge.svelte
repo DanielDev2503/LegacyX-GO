@@ -14,7 +14,7 @@
     shape?: KitBadgeShape;
   }
 
-  let {
+  const {
     kit = null,
     label = '',
     compact = false,

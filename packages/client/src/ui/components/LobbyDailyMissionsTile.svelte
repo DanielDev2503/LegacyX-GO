@@ -6,7 +6,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   let claimingId = $state<string | null>(null);
   let feedbackMsg = $state<string | null>(null);

@@ -285,7 +285,7 @@
 
   const PRESET_LIST: readonly GameplayPreset[] = Object.values(GAMEPLAY_PRESETS);
 
-  let activePresetId = $derived<GameplayPresetId | 'custom'>(
+  const activePresetId = $derived<GameplayPresetId | 'custom'>(
     PRESET_LIST.find((p) => isPresetActive(p))?.id ?? 'custom'
   );
 

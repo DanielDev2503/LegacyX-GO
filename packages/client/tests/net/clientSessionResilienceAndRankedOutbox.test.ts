@@ -255,7 +255,7 @@ describe('Client Session Resilience & Ranked Report Outbox', () => {
     await connectP;
 
     const host = new NetworkHost(sig, 'HostMain');
-    let channelsOpen = true;
+    const channelsOpen = true;
     const mockPeer: any = {
       peerId: 'guest-peer-1',
       linkState: 'connected',

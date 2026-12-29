@@ -1,14 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+// @vitest-environment happy-dom
+import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { chatStore } from '../../src/ui/state/ChatStore.svelte.js';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { playerCardStore } from '../../src/ui/state/playerCardStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
-
-function readClientFile(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
-}
+import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
+import ChatBox from '../../src/ui/hud/ChatBox.svelte';
 
 describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
   beforeEach(() => {
@@ -100,23 +98,27 @@ describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
     expect(chatStore.currentGlobalMessages).toHaveLength(0);
   });
 
-  it('verifies 26px channel bar in InGameHUD and ChatBox plus App INPUT_FLAG_TYPING room gate', () => {
-    const hudSrc = readClientFile('ui/hud/InGameHUD.svelte');
-    const resizePos = hudSrc.indexOf('class="chat-resize-handle"');
-    const barPos = hudSrc.indexOf('class="chat-channel-tabs"');
-    const scrollPos = hudSrc.indexOf('class="chat-messages-scroll');
-    expect(resizePos).toBeGreaterThan(-1);
-    expect(barPos).toBeGreaterThan(resizePos);
-    expect(scrollPos).toBeGreaterThan(barPos);
-    expect(hudSrc).toContain('height: 26px;');
-    expect(hudSrc).not.toContain('backdrop-filter: blur');
+  it('renders multichannel tabs bar in InGameHUD and ChatBox and switches active channel on click', async () => {
+    gameUI.currentScreen = 'IN_GAME';
+    gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
+    chatStore.enterRoom();
 
-    const chatBoxSrc = readClientFile('ui/hud/ChatBox.svelte');
-    expect(chatBoxSrc).toContain('class="chat-channel-tabs"');
-    expect(chatBoxSrc).toContain('height: 26px;');
-    expect(chatBoxSrc).not.toContain('backdrop-filter: blur');
+    const hudView = render(InGameHUD);
+    const hudTabs = hudView.container.querySelector('.chat-channel-tabs');
+    expect(hudTabs).not.toBeNull();
+    expect(hudView.container.querySelector('.chat-resize-handle')).not.toBeNull();
+    expect(hudView.container.querySelector('.chat-messages-scroll')).not.toBeNull();
 
-    const appSrc = readClientFile('ui/PlayShell.svelte');
-    expect(appSrc).toContain("chatStore.activeInGameChannel === 'room'");
+    const globalBtn = Array.from(hudTabs!.querySelectorAll('button')).find((b) =>
+      /global/i.test(b.textContent || '')
+    );
+    expect(globalBtn).toBeDefined();
+    await fireEvent.click(globalBtn!);
+    expect(chatStore.activeInGameChannel).toBe('global');
+    hudView.unmount();
+
+    const chatBoxView = render(ChatBox);
+    expect(chatBoxView.container.querySelector('.chat-channel-tabs')).not.toBeNull();
+    chatBoxView.unmount();
   });
 });

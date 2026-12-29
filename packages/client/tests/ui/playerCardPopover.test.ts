@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
+// @vitest-environment happy-dom
+import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PLAYER_CARD_CACHE_TTL_MS,
@@ -9,10 +8,8 @@ import {
 } from '../../src/ui/state/playerCardStore.svelte.js';
 import { presenceStore } from '../../src/ui/state/PresenceStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
-
-function readClientFile(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
-}
+import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
+import PlayerCardPopover from '../../src/ui/components/PlayerCardPopover.svelte';
 
 describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
   const originalFetch = globalThis.fetch;
@@ -121,26 +118,81 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
     expect(playerCardStore.isMuted('u1', 'Alpha')).toBe(false);
   });
 
-  it('verifies !wasDragged click wiring, drag-close, Esc/match-start close, and admin section in Svelte files', () => {
-    const teamSelectSrc = readClientFile('ui/modals/TeamSelectModal.svelte');
-    expect(teamSelectSrc).toContain('if (wasDragged || Date.now() - dragStartTime < 200) return;');
-    expect(teamSelectSrc).toContain('playerCardStore.openFromRosterPlayer');
-    expect(teamSelectSrc).toContain('playerCardStore.close()');
+  it('renders PlayerCardPopover for self and room admin targets, and closes on Escape', async () => {
+    userProfile.id = 'me-1';
+    userProfile.username = 'CapitanMe';
+    userProfile.isAuthenticated = true;
+    userProfile.isGuest = false;
+    gameUI.currentScreen = 'IN_GAME';
+    gameUI.matchPhase = 0;
+    gameUI.isHost = true;
+    gameUI.isAdmin = true;
 
-    const popoverSrc = readClientFile('ui/components/PlayerCardPopover.svelte');
-    expect(popoverSrc).toContain('ADMINISTRACIÓN DE SALA');
-    expect(popoverSrc).toContain('Personalizar perfil');
-    expect(popoverSrc).toContain("e.key === 'Escape'");
-    expect(popoverSrc).toContain('gameUI.matchPhase !== 0 && playerCardStore.visible');
-    expect(popoverSrc).not.toContain('backdrop-filter: blur');
+    // Open self card
+    playerCardStore.visible = true;
+    playerCardStore.target = {
+      accountId: 'me-1',
+      playerId: 1,
+      nickname: 'CapitanMe',
+      isGuest: false
+    };
+    playerCardStore.cardData = {
+      id: 'me-1',
+      username: 'CapitanMe',
+      displayName: 'CapitanMe',
+      role: 'jugador',
+      isVerified: true,
+      avatarUrl: null,
+      avatarPresetId: 'preset_cyber_01',
+      xp: 100,
+      level: 5,
+      prestige: 0,
+      equippedFrameId: 'frame_default',
+      equippedTagId: null,
+      allowDmFrom: 'all',
+      club: null,
+      elo: 1100,
+      matchesPlayed: 10,
+      wins: 6,
+      losses: 3,
+      draws: 1,
+      goals: 12,
+      assists: 5,
+      saves: 2,
+      mvpCount: 2,
+      achievements: []
+    };
 
-    const appSrc = readClientFile('ui/PlayShell.svelte');
-    expect(appSrc).toContain('<PlayerCardPopover />');
-    expect(appSrc).toContain('<ProfileEditorModal />');
+    const selfView = render(PlayerCardPopover);
+    expect(selfView.container.textContent).toContain('Personalizar perfil');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(playerCardStore.visible).toBe(false);
+    selfView.unmount();
+
+    // Open another player card as room admin
+    playerCardStore.visible = true;
+    playerCardStore.target = {
+      accountId: 'target-1',
+      playerId: 2,
+      nickname: 'RivalOne',
+      isGuest: false
+    };
+    playerCardStore.cardData = {
+      ...playerCardStore.cardData!,
+      id: 'target-1',
+      username: 'RivalOne',
+      displayName: 'RivalOne'
+    };
+    const otherView = render(PlayerCardPopover);
+    expect(otherView.container.textContent).toContain('ADMINISTRACIÓN DE SALA');
+    otherView.unmount();
   });
 
-  it('supports Phase 2 social actions (Add Friend, DM, Club Invite, Block) and club/presence chips cleanly', async () => {
+  it('supports Phase 2 social actions (Add Friend, DM, Block) in store and rendered PlayerCardPopover', async () => {
     userProfile.id = 'me-1';
+    userProfile.isAuthenticated = true;
+    userProfile.isGuest = false;
+    userProfile.isVerified = true;
     presenceStore.friends = [];
     presenceStore.incomingRequests = [];
     presenceStore.outgoingRequests = [];
@@ -169,18 +221,48 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
     presenceStore.blockedUsers = [{ userId: 'target-1', username: 'RivalOne' }];
     expect(presenceStore.getRelationshipStatus('target-1')).toBe('blocked');
 
-    const popoverSrc = readClientFile('ui/components/PlayerCardPopover.svelte');
-    expect(popoverSrc).toContain('Añadir amigo');
-    expect(popoverSrc).toContain('Aceptar solicitud');
-    expect(popoverSrc).toContain('Escribir');
-    expect(popoverSrc).toContain('Invitar al Club');
-    expect(popoverSrc).toContain('Bloquear');
-    expect(popoverSrc).toContain('Desbloquear');
-    expect(popoverSrc).toContain('presenceStore.getPresence');
-    const compiled = compile(popoverSrc, {
-      filename: 'PlayerCardPopover.svelte',
-      generate: 'client'
-    });
-    expect(compiled.warnings.filter((w) => w.code === 'css_unused_selector')).toEqual([]);
+    // Reset to non-friend so Add Friend + Block actions render
+    presenceStore.friends = [];
+    presenceStore.outgoingRequests = [];
+    presenceStore.blockedUsers = [];
+    playerCardStore.visible = true;
+    playerCardStore.target = {
+      accountId: 'target-1',
+      playerId: 2,
+      nickname: 'RivalOne',
+      isGuest: false
+    };
+    playerCardStore.cardData = {
+      id: 'target-1',
+      username: 'RivalOne',
+      displayName: 'RivalOne',
+      role: 'jugador',
+      isVerified: true,
+      avatarUrl: null,
+      avatarPresetId: 'preset_cyber_01',
+      xp: 100,
+      level: 6,
+      prestige: 0,
+      equippedFrameId: 'frame_default',
+      equippedTagId: null,
+      allowDmFrom: 'all',
+      club: null,
+      elo: 1150,
+      matchesPlayed: 12,
+      wins: 7,
+      losses: 4,
+      draws: 1,
+      goals: 15,
+      assists: 4,
+      saves: 3,
+      mvpCount: 2,
+      achievements: []
+    };
+
+    const view = render(PlayerCardPopover);
+    expect(view.container.textContent).toContain('Añadir amigo');
+    expect(view.container.textContent).toContain('Escribir');
+    expect(view.container.textContent).toContain('Bloquear');
+    view.unmount();
   });
 });

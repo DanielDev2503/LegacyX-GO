@@ -250,8 +250,10 @@ describe('Phase 5 Audit Suite — Signaling Heartbeat, Host Grace/Reclaim, Zombi
       expect(r.length).toBe(2);
     }
 
-    process.env.METERED_DOMAIN = prevDomain;
-    process.env.METERED_API_KEY = prevKey;
+    if (prevDomain === undefined) delete process.env.METERED_DOMAIN;
+    else process.env.METERED_DOMAIN = prevDomain;
+    if (prevKey === undefined) delete process.env.METERED_API_KEY;
+    else process.env.METERED_API_KEY = prevKey;
     resetCachedIceServers();
   });
 });

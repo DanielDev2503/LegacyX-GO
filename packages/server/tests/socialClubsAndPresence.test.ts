@@ -246,10 +246,10 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
           wins: 0,
           created_at: '2026-01-01T00:00:00.000Z'
         },
-        myRole: me.role,
+        myRole: me.role as 'president' | 'captain' | 'member',
         members: Array.from(members.values()).map((m) => ({
           userId: m.userId,
-          role: m.role,
+          role: m.role as 'president' | 'captain' | 'member',
           joinedAt: '2026-01-01T00:00:00.000Z',
           username: m.username,
           avatarUrl: null,

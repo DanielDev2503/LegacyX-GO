@@ -25,28 +25,28 @@
   let dragStartClientY = $state(0);
   let dragStartOffsetPx = $state<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  let isEditorActive = $derived(
+  const isEditorActive = $derived(
     Boolean(
       gameUI.isHudEditorOpen ||
       (gameUI as unknown as { isEditingMobileHud?: boolean }).isEditingMobileHud
     )
   );
 
-  let hudScale = $derived(
+  const hudScale = $derived(
     Math.max(0.7, Math.min(1.5, Number(gameUI.settings.mobileHudScale) || 1.0))
   );
-  let hudOpacity = $derived(
+  const hudOpacity = $derived(
     Math.max(0.25, Math.min(1.0, Number(gameUI.settings.mobileHudOpacity) || 0.78))
   );
 
-  let viewportW = $derived(
+  const viewportW = $derived(
     gameUI.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 844) || 844
   );
-  let viewportH = $derived(
+  const viewportH = $derived(
     gameUI.viewportHeight || (typeof window !== 'undefined' ? window.innerHeight : 390) || 390
   );
 
-  let joystickOffset = $derived(
+  const joystickOffset = $derived(
     resolveMobileControlPixelOffset(
       'joystick',
       viewportW,
@@ -54,7 +54,7 @@
       gameUI.settings.mobileCustomLayout
     )
   );
-  let kickClusterOffset = $derived(
+  const kickClusterOffset = $derived(
     resolveMobileControlPixelOffset(
       'kickCluster',
       viewportW,
@@ -62,7 +62,7 @@
       gameUI.settings.mobileCustomLayout
     )
   );
-  let dashOffset = $derived(
+  const dashOffset = $derived(
     resolveMobileControlPixelOffset(
       'dash',
       viewportW,
@@ -70,7 +70,7 @@
       gameUI.settings.mobileCustomLayout
     )
   );
-  let turboOffset = $derived(
+  const turboOffset = $derived(
     resolveMobileControlPixelOffset(
       'turbo',
       viewportW,
@@ -78,7 +78,7 @@
       gameUI.settings.mobileCustomLayout
     )
   );
-  let emotesOffset = $derived(
+  const emotesOffset = $derived(
     resolveMobileControlPixelOffset(
       'emotes',
       viewportW,
@@ -87,68 +87,70 @@
     )
   );
 
-  let joyState = $derived.by(() => {
+  const joyState = $derived.by(() => {
     void uiTick;
     return mobileTouchController.getJoystickState();
   });
 
-  let isKickPressed = $derived.by(() => {
+  const isKickPressed = $derived.by(() => {
     void uiTick;
     return mobileTouchController.isKickActive();
   });
 
-  let isCurveLeftPressed = $derived.by(() => {
+  const isCurveLeftPressed = $derived.by(() => {
     void uiTick;
     return mobileTouchController.isCurveLeftActive();
   });
 
-  let isCurveRightPressed = $derived.by(() => {
+  const isCurveRightPressed = $derived.by(() => {
     void uiTick;
     return mobileTouchController.isCurveRightActive();
   });
 
-  let isTurboActive = $derived.by(() => {
+  const isTurboActive = $derived.by(() => {
     void uiTick;
     return mobileTouchController.isTurboActive() || gameUI.localIsTurbo;
   });
 
-  let isEmoteMenuOpen = $derived.by(() => {
+  const isEmoteMenuOpen = $derived.by(() => {
     void uiTick;
     return mobileTouchController.isEmoteMenuOpen;
   });
 
-  let hoveredEmoteIndex = $derived.by(() => {
+  const hoveredEmoteIndex = $derived.by(() => {
     void uiTick;
     return mobileTouchController.hoveredEmoteIndex;
   });
 
-  let emoteAuthWarning = $derived.by(() => {
+  const emoteAuthWarning = $derived.by(() => {
     void uiTick;
     return mobileTouchController.emoteAuthWarning;
   });
 
-  let isFocusingMinimap = $derived.by(() => {
+  const isFocusingMinimap = $derived.by(() => {
     void uiTick;
     return mobileTouchController.isHoldingMinimap || gameUI.isFocusingBall;
   });
 
-  let staminaPct = $derived(Math.max(0, Math.min(100, Number(gameUI.localStamina ?? 100))));
-  let dashCooldownSec = $derived(Math.max(0, Number(gameUI.localDashCooldown ?? 0)));
-  let dashMaxCooldownSec = $derived(
+  const staminaPct = $derived(Math.max(0, Math.min(100, Number(gameUI.localStamina ?? 100))));
+  const dashCooldownSec = $derived(Math.max(0, Number(gameUI.localDashCooldown ?? 0)));
+  const dashMaxCooldownSec = $derived(
     Math.max(
       0.2,
       Number(gameUI.localDashMaxCooldown) || Number(gameUI.modifiers.dashCooldown) || 1.0
     )
   );
-  let dashCooldownRatio = $derived(Math.max(0, Math.min(1, dashCooldownSec / dashMaxCooldownSec)));
+  const dashCooldownRatio = $derived(
+    Math.max(0, Math.min(1, dashCooldownSec / dashMaxCooldownSec))
+  );
 
   const RING_CIRCUMFERENCE = 2 * Math.PI * 28; // r = 28 -> ~175.93
-  let dashRingOffset = $derived(RING_CIRCUMFERENCE * (1 - dashCooldownRatio));
-  let staminaRingOffset = $derived(RING_CIRCUMFERENCE * (1 - staminaPct / 100));
+  const dashRingOffset = $derived(RING_CIRCUMFERENCE * (1 - dashCooldownRatio));
+  const staminaRingOffset = $derived(RING_CIRCUMFERENCE * (1 - staminaPct / 100));
 
-  let emoteItems = $derived((gameUI.settings.emoteTriggers || []).slice(0, 6));
+  const emoteItems = $derived((gameUI.settings.emoteTriggers || []).slice(0, 6));
 
-  let minimapHitBox = $derived.by(() => {
+  const minimapHitBox = $derived.by(() => {
     if (gameUI.isTutorialMode) {
       return { width: 144, height: Math.round(144 * 0.48) };
     }

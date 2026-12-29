@@ -6,7 +6,7 @@
     children?: Snippet;
   }
 
-  let { children }: Props = $props();
+  const { children }: Props = $props();
 
   function handleBoundaryError(error: unknown): void {
     console.error('[AppErrorBoundary] Uncaught component render error:', error);

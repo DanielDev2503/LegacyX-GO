@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { userProfile } from '../state/userProfile.svelte.js';
-  import { AVATAR_PRESETS } from '../config/avatarPresets.js';
   import {
     ALL_COSMETIC_CATALOG,
+    AVATAR_PRESET_CATALOG,
     FRAME_CATALOG,
     TAG_CATALOG,
     TURBO_CATALOG,
@@ -32,7 +32,7 @@
     onGoCreateAccount?: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   let activeCategory = $state<CosmeticCategory>('turbo');
   let selectedItemId = $state<string>('turbo_lightning');
@@ -68,21 +68,10 @@
 
   const PITCH_SIZES: readonly ('1v1' | '3v3' | '7v7' | '11v11')[] = ['1v1', '3v3', '7v7', '11v11'];
 
-  const AVATAR_SHOP_ITEMS: CosmeticItemDef[] = AVATAR_PRESETS.map((p) => ({
-    id: p.id,
-    category: 'avatar_preset',
-    name: p.name,
-    description: p.description,
-    rarity: 'common',
-    priceCoins: 0,
-    unlockSource: 'free',
-    accentColor: p.accent
-  }));
-
   const categoryItems = $derived.by(() => {
     if (activeCategory === 'frame') return [...FRAME_CATALOG];
     if (activeCategory === 'tag') return [...TAG_CATALOG];
-    if (activeCategory === 'avatar_preset') return AVATAR_SHOP_ITEMS;
+    if (activeCategory === 'avatar_preset') return [...AVATAR_PRESET_CATALOG];
     if (activeCategory === 'ball') return [...BALL_SHOP_CATALOG];
     if (activeCategory === 'turbo') return [...TURBO_CATALOG];
     if (activeCategory === 'magnus') return [...MAGNUS_CATALOG];
@@ -200,7 +189,7 @@
         : cat === 'tag'
           ? TAG_CATALOG[0]
           : cat === 'avatar_preset'
-            ? AVATAR_SHOP_ITEMS[0]
+            ? AVATAR_PRESET_CATALOG[0]
             : cat === 'ball'
               ? (BALL_SHOP_CATALOG.find((b) => b.unlockSource === 'shop') ?? BALL_SHOP_CATALOG[0])
               : cat === 'turbo'

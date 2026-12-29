@@ -46,13 +46,13 @@
   let regPassword = $state('');
 
   let otpDigits = $state<string[]>(['', '', '', '', '', '']);
-  let otpRefs = $state<Array<HTMLInputElement | null>>([null, null, null, null, null, null]);
+  const otpRefs = $state<Array<HTMLInputElement | null>>([null, null, null, null, null, null]);
 
   // Sección 2: Estado de Invitado (prefijo obligatorio inv_)
   const initialCleanGuest = gameUI.nickname.replace(/^(inv_)+/i, '').trim() || 'Jugador';
   let guestRawName = $state(initialCleanGuest);
-  let guestPreviewName = $derived(formatGuestNickname(guestRawName));
-  let isGuestNameValid = $derived(guestRawName.trim().length > 0);
+  const guestPreviewName = $derived(formatGuestNickname(guestRawName));
+  const isGuestNameValid = $derived(guestRawName.trim().length > 0);
 
   let hasUserManuallyEditedAvatar = $state(
     Boolean(
@@ -61,7 +61,7 @@
     )
   );
 
-  let effectiveAvatar = $derived(
+  const effectiveAvatar = $derived(
     gameUI.avatarValue ||
       (!hasUserManuallyEditedAvatar && gameUI.avatarMode === 'letters'
         ? guestRawName.trim().slice(0, 2).toUpperCase() || 'JG'
@@ -324,7 +324,8 @@
           </div>
           <!-- prettier-ignore -->
           <p class="invite-banner-text">
-            Has sido invitado a la sala <strong>#{gameUI.pendingInviteRoomId}</strong>. Inicia sesión o elige un nickname de invitado para unirte automáticamente.
+            Has sido invitado a la sala <strong>#{gameUI.pendingInviteRoomId}</strong>. Inicia
+            sesión o elige un nickname de invitado para unirte automáticamente.
           </p>
         </div>
       </div>

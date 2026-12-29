@@ -67,7 +67,7 @@
   let annContent = $state('');
 
   // Kit editor state derived from clubStore (shared KitEditor with cloud auto-save)
-  let clubLocalKit = $derived.by((): TeamKitConfig => {
+  const clubLocalKit = $derived.by((): TeamKitConfig => {
     const club = clubStore.myClub;
     if (!club) {
       return {
@@ -99,7 +99,7 @@
     };
   });
 
-  let clubVisitorKit = $derived.by((): TeamKitConfig => {
+  const clubVisitorKit = $derived.by((): TeamKitConfig => {
     const club = clubStore.myClub;
     if (!club) {
       return {

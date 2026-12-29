@@ -20,7 +20,7 @@
     onChange: (local: TeamKitConfig, visitor: TeamKitConfig) => void;
   }
 
-  let {
+  const {
     localKit,
     visitorKit,
     showIdentityInputs = true,
@@ -37,8 +37,8 @@
   let activeKitTab = $state<'local' | 'visitor'>('local');
   let activeKitColorChannel = $state<KitColorChannel>('primaryColor');
 
-  let currentKit = $derived(activeKitTab === 'local' ? localKit : visitorKit);
-  let activeChannelHex = $derived(
+  const currentKit = $derived(activeKitTab === 'local' ? localKit : visitorKit);
+  const activeChannelHex = $derived(
     activeKitColorChannel === 'primaryColor'
       ? currentKit.primaryColor
       : activeKitColorChannel === 'secondaryColor'
@@ -46,7 +46,7 @@
         : currentKit.tertiaryColor || '#ffffff'
   );
 
-  let hasOutline = $derived(
+  const hasOutline = $derived(
     Boolean(
       currentKit.outline === true ||
       currentKit.hasOutline === true ||
@@ -58,7 +58,7 @@
     )
   );
 
-  let previewLabel = $derived(
+  const previewLabel = $derived(
     (showIdentityInputs ? currentKit.tag || localKit.tag : clubBadgeTag || currentKit.tag) ||
       (activeKitTab === 'local' ? 'RED' : 'BLU')
   );

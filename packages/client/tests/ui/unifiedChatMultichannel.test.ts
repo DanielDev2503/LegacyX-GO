@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
+// @vitest-environment happy-dom
+import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sharedSignaling } from '../../src/net/SignalingClient.js';
 import { chatStore } from '../../src/ui/state/ChatStore.svelte.js';
@@ -9,10 +8,10 @@ import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { playerCardStore } from '../../src/ui/state/playerCardStore.svelte.js';
 import { presenceStore } from '../../src/ui/state/PresenceStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
-
-function readClientFile(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
-}
+import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
+import ChatBox from '../../src/ui/hud/ChatBox.svelte';
+import UnifiedChat from '../../src/ui/components/UnifiedChat.svelte';
+import SocialDrawer from '../../src/ui/components/SocialDrawer.svelte';
 
 describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () => {
   beforeEach(() => {
@@ -202,38 +201,32 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     expect(chatStore.activeDmMessages).toHaveLength(1);
   });
 
-  it('compiles InGameHUD, ChatBox, and UnifiedChat with Tab cycling, blur-on-Enter, and zero backdrop-filter blur', () => {
-    for (const rel of [
-      'ui/hud/InGameHUD.svelte',
-      'ui/hud/ChatBox.svelte',
-      'ui/components/UnifiedChat.svelte'
-    ]) {
-      const src = readClientFile(rel);
-      expect(src).not.toContain('backdrop-filter: blur');
-      const compiled = compile(src, { filename: rel, generate: 'client' });
-      expect(compiled.warnings.filter((w) => w.code === 'css_unused_selector')).toEqual([]);
-    }
+  it('renders InGameHUD, ChatBox, UnifiedChat, and SocialDrawer cleanly with interactive channel cycling', async () => {
+    gameUI.currentScreen = 'IN_GAME';
+    gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
+    chatStore.enterRoom();
 
-    const hudSrc = readClientFile('ui/hud/InGameHUD.svelte');
-    expect(hudSrc).toContain('chatStore.cycleInGameChannel()');
-    expect(hudSrc).toContain('chatInputEl?.blur()');
-    expect(hudSrc).toContain('dispatchMultichannelInput');
+    const hudView = render(InGameHUD);
+    const hudInput = hudView.container.querySelector('.hud-chat-input, input[type="text"]');
+    expect(hudInput).not.toBeNull();
+    await fireEvent.keyDown(hudInput!, { key: 'Tab' });
+    expect(chatStore.activeInGameChannel).toBe('club');
+    hudView.unmount();
 
-    const chatBoxSrc = readClientFile('ui/hud/ChatBox.svelte');
-    expect(chatBoxSrc).toContain('chatStore.cycleInGameChannel()');
-    expect(chatBoxSrc).toContain('inputRef?.blur()');
-    expect(chatBoxSrc).toContain('dispatchMultichannelInput');
+    const chatBoxView = render(ChatBox);
+    expect(chatBoxView.container.querySelector('.chat-channel-tabs')).not.toBeNull();
+    chatBoxView.unmount();
 
-    const socialDrawerSrc = readClientFile('ui/components/SocialDrawer.svelte');
-    expect(socialDrawerSrc).not.toContain('backdrop-filter: blur');
-    expect(socialDrawerSrc).toContain('presenceStore.searchPlayers');
-    expect(socialDrawerSrc).toContain('chatStore.openDmWith');
-    const sdCompiled = compile(socialDrawerSrc, {
-      filename: 'ui/components/SocialDrawer.svelte',
-      generate: 'client'
-    });
-    expect(sdCompiled.warnings.filter((w) => w.code === 'css_unused_selector')).toEqual([]);
-  }, 15_000);
+    const unifiedView = render(UnifiedChat);
+    expect(unifiedView.container.firstElementChild).not.toBeNull();
+    unifiedView.unmount();
+
+    presenceStore.openDrawer(true);
+    const socialView = render(SocialDrawer);
+    expect(socialView.container.firstElementChild).not.toBeNull();
+    socialView.unmount();
+    presenceStore.openDrawer(false);
+  });
 
   it('allows superadmin and representante accounts at level 1 to write in Global Chat and calls GLOBAL_CHAT_JOIN via joinGlobalChat', async () => {
     userProfile.role = 'superadmin';

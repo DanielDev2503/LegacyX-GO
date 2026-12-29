@@ -7,7 +7,7 @@
     animate?: boolean;
   }
 
-  let { tagId = null, compact = false, animate = true }: Props = $props();
+  const { tagId = null, compact = false, animate = true }: Props = $props();
 
   const tag = $derived(getTagById(tagId));
   const rarity = $derived(tag ? getRarityMeta(tag.rarity) : null);

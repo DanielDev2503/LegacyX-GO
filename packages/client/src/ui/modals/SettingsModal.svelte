@@ -199,7 +199,7 @@
   // Gamepad / Controller remapping state & live detector
   let rebindingGamepadAction = $state<keyof GamepadBindConfig | null>(null);
   let connectedGamepadName = $state<string | null>(null);
-  let gamepadPrevPressed = new Set<number>();
+  const gamepadPrevPressed = new Set<number>();
 
   const GAMEPAD_BIND_ITEMS: readonly {
     action: keyof GamepadBindConfig;
@@ -347,15 +347,15 @@
   }
 
   // Mobile Touch Controls & HUD Customization Helpers
-  let mobileHudScaleValue = $derived(
+  const mobileHudScaleValue = $derived(
     Math.max(
       0.7,
       Math.min(1.4, Math.round((Number(gameUI.settings.mobileHudScale) || 1.0) * 20) / 20)
     )
   );
-  let mobileHudScalePercent = $derived(Math.round(mobileHudScaleValue * 100));
+  const mobileHudScalePercent = $derived(Math.round(mobileHudScaleValue * 100));
 
-  let mobileHudOpacityPercent = $derived(
+  const mobileHudOpacityPercent = $derived(
     Math.max(
       20,
       Math.min(

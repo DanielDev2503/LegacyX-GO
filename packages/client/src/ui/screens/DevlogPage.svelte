@@ -5,7 +5,7 @@
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
-  let { slug = null }: { slug?: string | null } = $props();
+  const { slug = null }: { slug?: string | null } = $props();
 
   const posts = getDevlogPosts();
   const activePost = $derived(slug ? getDevlogPost(slug) : undefined);

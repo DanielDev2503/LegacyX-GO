@@ -5,14 +5,16 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Asegurar que devDependencies (como TypeScript) se instalen
+# Asegurar que devDependencies (como TypeScript) se instalen sin descargar Electron
 ENV NODE_ENV=development
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 
 # Copiar manifiestos de workspaces y dependencias
-COPY package.json package-lock.json* tsconfig.base.json vitest.shared.ts svelte.config.js ./
+COPY package.json package-lock.json* tsconfig.base.json vitest.shared.ts vitest.config.ts svelte.config.js ./
 COPY packages/core/package.json ./packages/core/
 COPY packages/server/package.json ./packages/server/
 COPY packages/client/package.json ./packages/client/
+COPY packages/desktop/package.json ./packages/desktop/
 
 # Instalar todas las dependencias en la raíz del workspace
 RUN npm ci
@@ -21,6 +23,7 @@ RUN npm ci
 COPY packages/core ./packages/core
 COPY packages/server ./packages/server
 COPY packages/client ./packages/client
+COPY packages/desktop ./packages/desktop
 COPY supabase ./supabase
 COPY ["video intro", "./video intro"]
 COPY ["musica", "./musica"]
@@ -28,6 +31,7 @@ COPY ["musica", "./musica"]
 # Build-time public client env vars injected by Railway
 ARG VITE_API_URL
 ARG VITE_SIGNALING_URL
+ARG VITE_STUN_URLS
 ARG VITE_ICE_STUN_URLS
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
@@ -40,7 +44,7 @@ ARG VITE_ADMOB_TEST_MODE
 ARG VITE_ADMOB_ANDROID_INTERSTITIAL_ID
 ARG VITE_ADMOB_ANDROID_REWARDED_ID
 
-# Compilar core primero, ejecutar typecheck y tests pre-despliegue, y luego compilar server y client
+# Compilar core primero, validar arranque ESM, ejecutar typecheck y tests pre-despliegue, y luego compilar server y client
 RUN npm run build -w @legacyx/core
 RUN node -e "import('/app/packages/core/dist/index.js').then(() => console.log('CORE_ESM_OK'))"
 RUN npm run check -w @legacyx/core && npm run check -w @legacyx/server && npm run check -w @legacyx/client
@@ -68,15 +72,14 @@ COPY package.json package-lock.json* ./
 COPY packages/core/package.json ./packages/core/
 COPY packages/server/package.json ./packages/server/
 COPY packages/client/package.json ./packages/client/
+COPY packages/desktop/package.json ./packages/desktop/
 
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --omit=optional
 
 # Copiar los dist compilados preservando exactamente la estructura de carpetas
 COPY --from=builder /app/packages/core/dist ./packages/core/dist
 COPY --from=builder /app/packages/server/dist ./packages/server/dist
 COPY --from=builder /app/packages/client/dist ./packages/client/dist
-COPY --from=builder ["/app/video intro", "./video intro"]
-COPY --from=builder ["/app/musica", "./musica"]
 
 # Si server utiliza archivos de configuración json o estáticos adicionales, copiarlos:
 COPY packages/server/room.config.json* ./packages/server/

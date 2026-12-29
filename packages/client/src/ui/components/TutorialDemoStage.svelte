@@ -13,7 +13,7 @@
     keys: TutorialControlSummary;
   }
 
-  let { stepId, controlMode, keys }: Props = $props();
+  const { stepId, controlMode, keys }: Props = $props();
 
   let canvasEl = $state<HTMLCanvasElement | null>(null);
   let isPaused = $state(false);

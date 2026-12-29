@@ -11,7 +11,7 @@
     segmentChatMentions
   } from '../utils/chatMentions.js';
 
-  let {
+  const {
     onSendChat = (_text: string) => {}
   }: {
     onSendChat?: (text: string) => void;
@@ -23,19 +23,19 @@
   let inputRef = $state<HTMLInputElement | null>(null);
   let messagesRef = $state<HTMLDivElement | null>(null);
 
-  let knownRosterNames = $derived(gameUI.rosterPlayers.map((p) => p.name));
+  const knownRosterNames = $derived(gameUI.rosterPlayers.map((p) => p.name));
 
-  let activeMentionToken = $derived(
+  const activeMentionToken = $derived(
     gameUI.isChatFocused ? findActiveMentionToken(chatInput, chatCursor) : null
   );
 
-  let mentionCandidates = $derived(
+  const mentionCandidates = $derived(
     activeMentionToken
       ? getMentionCandidates(activeMentionToken.query, gameUI.rosterPlayers, gameUI.nickname)
       : []
   );
 
-  let isMentionMenuOpen = $derived(
+  const isMentionMenuOpen = $derived(
     Boolean(gameUI.isChatFocused && activeMentionToken && mentionCandidates.length > 0)
   );
 
@@ -128,7 +128,7 @@
   let dmSearch = $state('');
   let lastHandledFocusNonce = 0;
 
-  let filteredDmContacts = $derived.by(() => {
+  const filteredDmContacts = $derived.by(() => {
     const q = dmSearch.trim().toLowerCase();
     if (!q) return chatStore.dmContacts;
     return chatStore.dmContacts.filter((c) => c.username.toLowerCase().includes(q));

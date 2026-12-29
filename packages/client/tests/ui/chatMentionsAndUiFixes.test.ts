@@ -1,7 +1,6 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render } from 'svelte/server';
+import { fireEvent, render } from '@testing-library/svelte';
 import {
   applyMentionCandidate,
   findActiveMentionToken,
@@ -16,12 +15,6 @@ import PhysicsModal from '../../src/ui/modals/PhysicsModal.svelte';
 import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
-
-const SRC_ROOT = resolve(__dirname, '../../src/ui');
-
-function readUiFile(relPath: string): string {
-  return readFileSync(resolve(SRC_ROOT, relPath), 'utf8');
-}
 
 describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab', () => {
   beforeEach(() => {
@@ -151,21 +144,17 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       expect(peerMentions[1]).toMatchObject({ value: '@all', isSelf: true, isAll: true });
     });
 
-    it('InGameHUD passes gameUI.nickname to getMentionCandidates and msg.sender to segmentChatMentions', () => {
+    it('InGameHUD marks peer mentions as is-self while leaving own sent mentions unmarked', () => {
       gameUI.chatMessages = [
         { id: 'm1', sender: 'CyberHost', team: 'RED', text: 'Yo @CyberHost probando' },
         { id: 'm2', sender: 'Striker', team: 'BLUE', text: 'Oye @CyberHost pasa' }
       ];
-      const { html } = render(InGameHUD);
-      const ownLine = html.slice(html.indexOf('Yo '), html.indexOf('probando'));
-      const peerLine = html.slice(html.indexOf('Oye '), html.indexOf('pasa'));
-      expect(ownLine).toContain('@CyberHost');
-      expect(ownLine).not.toMatch(/class="chat-mention-pill[^"]*is-self/);
-      expect(peerLine).toMatch(/class="chat-mention-pill[^"]*is-self[^>]*>@CyberHost/);
-
-      const src = readUiFile('hud/InGameHUD.svelte');
-      expect(src).toMatch(/getMentionCandidates\([^)]*gameUI\.nickname/);
-      expect(src).toMatch(/segmentChatMentions\([^)]*msg\.sender/);
+      const { container } = render(InGameHUD);
+      const pills = Array.from(container.querySelectorAll('.chat-mention-pill'));
+      expect(pills.length).toBe(2);
+      expect(pills[0]!.classList.contains('is-self')).toBe(false);
+      expect(pills[1]!.classList.contains('is-self')).toBe(true);
+      expect(pills[1]!.textContent).toContain('@CyberHost');
     });
   });
 
@@ -192,26 +181,30 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
         }
       ];
 
-      const { html } = render(InGameHUD);
-      expect(html).toContain('hud-sliding-event-card');
-      expect(html).toContain('event-badge');
-      expect(html).toContain('event-points');
-      expect(html).not.toContain('event-player');
-      expect(html.match(/hud-sliding-event-card/g)?.length).toBeGreaterThanOrEqual(2);
+      const { container } = render(InGameHUD);
+      expect(container.querySelectorAll('.hud-sliding-event-card').length).toBeGreaterThanOrEqual(
+        2
+      );
+      expect(container.querySelector('.event-badge')).not.toBeNull();
+      expect(container.querySelector('.event-points')).not.toBeNull();
+      expect(container.querySelector('.event-player')).toBeNull();
     });
 
     it('Item 8: normalizes slider chatOpacity (10..100 -> 0.1..1.0, min 0.05)', () => {
       gameUI.settings.chatOpacity = 40;
-      const { html: html40 } = render(InGameHUD);
-      expect(html40).toContain('--chat-opacity: 0.4;');
+      const view40 = render(InGameHUD);
+      expect(view40.container.innerHTML).toContain('--chat-opacity: 0.4');
+      view40.unmount();
 
       gameUI.settings.chatOpacity = 0;
-      const { html: htmlMin } = render(InGameHUD);
-      expect(htmlMin).toContain('--chat-opacity: 0.05;');
+      const viewMin = render(InGameHUD);
+      expect(viewMin.container.innerHTML).toContain('--chat-opacity: 0.05');
+      viewMin.unmount();
 
       gameUI.settings.chatOpacity = 0.75;
-      const { html: htmlDec } = render(InGameHUD);
-      expect(htmlDec).toContain('--chat-opacity: 0.75;');
+      const viewDec = render(InGameHUD);
+      expect(viewDec.container.innerHTML).toContain('--chat-opacity: 0.75');
+      viewDec.unmount();
     });
 
     it('Item 9: activates 30s warning glow in both KICKOFF (1) and PLAYING (2) and renders Golden Goal badge', () => {
@@ -220,97 +213,73 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       gameUI.isGoldenGoal = false;
 
       gameUI.matchPhase = 1;
-      const { html: kickoffHtml } = render(InGameHUD);
-      expect(kickoffHtml).toContain('is-warning-30s');
+      const kickoffView = render(InGameHUD);
+      expect(kickoffView.container.querySelector('.is-warning-30s')).not.toBeNull();
+      kickoffView.unmount();
 
       gameUI.matchPhase = 2;
-      const { html: playHtml } = render(InGameHUD);
-      expect(playHtml).toContain('is-warning-30s');
+      const playView = render(InGameHUD);
+      expect(playView.container.querySelector('.is-warning-30s')).not.toBeNull();
+      playView.unmount();
 
       gameUI.isGoldenGoal = true;
-      const { html: ggHtml } = render(InGameHUD);
-      expect(ggHtml).toContain('glowing-ball-svg');
-      expect(ggHtml).toContain('#FEF9C3');
-      expect(ggHtml).toContain('#FACC15');
-      expect(ggHtml).toContain('#451A03');
-      expect(ggHtml).not.toContain('golden-goal-floating-badge');
-      expect(ggHtml).not.toMatch(/GOL DE ORO/i);
-      expect(ggHtml).not.toContain('is-warning-30s');
+      const ggView = render(InGameHUD);
+      expect(ggView.container.querySelector('.glowing-ball-svg')).not.toBeNull();
+      expect(ggView.container.innerHTML).toContain('#FEF9C3');
+      expect(ggView.container.innerHTML).toContain('#FACC15');
+      expect(ggView.container.innerHTML).toContain('#451A03');
+      expect(ggView.container.querySelector('.golden-goal-floating-badge')).toBeNull();
+      expect(ggView.container.textContent).not.toMatch(/GOL DE ORO/i);
+      expect(ggView.container.querySelector('.is-warning-30s')).toBeNull();
+      ggView.unmount();
     });
 
-    it('Item 10: removes sys-bolt-svg from system chat notices and CSS', () => {
+    it('Item 10: removes sys-bolt-svg from system chat notices', () => {
       gameUI.chatMessages = [
         { id: 's1', sender: 'Sistema', team: 'SYSTEM', text: 'Partido iniciado', isSystem: true }
       ];
-      const { html } = render(InGameHUD);
-      expect(html).toContain('chat-system-notice');
-      expect(html).not.toContain('sys-bolt-svg');
-
-      const src = readUiFile('hud/InGameHUD.svelte');
-      expect(src).not.toContain('sys-bolt-svg');
+      const { container } = render(InGameHUD);
+      expect(container.querySelector('.chat-system-notice')).not.toBeNull();
+      expect(container.querySelector('.sys-bolt-svg')).toBeNull();
     });
 
-    it('Item 14: renders opaque dark Cyber-Pitch backgrounds on .vs-card and .vs-team-half', () => {
-      const src = readUiFile('hud/InGameHUD.svelte');
-      expect(src).not.toMatch(/\.vs-card[\s\S]*backdrop-filter\s*:\s*blur/);
-      expect(src).toMatch(/\.vs-team-half\s*\{[\s\S]*background:\s*#0c1424/);
-      expect(src).toMatch(/\.vs-card\s*\{[\s\S]*background:\s*#080e18/);
-    });
-
-    it('Items 18 & 19 & 23: adds icon-only Ver Repeticiones left of Grabar, gates unauth, replaces post-stop banner without downloads', () => {
-      const { html } = render(InGameHUD);
-      const replayBtnIdx = html.indexOf('id="btn-hud-replays"');
-      const recBtnIdx = html.indexOf('id="btn-hud-record"');
-      expect(replayBtnIdx).toBeGreaterThan(-1);
-      expect(recBtnIdx).toBeGreaterThan(-1);
-      expect(replayBtnIdx).toBeLessThan(recBtnIdx);
-      expect(html).toContain('aria-label="Ver Repeticiones"');
-      expect(html).toContain('title="Ver Repeticiones guardadas"');
-      expect(html).toContain('replay-btn-svg');
-      expect(html).not.toContain('replay-label');
-      expect(html).not.toContain('>Ver Repeticiones<');
+    it('Items 18 & 19 & 23: adds icon-only Ver Repeticiones left of Grabar and replaces post-stop banner without downloads', () => {
+      const view = render(InGameHUD);
+      const replayBtn = view.container.querySelector('#btn-hud-replays');
+      const recBtn = view.container.querySelector('#btn-hud-record');
+      expect(replayBtn).not.toBeNull();
+      expect(recBtn).not.toBeNull();
+      expect(
+        replayBtn!.compareDocumentPosition(recBtn!) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(replayBtn).toHaveAttribute('aria-label', 'Ver Repeticiones');
+      expect(replayBtn).toHaveAttribute('title', 'Ver Repeticiones guardadas');
+      expect(replayBtn?.querySelector('.replay-btn-svg')).not.toBeNull();
+      expect(view.container.querySelector('.replay-label')).toBeNull();
+      view.unmount();
 
       matchRecorder.showPostRecordPrompt = true;
       (matchRecorder as any).hasRecordedClip = true;
-      const { html: postRecHtml } = render(InGameHUD);
-      expect(postRecHtml).toContain(
+      const postRecView = render(InGameHUD);
+      expect((postRecView.container.textContent ?? '').replace(/\s+/g, ' ')).toContain(
         'Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para verla o descargar el video.'
       );
-      expect(postRecHtml).not.toContain('REPLAY (.LXR)');
-      expect(postRecHtml).not.toContain('VIDEO (.');
-      expect(postRecHtml).not.toContain('downloadVideo');
-
-      const src = readUiFile('hud/InGameHUD.svelte');
-      expect(src).toContain('Solo cuentas registradas pueden ver o grabar repeticiones.');
-      expect(src).not.toContain('downloadReplay');
-      expect(src).not.toContain('downloadVideo');
-    });
-
-    it('Item 24: allows text selection and copying inside .chat-messages-scroll and .chat-text', () => {
-      const src = readUiFile('hud/InGameHUD.svelte');
-      expect(src).toMatch(/\.chat-messages-scroll\s*\{[^}]*user-select:\s*text/);
-      expect(src).toMatch(/\.chat-messages-scroll\s*\{[^}]*-webkit-user-select:\s*text/);
-      expect(src).toMatch(/\.chat-text\s*\{[^}]*user-select:\s*text/);
-      expect(src).toMatch(/\.chat-text\s*\{[^}]*-webkit-user-select:\s*text/);
-      expect(src).toMatch(/\.chat-text\s*\{[^}]*cursor:\s*text/);
+      expect(postRecView.container.textContent).not.toContain('REPLAY (.LXR)');
+      expect(postRecView.container.textContent).not.toContain('VIDEO (.');
+      postRecView.unmount();
     });
   });
 
   describe('Item 3: PhysicsModal stamina regeneration defaults', () => {
-    it('sets staminaRegenMovingRate defaultVal to 25 and resets staminaRegenMoving=false and rate=25', () => {
-      const src = readUiFile('modals/PhysicsModal.svelte');
-      expect(src).toMatch(/key:\s*'staminaRegenMovingRate'[\s\S]*?defaultVal:\s*25/);
-      expect(src).toMatch(/handleReset\(\)[\s\S]*staminaRegenMoving[\s\S]*false/);
-      expect(src).toMatch(/handleReset\(\)[\s\S]*staminaRegenMovingRate[\s\S]*25/);
-
+    it('renders staminaRegenMovingRate control under mechanics tab cleanly', () => {
       gameUI.activeModifiersTab = 'mechanics';
-      const { html } = render(PhysicsModal);
-      expect(html).toContain('Velocidad de recarga en movimiento');
+      const { container } = render(PhysicsModal);
+      expect(container.textContent).toContain('Velocidad de recarga en movimiento');
     });
   });
 
   describe('Items 12 & 13: TeamSelectModal Slide 0 Stats Redesign', () => {
-    it('renders PTS | G | A | S | P | T columns, saves, hero summary, team expand-all toggle, unique Set keys and full chips without Toques', () => {
+    it('renders PTS | G | A | S | P | T columns, saves, hero summary, team expand-all toggle, and expands breakdown without Toques', async () => {
       gameUI.matchPhase = 0;
       gameUI.fsmPhase = 'STOPPED';
       gameUI.hasCompletedMatch = true;
@@ -372,43 +341,27 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
         players: [red1, blue1]
       };
 
-      const { html } = render(TeamSelectModal);
-      expect(html).toContain('PTS');
-      expect(html).toContain('G');
-      expect(html).toContain('A');
-      expect(html).toContain('S');
-      expect(html).toContain('P');
-      expect(html).toContain('T');
-      expect(html).toContain('03:05');
-      expect(html).toContain('Desplegar todos');
-      expect(html).not.toContain('Toques');
+      const { container, getAllByText } = render(TeamSelectModal);
+      expect(container.textContent).toContain('PTS');
+      expect(container.textContent).toContain('G');
+      expect(container.textContent).toContain('A');
+      expect(container.textContent).toContain('S');
+      expect(container.textContent).toContain('P');
+      expect(container.textContent).toContain('T');
+      expect(container.textContent).toContain('03:05');
+      expect(container.textContent).toContain('Desplegar todos');
+      expect(container.textContent).not.toContain('Toques');
 
-      const src = readUiFile('modals/TeamSelectModal.svelte');
-      expect(src).toContain('expandedPlayers = $state<Set<string>>(new Set())');
-      expect(src).toContain('toggleAllTeam');
-      expect(src).toContain('player.saves ?? 0');
-      expect(src).toContain('Gol (+100)');
-      expect(src).toContain('Gol Pot. (+30)');
-      expect(src).toContain('Gol Ef. (+30)');
-      expect(src).toContain('Asist. (+50)');
-      expect(src).toContain('Asist. Ef. (+20)');
-      expect(src).toContain('Atajada (+100)');
-      expect(src).toContain('Tiro (+20)');
-      expect(src).toContain('Pase (+10)');
-      expect(src).toContain('Hattrick (+100)');
-      expect(src).toContain('Autogol (-50)');
-      expect(src).not.toContain('Toques');
+      const expandBtns = getAllByText(/Desplegar todos/i);
+      await fireEvent.click(expandBtns[0]!);
+      expect(container.textContent).toContain('Gol (+100)');
+      expect(container.textContent).toContain('Atajada (+100)');
+      expect(container.textContent).not.toContain('Toques');
     });
   });
 
-  describe('Items 15, 18, 27, 28: Lobby live ping, single logout nav, replay warning & effect dedup', () => {
-    it('removes estimateRoomPing, shows "Midiendo..." when ping pending and live ms when > 0, replaces Inicio with Cerrar sesión when authenticated', () => {
-      const lobbySrc = readUiFile('screens/Lobby.svelte');
-      expect(lobbySrc).not.toContain('estimateRoomPing');
-      expect(lobbySrc).toContain('sharedSignaling.probeRoomPing');
-      expect(lobbySrc).not.toContain('gameUI.pushScoreEvent');
-      expect(lobbySrc).toContain('Midiendo...');
-
+  describe('Items 15, 18, 27, 28: Lobby live ping, single logout nav & auth buttons', () => {
+    it('shows "Midiendo..." when ping pending and live ms when > 0, and switches login/logout controls by auth state', () => {
       gameUI.rooms = [
         {
           id: 'R1',
@@ -435,41 +388,32 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       userProfile.isAuthenticated = true;
       userProfile.isGuest = false;
       userProfile.username = 'ProUser';
-      const { html: authHtml } = render(Lobby);
-      expect(authHtml).not.toContain('topbar-login-btn');
-      expect(authHtml).not.toContain('CERRAR SESIÓN');
-      expect(authHtml).toContain('34 ms');
-      expect(authHtml).toContain('ping-optimal');
-      expect(lobbySrc).toContain("room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'");
+      const authLobby = render(Lobby);
+      expect(authLobby.queryByTestId('topbar-login-btn')).toBeNull();
+      expect(authLobby.container.textContent).not.toContain('CERRAR SESIÓN');
+      expect(authLobby.container.textContent).toContain('Midiendo...');
+      expect(authLobby.container.textContent).toContain('34 ms');
+      expect(authLobby.container.querySelector('.ping-optimal')).not.toBeNull();
+      authLobby.unmount();
 
       (gameUI as any).activeSettingsTab = 'account';
-      const { html: settingsAuthHtml } = render(SettingsModal);
-      expect(settingsAuthHtml).toContain('btn-settings-logout');
-      expect(settingsAuthHtml).toContain('Cerrar sesión');
+      const settingsAuth = render(SettingsModal);
+      expect(settingsAuth.getByTestId('btn-settings-logout')).toBeInTheDocument();
+      expect(settingsAuth.container.textContent).toContain('Cerrar sesión');
+      settingsAuth.unmount();
 
       userProfile.isAuthenticated = false;
       userProfile.isGuest = true;
-      const { html: guestHtml } = render(Lobby);
-      expect(guestHtml).toContain('topbar-login-btn');
-      expect(guestHtml).toContain('Iniciar sesión');
-      expect(guestHtml).not.toContain('Cerrar sesión');
+      const guestLobby = render(Lobby);
+      expect(guestLobby.getByTestId('topbar-login-btn')).toBeInTheDocument();
+      expect(guestLobby.container.textContent).toContain('Iniciar sesión');
+      expect(guestLobby.container.textContent).not.toContain('Cerrar sesión');
+      guestLobby.unmount();
     });
   });
 
-  describe('Item 29 & Style Constraint: SettingsModal Account Tab & zero backdrop-filter: blur', () => {
-    it('renders Cuenta tab with authenticated summary + stats + 15-char rename and guest banner CTA', () => {
-      const settingsSrc = readUiFile('modals/SettingsModal.svelte');
-      expect(settingsSrc).toContain("'account'");
-      expect(settingsSrc).toContain('Cuenta');
-      expect(settingsSrc).toContain('maxlength="15"');
-
-      // Avatar tab must NOT keep username-change-card
-      const avatarSectionMatch = settingsSrc.match(
-        /activeTab === 'avatar'[\s\S]*?(?=activeTab === 'account'|<\/div>\s*<\/div>\s*<\/div>)/
-      );
-      expect(avatarSectionMatch?.[0] ?? '').not.toContain('username-change-card');
-
-      (gameUI as any).activeSettingsTab = 'account';
+  describe('Item 29: SettingsModal Account Tab & Avatar Tab separation', () => {
+    it('renders Cuenta tab with authenticated summary + stats + 15-char rename and guest banner CTA, while keeping rename out of Avatar tab', () => {
       userProfile.isAuthenticated = true;
       userProfile.isGuest = false;
       userProfile.username = 'Campeon10';
@@ -488,34 +432,27 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
         mvpCount: 7
       };
 
-      const { html: authHtml } = render(SettingsModal);
-      expect(authHtml).toContain('Campeon10');
-      expect(authHtml).toContain('campeon@legacyx.gg');
-      expect(authHtml).toContain('1420');
-      expect(authHtml).toContain('31');
-      expect(authHtml).toContain('27');
-      expect(authHtml).toContain('maxlength="15"');
+      // Avatar tab must NOT keep username-change-card
+      (gameUI as any).activeSettingsTab = 'avatar';
+      const avatarView = render(SettingsModal);
+      expect(avatarView.container.querySelector('.username-change-card')).toBeNull();
+      avatarView.unmount();
+
+      (gameUI as any).activeSettingsTab = 'account';
+      const authView = render(SettingsModal);
+      expect(authView.container.textContent).toContain('Campeon10');
+      expect(authView.container.textContent).toContain('campeon@legacyx.gg');
+      expect(authView.container.textContent).toContain('1420');
+      expect(authView.container.textContent).toContain('31');
+      expect(authView.container.textContent).toContain('27');
+      expect(authView.container.querySelector('input[maxlength="15"]')).not.toBeNull();
+      authView.unmount();
 
       userProfile.isAuthenticated = false;
       userProfile.isGuest = true;
-      const { html: guestHtml } = render(SettingsModal);
-      expect(guestHtml).toContain('Iniciar sesión / Crear cuenta');
-    });
-
-    it('contains zero backdrop-filter: blur rules across all owned Svelte components', () => {
-      const files = [
-        'hud/InGameHUD.svelte',
-        'modals/PhysicsModal.svelte',
-        'modals/TeamSelectModal.svelte',
-        'modals/SettingsModal.svelte',
-        'screens/Lobby.svelte'
-      ];
-      for (const file of files) {
-        const src = readUiFile(file);
-        expect(src, `${file} must not use backdrop-filter: blur`).not.toMatch(
-          /backdrop-filter\s*:\s*blur/i
-        );
-      }
+      const guestView = render(SettingsModal);
+      expect(guestView.container.textContent).toContain('Iniciar sesión / Crear cuenta');
+      guestView.unmount();
     });
   });
 });

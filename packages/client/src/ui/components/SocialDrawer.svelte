@@ -17,7 +17,7 @@
     onGoCreateAccount?: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   let searchQuery = $state('');
   let searchResults = $state<

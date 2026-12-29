@@ -6,7 +6,7 @@
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
-  let {
+  const {
     kind = 'about',
     locale = 'es'
   }: {

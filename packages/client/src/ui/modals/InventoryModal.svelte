@@ -2,9 +2,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { COMPACT_LOBBY_MEDIA_QUERY, gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
-  import { AVATAR_PRESETS } from '../config/avatarPresets.js';
   import {
     ALL_COSMETIC_CATALOG,
+    AVATAR_PRESET_CATALOG,
     FRAME_CATALOG,
     TAG_CATALOG,
     TURBO_CATALOG,
@@ -33,17 +33,6 @@
     { id: 'goal_explosion', label: 'Explosiones' },
     { id: 'pitch', label: 'Canchas' }
   ];
-
-  const AVATAR_INV_ITEMS: CosmeticItemDef[] = AVATAR_PRESETS.map((p) => ({
-    id: p.id,
-    category: 'avatar_preset',
-    name: p.name,
-    description: p.description,
-    rarity: 'common',
-    priceCoins: 0,
-    unlockSource: 'free',
-    accentColor: p.accent
-  }));
 
   let activeCategory = $state<CosmeticCategory>('frame');
   let selectedItemId = $state<string>('');
@@ -80,7 +69,7 @@
   function getCatalogForCategory(cat: CosmeticCategory): CosmeticItemDef[] {
     if (cat === 'frame') return [...FRAME_CATALOG];
     if (cat === 'tag') return [...TAG_CATALOG];
-    if (cat === 'avatar_preset') return AVATAR_INV_ITEMS;
+    if (cat === 'avatar_preset') return [...AVATAR_PRESET_CATALOG];
     if (cat === 'ball') return [...BALL_SHOP_CATALOG];
     if (cat === 'turbo') return [...TURBO_CATALOG];
     if (cat === 'magnus') return [...MAGNUS_CATALOG];

@@ -12,7 +12,7 @@
     onOpenTutorial?: () => void;
   }
 
-  let { onOpenTutorial }: Props = $props();
+  const { onOpenTutorial }: Props = $props();
 
   type TrainingViewMode = 'hub' | 'practice_config';
 

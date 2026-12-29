@@ -2,7 +2,7 @@
   import { SOCIAL_LINKS, type SocialLinkEntry } from '../config/socialLinks.js';
   import { soundFX } from '../../audio/SoundFX.js';
 
-  let {
+  const {
     compact = false,
     showUpcoming = true,
     title = 'COMUNIDAD Y REDES OFICIALES',
@@ -14,7 +14,7 @@
     subtitle?: string;
   } = $props();
 
-  let visibleLinks = $derived<readonly SocialLinkEntry[]>(
+  const visibleLinks = $derived<readonly SocialLinkEntry[]>(
     showUpcoming ? SOCIAL_LINKS : SOCIAL_LINKS.filter((item) => item.url !== null)
   );
 </script>

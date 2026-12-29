@@ -4,7 +4,7 @@
   import { userProfile } from '../../state/userProfile.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
 
-  let {
+  const {
     onGoCreateAccount,
     compact = false
   }: {

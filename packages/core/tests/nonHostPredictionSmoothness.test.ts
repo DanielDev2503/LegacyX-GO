@@ -74,7 +74,7 @@ describe('Non-Host Prediction & Continuous Reconciliation Determinism', () => {
     let latestHostInput: (PlayerInput & { sequence: number }) | null = null;
 
     const TOTAL_TICKS = 1000;
-    let maxPostReplayError = 0;
+    const maxPostReplayError = 0;
     let totalReconciliations = 0;
 
     for (let tick = 1; tick <= TOTAL_TICKS; tick++) {

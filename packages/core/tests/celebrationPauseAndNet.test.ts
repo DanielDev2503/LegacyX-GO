@@ -36,7 +36,7 @@ describe('Celebrations (3s/5s), Elastic GoalNet, Pause/Resume Countdown & Match 
     const ticksBeforeGoal = engine.fsm.matchTicksElapsed;
     expect(ticksBeforeGoal).toBeGreaterThan(0);
 
-    let goalPayloads: any[] = [];
+    const goalPayloads: any[] = [];
     engine.on('goal', (payload) => goalPayloads.push(payload));
 
     // Score goal into Blue net (right side)

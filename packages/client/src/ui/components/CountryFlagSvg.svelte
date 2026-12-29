@@ -4,7 +4,7 @@
     size?: number;
   }
 
-  let { code = 'UN', size = 18 }: Props = $props();
+  const { code = 'UN', size = 18 }: Props = $props();
 
   const iso = $derived((code || 'UN').trim().toUpperCase().slice(0, 2));
   const h = $derived(Math.round(size * 0.72));

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { UserRole } from '../auth/AuthService.js';
+import type { GlobalChatMessage, GlobalChatRegion, UserRole } from '@legacyx/core';
 
-export type GlobalChatRegion = 'canal_1' | 'canal_2' | 'canal_3';
+export type { GlobalChatMessage, GlobalChatRegion, UserRole };
 
 export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = [
   'canal_1',
@@ -44,22 +44,6 @@ export interface GlobalChatSender {
   avatarPresetId?: string;
   frameId?: string;
   tagId?: string | null;
-}
-
-export interface GlobalChatMessage {
-  id: string;
-  region: GlobalChatRegion;
-  senderId: string;
-  senderUsername: string;
-  senderLevel: number;
-  senderPrestige: number;
-  senderRole: UserRole;
-  senderAvatarUrl: string | null;
-  senderAvatarPresetId: string;
-  senderFrameId: string;
-  senderTagId: string | null;
-  content: string;
-  createdAt: number;
 }
 
 export interface MuteRecord {

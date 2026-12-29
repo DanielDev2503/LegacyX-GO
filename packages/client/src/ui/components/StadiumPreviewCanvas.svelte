@@ -6,7 +6,7 @@
     compact?: boolean;
   }
 
-  let { stadiumId = 'mediano', compact = false }: Props = $props();
+  const { stadiumId = 'mediano', compact = false }: Props = $props();
 
   const stadium = $derived(StadiumRegistry.getStadium(stadiumId || 'mediano'));
   const w = $derived(stadium.width || stadium.halfWidth * 2 || 1200);

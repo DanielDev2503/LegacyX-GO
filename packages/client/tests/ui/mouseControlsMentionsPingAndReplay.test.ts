@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { matchRecorder } from '../../src/recorder/MatchRecorder.svelte.js';
 import {
   DEFAULT_KEYBINDS,
   DEFAULT_SETTINGS,
@@ -6,20 +7,19 @@ import {
   formatKeybindCode,
   isFloatingScoreCategoryEnabled,
   type KeybindConfig
-} from '../../src/ui/state/gameUI.svelte';
+} from '../../src/ui/state/gameUI.svelte.js';
 import {
   MOUSE_DEADZONE_PX,
   MOUSE_FINE_CONTROL_RADIUS_PX,
   computeMouseMovementVector,
   mouseButtonToCode
-} from '../../src/controllers/InputManager';
+} from '../../src/controllers/InputManager.js';
 import {
   findActiveMentionToken,
   getMentionCandidates,
   applyMentionCandidate,
   segmentChatMentions
-} from '../../src/ui/utils/chatMentions';
-import { matchRecorder } from '../../src/recorder/MatchRecorder.svelte';
+} from '../../src/ui/utils/chatMentions.js';
 
 describe('Gate 6: Mouse Controls, Unique Keybinds, @Mentions, Floating Point Filters & .LXR Replay', () => {
   beforeEach(() => {

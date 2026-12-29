@@ -12,7 +12,7 @@
     onClose: () => void;
   }
 
-  let { isOpen = false, onClose }: Props = $props();
+  const { isOpen = false, onClose }: Props = $props();
 
   const PLAYABLE_DRILLS = [
     { id: 'move', shortLabel: 'Mover', title: 'Control y Desplazamiento' },
@@ -33,11 +33,11 @@
   let wasOpen = false;
   let autoAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let activeDrill = $derived(PLAYABLE_DRILLS[currentDrill] ?? PLAYABLE_DRILLS[0]!);
-  let controlSummary = $derived(
+  const activeDrill = $derived(PLAYABLE_DRILLS[currentDrill] ?? PLAYABLE_DRILLS[0]!);
+  const controlSummary = $derived(
     buildTutorialControlSummary(gameUI.keybinds, gameUI.settings.gamepadBinds)
   );
-  let isMobileView = $derived(gameUI.isMobileLayout || controlMode === 'mobile');
+  const isMobileView = $derived(gameUI.isMobileLayout || controlMode === 'mobile');
 
   $effect(() => {
     if (isOpen && !wasOpen) {

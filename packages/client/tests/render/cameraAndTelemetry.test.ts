@@ -660,7 +660,7 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
 
       // Close X button dark styling
       expect(cssContent).toContain('[data-theme="dark"] .icon-btn-close');
-      expect(cssContent).toContain('#67E8F9');
+      expect(cssContent.toLowerCase()).toContain('#67e8f9');
 
       // Stadium picker modal dark styling
       expect(cssContent).toContain('[data-theme="dark"] #stadiumPickerModal');

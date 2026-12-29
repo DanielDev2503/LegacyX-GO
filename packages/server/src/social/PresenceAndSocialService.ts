@@ -1,41 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import type {
+  ClubChatMessageRecord,
+  DirectMessageRecord,
+  UserPresenceRecord,
+  UserPresenceStatus
+} from '@legacyx/core';
 
-export type UserPresenceStatus = 'lobby' | 'in_room' | 'training';
-
-export interface UserPresenceRecord {
-  userId: string;
-  username: string;
-  status: UserPresenceStatus;
-  roomId?: string;
-  roomName?: string;
-  isLocked?: boolean;
-  isFull?: boolean;
-  updatedAt: number;
-}
-
-export interface ClubChatMessageRecord {
-  id: string;
-  clubId: string;
-  senderId: string;
-  senderUsername: string;
-  senderRole?: string;
-  senderAvatarUrl?: string | null;
-  senderAvatarPresetId?: string;
-  senderFrameId?: string;
-  senderTagId?: string | null;
-  content: string;
-  createdAt: number;
-}
-
-export interface DirectMessageRecord {
-  id: string;
-  senderId: string;
-  senderUsername: string;
-  receiverId: string;
-  receiverUsername?: string;
-  content: string;
-  createdAt: number;
-}
+export type { ClubChatMessageRecord, DirectMessageRecord, UserPresenceRecord, UserPresenceStatus };
 
 export const CLUB_CHAT_HISTORY_LIMIT = 150;
 export const MAX_SOCIAL_MESSAGE_LENGTH = 400;

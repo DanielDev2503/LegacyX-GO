@@ -99,26 +99,28 @@
   let lastObservedChatMsgId: string | number | null =
     gameUI.chatMessages.length > 0 ? gameUI.chatMessages[gameUI.chatMessages.length - 1]!.id : null;
 
-  let mobilePreviewMessages = $derived.by(() => {
+  const mobilePreviewMessages = $derived.by(() => {
     if (!gameUI.isMobileLayout || isMobileChatOpen || mobilePreviewIds.length === 0) return [];
     const wanted = new Set(mobilePreviewIds);
     return gameUI.chatMessages.filter((m) => wanted.has(m.id)).slice(-2);
   });
 
-  let pingColorClass = $derived(
+  const pingColorClass = $derived(
     gameUI.pingMs < 60 ? 'text-emerald' : gameUI.pingMs <= 120 ? 'text-amber' : 'text-crimson'
   );
 
   // Equipación activa del capitán (RED → kit Local, BLUE → kit Visitante)
-  let redActiveKit = $derived(gameUI.redCaptainKit);
-  let blueActiveKit = $derived(gameUI.blueCaptainKit);
+  const redActiveKit = $derived(gameUI.redCaptainKit);
+  const blueActiveKit = $derived(gameUI.blueCaptainKit);
 
-  let redBannerCaptain = $derived(gameUI.players.find((p) => p.team === 'red' && !p.isBot) ?? null);
-  let blueBannerCaptain = $derived(
+  const redBannerCaptain = $derived(
+    gameUI.players.find((p) => p.team === 'red' && !p.isBot) ?? null
+  );
+  const blueBannerCaptain = $derived(
     gameUI.players.find((p) => p.team === 'blue' && !p.isBot) ?? null
   );
 
-  let visibleRoomChatMessages = $derived(
+  const visibleRoomChatMessages = $derived(
     gameUI.chatMessages.filter((msg) => !chatStore.isSenderMuted(null, msg.sender))
   );
 
@@ -162,91 +164,91 @@
     );
   }
 
-  let redKitPrimary = $derived(
+  const redKitPrimary = $derived(
     redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c'
   );
-  let redKitSecondary = $derived(
+  const redKitSecondary = $derived(
     redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#ffffff'
   );
-  let redKitTertiary = $derived(
+  const redKitTertiary = $derived(
     redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff'
   );
-  let redHasOutline = $derived(
+  const redHasOutline = $derived(
     Boolean(redActiveKit?.outline === true || redActiveKit?.hasOutline === true)
   );
 
-  let blueKitPrimary = $derived(
+  const blueKitPrimary = $derived(
     blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#00e5ff'
   );
-  let blueKitSecondary = $derived(
+  const blueKitSecondary = $derived(
     blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#ffffff'
   );
-  let blueKitTertiary = $derived(
+  const blueKitTertiary = $derived(
     blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff'
   );
-  let blueHasOutline = $derived(
+  const blueHasOutline = $derived(
     Boolean(blueActiveKit?.outline === true || blueActiveKit?.hasOutline === true)
   );
 
-  let redTeamName = $derived(redActiveKit?.name || gameUI.redTeamKit?.name || 'ROJO');
-  let blueTeamName = $derived(blueActiveKit?.name || gameUI.blueTeamKit?.name || 'AZUL');
-  let redTeamTag = $derived(redActiveKit?.tag || gameUI.redTeamKit?.tag || 'RED');
-  let blueTeamTag = $derived(blueActiveKit?.tag || gameUI.blueTeamKit?.tag || 'BLUE');
+  const redTeamName = $derived(redActiveKit?.name || gameUI.redTeamKit?.name || 'ROJO');
+  const blueTeamName = $derived(blueActiveKit?.name || gameUI.blueTeamKit?.name || 'AZUL');
+  const redTeamTag = $derived(redActiveKit?.tag || gameUI.redTeamKit?.tag || 'RED');
+  const blueTeamTag = $derived(blueActiveKit?.tag || gameUI.blueTeamKit?.tag || 'BLUE');
 
-  let redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
-  let blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
-  let redKitBg = $derived(getKitPatternCss(redResolvedKit, redKitPrimary));
-  let blueKitBg = $derived(getKitPatternCss(blueResolvedKit, blueKitPrimary));
+  const redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
+  const blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
+  const redKitBg = $derived(getKitPatternCss(redResolvedKit, redKitPrimary));
+  const blueKitBg = $derived(getKitPatternCss(blueResolvedKit, blueKitPrimary));
 
-  let isRankedRoom = $derived(gameUI.roomType === 'ranked' && !gameUI.isPracticeMode);
-  let scoreboardDesign = $derived(
+  const isRankedRoom = $derived(gameUI.roomType === 'ranked' && !gameUI.isPracticeMode);
+  const scoreboardDesign = $derived(
     ((gameUI as any).effectiveScoreboardDesign ??
       (gameUI.settings as any).scoreboardDesign ??
       'original') as ScoreboardDesign
   );
-  let isGoalReplay = $derived(gameUI.matchPhase === 3.5);
-  let activeGoalScorerId = $derived((gameUI as any).activeGoalScorerId ?? null);
-  let canSkipGoalReplay = $derived(
+  const isGoalReplay = $derived(gameUI.matchPhase === 3.5);
+  const activeGoalScorerId = $derived((gameUI as any).activeGoalScorerId ?? null);
+  const canSkipGoalReplay = $derived(
     isGoalReplay &&
       gameUI.localPlayerId !== null &&
       activeGoalScorerId !== null &&
       gameUI.localPlayerId === activeGoalScorerId
   );
 
-  let activeBanner = $derived(gameUI.activeBanner);
-  let showPauseBanner = $derived(
+  const activeBanner = $derived(gameUI.activeBanner);
+  const showPauseBanner = $derived(
     (activeBanner.kind === 'PAUSED' || gameUI.matchPhase === 2.1 || gameUI.fsmPhase === 'PAUSED') &&
       activeBanner.kind !== 'COUNTDOWN'
   );
-  let goalTeamName = $derived(activeBanner.scoringTeam === 'blue' ? blueTeamName : redTeamName);
-  let goalPrimaryColor = $derived(
+  const goalTeamName = $derived(activeBanner.scoringTeam === 'blue' ? blueTeamName : redTeamName);
+  const goalPrimaryColor = $derived(
     activeBanner.scoringTeam === 'blue' ? blueKitPrimary : redKitPrimary
   );
-  let goalSecondaryColor = $derived(
+  const goalSecondaryColor = $derived(
     activeBanner.scoringTeam === 'blue' ? blueKitSecondary : redKitSecondary
   );
-  let goalTertiaryColor = $derived(
+  const goalTertiaryColor = $derived(
     activeBanner.scoringTeam === 'blue' ? blueKitTertiary : redKitTertiary
   );
-  let goalResolvedKit = $derived(
+  const goalResolvedKit = $derived(
     activeBanner.scoringTeam === 'blue' ? blueResolvedKit : redResolvedKit
   );
-  let goalStripBg = $derived(getKitPatternCss(goalResolvedKit, goalPrimaryColor));
-  let victoryWinnerName = $derived(
+  const goalStripBg = $derived(getKitPatternCss(goalResolvedKit, goalPrimaryColor));
+  const victoryWinnerName = $derived(
     activeBanner.winner === 'red'
       ? redTeamName
       : activeBanner.winner === 'blue'
         ? blueTeamName
         : 'EMPATE'
   );
-  let victoryPrimaryColor = $derived(
+  const victoryPrimaryColor = $derived(
     activeBanner.winner === 'blue'
       ? blueKitPrimary
       : activeBanner.winner === 'red'
         ? redKitPrimary
         : '#00e5ff'
   );
-  let victorySecondaryColor = $derived(
+  const victorySecondaryColor = $derived(
     activeBanner.winner === 'blue'
       ? blueKitSecondary
       : activeBanner.winner === 'red'
@@ -254,19 +256,19 @@
         : '#1e293b'
   );
 
-  let knownRosterNames = $derived(gameUI.rosterPlayers.map((p) => p.name ?? p.nickname));
+  const knownRosterNames = $derived(gameUI.rosterPlayers.map((p) => p.name ?? p.nickname));
 
-  let activeMentionToken = $derived(
+  const activeMentionToken = $derived(
     isChatInputActive ? findActiveMentionToken(chatMessage, chatCursor) : null
   );
 
-  let mentionCandidates = $derived(
+  const mentionCandidates = $derived(
     activeMentionToken
       ? getMentionCandidates(activeMentionToken.query, gameUI.rosterPlayers, gameUI.nickname)
       : []
   );
 
-  let isMentionMenuOpen = $derived(
+  const isMentionMenuOpen = $derived(
     Boolean(isChatInputActive && activeMentionToken && mentionCandidates.length > 0)
   );
 
@@ -280,7 +282,7 @@
   });
 
   // Ancho dinámico del minimapa (0px si está desactivado)
-  let minimapWidth = $derived.by(() => {
+  const minimapWidth = $derived.by(() => {
     if (!gameUI.settings.minimapEnabled) return 0;
     const sz = gameUI.settings.minimapSize;
     const base =
@@ -445,7 +447,7 @@
   let hudDmSearch = $state('');
   let lastHandledFocusNonce = 0;
 
-  let filteredHudDmContacts = $derived.by(() => {
+  const filteredHudDmContacts = $derived.by(() => {
     const q = hudDmSearch.trim().toLowerCase();
     if (!q) return chatStore.dmContacts;
     return chatStore.dmContacts.filter((c) => c.username.toLowerCase().includes(q));
@@ -680,7 +682,9 @@
     };
   });
 
-  let isMusicMutedInHud = $derived(!gameUI.settings.musicEnabled || !gameUI.settings.musicInMatch);
+  const isMusicMutedInHud = $derived(
+    !gameUI.settings.musicEnabled || !gameUI.settings.musicInMatch
+  );
 
   function toggleMusic(event?: Event) {
     blurHudControl(event);
@@ -1166,12 +1170,12 @@
               </svg>
             </button>
           </div>
-          <!-- prettier-ignore -->
           <p class="rec-saved-notice">
             {#if matchRecorder.frameCapReachedNotice}
               {matchRecorder.frameCapReachedNotice}
             {:else}
-              Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para verla o descargar el video.
+              Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para
+              verla o descargar el video.
             {/if}
           </p>
         </div>

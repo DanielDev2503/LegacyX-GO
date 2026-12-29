@@ -15,7 +15,12 @@ import { presenceStore } from '../ui/state/PresenceStore.svelte.js';
 import { getExplosionPhysicsById } from '../ui/config/cosmeticsCatalog.js';
 import { soundFX } from '../audio/SoundFX.js';
 import { triggerPitchEmote } from '../renderer/DiscRenderer.js';
-import { INPUT_FLAG_DASH, type PlayerInput, type PlayerPosition } from '@legacyx/core';
+import {
+  INPUT_FLAG_DASH,
+  type ClientSignalMessage,
+  type PlayerInput,
+  type PlayerPosition
+} from '@legacyx/core';
 
 export interface CreateRoomParams {
   name: string;
@@ -118,7 +123,7 @@ export function mapPlayersToRoster(players: PlayerInfo[]): RosterPlayer[] {
 interface PendingRankedReport {
   roomId: string;
   matchToken: string;
-  payload: Record<string, unknown>;
+  payload: Extract<ClientSignalMessage, { type: 'RANKED_MATCH_REPORT' }>;
   attempts: number;
 }
 
@@ -1104,7 +1109,7 @@ export class GameApp {
             String(summary.mvpPlayerId) === String(s.playerId)
         };
       })
-      .filter(Boolean);
+      .filter((p): p is NonNullable<typeof p> => p !== null);
 
     if (participants.length < 2) return;
     this.signaling.send({
@@ -1204,9 +1209,9 @@ export class GameApp {
             String(summary.mvpPlayerId) === String(s.playerId)
         };
       })
-      .filter(Boolean);
+      .filter((p): p is NonNullable<typeof p> => p !== null);
 
-    const reportPayload: Record<string, unknown> = {
+    const reportPayload: PendingRankedReport['payload'] = {
       type: 'RANKED_MATCH_REPORT',
       roomId: this.currentRoomId,
       matchToken: this.activeMatchToken,

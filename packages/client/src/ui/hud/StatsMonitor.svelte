@@ -13,7 +13,7 @@
   let displayIceRoute = $state('Local');
   let sparkCanvas = $state<HTMLCanvasElement | null>(null);
 
-  let shortIceBadge = $derived(
+  const shortIceBadge = $derived(
     displayIceRoute.includes('TURN')
       ? 'TURN'
       : displayIceRoute.includes('STUN')

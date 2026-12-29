@@ -3,7 +3,7 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { resolveApiUrl } from '../../net/apiBase.js';
 
-  let { onFinish }: { onFinish: () => void } = $props();
+  const { onFinish }: { onFinish: () => void } = $props();
 
   const FALLBACK_INTRO_URL = '/media/intro/Neon_lines_drawing_sports_arena_5df3ac64_1080p.mp4';
   const DARK_POSTER_SVG =

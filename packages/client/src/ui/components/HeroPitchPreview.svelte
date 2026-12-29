@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  let { label = 'Simulación en vivo · Efecto Magnus' }: { label?: string } = $props();
+  const { label = 'Simulación en vivo · Efecto Magnus' }: { label?: string } = $props();
 
   let canvasEl = $state<HTMLCanvasElement | null>(null);
 

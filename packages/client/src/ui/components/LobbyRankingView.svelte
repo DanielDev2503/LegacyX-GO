@@ -21,7 +21,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   const FILTER_CARDS: ReadonlyArray<{
     id: LeaderboardCategory;

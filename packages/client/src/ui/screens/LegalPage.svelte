@@ -8,7 +8,7 @@
   import { type LegalDocId } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
 
-  let {
+  const {
     initialDoc = 'privacy'
   }: {
     initialDoc?: LegalDocId;
@@ -19,7 +19,9 @@
   let cookieFunctional = $state(true);
   let savedToast = $state(false);
 
-  let activeDoc = $derived(LEGAL_DOCUMENTS.find((d) => d.id === activeDocId) ?? LEGAL_DOCUMENTS[0]);
+  const activeDoc = $derived(
+    LEGAL_DOCUMENTS.find((d) => d.id === activeDocId) ?? LEGAL_DOCUMENTS[0]
+  );
 
   function selectDoc(id: LegalDocId) {
     soundFX.playUIClick();

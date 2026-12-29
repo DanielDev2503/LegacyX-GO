@@ -413,7 +413,7 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
 
     const data = await promise;
     expect(data.entries).toHaveLength(1);
-    expect(data.personalRank?.player_id).toBe('p2');
+    expect(data.personalRank?.playerId).toBe('p2');
     expect(data.seasonId).toBe('s1');
   });
 

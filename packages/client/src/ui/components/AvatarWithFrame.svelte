@@ -21,7 +21,7 @@
     ariaLabel?: string;
   }
 
-  let {
+  const {
     avatarUrl = null,
     avatarPresetId = 'preset_cyber_01',
     fallbackText = 'LX',

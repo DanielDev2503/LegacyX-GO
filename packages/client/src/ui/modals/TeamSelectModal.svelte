@@ -19,7 +19,7 @@
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
 
-  let {
+  const {
     onStartMatch = () => {},
     onStopMatch = () => {},
     onTogglePause = () => {},
@@ -44,7 +44,7 @@
   };
 
   // Solo se puede mostrar STATS en escritorio si el partido está detenido y hay estadísticas de un partido concluido
-  let canShowStats = $derived(
+  const canShowStats = $derived(
     gameUI.matchPhase === 0 && gameUI.hasCompletedMatch === true && gameUI.lastMatchStats !== null
   );
   let mobileStatsTeam = $state<'red' | 'blue'>('red');
@@ -63,7 +63,7 @@
   });
 
   // Ajustes de Sala es visible y deslizable siempre, PERO únicamente para Admins y Host
-  let canSeeRoomSettings = $derived(gameUI.isAdmin || gameUI.isHost);
+  const canSeeRoomSettings = $derived(gameUI.isAdmin || gameUI.isHost);
 
   // Slides: 0 = STATS, 1 = LISTA DE JUGADORES, 2 = AJUSTES DE SALA (Solo Admins), 3 = CHAT (Móvil)
   let desktopActiveSlide = $state<0 | 1 | 2>(gameUI.activeSlide === 'STATS' ? 0 : 1);
@@ -91,9 +91,9 @@
     }
   });
 
-  let chatSlideIndex = 3 as const;
+  const chatSlideIndex = 3 as const;
 
-  let currentSlide = $derived<0 | 1 | 2 | 3>(
+  const currentSlide = $derived<0 | 1 | 2 | 3>(
     gameUI.isMobileLayout
       ? !canSeeRoomSettings && mobileActiveSlide === 2
         ? 1
@@ -141,12 +141,12 @@
       (r) => r.name === player.nickname || r.nickname === player.nickname
     );
   }
-  let unreadChatCount = $derived(
+  const unreadChatCount = $derived(
     currentSlide === chatSlideIndex
       ? 0
       : Math.max(0, gameUI.chatMessages.length - lastSeenChatCount)
   );
-  let mobilePingClass = $derived(
+  const mobilePingClass = $derived(
     gameUI.pingMs < 60 ? 'is-good' : gameUI.pingMs <= 120 ? 'is-mid' : 'is-high'
   );
 
@@ -282,13 +282,13 @@
   let copyStatus = $state<'idle' | 'copied'>('idle');
 
   // Orden estricta por orden de unión al equipo (primero que se unió = índice 0 = Capitán)
-  let redPlayers = $derived(gameUI.getTeamPlayers('red'));
-  let specPlayers = $derived(gameUI.getTeamPlayers('spectator'));
-  let bluePlayers = $derived(gameUI.getTeamPlayers('blue'));
+  const redPlayers = $derived(gameUI.getTeamPlayers('red'));
+  const specPlayers = $derived(gameUI.getTeamPlayers('spectator'));
+  const bluePlayers = $derived(gameUI.getTeamPlayers('blue'));
 
-  let localPlayer = $derived(gameUI.players.find((p) => p.id === gameUI.localPlayerId));
-  let localTeam = $derived<TeamSlot>(localPlayer?.team ?? gameUI.myTeam);
-  let canSwitchOwnTeam = $derived(!gameUI.teamsLocked || gameUI.isAdmin || gameUI.isHost);
+  const localPlayer = $derived(gameUI.players.find((p) => p.id === gameUI.localPlayerId));
+  const localTeam = $derived<TeamSlot>(localPlayer?.team ?? gameUI.myTeam);
+  const canSwitchOwnTeam = $derived(!gameUI.teamsLocked || gameUI.isAdmin || gameUI.isHost);
 
   function resolvePlayerZone(p: RosterPlayer, idxInTeam: number): PlayerPosition {
     if (p.position && PLAYER_POSITIONS.includes(p.position)) {
@@ -318,12 +318,12 @@
     return `${dfc} - ${mc} - ${st}`;
   }
 
-  let canManageBots = $derived(
+  const canManageBots = $derived(
     (gameUI.isPracticeMode || gameUI.isHost) && gameUI.roomType !== 'ranked'
   );
-  let canClearTeams = $derived(gameUI.isPracticeMode || gameUI.isHost || gameUI.isAdmin);
-  let redFormation = $derived(computeFormationLabel(redPlayers));
-  let blueFormation = $derived(computeFormationLabel(bluePlayers));
+  const canClearTeams = $derived(gameUI.isPracticeMode || gameUI.isHost || gameUI.isAdmin);
+  const redFormation = $derived(computeFormationLabel(redPlayers));
+  const blueFormation = $derived(computeFormationLabel(bluePlayers));
 
   function botDifficultyLabel(diff?: 'easy' | 'medium' | 'hard'): string {
     if (diff === 'easy') return 'FÁC';
@@ -349,56 +349,58 @@
     }
   }
 
-  let redCaptain = $derived(redPlayers[0] ?? null);
-  let blueCaptain = $derived(bluePlayers[0] ?? null);
-  let redActiveKit = $derived(gameUI.redCaptainKit);
-  let blueActiveKit = $derived(gameUI.blueCaptainKit);
+  const redCaptain = $derived(redPlayers[0] ?? null);
+  const blueCaptain = $derived(bluePlayers[0] ?? null);
+  const redActiveKit = $derived(gameUI.redCaptainKit);
+  const blueActiveKit = $derived(gameUI.blueCaptainKit);
 
-  let redTeamName = $derived(redPlayers.length > 0 ? redActiveKit?.name || 'ROJO' : 'ROJO');
-  let redTeamTag = $derived(redPlayers.length > 0 ? redActiveKit?.tag || 'RED' : 'RED');
-  let redPrimaryColor = $derived(
+  const redTeamName = $derived(redPlayers.length > 0 ? redActiveKit?.name || 'ROJO' : 'ROJO');
+  const redTeamTag = $derived(redPlayers.length > 0 ? redActiveKit?.tag || 'RED' : 'RED');
+  const redPrimaryColor = $derived(
     redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c'
   );
-  let redSecondaryColor = $derived(
+  const redSecondaryColor = $derived(
     redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#b02a1c'
   );
-  let redKitTertiary = $derived(
+  const redKitTertiary = $derived(
     redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff'
   );
-  let redHasOutline = $derived(
+  const redHasOutline = $derived(
     Boolean(redActiveKit?.outline === true || redActiveKit?.hasOutline === true)
   );
 
-  let blueTeamName = $derived(bluePlayers.length > 0 ? blueActiveKit?.name || 'AZUL' : 'AZUL');
-  let blueTeamTag = $derived(bluePlayers.length > 0 ? blueActiveKit?.tag || 'BLU' : 'BLU');
-  let bluePrimaryColor = $derived(
+  const blueTeamName = $derived(bluePlayers.length > 0 ? blueActiveKit?.name || 'AZUL' : 'AZUL');
+  const blueTeamTag = $derived(bluePlayers.length > 0 ? blueActiveKit?.tag || 'BLU' : 'BLU');
+  const bluePrimaryColor = $derived(
     blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#3498db'
   );
-  let blueSecondaryColor = $derived(
+  const blueSecondaryColor = $derived(
     blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#217dbb'
   );
-  let blueKitTertiary = $derived(
+  const blueKitTertiary = $derived(
     blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff'
   );
-  let blueHasOutline = $derived(
+  const blueHasOutline = $derived(
     Boolean(blueActiveKit?.outline === true || blueActiveKit?.hasOutline === true)
   );
 
-  let redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
-  let blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
-  let redKitBg = $derived(getKitPatternCss(redResolvedKit, redPrimaryColor));
-  let blueKitBg = $derived(getKitPatternCss(blueResolvedKit, bluePrimaryColor));
+  const redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
+  const blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
+  const redKitBg = $derived(getKitPatternCss(redResolvedKit, redPrimaryColor));
+  const blueKitBg = $derived(getKitPatternCss(blueResolvedKit, bluePrimaryColor));
 
-  let matchStatsSnapshot = $derived<MatchStatsSnapshot | null>(
+  const matchStatsSnapshot = $derived<MatchStatsSnapshot | null>(
     gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
       ? (gameUI.lastMatchStats as MatchStatsSnapshot)
       : null
   );
-  let matchRedScore = $derived(matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore);
-  let matchBlueScore = $derived(
+  const matchRedScore = $derived(
+    matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore
+  );
+  const matchBlueScore = $derived(
     matchStatsSnapshot ? matchStatsSnapshot.blueScore : gameUI.blueScore
   );
-  let matchDurationFormatted = $derived.by(() => {
+  const matchDurationFormatted = $derived.by(() => {
     if (matchStatsSnapshot && Number.isFinite(matchStatsSnapshot.matchDuration)) {
       const secs = Math.max(0, Math.floor(matchStatsSnapshot.matchDuration));
       return `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
@@ -406,12 +408,12 @@
     return gameUI.matchTimeFormatted;
   });
 
-  let isRedCaptainOrAdmin = $derived(
+  const isRedCaptainOrAdmin = $derived(
     gameUI.isHost ||
       gameUI.isAdmin ||
       (gameUI.allowCaptainKitSwitch && redCaptain && redCaptain.id === gameUI.localPlayerId)
   );
-  let isBlueCaptainOrAdmin = $derived(
+  const isBlueCaptainOrAdmin = $derived(
     gameUI.isHost ||
       gameUI.isAdmin ||
       (gameUI.allowCaptainKitSwitch && blueCaptain && blueCaptain.id === gameUI.localPlayerId)
@@ -463,24 +465,24 @@
     }
   }
 
-  let isMatchStopped = $derived(
+  const isMatchStopped = $derived(
     gameUI.fsmPhase === 'STOPPED' ||
       gameUI.matchPhase === 0 ||
       gameUI.matchState === 'STOPPED' ||
       gameUI.matchState === 'STATS'
   );
-  let isMatchPaused = $derived(gameUI.fsmPhase === 'PAUSED' || gameUI.matchPhase === 2.1);
-  let isResumeCountdown = $derived(
+  const isMatchPaused = $derived(gameUI.fsmPhase === 'PAUSED' || gameUI.matchPhase === 2.1);
+  const isResumeCountdown = $derived(
     gameUI.fsmPhase === 'RESUME_COUNTDOWN' || gameUI.matchPhase === 2.2
   );
-  let isPauseLocked = $derived(
+  const isPauseLocked = $derived(
     isResumeCountdown ||
       gameUI.fsmPhase === 'PRE_MATCH_VS' ||
       gameUI.fsmPhase === 'START_COUNTDOWN' ||
       gameUI.fsmPhase === 'GOAL' ||
       gameUI.fsmPhase === 'CELEBRATION'
   );
-  let canClose = $derived(!gameUI.isTeamSelectForcedOpen && gameUI.matchPhase !== 0);
+  const canClose = $derived(!gameUI.isTeamSelectForcedOpen && gameUI.matchPhase !== 0);
 
   let isRoomPublic = $state(gameUI.activeRoom ? !gameUI.activeRoom.isPrivate : true);
   let roomPassword = $state(gameUI.activeRoom?.password || '');
@@ -868,7 +870,7 @@
     }
   });
 
-  let benchSeats = $derived(
+  const benchSeats = $derived(
     Array.from(
       { length: Math.max(2, Math.min(30, roomCapacity)) },
       (_, i) => specPlayers[i] ?? null

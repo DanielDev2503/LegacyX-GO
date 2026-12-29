@@ -1,7 +1,7 @@
 <script lang="ts">
   import { LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
 
-  let {
+  const {
     pathname = '/'
   }: {
     pathname?: string;

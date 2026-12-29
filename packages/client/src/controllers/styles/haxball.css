@@ -128,8 +128,7 @@
   --bg-gradient: radial-gradient(circle at 50% 10%, #0b111e 0%, #050811 100%);
   --aero-surface: rgba(10, 16, 26, 0.96);
   --aero-border: rgba(0, 229, 255, 0.25);
-  /* prettier-ignore */
-  --text-muted: #67E8F9;
+  --text-muted: #67e8f9;
   --pitch-grass: #050811;
   --pitch-lines: rgba(0, 229, 255, 0.45);
   --pitch-viewport-bg: #050811;

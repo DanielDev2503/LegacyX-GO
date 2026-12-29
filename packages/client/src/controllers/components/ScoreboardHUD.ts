@@ -130,7 +130,7 @@ export class ScoreboardHUD {
   private ensureTopBanner(): void {
     if (typeof document === 'undefined') return;
 
-    let banner = (document.querySelector('.hud-top-banner') ||
+    const banner = (document.querySelector('.hud-top-banner') ||
       document.querySelector('.hud-container')) as HTMLElement | null;
     if (banner && !banner.classList.contains('hud-top-banner')) {
       banner.classList.add('hud-top-banner');

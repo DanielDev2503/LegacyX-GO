@@ -73,6 +73,8 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
 
   afterEach(() => {
     (globalThis as any).RTCPeerConnection = originalRTC;
+    gameUI.onStadiumChanged = null;
+    vi.restoreAllMocks();
   });
 
   it('SimulationTicker.pump + getInterpolationAlpha steps fixed 60 Hz across 60/120/144Hz monitors without beat-frequency jumps', () => {
@@ -169,6 +171,7 @@ describe('Non-Host Fluidity, Netcode & Rendering Overhaul', () => {
     (globalThis as any).RTCPeerConnection = vi.fn(() => mockPc);
 
     const sig = new SignalingClient('ws://localhost:8080', false);
+    vi.spyOn(sig, 'whenIceReady').mockResolvedValue([{ urls: ['stun:stun.l.google.com:19302'] }]);
     const client = new NetworkClient(sig, 'Guest', 7);
     const decodedTicks: number[] = [];
     client.onSnapshotDecoded = (snap) => decodedTicks.push(snap.tick);

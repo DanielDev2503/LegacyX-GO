@@ -13,7 +13,7 @@
     onGoPractice: () => void;
   }
 
-  let { onExit, onGoPractice }: Props = $props();
+  const { onExit, onGoPractice }: Props = $props();
 
   let showControlsPopup = $state(false);
 

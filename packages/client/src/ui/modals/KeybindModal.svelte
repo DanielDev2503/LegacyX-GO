@@ -2,7 +2,7 @@
   import { gameUI, formatKeybindCode, type KeybindConfig } from '../state/gameUI.svelte.js';
   import { mouseButtonToCode } from '../../controllers/InputManager.js';
 
-  let {
+  const {
     embedded = false
   }: {
     embedded?: boolean;

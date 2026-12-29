@@ -3,7 +3,7 @@
   import { LEGAL_DOCUMENTS, LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { soundFX } from '../../audio/SoundFX.js';
 
-  let activeDoc = $derived(
+  const activeDoc = $derived(
     LEGAL_DOCUMENTS.find((d) => d.id === gameUI.activeLegalDoc) ?? LEGAL_DOCUMENTS[0]!
   );
 

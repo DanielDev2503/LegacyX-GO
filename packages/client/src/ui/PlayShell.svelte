@@ -91,7 +91,7 @@
   const NATIVE_OAUTH_RETURN_KEY = 'legacyx_native_oauth_return';
   const NATIVE_OAUTH_COOKIE = 'legacyx_native_oauth';
 
-  let { onNavigate }: { onNavigate?: (href: string) => void } = $props();
+  const { onNavigate }: { onNavigate?: (href: string) => void } = $props();
   let showIntroOverlay = $state<boolean>(false);
   let nativeOAuthBridgeMode = $state<'none' | 'starting' | 'returning'>('none');
   let nativeOAuthDeepLink = $state<string>('');
@@ -2565,7 +2565,7 @@
         scratchActivePlayerIds.add(p.id);
         const activeKit = p.team === 'red' ? redActiveKit : blueActiveKit;
         const pAvatarType = (p.avatarType as 'emoji' | 'text' | 'letters') || 'letters';
-        let visual = renderer.playerInfos.get(p.id);
+        const visual = renderer.playerInfos.get(p.id);
         if (!visual) {
           const newVisual: PlayerVisualInfo = {
             nickname: p.nickname || p.name,

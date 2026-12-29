@@ -196,7 +196,9 @@ import {
   PLAYER_POSITIONS
 } from './game/GameConfig.js';
 
-export type * from './protocol/Signaling.js';
+export * from './protocol/DomainDtos.js';
+export * from './protocol/Signaling.js';
+export type * from './protocol/HttpApi.js';
 export type * from './protocol/ControlMessages.js';
 export {
   JitterBuffer,
@@ -2699,3 +2701,6 @@ export type {
 
 export * from './supabase/database.types.js';
 export * from './supabase/postgrest.js';
+export * from './economy/progression.js';
+export * from './economy/catalog.js';
+export * from './economy/sqlCodegen.js';

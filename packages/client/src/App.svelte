@@ -19,15 +19,15 @@
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
-  let legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
-  let seoGuide = $derived(
+  const legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
+  const seoGuide = $derived(
     resolveSeoGuideFromPath(currentPath) ?? {
       slug: 'haxball' as SeoGuideSlug,
       locale: i18nState.locale
     }
   );
-  let devlogSlug = $derived(resolveDevlogSlugFromPath(currentPath));
-  let trustPage = $derived(
+  const devlogSlug = $derived(resolveDevlogSlugFromPath(currentPath));
+  const trustPage = $derived(
     resolveTrustPageFromPath(currentPath) ?? {
       kind: 'about' as TrustPageKind,
       locale: i18nState.locale

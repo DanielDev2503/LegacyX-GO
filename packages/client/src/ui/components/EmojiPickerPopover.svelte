@@ -10,7 +10,7 @@
     testId?: string;
   }
 
-  let {
+  const {
     value = '⚽',
     onSelect,
     ariaLabel = 'Elegir emoji',
@@ -71,7 +71,7 @@
   let searchQuery = $state('');
   let rootEl = $state<HTMLDivElement | null>(null);
 
-  let visibleEmojis = $derived.by(() => {
+  const visibleEmojis = $derived.by(() => {
     const base = CATEGORIES.find((c) => c.id === activeCategory)?.emojis ?? EMOJI_CATALOG;
     const pool = base.filter((e) => (EMOJI_CATALOG as readonly string[]).includes(e) || e === '🥇');
     const q = searchQuery.trim().toLowerCase();

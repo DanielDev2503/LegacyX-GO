@@ -285,7 +285,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
     });
 
     it('penalizes own goal (-50 pts) in crimson color (#ff4757) and credits no assist', () => {
-      let scoreEvents: Array<{ text: string; pts: number; color?: string | undefined }> = [];
+      const scoreEvents: Array<{ text: string; pts: number; color?: string | undefined }> = [];
       engine.onScoreEvent = (_id, text, pts, _x, _y, color) => {
         scoreEvents.push({ text, pts, color });
       };
@@ -320,7 +320,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
     });
 
     it('awards +130 pts for goal scored with active curve spin (total +150 with base shot of +20)', () => {
-      let scoreEvents: Array<{ text: string; pts: number }> = [];
+      const scoreEvents: Array<{ text: string; pts: number }> = [];
       engine.onScoreEvent = (_id, text, pts) => {
         scoreEvents.push({ text, pts });
       };
@@ -346,7 +346,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
     });
 
     it('suppresses floating score text and points on simple ball touch (0 pts)', () => {
-      let scoreEvents: Array<{ text: string; pts: number }> = [];
+      const scoreEvents: Array<{ text: string; pts: number }> = [];
       engine.onScoreEvent = (_id, text, pts) => {
         scoreEvents.push({ text, pts });
       };

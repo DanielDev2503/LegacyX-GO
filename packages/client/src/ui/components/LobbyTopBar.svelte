@@ -15,7 +15,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   let isCompactTopBar = $state(false);
 

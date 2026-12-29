@@ -151,8 +151,8 @@ describe('Rigid Multi-Pass Collisions and Exact GoalNet Contact', () => {
     expect(ball.pos.x).toBeLessThanOrEqual(260);
 
     // Mock canvas context to verify Catmull-Rom bezier spline drawing
-    let bezierCalls: any[] = [];
-    let moveCalls: any[] = [];
+    const bezierCalls: any[] = [];
+    const moveCalls: any[] = [];
     const mockCtx = {
       save: () => {},
       restore: () => {},

@@ -4,7 +4,7 @@
   import { $roomConfig as roomConfigStore } from '../../controllers/stores/gameStore.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
 
-  let {
+  const {
     onSelectStadium = (_id: StadiumPresetKey) => {}
   }: {
     onSelectStadium?: (id: StadiumPresetKey) => void;
@@ -110,18 +110,18 @@
   let showConfirmationToast = $state(false);
   let isSelecting = $state(false);
 
-  let inspectedArena = $derived(
+  const inspectedArena = $derived(
     ARENA_CATALOG.find((a) => a.id === inspectedId) ?? ARENA_CATALOG[2]!
   );
 
   // Regla B.2: Bloqueo Justificado
   // En ROOM_CREATOR o LOBBY: NUNCA se bloquea
   // En IN_GAME: Solo se bloquea si el partido está en juego activo (matchPhase !== 0 y fsmPhase !== 'STOPPED')
-  let isMatchLocked = $derived(
+  const isMatchLocked = $derived(
     gameUI.currentScreen === 'IN_GAME' && gameUI.matchPhase !== 0 && gameUI.fsmPhase !== 'STOPPED'
   );
 
-  let canSelect = $derived(
+  const canSelect = $derived(
     (gameUI.currentScreen === 'ROOM_CREATOR' || gameUI.isHost || gameUI.isAdmin) && !isMatchLocked
   );
 

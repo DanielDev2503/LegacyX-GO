@@ -44,72 +44,74 @@
     }
   });
 
-  let redPlayers = $derived(gameUI.players.filter((p) => p.team === 'red'));
-  let specPlayers = $derived(gameUI.players.filter((p) => p.team === 'spectator'));
-  let bluePlayers = $derived(gameUI.players.filter((p) => p.team === 'blue'));
+  const redPlayers = $derived(gameUI.players.filter((p) => p.team === 'red'));
+  const specPlayers = $derived(gameUI.players.filter((p) => p.team === 'spectator'));
+  const bluePlayers = $derived(gameUI.players.filter((p) => p.team === 'blue'));
 
-  let redCaptain = $derived(redPlayers[0]);
-  let blueCaptain = $derived(bluePlayers[0]);
-  let redActiveKit = $derived(gameUI.redCaptainKit);
-  let blueActiveKit = $derived(gameUI.blueCaptainKit);
+  const redCaptain = $derived(redPlayers[0]);
+  const blueCaptain = $derived(bluePlayers[0]);
+  const redActiveKit = $derived(gameUI.redCaptainKit);
+  const blueActiveKit = $derived(gameUI.blueCaptainKit);
 
-  let redTeamName = $derived(redActiveKit?.name || gameUI.redTeamKit?.name || 'Equipo Rojo');
-  let redTeamTag = $derived(redActiveKit?.tag || gameUI.redTeamKit?.tag || 'RED');
-  let redPrimaryColor = $derived(
+  const redTeamName = $derived(redActiveKit?.name || gameUI.redTeamKit?.name || 'Equipo Rojo');
+  const redTeamTag = $derived(redActiveKit?.tag || gameUI.redTeamKit?.tag || 'RED');
+  const redPrimaryColor = $derived(
     redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c'
   );
-  let redSecondaryColor = $derived(
+  const redSecondaryColor = $derived(
     redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#b02a1c'
   );
-  let redKitTertiary = $derived(
+  const redKitTertiary = $derived(
     redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff'
   );
-  let redOutlineColor = $derived(
+  const redOutlineColor = $derived(
     redActiveKit?.outlineColor || gameUI.redTeamKit?.outlineColor || '#000000'
   );
-  let redHasOutline = $derived(
+  const redHasOutline = $derived(
     Boolean(redActiveKit?.outline === true || redActiveKit?.hasOutline === true)
   );
 
-  let blueTeamName = $derived(blueActiveKit?.name || gameUI.blueTeamKit?.name || 'Equipo Azul');
-  let blueTeamTag = $derived(blueActiveKit?.tag || gameUI.blueTeamKit?.tag || 'BLUE');
-  let bluePrimaryColor = $derived(
+  const blueTeamName = $derived(blueActiveKit?.name || gameUI.blueTeamKit?.name || 'Equipo Azul');
+  const blueTeamTag = $derived(blueActiveKit?.tag || gameUI.blueTeamKit?.tag || 'BLUE');
+  const bluePrimaryColor = $derived(
     blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#3498db'
   );
-  let blueSecondaryColor = $derived(
+  const blueSecondaryColor = $derived(
     blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#217dbb'
   );
-  let blueKitTertiary = $derived(
+  const blueKitTertiary = $derived(
     blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff'
   );
-  let blueOutlineColor = $derived(
+  const blueOutlineColor = $derived(
     blueActiveKit?.outlineColor || gameUI.blueTeamKit?.outlineColor || '#000000'
   );
-  let blueHasOutline = $derived(
+  const blueHasOutline = $derived(
     Boolean(blueActiveKit?.outline === true || blueActiveKit?.hasOutline === true)
   );
 
-  let redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
-  let blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
-  let redKitBg = $derived(getKitPatternCss(redResolvedKit, redPrimaryColor));
-  let blueKitBg = $derived(getKitPatternCss(blueResolvedKit, bluePrimaryColor));
+  const redResolvedKit = $derived(redActiveKit ?? gameUI.redTeamKit);
+  const blueResolvedKit = $derived(blueActiveKit ?? gameUI.blueTeamKit);
+  const redKitBg = $derived(getKitPatternCss(redResolvedKit, redPrimaryColor));
+  const blueKitBg = $derived(getKitPatternCss(blueResolvedKit, bluePrimaryColor));
 
-  let matchStatsSnapshot = $derived<MatchStatsSnapshot | null>(
+  const matchStatsSnapshot = $derived<MatchStatsSnapshot | null>(
     gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
       ? (gameUI.lastMatchStats as MatchStatsSnapshot)
       : null
   );
-  let matchRedScore = $derived(matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore);
-  let matchBlueScore = $derived(
+  const matchRedScore = $derived(
+    matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore
+  );
+  const matchBlueScore = $derived(
     matchStatsSnapshot ? matchStatsSnapshot.blueScore : gameUI.blueScore
   );
-  let matchDurationFormatted = $derived(
+  const matchDurationFormatted = $derived(
     matchStatsSnapshot
       ? `${String(Math.floor(matchStatsSnapshot.matchDuration / 60)).padStart(2, '0')}:${String(matchStatsSnapshot.matchDuration % 60).padStart(2, '0')}`
       : gameUI.matchTimeFormatted
   );
 
-  let isMatchStopped = $derived(gameUI.fsmPhase === 'STOPPED' || gameUI.matchPhase === 0);
+  const isMatchStopped = $derived(gameUI.fsmPhase === 'STOPPED' || gameUI.matchPhase === 0);
 
   function toggleAccordion(id: string) {
     soundFX.playUIClick();

@@ -1,13 +1,18 @@
-import { callTypedRpc, insertIntoTable } from '@legacyx/core';
+import {
+  callTypedRpc,
+  insertIntoTable,
+  type PlayerCardRecord,
+  type ReportReason
+} from '@legacyx/core';
 import { gameUI, type RosterPlayer } from './gameUI.svelte.js';
 import { userProfile } from './userProfile.svelte.js';
 import { presenceStore } from './PresenceStore.svelte.js';
-import { resolveApiUrl } from '../../net/apiBase.js';
+import { apiFetch } from '../../net/apiClient.js';
 
 export const PLAYER_CARD_CACHE_TTL_MS = 60_000;
 
-export type ReportReason =
-  'toxic_chat' | 'offensive_avatar' | 'cheating' | 'griefing_afk' | 'other';
+export type { ReportReason };
+export type PlayerCardData = PlayerCardRecord;
 
 export interface PlayerCardTarget {
   accountId?: string | null;
@@ -34,33 +39,6 @@ export interface PlayerCardTarget {
     passes: number;
     shots: number;
   } | null;
-}
-
-export interface PlayerCardData {
-  id: string;
-  username: string;
-  displayName: string;
-  role: string;
-  isVerified: boolean;
-  avatarUrl: string | null;
-  avatarPresetId: string;
-  xp: number;
-  level: number;
-  prestige: number;
-  equippedFrameId: string;
-  equippedTagId: string | null;
-  allowDmFrom: 'all' | 'friends' | 'none';
-  club: { id: string; name: string; acronym: string; crestId?: string; role?: string } | null;
-  elo: number;
-  matchesPlayed: number;
-  wins: number;
-  losses: number;
-  draws: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  mvpCount: number;
-  achievements: string[];
 }
 
 interface CachedCardEntry {
@@ -295,43 +273,13 @@ class PlayerCardStore {
   private async fetchPlayerCard(accountId: string): Promise<PlayerCardData | null> {
     if (typeof fetch !== 'function') return null;
 
-    // 1. Try local server endpoint
+    // 1. Try local server endpoint (canonical camelCase PlayerCardRecord)
     try {
-      const apiRes = await fetch(
-        resolveApiUrl(`/api/players/${encodeURIComponent(accountId)}/card`)
-      );
-      const ct = apiRes.headers.get('content-type') || '';
-      if (apiRes.ok && ct.includes('application/json')) {
-        const body = await apiRes.json();
-        const c = body?.card;
-        if (c && c.id) {
-          return {
-            id: String(c.id),
-            username: String(c.username),
-            displayName: String(c.displayName ?? c.display_name ?? c.username),
-            role: String(c.role ?? 'jugador'),
-            isVerified: Boolean(c.isVerified ?? c.is_verified),
-            avatarUrl: c.avatarUrl ?? c.avatar_url ?? null,
-            avatarPresetId: String(c.avatarPresetId ?? c.avatar_preset_id ?? 'preset_cyber_01'),
-            xp: Number(c.xp ?? 0),
-            level: Math.max(1, Number(c.level ?? 1)),
-            prestige: Math.max(0, Number(c.prestige ?? 0)),
-            equippedFrameId: String(c.equippedFrameId ?? c.equipped_frame_id ?? 'frame_default'),
-            equippedTagId: c.equippedTagId ?? c.equipped_tag_id ?? null,
-            allowDmFrom: c.allowDmFrom ?? 'friends',
-            club: c.club ?? null,
-            elo: Number(c.elo ?? 1000),
-            matchesPlayed: Number(c.matchesPlayed ?? c.matches_played ?? 0),
-            wins: Number(c.wins ?? 0),
-            losses: Number(c.losses ?? 0),
-            draws: Number(c.draws ?? 0),
-            goals: Number(c.goals ?? 0),
-            assists: Number(c.assists ?? 0),
-            saves: Number(c.saves ?? 0),
-            mvpCount: Number(c.mvpCount ?? c.mvp_count ?? 0),
-            achievements: Array.isArray(c.achievements) ? c.achievements : []
-          };
-        }
+      const { ok, data: body } = await apiFetch('/api/players/:accountId/card', {
+        params: { accountId }
+      });
+      if (ok && body?.card?.id) {
+        return body.card;
       }
     } catch {
       // Fallback to direct Supabase RPC
@@ -356,7 +304,7 @@ class PlayerCardStore {
       id: String(c.id),
       username: String(c.username),
       displayName: String(c.display_name ?? c.username),
-      role: String(c.role ?? 'jugador'),
+      role: c.role === 'superadmin' || c.role === 'representante' ? c.role : 'jugador',
       isVerified: Boolean(c.is_verified),
       avatarUrl: c.avatar_url ?? null,
       avatarPresetId: String(c.avatar_preset_id ?? 'preset_cyber_01'),
@@ -415,19 +363,15 @@ class PlayerCardStore {
         details: details.trim().slice(0, 500)
       };
 
-      const res = await fetch(resolveApiUrl('/api/reports'), {
+      const apiRes = await apiFetch('/api/reports', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
+        token,
+        body: payload
       }).catch(() => null);
 
-      if (res && res.headers.get('content-type')?.includes('application/json')) {
-        const body = await res.json();
-        if (!res.ok || body.success === false) {
-          const err = String(body.error || 'No se pudo enviar el reporte.');
+      if (apiRes && apiRes.data) {
+        if (!apiRes.ok || apiRes.data.success === false) {
+          const err = String(apiRes.data.error || 'No se pudo enviar el reporte.');
           this.reportStatus = err;
           return { ok: false, error: err };
         }

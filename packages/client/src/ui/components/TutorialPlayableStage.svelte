@@ -11,7 +11,7 @@
     onDrillComplete?: (drillIndex: number) => void;
   }
 
-  let { drillIndex, controlMode, keys, onDrillComplete }: Props = $props();
+  const { drillIndex, controlMode, keys, onDrillComplete }: Props = $props();
 
   let canvasEl = $state<HTMLCanvasElement | null>(null);
   let drillCompleted = $state(false);
@@ -748,9 +748,9 @@
     };
   });
 
-  let isTouchUiVisible = $derived(controlMode === 'mobile' || gameUI.isMobileLayout);
+  const isTouchUiVisible = $derived(controlMode === 'mobile' || gameUI.isMobileLayout);
 
-  let activePromptChips = $derived.by(() => {
+  const activePromptChips = $derived.by(() => {
     if (drillIndex === 0) {
       return isTouchUiVisible
         ? ['Joystick 360° → Aros 1 · 2 · 3']

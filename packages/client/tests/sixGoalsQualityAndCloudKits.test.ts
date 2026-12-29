@@ -424,7 +424,10 @@ describe('Cloud Kits, Club Kit Toggle, Music Auto-Mute, Boosted SFX, DPR Cap & T
   });
 
   it('InGameHUD mobile chat overrides desktop max-width and prevents input from pushing ENVIAR out of bounds', () => {
-    const hudSrc = readFileSync(resolve(process.cwd(), 'src/ui/hud/InGameHUD.svelte'), 'utf8');
+    const hudSrc = readFileSync(
+      resolve(import.meta.dirname, '../src/ui/hud/InGameHUD.svelte'),
+      'utf8'
+    );
     const expandedMatch = hudSrc.match(/\.hud-chat-container\.mobile-chat-expanded\s*\{[\s\S]*?\}/);
     expect(expandedMatch?.[0] ?? '').toContain('max-width:');
     expect(expandedMatch?.[0] ?? '').toContain('overflow: hidden;');

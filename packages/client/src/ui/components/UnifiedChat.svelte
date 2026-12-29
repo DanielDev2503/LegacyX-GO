@@ -18,7 +18,7 @@
     channelOverride?: 'global' | 'club' | 'dm';
   }
 
-  let { hideChannelTabs = false, channelOverride }: Props = $props();
+  const { hideChannelTabs = false, channelOverride }: Props = $props();
 
   const activeChannel = $derived(channelOverride ?? chatStore.activeLobbyChannel);
 

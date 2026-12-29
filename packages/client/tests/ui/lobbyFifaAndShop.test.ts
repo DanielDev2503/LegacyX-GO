@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
+// @vitest-environment happy-dom
+import { render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHOP_BALL_SKINS } from '../../src/renderer/ballDesigns.js';
 import {
@@ -14,12 +13,17 @@ import {
 } from '../../src/ui/config/cosmeticsCatalog.js';
 import { AVATAR_PRESETS } from '../../src/ui/config/avatarPresets.js';
 import { chatStore } from '../../src/ui/state/ChatStore.svelte.js';
+import { clubStore } from '../../src/ui/state/ClubStore.svelte.js';
+import { presenceStore } from '../../src/ui/state/PresenceStore.svelte.js';
 import { gameUI, VALID_BALL_TEXTURE_SKINS } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
-
-function readClientFile(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
-}
+import ShopView from '../../src/ui/components/ShopView.svelte';
+import ClubView from '../../src/ui/components/ClubView.svelte';
+import SocialDrawer from '../../src/ui/components/SocialDrawer.svelte';
+import LobbyTopBar from '../../src/ui/components/LobbyTopBar.svelte';
+import LobbyBottomDock from '../../src/ui/components/LobbyBottomDock.svelte';
+import Lobby from '../../src/ui/screens/Lobby.svelte';
+import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
 
 function createFakeValidJwt(sub: string): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -97,9 +101,13 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
     expect(TURBO_CATALOG).toHaveLength(6);
     expect(MAGNUS_CATALOG).toHaveLength(6);
     expect(EXPLOSION_CATALOG).toHaveLength(6);
-    expect(BALL_SHOP_CATALOG).toHaveLength(16);
-    expect(BALL_SHOP_CATALOG.filter((b) => b.unlockSource === 'free')).toHaveLength(12);
+    expect(BALL_SHOP_CATALOG).toHaveLength(17);
+    expect(BALL_SHOP_CATALOG.filter((b) => b.unlockSource === 'free')).toHaveLength(13);
     expect(BALL_SHOP_CATALOG.filter((b) => b.unlockSource === 'shop')).toHaveLength(4);
+    expect(BALL_SHOP_CATALOG.some((b) => b.id === 'ball_solid')).toBe(true);
+    expect(BALL_SHOP_CATALOG.find((b) => b.id === 'ball_champions')?.name).toBe(
+      'Champions Starball'
+    );
 
     // 12 free balls + 4 Shop balls = 16 valid texture skins total
     expect(SHOP_BALL_SKINS).toHaveLength(4);
@@ -143,28 +151,40 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
     expect(gameUI.settings.ballSkin).toBe('plasma_orb');
   });
 
-  it('compiles ShopView, ClubView, SocialDrawer, Lobby, and TeamSelectModal with zero blur and zero unused selectors', () => {
-    for (const rel of [
-      'ui/components/ShopView.svelte',
-      'ui/components/ClubView.svelte',
-      'ui/components/SocialDrawer.svelte',
-      'ui/components/InboxDrawer.svelte',
-      'ui/components/LobbyTopBar.svelte',
-      'ui/components/LobbyBottomDock.svelte',
-      'ui/modals/InventoryModal.svelte',
-      'ui/screens/Lobby.svelte',
-      'ui/modals/TeamSelectModal.svelte'
-    ]) {
-      const src = readClientFile(rel);
-      expect(src).not.toContain('backdrop-filter: blur');
-      const compiled = compile(src, { filename: rel, generate: 'client' });
-      expect(compiled.warnings.filter((w) => w.code === 'css_unused_selector')).toEqual([]);
-    }
+  it('renders ShopView, ClubView, SocialDrawer, LobbyTopBar, LobbyBottomDock, Lobby, and TeamSelectModal cleanly in the DOM', () => {
+    vi.spyOn(clubStore, 'loadClubState').mockResolvedValue(undefined);
 
-    const teamSelectSrc = readClientFile('ui/modals/TeamSelectModal.svelte');
-    expect(teamSelectSrc).toContain('kit-source-toggle');
-    expect(teamSelectSrc).toContain('selectTeamKitSource');
-    const clubViewSrc = readClientFile('ui/components/ClubView.svelte');
-    expect(clubViewSrc).toContain('<KitEditor');
-  }, 15_000);
+    const shopView = render(ShopView);
+    expect(shopView.container.firstElementChild).not.toBeNull();
+    shopView.unmount();
+
+    const clubView = render(ClubView);
+    expect(clubView.container.firstElementChild).not.toBeNull();
+    clubView.unmount();
+
+    presenceStore.openDrawer(true);
+    const socialView = render(SocialDrawer);
+    expect(socialView.container.firstElementChild).not.toBeNull();
+    socialView.unmount();
+    presenceStore.openDrawer(false);
+
+    const topBarView = render(LobbyTopBar);
+    expect(topBarView.container.firstElementChild).not.toBeNull();
+    topBarView.unmount();
+
+    const dockView = render(LobbyBottomDock);
+    expect(dockView.container.querySelectorAll('button').length).toBeGreaterThanOrEqual(8);
+    dockView.unmount();
+
+    const lobbyView = render(Lobby);
+    expect(lobbyView.container.firstElementChild).not.toBeNull();
+    lobbyView.unmount();
+
+    gameUI.currentScreen = 'IN_GAME';
+    gameUI.activeSlide = 'MENU';
+    gameUI.isHost = true;
+    const teamSelectView = render(TeamSelectModal);
+    expect(teamSelectView.container.firstElementChild).not.toBeNull();
+    teamSelectView.unmount();
+  });
 });

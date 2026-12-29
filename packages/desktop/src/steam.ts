@@ -40,7 +40,6 @@ export async function initSteamworks(appId = 480): Promise<SteamClientWrapper> {
 
   try {
     // Intentar carga dinámica de steamworks.js si está instalado
-    // @ts-ignore
     const steamworks = await import('steamworks.js').catch(() => null);
     if (steamworks && typeof steamworks.init === 'function') {
       const client = steamworks.init(appId);
@@ -57,9 +56,10 @@ export async function initSteamworks(appId = 480): Promise<SteamClientWrapper> {
       };
       return activeClient;
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
     console.warn(
-      `[Steamworks] SDK nativo no disponible (${err.message}). Usando emulador mock para desarrollo.`
+      `[Steamworks] SDK nativo no disponible (${message}). Usando emulador mock para desarrollo.`
     );
   }
 

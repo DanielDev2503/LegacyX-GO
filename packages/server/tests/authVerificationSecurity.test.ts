@@ -34,12 +34,9 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    if (originalEnv.NODE_ENV === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = originalEnv.NODE_ENV;
-    if (originalEnv.BREVO_API_KEY === undefined) delete process.env.BREVO_API_KEY;
-    else process.env.BREVO_API_KEY = originalEnv.BREVO_API_KEY;
-    if (originalEnv.RESEND_API_KEY === undefined) delete process.env.RESEND_API_KEY;
-    else process.env.RESEND_API_KEY = originalEnv.RESEND_API_KEY;
+    process.env.NODE_ENV = originalEnv.NODE_ENV;
+    process.env.BREVO_API_KEY = originalEnv.BREVO_API_KEY;
+    process.env.RESEND_API_KEY = originalEnv.RESEND_API_KEY;
     if (originalEnv.SUPABASE_URL === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = originalEnv.SUPABASE_URL;
     if (originalEnv.SUPABASE_PUBLISHABLE_KEY === undefined)

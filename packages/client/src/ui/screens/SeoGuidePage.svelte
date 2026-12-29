@@ -10,7 +10,7 @@
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
-  let {
+  const {
     slug = 'haxball',
     locale = 'es'
   }: {

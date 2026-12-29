@@ -9,7 +9,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
   const unreadNotifs = $derived(userProfile.unreadNotificationCount);
