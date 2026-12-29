@@ -112,7 +112,7 @@ describe('Multi-language routing, SEO guides, Landing conversion & 9:16 export c
       'src/ui/screens/DevlogPage.svelte',
       'src/ui/screens/TrustPage.svelte'
     ]) {
-      const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+      const src = fs.readFileSync(path.resolve(import.meta.dirname, '../..', rel), 'utf8');
       expect(src).not.toMatch(/backdrop-filter\s*:\s*blur/i);
     }
   });
@@ -130,7 +130,7 @@ describe('Multi-language routing, SEO guides, Landing conversion & 9:16 export c
     expect(rendered.body).toContain('<details');
 
     const source = fs.readFileSync(
-      path.resolve(process.cwd(), 'src/ui/screens/LandingPage.svelte'),
+      path.resolve(import.meta.dirname, '../../src/ui/screens/LandingPage.svelte'),
       'utf8'
     );
     expect(source).not.toMatch(/backdrop-filter\s*:\s*blur/i);

@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { EngineInstance } from '../src/index';
 import { PlayerInput, INPUT_FLAG_UP, INPUT_FLAG_DOWN, INPUT_FLAG_LEFT, INPUT_FLAG_RIGHT, INPUT_FLAG_KICK, INPUT_FLAG_DASH } from '../src/protocol/BinaryProtocol';
 
+const parsedTicks = Number.parseInt(process.env.DETERMINISM_TICKS ?? '', 10);
+const DEFAULT_TICKS = Number.isFinite(parsedTicks) && parsedTicks > 0 ? parsedTicks : 600;
+
 describe('Deterministic 60 Hz Physics Benchmark', () => {
-  it('reproduces bit-for-bit identical state across 3,600 ticks for 6 players (3v3)', () => {
+  it(`reproduces bit-for-bit identical state across ${DEFAULT_TICKS.toLocaleString('en-US')} ticks for 6 players (3v3)`, () => {
     // Generador pseudoaleatorio determinista LCG (semilla fija 1337)
     function createPseudoRandom(seed: number) {
       let s = seed;
@@ -13,7 +16,7 @@ describe('Deterministic 60 Hz Physics Benchmark', () => {
       };
     }
 
-    const TICKS = 3600; // 60 segundos completos a 60 Hz
+    const TICKS = DEFAULT_TICKS; // 600 ticks por defecto (10s @ 60Hz); 3600 ticks (60s) vía test:bench
     const rng = createPseudoRandom(1337);
 
     // Pre-generar matriz de inputs deterministas [tick][playerId]

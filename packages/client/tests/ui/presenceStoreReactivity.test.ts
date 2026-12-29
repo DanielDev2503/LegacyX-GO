@@ -46,7 +46,7 @@ describe('Client PresenceStore SvelteMap Reactivity & Interest-Set Sync', () => 
     const initialMapRef = presenceStore.presenceByUserId;
     expect(initialMapRef).toBeInstanceOf(SvelteMap);
 
-    const src = readFileSync(resolve(process.cwd(), 'src/ui/state/PresenceStore.svelte.ts'), 'utf8');
+    const src = readFileSync(resolve(import.meta.dirname, '../../src/ui/state/PresenceStore.svelte.ts'), 'utf8');
     expect(src).toContain("import { SvelteMap } from 'svelte/reactivity'");
     expect(src).not.toContain('...this.presenceByUserId');
 

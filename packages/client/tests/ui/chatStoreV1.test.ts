@@ -7,7 +7,7 @@ import { playerCardStore } from '../../src/ui/state/playerCardStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 
 function readClientFile(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+  return readFileSync(resolve(import.meta.dirname, '../../src', rel), 'utf8');
 }
 
 describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {

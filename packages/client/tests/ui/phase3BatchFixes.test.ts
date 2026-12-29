@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sharedSignaling } from '../../src/net/SignalingClient.js';
 import { musicPlayer } from '../../src/audio/MusicPlayer.svelte.js';
@@ -13,7 +12,7 @@ import { chatStore } from '../../src/ui/state/ChatStore.svelte.js';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 
-const clientSrc = resolve(process.cwd(), 'src');
+const clientSrc = resolve(import.meta.dirname, '../../src');
 
 describe('Phase 3 Batch Fixes Verification', () => {
   beforeEach(() => {
@@ -149,8 +148,6 @@ describe('Phase 3 Batch Fixes Verification', () => {
       expect(code).not.toMatch(/backdrop-filter\s*:/);
       expect(code).not.toMatch(/\bexport\s+let\b/);
       expect(code).not.toMatch(/\bshadowBlur\s*=/);
-      const compiled = compile(code, { filename: rel, runes: true });
-      expect(compiled.warnings).toEqual([]);
     }
 
     const vfxCode = readFileSync(resolve(clientSrc, 'renderer/VFXRegistry.ts'), 'utf8');

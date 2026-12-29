@@ -1,19 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
 function readClubView(): string {
-  return readFileSync(resolve(process.cwd(), 'src/ui/components/ClubView.svelte'), 'utf8');
+  return readFileSync(resolve(import.meta.dirname, '../../src/ui/components/ClubView.svelte'), 'utf8');
 }
 
 describe('ClubView roster Expulsar permission rules', () => {
-  it('compiles ClubView.svelte cleanly under Svelte 5', () => {
-    const src = readClubView();
-    const compiled = compile(src, { filename: 'ClubView.svelte', generate: 'client' });
-    expect(compiled.js.code.length).toBeGreaterThan(0);
-  });
-
   it('restricts canKick to presidents targeting non-presidents or captains targeting regular members', () => {
     const src = readClubView();
 

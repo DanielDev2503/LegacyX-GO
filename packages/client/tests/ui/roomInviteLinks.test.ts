@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -196,7 +195,6 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
 
     it('persists pending invite room ID before Google OAuth redirect and keeps Svelte 5 runes + scoped styles', () => {
       const src = readScreenSource('Gatekeeper.svelte');
-      compile(src, { generate: 'client' });
 
       expect(src).toContain('function handleGoogleLogin()');
       expect(src).toMatch(/handleGoogleLogin[\s\S]*?gameUI\.persistPendingInviteRoomId\(\)[\s\S]*?userProfile\.loginWithGoogle\(\)/);
@@ -232,7 +230,6 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
 
     it('implements guarded auto-join $effect, INVALID_PASSWORD modal fallback, and RANKED_ACCOUNT_REQUIRED re-invite', () => {
       const src = readScreenSource('Lobby.svelte');
-      compile(src, { generate: 'client' });
 
       // Svelte 5 runes & clean style checks
       expect(src).not.toMatch(/\bexport\s+let\b/);

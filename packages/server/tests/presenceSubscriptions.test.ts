@@ -307,7 +307,7 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
   });
 
   it('regression guard: broadcastPresenceDelta and broadcastPresenceOffline do not iterate wss.clients or activeUserSockets', () => {
-    const src = readFileSync(resolve(process.cwd(), 'src/signalingServer.ts'), 'utf8');
+    const src = readFileSync(resolve(import.meta.dirname, '../src/signalingServer.ts'), 'utf8');
     const deltaMatch = src.match(/function broadcastPresenceDelta\([\s\S]*?\n  \}/);
     const offlineMatch = src.match(/function broadcastPresenceOffline\([\s\S]*?\n  \}/);
 

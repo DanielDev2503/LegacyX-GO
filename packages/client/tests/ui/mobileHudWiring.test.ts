@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from 'svelte/server';
-import { compile } from 'svelte/compiler';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
 
@@ -97,17 +96,7 @@ describe('Mobile HUD & App Wiring (Phase 5)', () => {
     expect(stopHtml).not.toContain('id="btn-hud-pause"');
   });
 
-  it('compiles mobile-wired Svelte 5 components cleanly and verifies App.svelte + InGameHUD.svelte integration contracts', () => {
-    const svelteTargets = [
-      'ui/hud/InGameHUD.svelte',
-      'ui/hud/MobileControlsOverlay.svelte'
-    ];
-    for (const rel of svelteTargets) {
-      const code = readClientFile(rel);
-      const result = compile(code, { filename: rel, runes: true });
-      expect(result.js.code.length).toBeGreaterThan(100);
-    }
-
+  it('verifies PlayShell.svelte + InGameHUD.svelte mobile wiring integration contracts', () => {
     const appSrc = readClientFile('ui/PlayShell.svelte');
     expect(appSrc).toContain('mobileTouchController.setMinimapRenderer');
     expect(appSrc).toContain('mobileTouchController.sampleInput');

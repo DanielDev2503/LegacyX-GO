@@ -28,7 +28,7 @@ import { gameUI } from '../src/ui/state/gameUI.svelte.js';
 import { musicPlayer } from '../src/audio/MusicPlayer.svelte.js';
 
 function readClientSrc(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+  return readFileSync(resolve(import.meta.dirname, '../src', rel), 'utf8');
 }
 
 describe('Phase 4 Overhaul Regression Suite', () => {

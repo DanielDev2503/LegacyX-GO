@@ -68,8 +68,6 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/packages/core/dist ./packages/core/dist
 COPY --from=builder /app/packages/server/dist ./packages/server/dist
 COPY --from=builder /app/packages/client/dist ./packages/client/dist
-COPY --from=builder ["/app/video intro", "./video intro"]
-COPY --from=builder ["/app/musica", "./musica"]
 
 # Si server utiliza archivos de configuración json o estáticos adicionales, copiarlos:
 COPY packages/server/room.config.json* ./packages/server/

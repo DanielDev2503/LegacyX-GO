@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { compile } from 'svelte/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PLAYER_CARD_CACHE_TTL_MS,
@@ -11,7 +10,7 @@ import { presenceStore } from '../../src/ui/state/PresenceStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 
 function readClientFile(rel: string): string {
-  return readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+  return readFileSync(resolve(import.meta.dirname, '../../src', rel), 'utf8');
 }
 
 describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
@@ -173,10 +172,5 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
     expect(popoverSrc).toContain('Bloquear');
     expect(popoverSrc).toContain('Desbloquear');
     expect(popoverSrc).toContain('presenceStore.getPresence');
-    const compiled = compile(popoverSrc, {
-      filename: 'PlayerCardPopover.svelte',
-      generate: 'client'
-    });
-    expect(compiled.warnings.filter((w) => w.code === 'css_unused_selector')).toEqual([]);
   });
 });

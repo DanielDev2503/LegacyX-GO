@@ -26,7 +26,7 @@ import {
 } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 
-const CLIENT_SRC_DIR = resolve(process.cwd(), 'src');
+const CLIENT_SRC_DIR = resolve(import.meta.dirname, '../../src');
 
 function readClientFile(relPath: string): string {
   return readFileSync(resolve(CLIENT_SRC_DIR, relPath), 'utf8');

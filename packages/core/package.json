@@ -14,7 +14,8 @@
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "check": "tsc --noEmit",
-    "test": "vitest run --maxWorkers=4 --testTimeout=15000"
+    "test": "vitest run --maxWorkers=4 --testTimeout=15000",
+    "test:bench": "DETERMINISM_TICKS=3600 vitest run tests/determinism.test.ts"
   },
   "devDependencies": {
     "typescript": "^5.4.0"

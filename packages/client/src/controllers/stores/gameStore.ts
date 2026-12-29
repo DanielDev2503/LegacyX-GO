@@ -6,6 +6,7 @@ export interface WritableAtom<T> {
   set(val: T): void;
   subscribe(cb: (val: T) => void): () => void;
   listen(cb: (val: T) => void): () => void;
+  clearSubscribers(): void;
 }
 
 export function atom<T>(initial: T): WritableAtom<T> {
@@ -29,6 +30,9 @@ export function atom<T>(initial: T): WritableAtom<T> {
       return () => {
         subs.delete(cb);
       };
+    },
+    clearSubscribers: () => {
+      subs.clear();
     }
   };
 }
