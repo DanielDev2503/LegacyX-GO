@@ -1,14 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import {
-  PhysicsWorld,
-  PhysicsTicker,
-  Disc,
-  GameEngine,
-  Player,
-  JitterBuffer,
-  hermite,
-  Stadium
-} from '@legacyx/core';
+import { PhysicsWorld, PhysicsTicker, Disc, JitterBuffer, hermite, Stadium } from '@legacyx/core';
 import { PitchRenderer } from '../../src/renderer/PitchRenderer';
 import { DiscRenderer } from '../../src/renderer/DiscRenderer';
 import { StatsMonitor } from '../../src/controllers/components/StatsMonitor';
@@ -262,36 +253,7 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
     });
   });
 
-  describe('E. Adaptive Snapshot Broadcast Rate and Hermite Interpolation', () => {
-    it('GameEngine.shouldBroadcastSnapshot maintains 60Hz (all ticks) for <= 3 players and 30Hz (alternating ticks) for >= 4 players', () => {
-      const engine = new GameEngine();
-      expect(engine.players.size).toBe(0);
-
-      // <= 3 players: 60 Hz (broadcast every tick)
-      expect(engine.getAdaptiveSnapshotRate()).toBe(60);
-      expect(engine.shouldBroadcastSnapshot(0)).toBe(true);
-      expect(engine.shouldBroadcastSnapshot(1)).toBe(true);
-      expect(engine.shouldBroadcastSnapshot(2)).toBe(true);
-
-      // Add 3 players
-      engine.addPlayer(new Player({ id: 'p1', name: 'P1', avatar: '1', team: 'red' }));
-      engine.addPlayer(new Player({ id: 'p2', name: 'P2', avatar: '2', team: 'blue' }));
-      engine.addPlayer(new Player({ id: 'p3', name: 'P3', avatar: '3', team: 'spec' }));
-      expect(engine.players.size).toBe(3);
-      expect(engine.getAdaptiveSnapshotRate()).toBe(60);
-      expect(engine.shouldBroadcastSnapshot(10)).toBe(true);
-      expect(engine.shouldBroadcastSnapshot(11)).toBe(true);
-
-      // Add 4th player: transitions to 30 Hz (even ticks only)
-      engine.addPlayer(new Player({ id: 'p4', name: 'P4', avatar: '4', team: 'spec' }));
-      expect(engine.players.size).toBe(4);
-      expect(engine.getAdaptiveSnapshotRate()).toBe(30);
-      expect(engine.shouldBroadcastSnapshot(0)).toBe(true);
-      expect(engine.shouldBroadcastSnapshot(1)).toBe(false);
-      expect(engine.shouldBroadcastSnapshot(2)).toBe(true);
-      expect(engine.shouldBroadcastSnapshot(3)).toBe(false);
-    });
-
+  describe('E. Hermite Interpolation', () => {
     it('hermite cubic spline smoothly interpolates positions with C^1 derivative continuity', () => {
       // p0 = 0, p1 = 100, v0 = 0, v1 = 0, dt = 1s
       const mid = hermite(0, 100, 0, 0, 0.5, 1.0);

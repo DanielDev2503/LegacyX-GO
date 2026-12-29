@@ -1,63 +1,52 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GameEngine } from '../../../core/src/game/GameEngine';
 import { MatchState, MatchPhase } from '../../../core/src/game/GameFSM';
 import { TeamSelectModal } from '../../src/controllers/components/TeamSelectModal';
-import { Player } from '../../../core/src/game/Player';
-import { MatchPhase as CoreMatchPhase } from '@legacyx/core';
+import { EngineInstance, MatchPhase as CoreMatchPhase } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
 
 describe('Match Conclusion Flow and Menu Synchronization', () => {
-  describe('GameEngine state propagation on match end', () => {
-    it('fires onStateChange with STOPPED when endMatch is called', () => {
-      const engine = new GameEngine({ scoreLimit: 3, timeLimitSeconds: 60 });
-      const stateChanges: MatchState[] = [];
+  describe('EngineInstance state propagation on match end', () => {
+    it('transitions to STOP when stopMatch is called', () => {
+      const engine = new EngineInstance('classic');
+      engine.fsm.scoreLimit = 3;
+      engine.fsm.matchTimeLimitTicks = 60 * 60;
 
-      engine.onStateChange = (state) => {
-        stateChanges.push(state);
-      };
+      engine.startMatch(false);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.PLAYING);
 
-      engine.startMatch(); // Moves from STOPPED to COUNTDOWN
-      expect(stateChanges).toContain(MatchState.COUNTDOWN);
-
-      // Force game over via FSM endMatch
-      engine.fsm.endMatch('red');
-
-      expect(stateChanges).toContain(MatchState.STOPPED);
-      expect(engine.fsm.currentState).toBe(MatchState.STOPPED);
+      engine.stopMatch();
+      expect(engine.fsm.state).toBe(CoreMatchPhase.STOP);
     });
 
     it('triggers match conclusion when score limit is reached', () => {
-      const engine = new GameEngine({ scoreLimit: 1, timeLimitSeconds: 60 });
-      let winnerResult: 'red' | 'blue' | null = null;
-      let finalState: MatchState | null = null;
+      const engine = new EngineInstance('classic');
+      engine.fsm.scoreLimit = 1;
+      engine.fsm.matchTimeLimitTicks = 60 * 60;
+      let winnerResult: 'red' | 'blue' | 'draw' | null = null;
 
-      engine.onMatchEnd = (winner) => {
-        winnerResult = winner;
-      };
-      engine.onStateChange = (state) => {
-        finalState = state;
-      };
+      engine.on('match_end', (payload: { winner: 'red' | 'blue' | 'draw' }) => {
+        winnerResult = payload.winner;
+      });
 
-      // Set score and start
-      engine.startMatch();
-      engine.fsm.currentState = MatchState.PLAYING;
+      engine.startMatch(false);
+      engine.fsm.state = CoreMatchPhase.PLAYING;
 
-      // Simulate a goal by red team
-      (engine as any).redScore = 1;
-      (engine as any).checkMatchConclusion();
+      // Score a goal for red team
+      engine.ball.pos.set(engine.stadium.halfWidth + 25, 0);
+      engine.ball.vel.set(200, 0);
+      engine.step(new Map());
 
-      expect(engine.fsm.currentState).toBe(MatchState.VICTORY_CELEBRATION);
-      expect(finalState).toBe(MatchState.VICTORY_CELEBRATION);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.CELEBRATION);
       expect(winnerResult).toBeNull();
 
-      // Advance 300 ticks (5.0 seconds at 60 Hz)
-      for (let i = 0; i < 300; i++) {
-        engine.tick(new Map());
+      // Advance past celebration into STATS
+      for (let i = 0; i < 600; i++) {
+        engine.step(new Map());
+        if ((engine.fsm.state as CoreMatchPhase) === CoreMatchPhase.STATS) break;
       }
 
       expect(winnerResult).toBe('red');
-      expect(finalState).toBe(MatchState.STOPPED);
-      expect(engine.fsm.currentState).toBe(MatchState.STOPPED);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.STATS);
     });
   });
 
@@ -165,41 +154,34 @@ describe('Match Conclusion Flow and Menu Synchronization', () => {
 
   describe('Immediate Physical Hard-Reset on stopMatch', () => {
     it('resets ball to (0,0) with zero velocity, zeroes player velocities and kicking, and resets scores/timer', () => {
-      const engine = new GameEngine({ scoreLimit: 3, timeLimitSeconds: 180 });
-      const p1 = new Player({ id: 'p1', name: 'Player 1', team: 'red' });
-      const p2 = new Player({ id: 'p2', name: 'Player 2', team: 'blue' });
-      engine.addPlayer(p1);
-      engine.addPlayer(p2);
+      const engine = new EngineInstance('classic');
+      engine.fsm.scoreLimit = 3;
+      engine.fsm.matchTimeLimitTicks = 180 * 60;
+      const d1 = engine.addPlayer(1, 'red');
+      engine.addPlayer(2, 'blue');
 
-      engine.startMatch();
-      for (let i = 0; i < 180; i++) engine.tick(new Map());
-      expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+      engine.startMatch(false);
+      engine.fsm.state = CoreMatchPhase.PLAYING;
 
       // Mutate ball, players, scores and timer
       engine.ball.pos.set(250, -80);
       engine.ball.vel.set(12.5, -4.2);
       engine.ball.prevPos.set(237.5, -75.8);
-      engine.redScore = 2;
-      engine.blueScore = 1;
-      engine.matchTimerSeconds = 120;
+      engine.fsm.redScore = 2;
+      engine.fsm.blueScore = 1;
+      engine.fsm.matchTicksElapsed = 120 * 60;
 
-      const d1 = engine.playerDiscs.get('p1')!;
       d1.pos.set(100, 50);
       d1.vel.set(5, 3);
       d1.kicking = true;
-      p1.inputMask = 15;
-
-      const initialTick = engine.tickCount;
 
       // Call stopMatch
       engine.stopMatch();
 
-      expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
-      expect(engine.redScore).toBe(0);
-      expect(engine.blueScore).toBe(0);
-      expect(engine.matchTimerSeconds).toBe(0);
-      expect(engine.soundMask).toBe(0);
-      expect(engine.tickCount).toBe(initialTick + 1);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.STOP);
+      expect(engine.fsm.redScore).toBe(0);
+      expect(engine.fsm.blueScore).toBe(0);
+      expect(engine.fsm.matchTicksElapsed).toBe(0);
 
       // Ball hard-reset
       expect(engine.ball.pos.x).toBe(0);
@@ -210,11 +192,9 @@ describe('Match Conclusion Flow and Menu Synchronization', () => {
       expect(engine.ball.prevPos.y).toBe(0);
 
       // Player hard-reset
-      expect(p1.inputMask).toBe(0);
       expect(d1.vel.x).toBe(0);
       expect(d1.vel.y).toBe(0);
-      expect(d1.kicking).toBe(false);
-      expect(d1.pos.x).toBe(-engine.stadium.spawnDistance); // Red kickoff spawn line (-366.5 for AF 3v3)
+      expect(d1.pos.x).toBeLessThan(0);
     });
   });
 

@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatBox } from '../../src/controllers/components/ChatBox';
-import { GameEngine } from '../../../core/src/game/GameEngine';
+import { EngineInstance, MatchPhase as CoreMatchPhase } from '@legacyx/core';
 import { Player, DASH_STAMINA_COST, getDashStaminaCost } from '../../../core/src/game/Player';
 import { MatchPhase } from '../../../core/src/game/GameFSM';
 import { GoalNet } from '../../../core/src/entities/GoalNet';
-import { DiscRenderer } from '../../src/renderer/DiscRenderer';
 import { DEFAULT_KEYBINDS } from '../../src/controllers/InputManager';
 import { TeamSelectModal } from '../../src/controllers/components/TeamSelectModal';
 
@@ -226,8 +225,8 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
   });
 
   describe('Non-Host Admin Match Control Logic and Menu Toggle', () => {
-    it('authorizes non-host admin to start and stop match on GameEngine', () => {
-      const engine = new GameEngine();
+    it('authorizes non-host admin to start and stop match on EngineInstance', () => {
+      const engine = new EngineInstance('classic');
       const host = new Player({ id: 'host', name: 'HostPlayer', team: 'red', isHost: true });
       const admin = new Player({
         id: 'admin1',
@@ -244,21 +243,22 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
         isAdmin: false
       });
 
-      engine.addPlayer(host);
-      engine.addPlayer(admin);
-      engine.addPlayer(guest);
+      engine.addPlayer(1, 'red');
+      engine.addPlayer(2, 'blue');
+      engine.addPlayer(3, 'spec');
 
+      expect(host.isHost).toBe(true);
       const isGuestAuthorized = Boolean(guest.isAdmin || guest.isHost);
       expect(isGuestAuthorized).toBe(false);
 
       const isAdminAuthorized = Boolean(admin.isAdmin || admin.isHost);
       expect(isAdminAuthorized).toBe(true);
 
-      expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
-      engine.startMatch();
-      expect(engine.fsm.currentState).toBe(MatchPhase.COUNTDOWN);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.STOP);
+      engine.startMatch(false);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.KICKOFF);
       engine.stopMatch();
-      expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
+      expect(engine.fsm.state).toBe(CoreMatchPhase.STOP);
     });
 
     it('allows non-host player to toggle menu in in-game phases and prevents close during STOPPED', () => {

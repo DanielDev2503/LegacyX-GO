@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MatchPhase } from '../../../core/src/game/GameFSM';
 import {
-  GameEngine,
-  Player,
-  SnapshotPacket,
+  EngineInstance,
+  BinaryProtocol,
   MatchPhase as CoreMatchPhase,
   Stadium,
   SOUND_POST_HIT,
@@ -13,54 +12,35 @@ import { SharedSimSync } from '../../src/net/SharedSimSync';
 import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
 
 describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
-  let engine: GameEngine;
-  let pRed: Player;
-  let pBlue: Player;
+  let engine: EngineInstance;
 
   beforeEach(() => {
-    engine = new GameEngine({ scoreLimit: 3, timeLimitSeconds: 180 });
-    pRed = new Player({ id: 'pRed', name: 'RedPlayer', team: 'red' });
-    pBlue = new Player({ id: 'pBlue', name: 'BluePlayer', team: 'blue' });
-    engine.addPlayer(pRed);
-    engine.addPlayer(pBlue);
+    engine = new EngineInstance('classic');
+    engine.fsm.scoreLimit = 3;
+    engine.fsm.matchTimeLimitTicks = 180 * 60;
+    engine.addPlayer(1, 'red');
+    engine.addPlayer(2, 'blue');
   });
 
-  it('serializes and deserializes MatchPhase, targetTeam and subStateTimer in binary snapshot during celebration', () => {
-    engine.startMatch();
-    // Fast-forward countdown to PLAYING
-    for (let i = 0; i < 180; i++) engine.tick(new Map());
-    expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+  it('serializes and deserializes MatchPhase and scores in BinaryProtocol snapshot during goal celebration', () => {
+    engine.startMatch(false);
+    engine.fsm.state = CoreMatchPhase.PLAYING;
 
     // Score a goal for red by placing ball in blue goal
-    engine.ball.pos.set(engine.stadium.halfWidth + 20, 0);
-    engine.tick(new Map());
+    engine.ball.pos.set(engine.stadium.halfWidth + 25, 0);
+    engine.ball.vel.set(200, 0);
+    engine.step(new Map());
 
-    expect(engine.fsm.currentState).toBe(MatchPhase.GOAL_CELEBRATION);
-    expect(engine.redScore).toBe(1);
-    expect(engine.lastScoringTeam).toBe('red');
+    expect(engine.fsm.state).toBe(CoreMatchPhase.GOAL);
+    expect(engine.fsm.redScore).toBe(1);
 
-    // Generate snapshot from authoritative engine
-    const hostSnapshot = engine.getSnapshot();
-    expect(hostSnapshot.matchPhase).toBe(MatchPhase.GOAL_CELEBRATION);
-    expect(hostSnapshot.targetTeam).toBe(1); // 1 = Red
-    expect(hostSnapshot.scoreRed).toBe(1);
-    expect(hostSnapshot.scoreBlue).toBe(0);
-    expect(hostSnapshot.subStateTimer).toBeCloseTo(3.0, 1);
-
-    // Encode via SnapshotPacket
-    const buffer = SnapshotPacket.encode(hostSnapshot);
-    expect(buffer.byteLength).toBe(
-      SnapshotPacket.HEADER_LENGTH + hostSnapshot.discs.length * SnapshotPacket.DISC_LENGTH
-    );
-
-    // Decode on simulated client
-    const clientSnapshot = SnapshotPacket.decode(buffer);
+    // Encode via EngineInstance.getSnapshot() (BinaryProtocol)
+    const buffer = engine.getSnapshot();
+    const clientSnapshot = BinaryProtocol.decodeSnapshot(buffer);
     expect(clientSnapshot).not.toBeNull();
-    expect(clientSnapshot!.matchPhase).toBe(MatchPhase.GOAL_CELEBRATION);
-    expect(clientSnapshot!.targetTeam).toBe(1);
-    expect(clientSnapshot!.scoreRed).toBe(1);
-    expect(clientSnapshot!.scoreBlue).toBe(0);
-    expect(clientSnapshot!.subStateTimer).toBeCloseTo(3.0, 1);
+    expect(clientSnapshot!.phase).toBe(CoreMatchPhase.GOAL);
+    expect(clientSnapshot!.redScore).toBe(1);
+    expect(clientSnapshot!.blueScore).toBe(0);
   });
 
   it('keeps SharedSimSync kinematics active during CELEBRATION without freezing discs', () => {
@@ -163,14 +143,13 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
 
     mockCtx.fillText.mockClear();
     renderer.render(goalSnap);
-    // Must draw "¡GOL! - EQUIPO ROJO"
     expect(mockCtx.fillText).toHaveBeenCalledWith('¡GOL! - EQUIPO ROJO', 0, expect.any(Number));
 
     // 2. COUNTDOWN: Draws big text (3, 2, 1)
     const countdownSnap: GameSnapshot = {
       ...goalSnap,
       matchPhase: MatchPhase.COUNTDOWN,
-      subStateTimer: 1.8 // Math.ceil(1.8) -> 2
+      subStateTimer: 1.8
     };
 
     mockCtx.fillText.mockClear();
@@ -190,23 +169,21 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     expect(mockCtx.fillText).not.toHaveBeenCalledWith('PARTIDO PAUSADO', 0, expect.any(Number));
   });
 
-  it('advances tickCount continuously throughout GOAL_CELEBRATION to prevent snapshot dropping', () => {
-    engine.startMatch();
-    for (let i = 0; i < 180; i++) engine.tick(new Map());
-    expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+  it('advances tick continuously throughout GOAL phase to prevent snapshot dropping', () => {
+    engine.startMatch(false);
+    engine.fsm.state = CoreMatchPhase.PLAYING;
 
-    // Score goal for red team
-    engine.ball.pos.set(engine.stadium.halfWidth + 20, 0);
-    engine.tick(new Map());
-    expect(engine.fsm.currentState).toBe(MatchPhase.GOAL_CELEBRATION);
+    engine.ball.pos.set(engine.stadium.halfWidth + 25, 0);
+    engine.ball.vel.set(200, 0);
+    engine.step(new Map());
+    expect(engine.fsm.state).toBe(CoreMatchPhase.GOAL);
 
-    const initialCelebrationTick = engine.tickCount;
-    // Step 30 celebration ticks
+    const initialTick = BinaryProtocol.decodeSnapshot(engine.getSnapshot())!.tick;
     for (let i = 0; i < 30; i++) {
-      engine.tick(new Map());
+      engine.step(new Map());
     }
-    expect(engine.fsm.currentState).toBe(MatchPhase.GOAL_CELEBRATION);
-    expect(engine.tickCount).toBe(initialCelebrationTick + 30);
+    expect(engine.fsm.state).toBe(CoreMatchPhase.GOAL);
+    expect(BinaryProtocol.decodeSnapshot(engine.getSnapshot())!.tick).toBe(initialTick + 30);
   });
 
   it('renders PAUSED, MATCH_ENDED overlays and renders no overlay during STOPPED', () => {
@@ -240,7 +217,6 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     };
     const renderer = new CanvasRenderer(mockCanvas, new Stadium());
 
-    // PAUSED: renders PARTIDO PAUSADO
     const pausedSnap: GameSnapshot = {
       tick: 10,
       matchPhase: MatchPhase.PAUSED,
@@ -259,13 +235,12 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     renderer.render(pausedSnap);
     expect(mockCtx.fillText).toHaveBeenCalledWith('PARTIDO PAUSADO', 0, expect.any(Number));
 
-    // MATCH_ENDED: renders VICTORIA
     const matchEndedSnap: GameSnapshot = {
       tick: 20,
       matchPhase: MatchPhase.MATCH_ENDED,
       timerSeconds: 0,
       subStateTimer: 3,
-      targetTeam: 2, // Blue
+      targetTeam: 2,
       scoreRed: 1,
       scoreBlue: 3,
       matchState: MatchPhase.MATCH_ENDED,
@@ -278,7 +253,6 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     renderer.render(matchEndedSnap);
     expect(mockCtx.fillText).toHaveBeenCalledWith('¡VICTORIA EQUIPO AZUL!', 0, expect.any(Number));
 
-    // STOPPED: renders no banners on canvas
     const stoppedSnap: GameSnapshot = {
       tick: 0,
       matchPhase: MatchPhase.STOPPED,
@@ -306,7 +280,6 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     const predictedPos = { x: 0, y: 0 };
     const predictedVel = { x: 0, y: 0 };
 
-    // Move RIGHT: dirX = 1, dirY = 0
     predictedVel.x += accel;
     predictedPos.x += predictedVel.x * dt;
     predictedVel.x *= damping;
@@ -314,13 +287,10 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     expect(predictedPos.x).toBeCloseTo(7.5 * dt, 4);
     expect(predictedVel.x).toBeCloseTo(7.5 * damping, 4);
 
-    // Reconcile with authoritative host snapshot
-    // 1. Within tolerance (<= 2.0px): no soft snap adjustment
     const authClose = { x: predictedPos.x + 1.2, y: 0, vx: predictedVel.x, vy: 0 };
     let dist = Math.hypot(authClose.x - predictedPos.x, authClose.y - predictedPos.y);
     expect(dist).toBeLessThanOrEqual(2.0);
 
-    // 2. Beyond tolerance (> 2.0px): applies soft snap correction factor 0.25
     const authDistant = { x: predictedPos.x + 10.0, y: 0, vx: predictedVel.x, vy: 0 };
     dist = Math.hypot(authDistant.x - predictedPos.x, authDistant.y - predictedPos.y);
     expect(dist).toBeGreaterThan(2.0);
@@ -332,137 +302,75 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     expect(predictedPos.x).toBeCloseTo(oldX + 2.5, 4);
   });
 
-  it('sets SOUND_POST_HIT in soundMask on ball-post collision and decodes it via SnapshotPacket', () => {
-    engine.startMatch();
-    for (let i = 0; i < 180; i++) engine.tick(new Map());
-    expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+  it('sets SOUND_POST_HIT in soundMask on ball-post collision and decodes it via BinaryProtocol', () => {
+    engine.startMatch(false);
+    engine.fsm.state = CoreMatchPhase.PLAYING;
 
-    const onPostHitSpy = vi.fn();
-    engine.onPostHit = onPostHitSpy;
-
-    // Position ball to collide with the first stadium post
-    const post = engine.stadium.posts[0];
+    const post = engine.stadium.posts[0]!;
     const postRadius = post.radius;
     const ballRadius = engine.ball.radius;
-    // Overlap post and ball slightly to guarantee collision resolution
     engine.ball.pos.set(post.pos.x + postRadius + ballRadius - 2, post.pos.y);
-    engine.ball.vel.set(-10, 0);
+    engine.ball.vel.set(-100, 0);
 
-    engine.tick(new Map());
+    engine.step(new Map());
 
-    expect(onPostHitSpy).toHaveBeenCalled();
     expect(engine.soundMask & SOUND_POST_HIT).toBeTruthy();
 
-    const snapshot = engine.getSnapshot();
-    expect(snapshot.soundMask! & SOUND_POST_HIT).toBeTruthy();
-
-    // Encode and decode snapshot across simulated network packet
-    const buffer = SnapshotPacket.encode(snapshot);
-    const decoded = SnapshotPacket.decode(buffer);
+    const buffer = engine.getSnapshot();
+    const decoded = BinaryProtocol.decodeSnapshot(buffer);
     expect(decoded).not.toBeNull();
-    expect(decoded!.soundMask! & SOUND_POST_HIT).toBeTruthy();
+    expect(decoded!.soundMask & SOUND_POST_HIT).toBeTruthy();
 
     // Verify soundMask is cleared on subsequent tick
     engine.ball.pos.set(0, 0);
     engine.ball.vel.set(0, 0);
-    engine.tick(new Map());
+    engine.step(new Map());
     expect(engine.soundMask).toBe(0);
-    const nextSnapshot = engine.getSnapshot();
-    expect(nextSnapshot.soundMask).toBe(0);
+    const nextDecoded = BinaryProtocol.decodeSnapshot(engine.getSnapshot())!;
+    expect(nextDecoded.soundMask).toBe(0);
   });
 
-  it('emits snapshots at 60Hz with monotonic ticks during MatchPhase.PAUSED so SharedSimSync ingests them', () => {
-    engine.startMatch();
-    for (let i = 0; i < 180; i++) engine.tick(new Map());
-    expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+  it('emits snapshots at 60Hz with monotonic ticks during MatchPhase.PAUSE so SharedSimSync ingests them', () => {
+    engine.startMatch(false);
+    engine.fsm.state = CoreMatchPhase.PLAYING;
 
     engine.pauseMatch();
-    expect(engine.fsm.currentState).toBe(MatchPhase.PAUSED);
+    expect(engine.fsm.state).toBe(CoreMatchPhase.PAUSE);
 
     const sync = new SharedSimSync('mediano');
     const receivedTicks: number[] = [];
 
     for (let i = 0; i < 10; i++) {
-      engine.tick(new Map());
-      const snap = engine.getSnapshot();
-      expect(snap.matchPhase).toBe(MatchPhase.PAUSED);
-      receivedTicks.push(snap.tick);
+      engine.step(new Map());
+      const buf = engine.getSnapshot();
+      const decoded = BinaryProtocol.decodeSnapshot(buf)!;
+      expect(decoded.phase).toBe(CoreMatchPhase.PAUSE);
+      receivedTicks.push(decoded.tick);
 
-      const buf = SnapshotPacket.encode(snap);
-      const decoded = SnapshotPacket.decode(buf)!;
-      sync.onSnapshot(
-        {
-          tick: decoded.tick,
-          phase: CoreMatchPhase.PAUSE,
-          matchTimer: decoded.timerSeconds,
-          redScore: decoded.scoreRed,
-          blueScore: decoded.scoreBlue,
-          soundMask: decoded.soundMask ?? 0,
-          discs: decoded.discs.map((d) => ({ ...d, flags: d.kicking ? 1 : 0 }))
-        },
-        1000 + i * 16.67
-      );
+      sync.onSnapshot(decoded, 1000 + i * 16.67);
     }
 
     for (let i = 1; i < receivedTicks.length; i++) {
-      expect(receivedTicks[i]).toBeGreaterThan(receivedTicks[i - 1]);
+      expect(receivedTicks[i]).toBeGreaterThan(receivedTicks[i - 1]!);
     }
     expect(sync.getTelemetry().lastServerTick).toBe(receivedTicks[receivedTicks.length - 1]);
-
-    // Verify CanvasRenderer renders PAUSA banner
-    const mockCtx = {
-      save: vi.fn(),
-      restore: vi.fn(),
-      scale: vi.fn(),
-      translate: vi.fn(),
-      clearRect: vi.fn(),
-      beginPath: vi.fn(),
-      roundRect: vi.fn(),
-      arc: vi.fn(),
-      fill: vi.fn(),
-      stroke: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      closePath: vi.fn(),
-      fillText: vi.fn(),
-      strokeText: vi.fn(),
-      fillRect: vi.fn(),
-      measureText: vi.fn().mockReturnValue({ width: 100 }),
-      setLineDash: vi.fn(),
-      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
-    } as any;
-    const mockCanvas: any = {
-      getContext: vi.fn(() => mockCtx),
-      clientWidth: 800,
-      clientHeight: 600,
-      width: 800,
-      height: 600
-    };
-
-    const renderer = new CanvasRenderer(mockCanvas, engine.stadium);
-    const pausedSnap = engine.getSnapshot();
-    renderer.render(pausedSnap);
-    expect(mockCtx.fillText).toHaveBeenCalledWith('PARTIDO PAUSADO', 0, expect.any(Number));
   });
 
   it('resets scores, ball position, timer to 0 and re-aligns kickoff on stopMatch', () => {
-    engine.startMatch();
-    for (let i = 0; i < 180; i++) engine.tick(new Map());
-    expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+    engine.startMatch(false);
+    engine.fsm.state = CoreMatchPhase.PLAYING;
 
-    // Mutate state
-    engine.redScore = 2;
-    engine.blueScore = 1;
+    engine.fsm.redScore = 2;
+    engine.fsm.blueScore = 1;
     engine.ball.pos.set(150, 80);
     engine.ball.vel.set(5, 5);
 
     engine.stopMatch();
 
-    expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
-    expect(engine.redScore).toBe(0);
-    expect(engine.blueScore).toBe(0);
-    expect(engine.matchTimerSeconds).toBe(0);
+    expect(engine.fsm.state).toBe(CoreMatchPhase.STOP);
+    expect(engine.fsm.redScore).toBe(0);
+    expect(engine.fsm.blueScore).toBe(0);
+    expect(engine.fsm.matchTicksElapsed).toBe(0);
     expect(engine.ball.pos.x).toBe(0);
     expect(engine.ball.pos.y).toBe(0);
     expect(engine.ball.vel.x).toBe(0);

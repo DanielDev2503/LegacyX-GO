@@ -1,15 +1,24 @@
-﻿import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { JitterBuffer } from '../src/protocol/JitterBuffer';
 import { GameSnapshot } from '../src/game/GameState';
-import { MatchPhase } from '../src/game/GameFSM';
-import { InputPacket, InputData } from '../src/protocol/InputPacket';
-import { SnapshotPacket } from '../src/protocol/SnapshotPacket';
+import { MatchPhase as GameMatchPhase } from '../src/game/GameFSM';
+import {
+  BinaryProtocol,
+  INPUT_FLAG_DASH,
+  INPUT_FLAG_KICK,
+  INPUT_FLAG_RIGHT,
+  INPUT_FLAG_TURBO,
+  INPUT_FLAG_UP,
+  MatchPhase,
+  type GameStateSnapshot,
+  type PlayerInput
+} from '../src/index';
 
 function createDummySnapshot(tick: number): GameSnapshot {
   return {
     tick,
-    matchPhase: MatchPhase.PLAYING,
-    matchState: MatchPhase.PLAYING,
+    matchPhase: GameMatchPhase.PLAYING,
+    matchState: GameMatchPhase.PLAYING,
     timerSeconds: 120,
     matchTimerSeconds: 120,
     subStateTimer: 0,
@@ -89,40 +98,45 @@ describe('Adaptive JitterBuffer & Zero-GC Replication Netcode', () => {
     expect(hasTick15).toBe(false);
   });
 
-  it('supports Zero-GC preallocated ArrayBuffer in InputPacket.encode and SnapshotPacket.encode', () => {
-    const preallocatedInputBuf = new ArrayBuffer(InputPacket.BYTE_LENGTH);
-    const inputData: InputData = {
-      sequence: 42,
-      inputMask: 0x05,
-      clientTimestamp: 1234,
-      isTurbo: true,
-      triggerDash: true
+  it('supports Zero-GC preallocated ArrayBuffer in BinaryProtocol.encodeSnapshot and roundtrips BinaryProtocol.encodeInput', () => {
+    const mask =
+      INPUT_FLAG_RIGHT | INPUT_FLAG_UP | INPUT_FLAG_KICK | INPUT_FLAG_TURBO | INPUT_FLAG_DASH;
+    const inputData: PlayerInput = {
+      inputMask: mask,
+      sequence: 42
     };
 
-    const encodedInput = InputPacket.encode(inputData, preallocatedInputBuf);
-    expect(encodedInput).toBe(preallocatedInputBuf);
-    expect(encodedInput.byteLength).toBe(InputPacket.BYTE_LENGTH);
+    const encodedInput = BinaryProtocol.encodeInput(inputData);
+    expect(encodedInput.byteLength).toBe(BinaryProtocol.INPUT_SIZE);
 
-    const decoded = InputPacket.decode(encodedInput);
+    const decoded = BinaryProtocol.decodeInput(new DataView(encodedInput));
     expect(decoded).not.toBeNull();
     expect(decoded?.sequence).toBe(42);
-    expect(decoded?.isTurbo).toBe(true);
-    expect(decoded?.triggerDash).toBe(true);
+    expect(decoded?.inputMask).toBe(mask);
+    expect(decoded?.dash).toBe(true);
+    expect(decoded?.kick).toBe(true);
 
-    // Test SnapshotPacket with preallocated buffer
-    const snapshot = createDummySnapshot(100);
+    const snapshot: GameStateSnapshot = {
+      tick: 100,
+      phase: MatchPhase.PLAYING,
+      matchTimer: 120,
+      redScore: 1,
+      blueScore: 0,
+      soundMask: 0,
+      discs: [{ id: 0, team: 0, x: 0, y: 0, vx: 1.5, vy: -0.5, flags: 0 }]
+    };
     const totalSnapLength =
-      SnapshotPacket.HEADER_LENGTH + snapshot.discs.length * SnapshotPacket.DISC_LENGTH;
+      BinaryProtocol.SNAPSHOT_HEADER_SIZE + snapshot.discs.length * BinaryProtocol.DISC_RECORD_SIZE;
     const preallocatedSnapBuf = new ArrayBuffer(totalSnapLength);
 
-    const encodedSnap = SnapshotPacket.encode(snapshot, preallocatedSnapBuf);
+    const encodedSnap = BinaryProtocol.encodeSnapshot(snapshot, preallocatedSnapBuf);
     expect(encodedSnap).toBe(preallocatedSnapBuf);
     expect(encodedSnap.byteLength).toBe(totalSnapLength);
 
-    const decodedSnap = SnapshotPacket.decode(encodedSnap);
+    const decodedSnap = BinaryProtocol.decodeSnapshot(new DataView(encodedSnap));
     expect(decodedSnap).not.toBeNull();
     expect(decodedSnap?.tick).toBe(100);
     expect(decodedSnap?.discs.length).toBe(1);
-    expect(decodedSnap?.discs[0].id).toBe(0);
+    expect(decodedSnap?.discs[0]!.id).toBe(0);
   });
 });

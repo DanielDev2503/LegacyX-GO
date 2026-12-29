@@ -111,7 +111,6 @@ import {
   MatchConfig
 } from './game/GameState.js';
 import {
-  GameEngine,
   SHOT_ON_GOAL_COOLDOWN_TICKS,
   COMPLETED_PASS_COOLDOWN_TICKS,
   MIN_PASS_DISTANCE_PX,
@@ -123,7 +122,7 @@ import {
   MIN_SAVE_BALL_SPEED_PX_SEC,
   ASSIST_WINDOW_TICKS,
   isBallOnGoalCorridor
-} from './game/GameEngine.js';
+} from './game/ScoringRules.js';
 import {
   BinaryProtocol,
   PlayerInput,
@@ -163,8 +162,6 @@ import {
   encodeAimAngleByte,
   decodeAimAngleByte
 } from './protocol/BinaryProtocol.js';
-import { InputPacket, InputData } from './protocol/InputPacket.js';
-import { SnapshotPacket, ActiveRadiusConfig } from './protocol/SnapshotPacket.js';
 import {
   ScoreEventCategory,
   GoalExplosionPhysicsType,
@@ -2584,7 +2581,6 @@ export {
   INPUT_MAGNUS_RIGHT,
   INPUT_TYPING,
   INPUT_MOUSE_AIM,
-  GameEngine,
   SHOT_ON_GOAL_COOLDOWN_TICKS,
   COMPLETED_PASS_COOLDOWN_TICKS,
   MIN_PASS_DISTANCE_PX,
@@ -2599,8 +2595,6 @@ export {
   BinaryProtocol,
   EventType,
   SoundEvent,
-  InputPacket,
-  SnapshotPacket,
   OP_INPUT,
   OP_INPUT_BUNDLE,
   OP_SNAPSHOT,
@@ -2679,8 +2673,6 @@ export type {
   PlayerInput,
   CompactDiscState,
   GameStateSnapshot,
-  InputData,
-  ActiveRadiusConfig,
   PhysicsModifiers,
   GameConfig,
   GameplayConfig,
