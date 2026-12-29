@@ -1,4 +1,5 @@
 import { GameplayConfig, DEFAULT_GAMEPLAY_CONFIG } from '../../../../core/src/game/GameConfig';
+import { safeStorageGetItem, safeStorageSetItem } from '../utils/safeStorage';
 
 export interface WritableAtom<T> {
   get(): T;
@@ -89,10 +90,8 @@ export const LIGHT_THEME_TOKENS: ThemeTokens = {
 };
 
 const getSavedTheme = (): 'light' | 'dark' => {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem('haxball_theme');
-    if (saved === 'dark' || saved === 'light') return saved;
-  }
+  const saved = safeStorageGetItem('haxball_theme');
+  if (saved === 'dark' || saved === 'light') return saved;
   return 'dark';
 };
 
@@ -123,9 +122,7 @@ export function applyThemeToDOM(mode: 'light' | 'dark'): void {
 export function setTheme(mode: 'light' | 'dark'): void {
   $theme.set(mode);
   $themeTokens.set(mode === 'dark' ? DARK_THEME_TOKENS : LIGHT_THEME_TOKENS);
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('haxball_theme', mode);
-  }
+  safeStorageSetItem('haxball_theme', mode);
   applyThemeToDOM(mode);
 }
 

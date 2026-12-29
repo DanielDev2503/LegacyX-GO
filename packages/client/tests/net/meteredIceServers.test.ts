@@ -189,9 +189,11 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
         on: vi.fn()
       };
 
-      await connectionHandler(mockWs);
+      connectionHandler(mockWs);
 
-      expect(mockWs.send).toHaveBeenCalled();
+      await vi.waitFor(() => {
+        expect(mockWs.send).toHaveBeenCalled();
+      });
       const iceConfigMsg = JSON.parse(sentMessages[0]);
       expect(iceConfigMsg.type).toBe('ice_config');
       expect(iceConfigMsg.iceServers).toEqual(mockServers);

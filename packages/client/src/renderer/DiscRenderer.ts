@@ -11,6 +11,7 @@ import {
   drawKitPatternShapes,
   normalizeKitPattern
 } from '../ui/utils/kitPatterns.js';
+import { safeStorageGetItem } from '../controllers/utils/safeStorage.js';
 
 export interface ActivePitchEmote {
   emoji: string;
@@ -179,11 +180,9 @@ export class DiscRenderer {
   };
 
   constructor() {
-    if (typeof localStorage !== 'undefined') {
-      const savedSkin = localStorage.getItem('haxball_ball_skin');
-      if (savedSkin && isBallSkin(savedSkin)) {
-        this.ballSkin = savedSkin;
-      }
+    const savedSkin = safeStorageGetItem('haxball_ball_skin');
+    if (savedSkin && isBallSkin(savedSkin)) {
+      this.ballSkin = savedSkin;
     }
 
     for (let i = 0; i < 120; i++) {

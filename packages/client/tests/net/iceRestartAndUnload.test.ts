@@ -7,6 +7,7 @@ import {
   DEFAULT_STUN_SERVERS
 } from '../../src/net/PeerConnection';
 import { SignalingClient } from '../../src/net/SignalingClient';
+import { NetworkHost } from '../../src/net/NetworkHost';
 import { getRuntimeIceServers } from '../../../server/src/signalingServer';
 
 describe('ICE Servers Configuration & ExpressTURN', () => {
@@ -143,15 +144,36 @@ describe('PeerConnection ICE Restart Debounce & Exponential Backoff', () => {
 
   it('suppresses scheduleRecovery and ICE restarts if connection has never opened (hasEverConnected = false)', () => {
     const peer = new PeerConnection('peer_test', true, { signalingClient: mockSignaling });
+    const onDisconnectedSpy = vi.fn();
+    peer.onDisconnected = onDisconnectedSpy;
     expect(peer.hasEverConnected).toBe(false);
 
     mockPc.iceConnectionState = 'failed';
     mockPc.connectionState = 'failed';
     mockPc.oniceconnectionstatechange();
+    mockPc.onconnectionstatechange();
 
     expect(peer.isRecoveryActive).toBe(false);
     expect(peer.currentRecoveryAttempts).toBe(0);
     expect(mockPc.restartIce).not.toHaveBeenCalled();
+    expect(onDisconnectedSpy).toHaveBeenCalledTimes(1);
+    expect(mockPc.close).toHaveBeenCalledTimes(1);
+    expect(peer.linkState).toBe('closed');
+  });
+
+  it('fails fast and closes peer on initial connectionState failure when hasEverConnected is false', () => {
+    const peer = new PeerConnection('peer_test_conn', true, { signalingClient: mockSignaling });
+    const onDisconnectedSpy = vi.fn();
+    peer.onDisconnected = onDisconnectedSpy;
+
+    mockPc.connectionState = 'failed';
+    mockPc.onconnectionstatechange();
+
+    expect(peer.isRecoveryActive).toBe(false);
+    expect(mockPc.restartIce).not.toHaveBeenCalled();
+    expect(onDisconnectedSpy).toHaveBeenCalledTimes(1);
+    expect(mockPc.close).toHaveBeenCalledTimes(1);
+    expect(peer.linkState).toBe('closed');
   });
 
   it('applies 2000ms grace period on disconnected and aborts recovery if reconnected', () => {
@@ -251,5 +273,220 @@ describe('PeerConnection ICE Restart Debounce & Exponential Backoff', () => {
     // Should NOT restart ICE because signaling is down; must call signalingClient.reconnect()
     expect(mockPc.restartIce).not.toHaveBeenCalled();
     expect(mockSignaling.reconnect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('NetworkHost join deduplication, peer cleanup, and signal serialization', () => {
+  let createdPcs: any[];
+  let listeners: Map<string, Set<(msg: any) => void>>;
+  let mockSignaling: any;
+  let resolveIceReady: (() => void) | null;
+
+  beforeEach(() => {
+    createdPcs = [];
+    listeners = new Map();
+    resolveIceReady = null;
+
+    const makeMockPc = () => {
+      const pc: any = {
+        remoteDescription: null,
+        localDescription: null,
+        iceConnectionState: 'new',
+        connectionState: 'new',
+        signalingState: 'have-local-offer',
+        createDataChannel: vi.fn((label: string) => ({
+          label,
+          readyState: 'connecting',
+          send: vi.fn(),
+          close: vi.fn(),
+          onopen: null,
+          onclose: null,
+          onerror: null,
+          onmessage: null
+        })),
+        createOffer: vi.fn(async () => ({ type: 'offer', sdp: 'host-offer' })),
+        createAnswer: vi.fn(async () => ({ type: 'answer', sdp: 'host-answer' })),
+        setLocalDescription: vi.fn(async (desc) => { pc.localDescription = desc; }),
+        setRemoteDescription: vi.fn(async (desc) => { pc.remoteDescription = desc; }),
+        addIceCandidate: vi.fn(async () => {}),
+        restartIce: vi.fn(),
+        close: vi.fn(),
+        onicecandidate: null,
+        oniceconnectionstatechange: null,
+        onconnectionstatechange: null,
+        ondatachannel: null
+      };
+      createdPcs.push(pc);
+      return pc;
+    };
+
+    (globalThis as any).RTCPeerConnection = vi.fn(() => makeMockPc());
+    (globalThis as any).RTCSessionDescription = vi.fn((desc) => desc);
+    (globalThis as any).RTCIceCandidate = vi.fn((cand) => cand);
+
+    mockSignaling = {
+      peerId: 'host_1',
+      isOpen: vi.fn(() => true),
+      reconnect: vi.fn(),
+      sendSignal: vi.fn(),
+      sendRtcPingSignal: vi.fn(),
+      send: vi.fn(),
+      whenIceReady: vi.fn(() => new Promise<void>((resolve) => {
+        resolveIceReady = resolve;
+      })),
+      on: vi.fn((event: string, cb: (msg: any) => void) => {
+        if (!listeners.has(event)) listeners.set(event, new Set());
+        listeners.get(event)!.add(cb);
+      }),
+      off: vi.fn((event: string, cb: (msg: any) => void) => {
+        listeners.get(event)?.delete(cb);
+      })
+    };
+  });
+
+  const emitEvent = (event: string, payload: any) => {
+    for (const cb of listeners.get(event) ?? []) {
+      void cb(payload);
+    }
+  };
+
+  it('deduplicates concurrent PEER_JOINED events across whenIceReady()', async () => {
+    const host = new NetworkHost(mockSignaling as unknown as SignalingClient, 'Host');
+
+    emitEvent('PEER_JOINED', { peerId: 'guest_1', nickname: 'Guest1' });
+    emitEvent('PEER_JOINED', { peerId: 'guest_1', nickname: 'Guest1' });
+
+    expect(createdPcs).toHaveLength(0);
+    resolveIceReady?.();
+    await vi.waitFor(() => expect((host as any).pendingPeerJoins.size).toBe(0));
+
+    expect(createdPcs).toHaveLength(1);
+    host.destroy();
+  });
+
+  it('aborts peer creation if destroy() is called while awaiting whenIceReady()', async () => {
+    const host = new NetworkHost(mockSignaling as unknown as SignalingClient, 'Host');
+
+    emitEvent('PEER_JOINED', { peerId: 'guest_2', nickname: 'Guest2' });
+    host.destroy();
+
+    resolveIceReady?.();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(createdPcs).toHaveLength(0);
+    expect((host as any).pendingPeerJoins.size).toBe(0);
+  });
+
+  it('closes overwritten failed peer before creating a replacement peer', async () => {
+    mockSignaling.whenIceReady.mockResolvedValue(undefined);
+    const host = new NetworkHost(mockSignaling as unknown as SignalingClient, 'Host');
+
+    emitEvent('PEER_JOINED', { peerId: 'guest_3', nickname: 'Guest3' });
+    await vi.waitFor(() => expect(createdPcs).toHaveLength(1));
+
+    const firstPeer: PeerConnection = (host as any).peers.get('guest_3');
+    const firstCloseSpy = vi.spyOn(firstPeer, 'close');
+    firstPeer.linkState = 'failed';
+
+    emitEvent('PEER_JOINED', { peerId: 'guest_3', nickname: 'Guest3' });
+    await vi.waitFor(() => expect(createdPcs).toHaveLength(2));
+
+    expect(firstCloseSpy).toHaveBeenCalledTimes(1);
+    expect(createdPcs[0].close).toHaveBeenCalledTimes(1);
+    expect((host as any).peers.get('guest_3')).not.toBe(firstPeer);
+    host.destroy();
+  });
+
+  it('closes and removes peer when createOffer() rejects', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      mockSignaling.whenIceReady.mockResolvedValue(undefined);
+      (globalThis as any).RTCPeerConnection = vi.fn(() => {
+        const pc: any = {
+          remoteDescription: null,
+          localDescription: null,
+          iceConnectionState: 'new',
+          connectionState: 'new',
+          signalingState: 'stable',
+          createDataChannel: vi.fn((label: string) => ({
+            label,
+            readyState: 'connecting',
+            send: vi.fn(),
+            close: vi.fn(),
+            onopen: null,
+            onclose: null,
+            onerror: null,
+            onmessage: null
+          })),
+          createOffer: vi.fn(async () => {
+            throw new Error('offer failed');
+          }),
+          setLocalDescription: vi.fn(),
+          close: vi.fn(),
+          onicecandidate: null,
+          oniceconnectionstatechange: null,
+          onconnectionstatechange: null,
+          ondatachannel: null
+        };
+        createdPcs.push(pc);
+        return pc;
+      });
+
+      const host = new NetworkHost(mockSignaling as unknown as SignalingClient, 'Host');
+      emitEvent('PEER_JOINED', { peerId: 'guest_err', nickname: 'GuestErr' });
+
+      await vi.waitFor(() => expect(createdPcs).toHaveLength(1));
+      await vi.waitFor(() => expect(createdPcs[0].close).toHaveBeenCalledTimes(1));
+
+      expect((host as any).peers.has('guest_err')).toBe(false);
+      expect(warnSpy).toHaveBeenCalled();
+      host.destroy();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('serializes incoming signals per peer and isolates signal errors', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      mockSignaling.whenIceReady.mockResolvedValue(undefined);
+      const host = new NetworkHost(mockSignaling as unknown as SignalingClient, 'Host');
+
+      emitEvent('PEER_JOINED', { peerId: 'guest_sig', nickname: 'GuestSig' });
+      await vi.waitFor(() => expect(createdPcs).toHaveLength(1));
+
+      const peer: PeerConnection = (host as any).peers.get('guest_sig');
+      const order: string[] = [];
+      let releaseFirst!: () => void;
+
+      vi.spyOn(peer, 'handleSignal').mockImplementation(async (signal: any) => {
+        if (signal.seq === 1) {
+          order.push('start-1');
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          });
+          order.push('end-1');
+        } else if (signal.seq === 2) {
+          order.push('fail-2');
+          throw new Error('malformed signal');
+        } else if (signal.seq === 3) {
+          order.push('run-3');
+        }
+      });
+
+      emitEvent('SIGNAL', { fromPeerId: 'guest_sig', data: { seq: 1 } });
+      emitEvent('SIGNAL', { fromPeerId: 'guest_sig', data: { seq: 2 } });
+      emitEvent('SIGNAL', { fromPeerId: 'guest_sig', data: { seq: 3 } });
+
+      await vi.waitFor(() => expect(order).toEqual(['start-1']));
+      releaseFirst();
+
+      await vi.waitFor(() => expect(order).toEqual(['start-1', 'end-1', 'fail-2', 'run-3']));
+      expect(warnSpy).toHaveBeenCalled();
+      host.destroy();
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });
