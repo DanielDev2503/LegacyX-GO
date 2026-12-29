@@ -193,6 +193,29 @@ export class PresenceAndSocialService {
     return out;
   }
 
+  public getDefaultPresenceTargets(userId: string): string[] {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return [];
+    const targets = new Set<string>();
+    const friends = this.friendsByUserId.get(cleanUserId);
+    if (friends) {
+      for (const friendId of friends) {
+        if (friendId && friendId !== cleanUserId && !this.isBlockedEitherWay(cleanUserId, friendId)) {
+          targets.add(friendId);
+        }
+      }
+    }
+    const myClub = this.clubIdByUserId.get(cleanUserId);
+    if (myClub) {
+      for (const [uid, clubId] of this.clubIdByUserId.entries()) {
+        if (clubId === myClub && uid !== cleanUserId && !this.isBlockedEitherWay(cleanUserId, uid)) {
+          targets.add(uid);
+        }
+      }
+    }
+    return Array.from(targets);
+  }
+
   public setUserBlocks(userId: string, blockedIds: string[]): void {
     this.blockedByUserId.set(userId, new Set(blockedIds));
   }

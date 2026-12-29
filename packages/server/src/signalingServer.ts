@@ -392,6 +392,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const activeUserSockets = new Map<string, WebSocket>();
   activeSocketMapRef = activeUserSockets;
   const socketClubBinding = new Map<WebSocket, { clubId: string; userId: string }>();
+  const MAX_PRESENCE_SUBSCRIPTIONS = 500;
+  const presenceSubsBySocket = new Map<WebSocket, Set<string>>();
+  const presenceSubscribersByUserId = new Map<string, Set<WebSocket>>();
+  const socketImplicitPresenceMode = new Set<WebSocket>();
   const globalChat = options?.globalChatService ?? new GlobalChatService();
   const socialService = new PresenceAndSocialService();
   function evictClubChatMemberLocal(userId: string): number {
@@ -642,6 +646,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
         });
       }
       socketIdentity.delete(prevSocket);
+      clearPresenceSubscriptions(prevSocket);
       try {
         prevSocket.close(4001, 'SESSION_REPLACED');
       } catch {
@@ -735,6 +740,68 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     return false;
   }
 
+  function sanitizePresenceUserIds(raw: unknown): string[] {
+    if (!Array.isArray(raw)) return [];
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const entry of raw) {
+      if (typeof entry !== 'string') continue;
+      const clean = entry.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= MAX_PRESENCE_SUBSCRIPTIONS) break;
+    }
+    return out;
+  }
+
+  function clearPresenceSubscriptions(socket: WebSocket): void {
+    socketImplicitPresenceMode.delete(socket);
+    const prevTargets = presenceSubsBySocket.get(socket);
+    if (!prevTargets) return;
+    presenceSubsBySocket.delete(socket);
+    for (const targetUserId of prevTargets) {
+      const subscribers = presenceSubscribersByUserId.get(targetUserId);
+      if (!subscribers) continue;
+      subscribers.delete(socket);
+      if (subscribers.size === 0) {
+        presenceSubscribersByUserId.delete(targetUserId);
+      }
+    }
+  }
+
+  function setPresenceSubscriptions(
+    socket: WebSocket,
+    userIds: Iterable<string>,
+    opts?: { implicit?: boolean }
+  ): string[] {
+    clearPresenceSubscriptions(socket);
+    const nextTargets = new Set<string>();
+    for (const rawId of userIds) {
+      if (typeof rawId !== 'string') continue;
+      const clean = rawId.trim();
+      if (!clean || nextTargets.has(clean)) continue;
+      nextTargets.add(clean);
+      if (nextTargets.size >= MAX_PRESENCE_SUBSCRIPTIONS) break;
+    }
+    if (opts?.implicit) {
+      socketImplicitPresenceMode.add(socket);
+    }
+    if (nextTargets.size === 0) {
+      return [];
+    }
+    presenceSubsBySocket.set(socket, nextTargets);
+    for (const targetUserId of nextTargets) {
+      let subscribers = presenceSubscribersByUserId.get(targetUserId);
+      if (!subscribers) {
+        subscribers = new Set<WebSocket>();
+        presenceSubscribersByUserId.set(targetUserId, subscribers);
+      }
+      subscribers.add(socket);
+    }
+    return Array.from(nextTargets);
+  }
+
   async function resolveVerifiedPresenceProfile(
     socket: WebSocket,
     msg: any
@@ -747,6 +814,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
         aliveWs.cachedProfile = null;
         aliveWs.accessToken = undefined;
         socketClubBinding.delete(socket);
+        clearPresenceSubscriptions(socket);
         return null;
       }
       aliveWs.cachedProfile = prof;
@@ -767,11 +835,18 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   }
 
   function broadcastPresenceDelta(rec: UserPresenceRecord): void {
-    for (const [viewerUserId, client] of activeUserSockets.entries()) {
+    const subscribers = presenceSubscribersByUserId.get(rec.userId);
+    if (!subscribers || subscribers.size === 0) return;
+    for (const client of subscribers) {
       if (client.readyState !== WebSocket.OPEN) continue;
+      const viewerUserId = getVerifiedSocketUserId(client);
+      if (!viewerUserId || viewerUserId === rec.userId) continue;
       const viewerWs = client as AliveWebSocket;
-      if (getVerifiedSocketUserId(client) !== viewerUserId || viewerWs.cachedProfile?.id !== viewerUserId) continue;
-      if (!socialService.canViewPresence(viewerUserId, rec.userId)) continue;
+      if (viewerWs.cachedProfile?.id !== viewerUserId) continue;
+      if (socialService.isBlockedEitherWay(viewerUserId, rec.userId)) continue;
+      if (socketImplicitPresenceMode.has(client) && !socialService.canViewPresence(viewerUserId, rec.userId)) {
+        continue;
+      }
       const allowLockedRoom = isViewerAuthorizedForLockedRoom(viewerUserId, viewerWs, rec);
       const presence = socialService.sanitizePresenceForViewer(rec, allowLockedRoom);
       send(client, { type: 'PRESENCE_DELTA', presence }, { droppable: true });
@@ -780,11 +855,18 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
   function broadcastPresenceOffline(offlineUserId: string, excludeSocket?: WebSocket): void {
     if (!offlineUserId) return;
-    for (const [viewerUserId, client] of activeUserSockets.entries()) {
+    const subscribers = presenceSubscribersByUserId.get(offlineUserId);
+    if (!subscribers || subscribers.size === 0) return;
+    for (const client of subscribers) {
       if (client === excludeSocket || client.readyState !== WebSocket.OPEN) continue;
+      const viewerUserId = getVerifiedSocketUserId(client);
+      if (!viewerUserId || viewerUserId === offlineUserId) continue;
       const viewerWs = client as AliveWebSocket;
-      if (getVerifiedSocketUserId(client) !== viewerUserId || viewerWs.cachedProfile?.id !== viewerUserId) continue;
-      if (!socialService.canViewPresence(viewerUserId, offlineUserId)) continue;
+      if (viewerWs.cachedProfile?.id !== viewerUserId) continue;
+      if (socialService.isBlockedEitherWay(viewerUserId, offlineUserId)) continue;
+      if (socketImplicitPresenceMode.has(client) && !socialService.canViewPresence(viewerUserId, offlineUserId)) {
+        continue;
+      }
       send(client, { type: 'PRESENCE_OFFLINE', userId: offlineUserId }, { droppable: true });
     }
   }
@@ -1534,6 +1616,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             ws.cachedProfile = null;
             ws.accessToken = undefined;
             socketClubBinding.delete(socket);
+            clearPresenceSubscriptions(socket);
             updateSocketIdentity(socket, { clientSessionId: msg.clientSessionId }, undefined, false, {
               clearUserId: true
             });
@@ -1567,6 +1650,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               ws.cachedProfile = null;
               ws.accessToken = undefined;
               socketClubBinding.delete(socket);
+              clearPresenceSubscriptions(socket);
             } else {
               break;
             }
@@ -1873,6 +1957,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               ws.cachedProfile = null;
               ws.accessToken = undefined;
               socketClubBinding.delete(socket);
+              clearPresenceSubscriptions(socket);
             }
             updateSocketIdentity(socket, msg, verifiedUserId, false, { clearUserId: explicitSignOut });
             const nextOnline = getRealOnlineCount();
@@ -2598,12 +2683,40 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             break;
           }
 
+          case 'PRESENCE_SUBSCRIBE':
           case 'PRESENCE_REQ': {
             const auth = await resolveVerifiedPresenceProfile(socket, msg);
-            if (!auth) break;
+            if (!auth || socket.readyState !== WebSocket.OPEN) break;
             const { profile: prof, accessToken } = auth;
+            const hasExplicitUserIds = Array.isArray(msg.userIds);
+            if (hasExplicitUserIds) {
+              const requestedIds = sanitizePresenceUserIds(msg.userIds);
+              setPresenceSubscriptions(socket, requestedIds, { implicit: false });
+              const presences =
+                requestedIds.length === 0
+                  ? []
+                  : socialService
+                      .listOnlinePresences(requestedIds)
+                      .filter(
+                        (rec) =>
+                          rec.userId !== prof.id &&
+                          !socialService.isBlockedEitherWay(prof.id, rec.userId)
+                      )
+                      .map((rec) =>
+                        socialService.sanitizePresenceForViewer(
+                          rec,
+                          isViewerAuthorizedForLockedRoom(prof.id, ws, rec)
+                        )
+                      );
+              send(socket, {
+                type: 'PRESENCE_SNAPSHOT',
+                presences
+              });
+              break;
+            }
             if (accessToken) {
               const socialState = await authService.fetchSocialState(accessToken);
+              if (socket.readyState !== WebSocket.OPEN) break;
               if (socialState?.success) {
                 socialService.setUserFriends(
                   prof.id,
@@ -2615,11 +2728,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 );
               }
             }
+            setPresenceSubscriptions(socket, socialService.getDefaultPresenceTargets(prof.id), {
+              implicit: true
+            });
             send(socket, {
               type: 'PRESENCE_SNAPSHOT',
-              presences: socialService.listVisiblePresences(prof.id, (rec) =>
-                isViewerAuthorizedForLockedRoom(prof.id, ws, rec)
-              )
+              presences: []
             });
             break;
           }
@@ -2886,6 +3000,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
         }
       }
             const prevClosingUserId = getVerifiedSocketUserId(socket);
+            clearPresenceSubscriptions(socket);
             if (prevClosingUserId && activeUserSockets.get(prevClosingUserId) === socket) {
               activeUserSockets.delete(prevClosingUserId);
               socialService.removePresence(prevClosingUserId);
@@ -2992,6 +3107,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     getRealOnlineCount,
     globalChat,
     socialService,
+    presenceSubsBySocket,
+    presenceSubscribersByUserId,
     evictClubChatMember: evictClubChatMemberLocal,
     drainForShutdown
   };
