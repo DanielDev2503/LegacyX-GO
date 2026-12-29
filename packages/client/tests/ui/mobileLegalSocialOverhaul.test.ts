@@ -1,7 +1,6 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render } from 'svelte/server';
+import { render } from '@testing-library/svelte';
 import { GAMEPLAY_PRESETS } from '@legacyx/core';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
@@ -15,8 +14,6 @@ import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
 import Gatekeeper from '../../src/ui/screens/Gatekeeper.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
 import LegalModal from '../../src/ui/modals/LegalModal.svelte';
-
-const SRC_ROOT = resolve(__dirname, '../../src');
 
 describe('Overhaul Client Suite: Mobile Carousel, Modifiers Presets, Legal, Discord & Net Fixes', () => {
   beforeEach(() => {
@@ -42,77 +39,88 @@ describe('Overhaul Client Suite: Mobile Carousel, Modifiers Presets, Legal, Disc
 
   it('PhysicsModal exposes Presets tab and staminaRechargeDelay modifier', () => {
     gameUI.activeModifiersTab = 'presets';
-    const { html: presetsHtml } = render(PhysicsModal);
+    const presetsView = render(PhysicsModal);
     for (const preset of Object.values(GAMEPLAY_PRESETS)) {
-      const escaped = preset.name.replace(/&/g, '&amp;');
-      expect(presetsHtml.includes(preset.name) || presetsHtml.includes(escaped)).toBe(true);
+      expect(presetsView.container.textContent).toContain(preset.name);
     }
+    presetsView.unmount();
 
     gameUI.activeModifiersTab = 'mechanics';
-    const { html: mechHtml } = render(PhysicsModal);
-    expect(mechHtml).toContain('Espera inmóvil para recarga');
+    const mechView = render(PhysicsModal);
+    expect(mechView.container.textContent).toContain('Espera inmóvil para recarga');
+    mechView.unmount();
   });
 
   it('Mobile UI hides HUD telemetry corner, shows Ping/FPS beside Room ID, and mounts 3-panel swipe carousel + Chat', () => {
     gameUI.setViewportEnvironment(844, 390, true, false, true, true);
 
-    const { html: hudHtml } = render(InGameHUD);
-    expect(hudHtml).not.toContain('class="hud-telemetry-corner"');
+    const hudView = render(InGameHUD);
+    expect(hudView.container.querySelector('.hud-telemetry-corner')).toBeNull();
+    hudView.unmount();
 
-    const { html: menuHtml } = render(TeamSelectModal);
-    expect(menuHtml).toContain('34 ms');
-    expect(menuHtml).toContain('60 FPS');
-    expect(menuHtml).toContain('slide-chat');
-    expect(menuHtml).toContain('CHAT DE LA SALA');
-    expect(menuHtml).toContain('mobile-carousel-indicator');
-    expect(menuHtml).not.toContain('id="btn-goto-stats"');
-    expect(menuHtml).not.toContain('id="btn-goto-menu"');
+    const menuView = render(TeamSelectModal);
+    expect(menuView.container.textContent).toContain('34 ms');
+    expect(menuView.container.textContent).toContain('60 FPS');
+    expect(menuView.container.querySelector('#slide-chat')).not.toBeNull();
+    expect(menuView.container.textContent).toContain('CHAT DE LA SALA');
+    expect(menuView.container.querySelector('.mobile-carousel-indicator')).not.toBeNull();
+    expect(menuView.container.querySelector('#btn-goto-stats')).toBeNull();
+    expect(menuView.container.querySelector('#btn-goto-menu')).toBeNull();
+    menuView.unmount();
   });
 
   it('SettingsModal mounts shared KitEditor with scroll-safe controls and exposes Social + Legal + Delete Account', () => {
-    const src = readFileSync(resolve(SRC_ROOT, 'ui/modals/SettingsModal.svelte'), 'utf8');
-    expect(src).toContain('<KitEditor');
-
     userProfile.isAuthenticated = true;
     userProfile.isGuest = false;
     userProfile.username = 'ProPlayer';
 
+    gameUI.activeSettingsTab = 'kits';
+    const kitsView = render(SettingsModal);
+    expect(kitsView.container.querySelector('.kit-pattern-badge')).not.toBeNull();
+    kitsView.unmount();
+
     gameUI.activeSettingsTab = 'social';
-    const { html: socialHtml } = render(SettingsModal);
-    expect(socialHtml).toContain('https://discord.gg/VBg4fqdY4N');
-    expect(socialHtml).toContain('Instagram');
-    expect(socialHtml).toContain('TikTok');
+    const socialView = render(SettingsModal);
+    expect(socialView.container.innerHTML).toContain('https://discord.gg/VBg4fqdY4N');
+    expect(socialView.container.textContent).toContain('Instagram');
+    expect(socialView.container.textContent).toContain('TikTok');
+    socialView.unmount();
 
     gameUI.activeSettingsTab = 'legal';
-    const { html: legalTabHtml } = render(SettingsModal);
-    expect(legalTabHtml).toContain(LEGAL_OPERATOR.owner);
-    expect(legalTabHtml).toContain(LEGAL_OPERATOR.supportEmail);
+    const legalTabView = render(SettingsModal);
+    expect(legalTabView.container.textContent).toContain(LEGAL_OPERATOR.owner);
+    expect(legalTabView.container.textContent).toContain(LEGAL_OPERATOR.supportEmail);
+    legalTabView.unmount();
 
     gameUI.activeSettingsTab = 'account';
-    const { html: accountHtml } = render(SettingsModal);
-    expect(accountHtml).toContain('Eliminar cuenta permanentemente');
+    const accountView = render(SettingsModal);
+    expect(accountView.container.textContent).toContain('Eliminar cuenta permanentemente');
+    accountView.unmount();
   });
 
   it('Gatekeeper, Lobby, Settings and LegalModal enforce consent checkbox and WebRTC P2P disclosure (with footer cards moved into Settings)', () => {
     userProfile.gatekeeperTab = 'register';
-    const { html: gateHtml } = render(Gatekeeper);
-    expect(gateHtml).toContain('Política de Privacidad');
-    expect(gateHtml).toContain('WebRTC P2P');
-    expect(gateHtml).not.toContain('gatekeeper-bottom-strip');
+    const gateView = render(Gatekeeper);
+    expect(gateView.container.textContent).toContain('Política de Privacidad');
+    expect(gateView.container.textContent).toContain('WebRTC P2P');
+    expect(gateView.container.querySelector('.gatekeeper-bottom-strip')).toBeNull();
+    gateView.unmount();
 
-    const { html: lobbyHtml } = render(Lobby);
-    expect(lobbyHtml).not.toContain('lobby-community-footer');
+    const lobbyView = render(Lobby);
+    expect(lobbyView.container.querySelector('.lobby-community-footer')).toBeNull();
+    lobbyView.unmount();
 
     expect(parseLegalDocFromLocation('?legal=privacy', '/')).toBe('privacy');
     expect(parseLegalDocFromLocation('', '/legal/terms')).toBe('terms');
     expect(parseLegalDocFromLocation('?support=1', '/')).toBe('rights');
 
     gameUI.activeLegalDoc = 'privacy';
-    const { html: modalHtml } = render(LegalModal);
-    expect(modalHtml).toContain(LEGAL_OPERATOR.owner);
-    expect(modalHtml).toContain(LEGAL_OPERATOR.country);
-    expect(modalHtml).toContain(LEGAL_OPERATOR.supportEmail);
-    expect(modalHtml).toContain('IP pública');
+    const modalView = render(LegalModal);
+    expect(modalView.container.textContent).toContain(LEGAL_OPERATOR.owner);
+    expect(modalView.container.textContent).toContain(LEGAL_OPERATOR.country);
+    expect(modalView.container.textContent).toContain(LEGAL_OPERATOR.supportEmail);
+    expect(modalView.container.textContent).toContain('IP pública');
+    modalView.unmount();
   });
 
   it('SharedSimSync resets local step counter strictly on snapshot transitions across GOAL_REPLAY and KICKOFF', () => {

@@ -12,7 +12,8 @@
     "android:builds": "node scripts/build-android-packages.mjs",
     "db:types": "node scripts/generate-supabase-types.mjs",
     "check": "npm run check --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @legacyx/client"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

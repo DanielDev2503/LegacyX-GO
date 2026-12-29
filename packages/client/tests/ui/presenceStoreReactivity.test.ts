@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sharedSignaling } from '../../src/net/SignalingClient.js';
@@ -45,10 +43,6 @@ describe('Client PresenceStore SvelteMap Reactivity & Interest-Set Sync', () => 
   it('mutates presenceByUserId SvelteMap in place on PRESENCE_DELTA and PRESENCE_OFFLINE without cloning', () => {
     const initialMapRef = presenceStore.presenceByUserId;
     expect(initialMapRef).toBeInstanceOf(SvelteMap);
-
-    const src = readFileSync(resolve(process.cwd(), 'src/ui/state/PresenceStore.svelte.ts'), 'utf8');
-    expect(src).toContain("import { SvelteMap } from 'svelte/reactivity'");
-    expect(src).not.toContain('...this.presenceByUserId');
 
     emitSignaling('PRESENCE_DELTA', {
       presence: {

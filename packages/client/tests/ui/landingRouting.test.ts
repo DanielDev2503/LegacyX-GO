@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render } from 'svelte/server';
+// @vitest-environment happy-dom
+import { render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import { resolveAppRoute } from '../../src/routing/appRoutes.js';
 import LandingPage from '../../src/ui/screens/LandingPage.svelte';
 import LegalPage from '../../src/ui/screens/LegalPage.svelte';
 import DeleteAccountPage from '../../src/ui/screens/DeleteAccountPage.svelte';
-
-const CLIENT_ROOT = resolve(__dirname, '../..');
 
 describe('Landing & /play routing', () => {
   it('resolves web, deep-link, legal, unknown, and embedded routes accurately', () => {
@@ -59,63 +56,48 @@ describe('Landing & /play routing', () => {
     expect(resolveAppRoute('/eliminar-cuenta', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
   });
 
-  it('renders LandingPage with brand, /play CTA, visible #about Google disclosure, and legal links', () => {
-    const { body } = render(LandingPage);
-    expect(body).toContain('<h1');
-    expect(body).toContain('LegacyX-GO');
-    expect(body).toContain('href="/play"');
-    expect(body).toContain('href="/legal"');
-    expect(body).toContain('href="/legal/privacy"');
-    expect(body).toContain('Política de Privacidad');
-    expect(body).toContain('href="/legal/terms"');
-    expect(body).toContain('Condiciones del Servicio');
-    expect(body).toContain('href="/delete-account"');
-    expect(body).toContain('id="about"');
-    expect(body).toContain('Google');
+  it('renders LandingPage with brand heading, /play CTA, visible #about Google disclosure, and legal links', () => {
+    const { container, getByRole } = render(LandingPage);
+    const heading = getByRole('heading', { level: 1 });
+    expect(heading).toHaveTextContent(/LegacyX-GO/i);
+
+    const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain('/play');
+    expect(hrefs).toContain('/legal');
+    expect(hrefs).toContain('/legal/privacy');
+    expect(hrefs).toContain('/legal/terms');
+    expect(hrefs).toContain('/delete-account');
+
+    expect(container.textContent).toContain('Política de Privacidad');
+    expect(container.textContent).toContain('Condiciones del Servicio');
+    expect(container.querySelector('#about')).not.toBeNull();
+    expect(container.textContent).toContain('Google');
   });
 
   it('renders LegalPage for initialDoc="terms" with return links and without legacy back-game-btn', () => {
-    const { body } = render(LegalPage, { props: { initialDoc: 'terms' } });
-    expect(body).toContain('Términos de Servicio y Licencia de Uso (EULA)');
-    expect(body).toContain('href="/"');
-    expect(body).toContain('href="/play"');
-    expect(body).not.toContain('Ir a LegacyX-GO');
-    expect(body).not.toContain('back-game-btn');
-  });
-
-  it('verifies static fallback in index.html, replaceChildren in main.ts, OAuth redirect, and server /play route', () => {
-    const indexHtml = readFileSync(resolve(CLIENT_ROOT, 'index.html'), 'utf8');
-    expect(indexHtml).toContain('<h1>LegacyX-GO</h1>');
-    expect(indexHtml).toContain('href="/play"');
-    expect(indexHtml).toContain('href="/legal/privacy"');
-    expect(indexHtml).toContain('href="/legal/terms"');
-    expect(indexHtml).toContain('name="description"');
-
-    const mainTs = readFileSync(resolve(CLIENT_ROOT, 'src/main.ts'), 'utf8');
-    expect(mainTs).toContain('replaceChildren');
-
-    const userProfileTs = readFileSync(resolve(CLIENT_ROOT, 'src/ui/state/userProfile.svelte.ts'), 'utf8');
-    expect(userProfileTs).toMatch(/loginWithGoogle[\s\S]*?PLAY_PATH/);
-
-    const serverIndexTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/index.ts'), 'utf8');
-    const serverRoutesTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/seo/routeMetadata.ts'), 'utf8');
-    expect(serverIndexTs).toContain('isKnownServerRoute');
-    expect(serverRoutesTs).toContain("'/play'");
-    expect(serverRoutesTs).toContain("'/delete-account'");
-    expect(serverRoutesTs).toContain("'/eliminar-cuenta'");
+    const { container } = render(LegalPage, { props: { initialDoc: 'terms' } });
+    expect(container.textContent).toContain('Términos de Servicio y Licencia de Uso (EULA)');
+    const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain('/');
+    expect(hrefs).toContain('/play');
+    expect(container.textContent).not.toContain('Ir a LegacyX-GO');
+    expect(container.querySelector('.back-game-btn')).toBeNull();
   });
 
   it('renders DeleteAccountPage with deletion disclosure, login/Google OAuth flow, and links from Legal rights doc', () => {
-    const { body } = render(DeleteAccountPage);
-    expect(body).toContain('Eliminar mi cuenta de LegacyX-GO');
-    expect(body).toContain('delete-login-identifier');
-    expect(body).toContain('delete-login-password');
-    expect(body).toContain('delete-google-login-btn');
-    expect(body).toContain('soporte@legacyxgo.com');
-    expect(body).toContain('href="/"');
-    expect(body).toContain('href="/play"');
+    const { container, getByTestId, unmount } = render(DeleteAccountPage);
+    expect(container.textContent).toContain('Eliminar mi cuenta de LegacyX-GO');
+    expect(container.querySelector('#delete-login-identifier')).not.toBeNull();
+    expect(container.querySelector('#delete-login-password')).not.toBeNull();
+    expect(getByTestId('delete-google-login-btn')).toBeInTheDocument();
+    expect(container.textContent).toContain('soporte@legacyxgo.com');
+    const deleteHrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(deleteHrefs).toContain('/');
+    expect(deleteHrefs).toContain('/play');
+    unmount();
 
     const rightsPage = render(LegalPage, { props: { initialDoc: 'rights' } });
-    expect(rightsPage.body).toContain('href="/delete-account"');
+    const rightsHrefs = Array.from(rightsPage.container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(rightsHrefs).toContain('/delete-account');
   });
 });

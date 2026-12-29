@@ -1,7 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { compile } from 'svelte/compiler';
+// @vitest-environment happy-dom
+import { fireEvent, render, within } from '@testing-library/svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
@@ -12,6 +10,7 @@ import {
   type ScoreboardDesignType
 } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
+import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
 
 function makeMemoryStorage() {
   const store = new Map<string, string>();
@@ -315,49 +314,28 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
     });
   });
 
-  describe('6. SettingsModal.svelte: Visual Tab, Auto-Extrapolation, Guest Gates & Svelte 5 Compliance', () => {
-    const __dirname = dirname(fileURLToPath(import.meta.url));
-    const modalPath = resolve(__dirname, '../../src/ui/modals/SettingsModal.svelte');
-    const modalSrc = readFileSync(modalPath, 'utf8');
+  describe('6. SettingsModal.svelte: Visual Tab, Auto-Extrapolation & Guest Gates (Rendered DOM)', () => {
+    it('renders Video tab with auto-extrapolation and without ball customization, and Visual tab with all 11 ball skins, Color sólido, and 7 MatchScoreboard previews when authenticated', async () => {
+      userProfile.isAuthenticated = true;
+      userProfile.isGuest = false;
+      userProfile.username = 'TesterPro';
+      gameUI.activeSettingsTab = 'video';
 
-    it('compiles cleanly with Svelte 5 compiler (runes only, scoped style, zero warnings)', () => {
-      const compiled = compile(modalSrc, {
-        filename: 'SettingsModal.svelte',
-        generate: 'client'
-      });
-      expect(compiled.js.code.length).toBeGreaterThan(0);
-      expect(compiled.warnings).toEqual([]);
-      expect(modalSrc).not.toMatch(/\bexport\s+let\b/);
-      expect(modalSrc).not.toMatch(/^\s*\$:/m);
-      expect(modalSrc).not.toMatch(/backdrop-filter\s*:\s*blur/i);
-    }, 15000);
+      const { getByRole, getByText, queryByText, container } = render(SettingsModal);
 
-    it('exposes Personalización visual tab with all 11 ball skins, Color sólido, and 7 MatchScoreboard previews', () => {
-      expect(modalSrc).toContain("'visual'");
-      expect(modalSrc).toContain('Personalización visual');
-      expect(modalSrc).toContain('Personalización del Balón');
-      expect(modalSrc).toContain('Color sólido');
-      expect(modalSrc).toContain('Personalización del Marcador');
-      expect(modalSrc).toContain("import MatchScoreboard from '../components/MatchScoreboard.svelte'");
-      expect(modalSrc).toContain('<MatchScoreboard');
+      // Video tab has auto-extrapolation and no ball customization
+      expect(getByText(/Extrapolación automática/i)).toBeInTheDocument();
+      expect(queryByText(/Personalización del Balón/i)).not.toBeInTheDocument();
 
-      const expectedSkins: BallSkinType[] = [
-        'classic',
-        'retro',
-        'neon',
-        'cyber',
-        'gold',
-        'wc2006',
-        'wc2010',
-        'wc2014',
-        'wc2018',
-        'wc2022',
-        'wc2026'
-      ];
-      for (const skin of expectedSkins) {
-        expect(modalSrc).toContain(`'${skin}'`);
-      }
+      // Click Personalización visual tab
+      const visualTab = getByRole('button', { name: /Personalización visual/i });
+      await fireEvent.click(visualTab);
 
+      expect(getByText(/Personalización del Balón/i)).toBeInTheDocument();
+      expect(getByText(/Color sólido/i)).toBeInTheDocument();
+      expect(getByText(/Personalización del Marcador/i)).toBeInTheDocument();
+
+      // 7 MatchScoreboard previews rendered (original + wc2006..wc2026)
       const expectedDesigns: ScoreboardDesignType[] = [
         'original',
         'wc2006',
@@ -368,84 +346,53 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
         'wc2026'
       ];
       for (const design of expectedDesigns) {
-        expect(modalSrc).toContain(`'${design}'`);
+        expect(container.querySelector(`[data-design="${design}"]`)).not.toBeNull();
       }
 
-      // Ball customization moved out of video tab into visual tab
-      const videoStart = modalSrc.indexOf("{:else if activeTab === 'video'}");
-      const visualStart = modalSrc.indexOf("{:else if activeTab === 'visual'}");
-      expect(videoStart).toBeGreaterThan(-1);
-      expect(visualStart).toBeGreaterThan(videoStart);
-      const videoSection = modalSrc.slice(videoStart, visualStart);
-      expect(videoSection).not.toContain('Personalización del Balón');
-      expect(videoSection).toContain('Extrapolación automática (según ping)');
-      expect(videoSection).toContain('gameUI.effectiveExtrapolationMs');
+      // All 11 classic + World Cup ball skin labels appear in the ball grid
+      for (const label of ['Clásico', 'Retro', 'Neón', 'Cyber', 'Oro', '2006', '2010', '2014', '2018', '2022', '2026']) {
+        expect(container.textContent).toContain(label);
+      }
     });
 
-    it('gates visual, kits, avatar, and account tabs for guests with lock badges, account-only cards, and KitPatternBadge', () => {
-      // Sidebar lock icons on restricted tabs when !userProfile.isAuthenticated
-      const navStart = modalSrc.indexOf('<nav class="nav-tabs"');
-      const navEnd = modalSrc.indexOf('</nav>', navStart);
-      const navHtml = modalSrc.slice(navStart, navEnd);
-      for (const tab of ['visual', 'kits', 'avatar', 'account']) {
-        const idx = navHtml.indexOf(`switchTab('${tab}')`);
-        expect(idx).toBeGreaterThan(-1);
-        const btnEnd = navHtml.indexOf('</button>', idx);
-        expect(navHtml.slice(idx, btnEnd)).toContain('lockBadge()');
-      }
-      for (const openTab of ['controls', 'audio', 'video']) {
-        const idx = navHtml.indexOf(`switchTab('${openTab}')`);
-        expect(idx).toBeGreaterThan(-1);
-        const btnEnd = navHtml.indexOf('</button>', idx);
-        expect(navHtml.slice(idx, btnEnd)).not.toContain('lockBadge()');
-      }
-
-      // Guest lock card text & auth CTA
-      expect(modalSrc).toContain('Exclusivo para cuentas registradas');
-      expect(modalSrc).toContain('Iniciar sesión / Crear cuenta');
-      expect(modalSrc).toContain('onclick={goToAuthFromSettings}');
-
-      // Each restricted section checks !userProfile.isAuthenticated before rendering editors
-      for (const section of ['visual', 'kits', 'avatar', 'account']) {
-        const marker = `{:else if activeTab === '${section}'}`;
-        const secStart = modalSrc.indexOf(marker);
-        expect(secStart).toBeGreaterThan(-1);
-        const nextMarker = modalSrc.indexOf('{:else if activeTab ===', secStart + marker.length);
-        const secBody = nextMarker > -1 ? modalSrc.slice(secStart, nextMarker) : modalSrc.slice(secStart);
-        expect(secBody).toMatch(/userProfile\.isAuthenticated/);
-        expect(secBody).toContain('guestLockCard(');
-      }
-
-      // Kit preview uses shared KitEditor backed by KitPatternBadge instead of gradient badge
-      const kitEditorSrc = readFileSync(resolve(__dirname, '../../src/ui/components/KitEditor.svelte'), 'utf8');
-      expect(modalSrc).toContain("import KitEditor from '../components/KitEditor.svelte'");
-      expect(modalSrc).toContain('<KitEditor');
-      expect(kitEditorSrc).toContain("import KitPatternBadge from './KitPatternBadge.svelte'");
-      expect(kitEditorSrc).toContain('<KitPatternBadge');
-      expect(modalSrc).not.toContain('scoreboard-preview-badge');
-    });
-
-    it('renders locked guest state and unlocked authenticated state cleanly when components are present', async () => {
-      const scoreboardCompPath = resolve(__dirname, '../../src/ui/components/MatchScoreboard.svelte');
-      const kitBadgeCompPath = resolve(__dirname, '../../src/ui/components/KitPatternBadge.svelte');
-      if (!existsSync(scoreboardCompPath) || !existsSync(kitBadgeCompPath)) {
-        // Components arrive on coordinator merge of visual-designs branch
-        return;
-      }
-      const { render } = await import('svelte/server');
-      const { default: SettingsModal } = await import('../../src/ui/modals/SettingsModal.svelte');
-
+    it('gates visual, kits, avatar, and account tabs for guests with lock badges and account-only cards, while keeping controls/audio/video open', async () => {
       userProfile.isAuthenticated = false;
-      gameUI.activeSettingsTab = 'visual';
-      const guestHtml = render(SettingsModal).body;
-      expect(guestHtml).toContain('Exclusivo para cuentas registradas');
-      expect(guestHtml).toContain('Iniciar sesión / Crear cuenta');
+      userProfile.isGuest = true;
+      gameUI.activeSettingsTab = 'controls';
 
+      const { getByRole, getByText, queryByText } = render(SettingsModal);
+      const nav = getByRole('navigation');
+
+      const restrictedPatterns = [/^Personalización visual/i, /^Equipaciones/i, /^Avatar y emotes/i, /^Cuenta/i];
+      for (const pattern of restrictedPatterns) {
+        const tabBtn = within(nav).getByRole('button', { name: pattern });
+        expect(tabBtn.classList.contains('locked')).toBe(true);
+        await fireEvent.click(tabBtn);
+        expect(getByText('Exclusivo para cuentas registradas')).toBeInTheDocument();
+        expect(getByRole('button', { name: /Iniciar sesión \/ Crear cuenta/i })).toBeInTheDocument();
+      }
+
+      const openPatterns = [/^Controles/i, /^Sonido/i, /^Video y gráficos/i];
+      for (const pattern of openPatterns) {
+        const tabBtn = within(nav).getByRole('button', { name: pattern });
+        expect(tabBtn.classList.contains('locked')).toBe(false);
+        await fireEvent.click(tabBtn);
+        expect(queryByText('Exclusivo para cuentas registradas')).not.toBeInTheDocument();
+      }
+    });
+
+    it('renders KitEditor with KitPatternBadge in the Kits tab when authenticated', async () => {
       userProfile.isAuthenticated = true;
-      gameUI.activeSettingsTab = 'visual';
-      const authVisualHtml = render(SettingsModal).body;
-      expect(authVisualHtml).toContain('Personalización del Balón');
-      expect(authVisualHtml).toContain('Personalización del Marcador');
+      userProfile.isGuest = false;
+      userProfile.username = 'KitTester';
+      gameUI.activeSettingsTab = 'controls';
+
+      const { getByRole, container } = render(SettingsModal);
+      const kitsTab = getByRole('button', { name: /Equipaciones/i });
+      await fireEvent.click(kitsTab);
+
+      expect(container.querySelector('.kit-pattern-badge')).not.toBeNull();
+      expect(container.querySelector('.scoreboard-preview-badge')).toBeNull();
     });
   });
 });

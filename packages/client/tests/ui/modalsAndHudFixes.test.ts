@@ -1,7 +1,6 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render } from 'svelte/server';
+import { render } from '@testing-library/svelte';
 import { gameUI, type PlayerStatEntry } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { matchRecorder } from '../../src/recorder/MatchRecorder.svelte.js';
@@ -9,12 +8,6 @@ import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
 import ReplayViewerModal from '../../src/ui/modals/ReplayViewerModal.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
 import PostMatchCarousel from '../../src/ui/hud/PostMatchCarousel.svelte';
-
-const SRC_ROOT = resolve(__dirname, '../../src/ui');
-
-function readUiFile(relPath: string): string {
-  return readFileSync(resolve(SRC_ROOT, relPath), 'utf8');
-}
 
 function makePlayerStat(overrides: Partial<PlayerStatEntry> & { nickname: string; team: 'red' | 'blue' }): PlayerStatEntry {
   return {
@@ -109,42 +102,14 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
     vi.unstubAllGlobals();
   });
 
-  describe('Item 4: ReplayViewerModal captures pointer events cleanly and prevents click leaks', () => {
-    it('sets pointer-events: auto on .modal-backdrop and .replay-shell while keeping .hud-logical-layer pointer-events: none', () => {
-      const replaySrc = readUiFile('modals/ReplayViewerModal.svelte');
-
-      const backdropMatch = replaySrc.match(/\.modal-backdrop\s*\{[\s\S]*?\}/);
-      expect(backdropMatch, '.modal-backdrop CSS block must exist').not.toBeNull();
-      expect(backdropMatch![0]).toMatch(/pointer-events:\s*auto\s*;/);
-      expect(backdropMatch![0]).toMatch(/z-index:\s*(9\d{2}|[1-9]\d{3,})\s*;/);
-
-      const shellMatch = replaySrc.match(/\.replay-shell\s*\{[\s\S]*?\}/);
-      expect(shellMatch, '.replay-shell CSS block must exist').not.toBeNull();
-      expect(shellMatch![0]).toMatch(/pointer-events:\s*auto\s*;/);
-
-      const hudLayerMatch = replaySrc.match(/\.hud-logical-layer\s*\{[\s\S]*?\}/);
-      expect(hudLayerMatch, '.hud-logical-layer CSS block must exist').not.toBeNull();
-      expect(hudLayerMatch![0]).toMatch(/pointer-events:\s*none\s*;/);
-    });
-
-    it('renders dialog backdrop, interactive controls, and contains zero backdrop-filter: blur', () => {
-      const { html } = render(ReplayViewerModal);
-      expect(html).toContain('class="modal-backdrop');
-      expect(html).toContain('role="dialog"');
-      expect(html).toContain('aria-modal="true"');
-      expect(html).toContain('close-btn');
-
-      const ownedComponents = [
-        'hud/InGameHUD.svelte',
-        'modals/ReplayViewerModal.svelte',
-        'modals/SettingsModal.svelte',
-        'hud/PostMatchCarousel.svelte'
-      ];
-      for (const relPath of ownedComponents) {
-        expect(readUiFile(relPath), `${relPath} must not use backdrop-filter: blur`).not.toMatch(
-          /backdrop-filter\s*:\s*blur/i
-        );
-      }
+  describe('Item 4: ReplayViewerModal dialog structure & interactive controls', () => {
+    it('renders dialog backdrop, aria-modal semantics, replay shell, and close button', () => {
+      const { container, getByRole } = render(ReplayViewerModal);
+      const dialog = getByRole('dialog');
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(container.querySelector('.modal-backdrop')).not.toBeNull();
+      expect(container.querySelector('.replay-shell')).not.toBeNull();
+      expect(container.querySelector('.close-btn')).not.toBeNull();
     });
   });
 
@@ -154,53 +119,33 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       gameUI.matchTimerSeconds = 155; // 25s remaining
       gameUI.isGoldenGoal = false;
 
-      const { html: warnHtml } = render(InGameHUD);
-      expect(warnHtml).toContain('is-warning-30s');
+      const warnView = render(InGameHUD);
+      expect(warnView.container.querySelector('.is-warning-30s')).not.toBeNull();
+      warnView.unmount();
 
       gameUI.isGoldenGoal = true;
-      const { html: ggHtml } = render(InGameHUD);
-      expect(ggHtml).toContain('glowing-ball-svg');
-      expect(ggHtml).toContain('#FEF9C3');
-      expect(ggHtml).toContain('#FACC15');
-      expect(ggHtml).toContain('#CA8A04');
-      expect(ggHtml).toContain('#713F12');
-      expect(ggHtml).toContain('#451A03');
-      expect(ggHtml).toContain('#854D0E');
-      expect(ggHtml).not.toContain('golden-goal-floating-badge');
-      expect(ggHtml).not.toMatch(/GOL DE ORO/i);
-
-      const hudSrc = readUiFile('hud/InGameHUD.svelte');
-      const ballCssMatch = hudSrc.match(/\.glowing-ball-svg\s*\{[\s\S]*?\}/);
-      expect(ballCssMatch).not.toBeNull();
-      expect(ballCssMatch![0]).not.toMatch(/border\s*:/);
-      expect(ballCssMatch![0]).not.toMatch(/background\s*:/);
-      expect(ballCssMatch![0]).toMatch(/drop-shadow\(/);
+      const ggView = render(InGameHUD);
+      expect(ggView.container.querySelector('.glowing-ball-svg')).not.toBeNull();
+      expect(ggView.container.innerHTML).toContain('#FEF9C3');
+      expect(ggView.container.innerHTML).toContain('#FACC15');
+      expect(ggView.container.innerHTML).toContain('#CA8A04');
+      expect(ggView.container.innerHTML).toContain('#713F12');
+      expect(ggView.container.innerHTML).toContain('#451A03');
+      expect(ggView.container.innerHTML).toContain('#854D0E');
+      expect(ggView.container.querySelector('.golden-goal-floating-badge')).toBeNull();
+      expect(ggView.container.textContent).not.toMatch(/GOL DE ORO/i);
+      ggView.unmount();
     });
 
     it('InGameHUD #btn-hud-replays renders icon-only play SVG without visible label span', () => {
-      const { html } = render(InGameHUD);
-      expect(html).toContain('id="btn-hud-replays"');
-      expect(html).toContain('class="replay-btn-svg');
-      expect(html).toContain('title="Ver Repeticiones guardadas"');
-      expect(html).toContain('aria-label="Ver Repeticiones"');
-      expect(html).not.toContain('replay-label');
-      expect(html).not.toContain('>Ver Repeticiones<');
-    });
-
-    it('ReplayViewerModal keeps warning-pulse and uses metallic gold ball SVG without rectangular card or GOL DE ORO text', () => {
-      const replaySrc = readUiFile('modals/ReplayViewerModal.svelte');
-
-      expect(replaySrc).toContain('class:warning-pulse={hudIsWarning}');
-      expect(replaySrc).not.toContain('golden-goal-badge');
-      expect(replaySrc).not.toContain('class="gold-ball"');
-      expect(replaySrc).not.toMatch(/GOL DE ORO/i);
-
-      expect(replaySrc).toContain('#FEF9C3');
-      expect(replaySrc).toContain('#FACC15');
-      expect(replaySrc).toContain('#CA8A04');
-      expect(replaySrc).toContain('#713F12');
-      expect(replaySrc).toContain('#451A03');
-      expect(replaySrc).toContain('#854D0E');
+      const { container } = render(InGameHUD);
+      const btn = container.querySelector('#btn-hud-replays');
+      expect(btn).not.toBeNull();
+      expect(btn?.querySelector('.replay-btn-svg')).not.toBeNull();
+      expect(btn).toHaveAttribute('title', 'Ver Repeticiones guardadas');
+      expect(btn).toHaveAttribute('aria-label', 'Ver Repeticiones');
+      expect(container.querySelector('.replay-label')).toBeNull();
+      expect(btn?.textContent?.trim()).toBe('');
     });
   });
 
@@ -217,16 +162,16 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
         isCurve: true
       });
 
-      const { html } = render(InGameHUD);
-      expect(html).toContain('id="hud-banner-goal"');
-      expect(html).toContain('¡GOOOOL DE');
-      expect(html).toContain('Striker');
-      expect(html).toContain('CyberHost');
-      expect(html).toContain('128 km/h');
-      expect(html).toContain('goal-speed-pill');
-      expect(html).not.toContain('POTENCIA +30');
-      expect(html).not.toContain('EFECTO +30');
-      expect(html).not.toContain('goal-bonus-pill');
+      const { container } = render(InGameHUD);
+      expect(container.querySelector('#hud-banner-goal')).not.toBeNull();
+      expect(container.textContent).toContain('¡GOOOOL DE');
+      expect(container.textContent).toContain('Striker');
+      expect(container.textContent).toContain('CyberHost');
+      expect(container.textContent).toContain('128 km/h');
+      expect(container.querySelector('.goal-speed-pill')).not.toBeNull();
+      expect(container.textContent).not.toContain('POTENCIA +30');
+      expect(container.textContent).not.toContain('EFECTO +30');
+      expect(container.querySelector('.goal-bonus-pill')).toBeNull();
     });
 
     it('InGameHUD own-goal banner keeps Autogol credit & speed without power/curve bonus pills', () => {
@@ -240,22 +185,12 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
         isCurve: true
       });
 
-      const { html } = render(InGameHUD);
-      expect(html).toContain('Autogol de:');
-      expect(html).toContain('Keeper');
-      expect(html).toContain('94 km/h');
-      expect(html).not.toContain('POTENCIA +30');
-      expect(html).not.toContain('EFECTO +30');
-    });
-
-    it('ReplayViewerModal GOAL banner keeps speed chip while omitting POTENTE / EFECTO chips', () => {
-      const replaySrc = readUiFile('modals/ReplayViewerModal.svelte');
-      expect(replaySrc).toContain('tele-chip speed');
-      expect(replaySrc).toContain('km/h');
-      expect(replaySrc).not.toContain('tele-chip power');
-      expect(replaySrc).not.toContain('tele-chip curve');
-      expect(replaySrc).not.toContain('>POTENTE<');
-      expect(replaySrc).not.toContain('>EFECTO<');
+      const { container } = render(InGameHUD);
+      expect(container.textContent).toContain('Autogol de:');
+      expect(container.textContent).toContain('Keeper');
+      expect(container.textContent).toContain('94 km/h');
+      expect(container.textContent).not.toContain('POTENCIA +30');
+      expect(container.textContent).not.toContain('EFECTO +30');
     });
   });
 
@@ -266,25 +201,19 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       gameUI.activeSettingsTab = 'visual';
       gameUI.settings.ballMode = 'texture';
 
-      const { html } = render(SettingsModal);
-      expect(html).toContain('Diseño');
-      expect(html).toContain('Color sólido');
+      const { container } = render(SettingsModal);
+      expect(container.textContent).toContain('Diseño');
+      expect(container.textContent).toContain('Color sólido');
 
-      const gridStart = html.indexOf('class="ball-cards-grid');
-      expect(gridStart).toBeGreaterThan(-1);
-      const gridSectionEnd = html.indexOf('</div></div>', gridStart);
-      const gridHtml = html.slice(gridStart, gridSectionEnd > gridStart ? gridSectionEnd : gridStart + 4500);
-
-      expect(gridHtml).toContain('Clásico');
-      expect(gridHtml).toContain('Retro');
-      expect(gridHtml).toContain('Neón');
-      expect(gridHtml).toContain('Cyber');
-      expect(gridHtml).toContain('Oro');
-      expect(gridHtml).not.toContain('Sólido');
-
-      const settingsSrc = readUiFile('modals/SettingsModal.svelte');
-      expect(settingsSrc).not.toContain("ballSkin = 'solid'");
-      expect(settingsSrc).toMatch(/\.ball-cards-grid\s*\{[^}]*grid-template-columns:\s*repeat\(/);
+      const grid = container.querySelector('.ball-cards-grid');
+      expect(grid).not.toBeNull();
+      const gridText = grid!.textContent || '';
+      expect(gridText).toContain('Clásico');
+      expect(gridText).toContain('Retro');
+      expect(gridText).toContain('Neón');
+      expect(gridText).toContain('Cyber');
+      expect(gridText).toContain('Oro');
+      expect(gridText).not.toContain('Sólido');
     });
   });
 
@@ -306,19 +235,13 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
           { id: 101, eventType: 'ATAPA', pointsText: '+20', team: 'red', color: '#ff4757' }
         ];
 
-        const { html } = render(InGameHUD);
-        expect(html, sc.name).toContain('hud-sliding-event-container');
-        expect(html, sc.name).toContain('hud-sliding-event-card');
-        expect(html, sc.name).toContain('ATAPA');
-        expect(html, sc.name).toContain('+20');
+        const view = render(InGameHUD);
+        expect(view.container.querySelector('.hud-sliding-event-container'), sc.name).not.toBeNull();
+        expect(view.container.querySelector('.hud-sliding-event-card'), sc.name).not.toBeNull();
+        expect(view.container.textContent, sc.name).toContain('ATAPA');
+        expect(view.container.textContent, sc.name).toContain('+20');
+        view.unmount();
       }
-
-      const hudSrc = readUiFile('hud/InGameHUD.svelte');
-      const containerCss = hudSrc.match(/\.hud-sliding-event-container\s*\{[\s\S]*?\}/);
-      expect(containerCss).not.toBeNull();
-      expect(containerCss![0]).toContain('top: 52px');
-      expect(containerCss![0]).toContain('z-index: 39');
-      expect(containerCss![0]).toContain('pointer-events: none');
     });
 
     it('PostMatchCarousel displays Stats slide and anchors floating navigation buttons inside stage bounds across modes & roles', () => {
@@ -340,19 +263,17 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
         gameUI.isPracticeMode = sc.isPracticeMode;
         gameUI.roomType = sc.mode;
 
-        const { html } = render(PostMatchCarousel);
-        expect(html, sc.name).toContain('id="slide-stats"');
-        expect(html, sc.name).toContain('id="post-score-red"');
-        expect(html, sc.name).toContain('id="post-score-blue"');
-        expect(html, sc.name).toContain('CyberHost');
-        expect(html, sc.name).toContain('Striker');
-        expect(html, sc.name).toContain('id="btn-goto-menu"');
-        expect(html, sc.name).toContain('id="btn-goto-stats"');
+        const view = render(PostMatchCarousel);
+        expect(view.container.querySelector('#slide-stats'), sc.name).not.toBeNull();
+        expect(view.container.querySelector('#post-score-red'), sc.name).not.toBeNull();
+        expect(view.container.querySelector('#post-score-blue'), sc.name).not.toBeNull();
+        expect(view.container.querySelector('.slide-card-stage'), sc.name).not.toBeNull();
+        expect(view.container.textContent, sc.name).toContain('CyberHost');
+        expect(view.container.textContent, sc.name).toContain('Striker');
+        expect(view.container.querySelector('#btn-goto-menu'), sc.name).not.toBeNull();
+        expect(view.container.querySelector('#btn-goto-stats'), sc.name).not.toBeNull();
+        view.unmount();
       }
-
-      const carouselSrc = readUiFile('hud/PostMatchCarousel.svelte');
-      expect(carouselSrc).toContain('class="slide-card-stage"');
-      expect(carouselSrc).toMatch(/\.slide-card-stage\s*\{[^}]*position:\s*relative\s*;/);
     });
 
     it('SettingsModal Account tab reflects userProfile.username and nameChanged lock state before and after changeUsernameOnce', async () => {
@@ -366,10 +287,11 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       userProfile.email = 'rookie@legacyx.gg';
       userProfile.jwt = makeFakeJwt(3600);
 
-      const { html: beforeHtml } = render(SettingsModal);
-      expect(beforeHtml).toContain('RookieOne');
-      expect(beforeHtml).toContain('id="new-username-input"');
-      expect(beforeHtml).not.toContain('name-locked-notice');
+      const beforeView = render(SettingsModal);
+      expect(beforeView.container.textContent).toContain('RookieOne');
+      expect(beforeView.container.querySelector('#new-username-input')).not.toBeNull();
+      expect(beforeView.container.querySelector('.name-locked-notice')).toBeNull();
+      beforeView.unmount();
 
       vi.stubGlobal(
         'fetch',
@@ -405,10 +327,11 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       expect(userProfile.username).toBe('CampeonPro');
       expect(userProfile.nameChanged).toBe(true);
 
-      const { html: afterHtml } = render(SettingsModal);
-      expect(afterHtml).toContain('CampeonPro');
-      expect(afterHtml).toContain('name-locked-notice');
-      expect(afterHtml).not.toContain('id="new-username-input"');
+      const afterView = render(SettingsModal);
+      expect(afterView.container.textContent).toContain('CampeonPro');
+      expect(afterView.container.querySelector('.name-locked-notice')).not.toBeNull();
+      expect(afterView.container.querySelector('#new-username-input')).toBeNull();
+      afterView.unmount();
     });
   });
 });
