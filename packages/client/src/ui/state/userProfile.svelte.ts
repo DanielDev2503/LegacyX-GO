@@ -34,7 +34,11 @@ import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
 import { apiFetch } from '../../net/apiClient.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
-import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
+import {
+  compressReplayGzip,
+  decompressReplayGzip,
+  type LxrReplayFile
+} from '../../recorder/replayCodec.js';
 
 export type { UserRole, LeaderboardCategory, LeaderboardEntry };
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
@@ -336,6 +340,19 @@ class UserProfileStore {
 
   constructor() {
     gameUI.setAuthStatusReader(() => Boolean(this.isAuthenticated && !this.isGuest));
+    gameUI.setProfileSnapshotReader(() => ({
+      id: this.id || null,
+      isGuest: Boolean(this.isGuest),
+      avatarUrl: this.isGuest ? null : this.avatarUrl,
+      avatarPresetId: this.avatarPresetId || 'preset_cyber_01',
+      frameId: this.isGuest ? 'frame_default' : this.equippedFrameId || 'frame_default',
+      tagId: this.isGuest ? null : (this.equippedTagId ?? null),
+      level: this.isGuest ? 1 : this.level,
+      prestige: this.isGuest ? 0 : this.prestige,
+      turboSkinId: this.equippedTurboId || 'turbo_classic',
+      magnusSkinId: this.equippedMagnusId || 'magnus_cyan',
+      goalExplosionId: this.equippedExplosionId || 'explosion_cyber_wave'
+    }));
     this.initSingleSessionSync();
     this.loadPersistedSession();
     void this.handleOAuthRedirect();
@@ -2031,7 +2048,6 @@ class UserProfileStore {
     }
 
     // 2. Comprimir con GZIP
-    const { compressReplayGzip } = await import('../../recorder/MatchRecorder.svelte.js');
     const compressed = await compressReplayGzip(replayFile);
     const replayId =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -2114,7 +2130,6 @@ class UserProfileStore {
       throw new Error('No se pudo descargar la repetición del servidor.');
     }
     const buf = await res.arrayBuffer();
-    const { decompressReplayGzip } = await import('../../recorder/MatchRecorder.svelte.js');
     return decompressReplayGzip(buf);
   }
 

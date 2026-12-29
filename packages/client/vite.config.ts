@@ -185,7 +185,26 @@ export default defineConfig({
   },
   plugins: [svelte(), legacyMediaPlugin()],
   build: {
-    emptyOutDir: false
+    emptyOutDir: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/packages/core/')) {
+            return 'legacyx-core';
+          }
+          if (id.includes('/node_modules/')) {
+            if (id.includes('/@capacitor/') || id.includes('/@capacitor-community/')) {
+              return 'vendor-capacitor';
+            }
+            if (id.includes('/svelte/')) {
+              return 'vendor-svelte';
+            }
+            return 'vendor';
+          }
+          return undefined;
+        }
+      }
+    }
   },
   server: {
     proxy: {

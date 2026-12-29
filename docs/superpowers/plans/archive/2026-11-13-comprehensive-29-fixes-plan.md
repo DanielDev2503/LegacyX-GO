@@ -1,3 +1,6 @@
+> [!NOTE]
+> **ARCHIVED / HISTORICAL RECORD (DEPRECATED):** This implementation plan is a historical record preserved for reference only. Do not follow its skill mandates or architecture notes for new work; refer to `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/GDD.md`, and `packages/client/docs/design.md` as the canonical specifications.
+
 # LegacyX-GO 29-Item Comprehensive Fixes, Anti-Exploit & Replay Overhaul Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `subagent-driven-development` or swarm workers per task boundary (`AGENTS.md` skill matrix applies per subsystem). Steps use checkbox (`- [ ]`) syntax for tracking.
