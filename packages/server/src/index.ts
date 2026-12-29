@@ -178,7 +178,13 @@ function resolveMediaDir(distPath: string, folder: 'video intro' | 'musica'): st
     path.resolve(__dirname, `../../${folder}`),
     path.join(path.resolve(distPath), 'media', distSubfolder)
   ];
-  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory()) || null;
+  return candidates.find((p) => {
+    try {
+      return fs.statSync(p).isDirectory();
+    } catch {
+      return false;
+    }
+  }) || null;
 }
 
 function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefix: string) {
@@ -201,6 +207,28 @@ function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefi
   }
 }
 
+function pipeMediaStream(stream: fs.ReadStream, res: http.ServerResponse): void {
+  stream.on('error', (err) => {
+    console.error('[LegacyX-GO Server] Media stream error:', err);
+    if (!res.headersSent) {
+      if (!res.writableEnded && !res.destroyed) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Internal Server Error');
+      }
+    } else if (!res.destroyed) {
+      res.destroy();
+    }
+  });
+
+  res.on('close', () => {
+    if (!stream.destroyed) {
+      stream.destroy();
+    }
+  });
+
+  stream.pipe(res);
+}
+
 function serveMediaWithRange(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -221,15 +249,21 @@ function serveMediaWithRange(
   const resolvedFile = path.resolve(normalizedBase, decodedName);
   if (
     resolvedFile === normalizedBase ||
-    !resolvedFile.startsWith(normalizedBase + path.sep) ||
-    !fs.existsSync(resolvedFile)
+    !resolvedFile.startsWith(normalizedBase + path.sep)
   ) {
     res.writeHead(404);
     res.end('Media not found');
     return true;
   }
 
-  const stat = fs.statSync(resolvedFile);
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(resolvedFile);
+  } catch {
+    res.writeHead(404);
+    res.end('Media not found');
+    return true;
+  }
   if (!stat.isFile()) {
     res.writeHead(404);
     res.end('Media not found');
@@ -263,7 +297,7 @@ function serveMediaWithRange(
       'Content-Type': contentType,
       'Cache-Control': 'public, max-age=3600'
     });
-    fs.createReadStream(resolvedFile, { start, end }).pipe(res);
+    pipeMediaStream(fs.createReadStream(resolvedFile, { start, end }), res);
     return true;
   }
 
@@ -273,7 +307,7 @@ function serveMediaWithRange(
     'Content-Type': contentType,
     'Cache-Control': 'public, max-age=3600'
   });
-  fs.createReadStream(resolvedFile).pipe(res);
+  pipeMediaStream(fs.createReadStream(resolvedFile), res);
   return true;
 }
 
@@ -493,6 +527,18 @@ function sendJson(
   res.end(JSON.stringify(body), onFinish);
 }
 
+function handleUnhandledRequestError(res: http.ServerResponse, err: unknown): void {
+  console.error('[LegacyX-GO Server] Unhandled HTTP request error:', err);
+  if (!res.headersSent) {
+    if (!res.writableEnded && !res.destroyed) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Internal Server Error');
+    }
+  } else if (!res.destroyed) {
+    res.destroy();
+  }
+}
+
 export function createHttpServer(
   distPath: string = clientDistPath,
   options?: CreateHttpServerOptions
@@ -501,6 +547,7 @@ export function createHttpServer(
   const checkSupabase = options?.checkSupabaseHealth ?? (() => authService.checkSupabaseHealth());
 
   const server = http.createServer(async (req, res) => {
+    try {
     if (!req.url) {
       res.writeHead(400);
       return res.end('Bad Request');
@@ -520,7 +567,7 @@ export function createHttpServer(
     try {
       parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     } catch {
-      res.writeHead(400);
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Bad Request');
     }
 
@@ -1010,17 +1057,27 @@ export function createHttpServer(
       return res.end('Forbidden');
     }
 
-    if (fs.existsSync(normalizedFilePath) && fs.statSync(normalizedFilePath).isDirectory()) {
-      normalizedFilePath = path.join(normalizedFilePath, 'index.html');
+    let fileExists = false;
+    try {
+      const stat = fs.statSync(normalizedFilePath);
+      if (stat.isDirectory()) {
+        normalizedFilePath = path.join(normalizedFilePath, 'index.html');
+        fileExists = fs.statSync(normalizedFilePath).isFile();
+      } else {
+        fileExists = stat.isFile();
+      }
+    } catch {
+      fileExists = false;
     }
 
     let isUnknownRoute = false;
-    if (!fs.existsSync(normalizedFilePath)) {
+    if (!fileExists) {
       isUnknownRoute = !isKnownServerRoute(parsedUrl.pathname);
       normalizedFilePath = path.join(normalizedDistPath, 'index.html');
     }
 
     fs.readFile(normalizedFilePath, (err, data) => {
+      try {
       if (err) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         return res.end('404 Not Found - Build client not found');
@@ -1100,7 +1157,13 @@ export function createHttpServer(
 
       const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
       sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
+      } catch (readCbErr) {
+        handleUnhandledRequestError(res, readCbErr);
+      }
     });
+    } catch (err) {
+      handleUnhandledRequestError(res, err);
+    }
   });
 
   serverLifecycleMap.set(server, lifecycle);
@@ -1114,12 +1177,17 @@ export function createHttpServer(
   return server;
 }
 
+export const MAX_WS_PAYLOAD_BYTES = 65_536;
+
 export function startSignalingServer(
   port: number = PORT,
   customHttpServer?: http.Server,
   options?: StartSignalingServerOptions
 ): WebSocketServer {
   const server = customHttpServer || createHttpServer(options?.distPath ?? clientDistPath, options?.httpOptions);
+  server.on('error', (err) => {
+    console.error('[LegacyX-GO Server] HTTP server error:', err);
+  });
   let lifecycle = serverLifecycleMap.get(server);
   if (!lifecycle) {
     lifecycle = new ServerLifecycleController();
@@ -1137,6 +1205,7 @@ export function startSignalingServer(
 
   const wss = new WebSocketServer({
     server,
+    maxPayload: MAX_WS_PAYLOAD_BYTES,
     verifyClient: (_info, cb) => {
       if (!lifecycle!.isAcceptingTraffic()) {
         cb(false, 503, 'Server is shutting down');
@@ -1353,6 +1422,13 @@ const isDirectExecution = process.argv[1] && (
 );
 
 if (isDirectExecution) {
+  process.on('unhandledRejection', (reason) => {
+    console.error('[LegacyX-GO Server] Unhandled promise rejection:', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[LegacyX-GO Server] Uncaught exception:', err);
+  });
+
   const wss = startSignalingServer();
 
   const handleShutdownSignal = (signal: NodeJS.Signals) => {

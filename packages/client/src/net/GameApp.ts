@@ -119,7 +119,18 @@ export function mapPlayersToRoster(players: PlayerInfo[]): RosterPlayer[] {
   });
 }
 
+interface PendingRankedReport {
+  roomId: string;
+  matchToken: string;
+  payload: Record<string, unknown>;
+  attempts: number;
+}
+
 export class GameApp {
+  private static readonly MAX_RANKED_REPORT_RETRIES = 6;
+  private static readonly RANKED_REPORT_BASE_BACKOFF_MS = 1000;
+  private static readonly RANKED_REPORT_MAX_BACKOFF_MS = 16_000;
+
   public signaling: SignalingClient;
   public networkHost: NetworkHost | null = null;
   public networkClient: NetworkClient | null = null;
@@ -131,6 +142,8 @@ export class GameApp {
   private recentLocalEmotes = new Map<string, number>();
   public activeMatchToken: string | null = null;
   private activeRankedRoster = new Map<number, { userId: string; team: 'red' | 'blue'; elo?: number }>();
+  private pendingRankedReports: PendingRankedReport[] = [];
+  private rankedReportRetryTimer: ReturnType<typeof setTimeout> | null = null;
   public activeGoalScorerId: number | null = null;
   public hostEngine: any = null;
   public lastJoinError: string | null = null;
@@ -226,9 +239,16 @@ export class GameApp {
       }
     });
     this.signaling.on('RANKED_MATCH_RESULT', (msg: any) => {
-      if (msg?.success || msg?.ok) {
-        void userProfile.fetchLeaderboard(userProfile.leaderboardCategory);
-        void userProfile.fetchPersonalRank(userProfile.leaderboardCategory);
+      this.handleRankedMatchResult(msg);
+    });
+    this.signaling.on('CONNECTED', () => {
+      if (this.pendingRankedReports.length > 0 && !this.signaling.isReclaimingHostedRoom()) {
+        this.flushPendingRankedReports(true);
+      }
+    });
+    this.signaling.on('ROOM_RECLAIMED', () => {
+      if (this.pendingRankedReports.length > 0) {
+        this.flushPendingRankedReports(true);
       }
     });
     this.signaling.on('ROOM_PING_RESULT', (msg: any) => {
@@ -244,11 +264,18 @@ export class GameApp {
     });
 
     if (typeof window !== 'undefined') {
-      const handleExplicitUnload = () => {
-        if (this.currentRoomId) this.leaveCurrentRoom();
+      const handlePageShow = () => {
+        this.signaling.reconnect();
       };
-      window.addEventListener('beforeunload', handleExplicitUnload);
-      window.addEventListener('pagehide', handleExplicitUnload);
+      window.addEventListener('pageshow', handlePageShow);
+    }
+    if (typeof document !== 'undefined') {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          this.signaling.reconnect();
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
     }
   }
 
@@ -689,7 +716,17 @@ export class GameApp {
     this.lastJoinError = null;
     gameUI.lobbyError = null;
     this.signaling.setUserId(userProfile.id ?? null, userProfile.jwt ?? null);
-    await this.signaling.ensureConnected();
+    try {
+      await this.signaling.ensureConnected();
+    } catch {
+      // Handled below via isOpen() check
+    }
+    if (!this.signaling.isOpen()) {
+      const errMsg = 'Sin conexión con el servidor de señalización. Verifica tu red e intenta nuevamente.';
+      this.lastJoinError = errMsg;
+      gameUI.lobbyError = errMsg;
+      return false;
+    }
 
     return new Promise<boolean>((resolve) => {
       const cleanName = params.name.trim() || `${gameUI.nickname || 'Player'}'s room`;
@@ -710,9 +747,10 @@ export class GameApp {
         if (!resolved) {
           resolved = true;
           cleanup();
-          // Fallback optimista para modo local/offline
-          this.setupHostState(cleanName, stadium, maxPlayers, isPublic, `R-${Date.now().toString().slice(-4)}`, params);
-          resolve(true);
+          const errMsg = 'Tiempo de espera agotado al crear la sala. Intenta nuevamente.';
+          this.lastJoinError = errMsg;
+          gameUI.lobbyError = errMsg;
+          resolve(false);
         }
       }, 4000);
 
@@ -721,7 +759,19 @@ export class GameApp {
           resolved = true;
           clearTimeout(timeout);
           cleanup();
-          const roomId = msg.roomId || msg.id || `R-${Date.now().toString().slice(-4)}`;
+          const roomId =
+            typeof msg.roomId === 'string' && msg.roomId.trim()
+              ? msg.roomId.trim()
+              : typeof msg.id === 'string' && msg.id.trim()
+                ? msg.id.trim()
+                : null;
+          if (!roomId) {
+            const errMsg = 'Respuesta inválida del servidor al crear la sala.';
+            this.lastJoinError = errMsg;
+            gameUI.lobbyError = errMsg;
+            resolve(false);
+            return;
+          }
           this.signaling.setActiveHostedRoom(
             roomId,
             typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined
@@ -1114,7 +1164,7 @@ export class GameApp {
       })
       .filter(Boolean);
 
-    this.signaling.send({
+    const reportPayload: Record<string, unknown> = {
       type: 'RANKED_MATCH_REPORT',
       roomId: this.currentRoomId,
       matchToken: this.activeMatchToken,
@@ -1125,9 +1175,139 @@ export class GameApp {
       blueScore: summary.blueScore,
       winner: summary.winner,
       participants
-    });
-    this.activeMatchToken = null;
-    this.activeRankedRoster.clear();
+    };
+
+    const existingIdx = this.pendingRankedReports.findIndex(
+      (entry) => entry.matchToken === this.activeMatchToken
+    );
+    const entry: PendingRankedReport = {
+      roomId: this.currentRoomId,
+      matchToken: this.activeMatchToken,
+      payload: reportPayload,
+      attempts: 0
+    };
+    if (existingIdx >= 0) {
+      this.pendingRankedReports[existingIdx] = entry;
+    } else {
+      this.pendingRankedReports.push(entry);
+    }
+
+    this.flushPendingRankedReports(true);
+  }
+
+  private clearRankedReportRetryTimer(): void {
+    if (this.rankedReportRetryTimer !== null) {
+      clearTimeout(this.rankedReportRetryTimer);
+      this.rankedReportRetryTimer = null;
+    }
+  }
+
+  private scheduleNextRankedReportRetry(attemptNumber: number): void {
+    this.clearRankedReportRetryTimer();
+    if (this.pendingRankedReports.length === 0) return;
+    const exponent = Math.max(0, attemptNumber - 1);
+    const delayMs = Math.min(
+      GameApp.RANKED_REPORT_BASE_BACKOFF_MS * Math.pow(2, exponent),
+      GameApp.RANKED_REPORT_MAX_BACKOFF_MS
+    );
+    this.rankedReportRetryTimer = setTimeout(() => {
+      this.rankedReportRetryTimer = null;
+      this.flushPendingRankedReports(false);
+    }, delayMs);
+  }
+
+  public flushPendingRankedReports(immediate: boolean = false): void {
+    if (this.pendingRankedReports.length === 0) {
+      this.clearRankedReportRetryTimer();
+      return;
+    }
+
+    const activeEntries: PendingRankedReport[] = [];
+    for (const entry of this.pendingRankedReports) {
+      if (entry.attempts >= GameApp.MAX_RANKED_REPORT_RETRIES) {
+        if (this.activeMatchToken === entry.matchToken) {
+          this.activeMatchToken = null;
+          this.activeRankedRoster.clear();
+        }
+        continue;
+      }
+      activeEntries.push(entry);
+    }
+    this.pendingRankedReports = activeEntries;
+    if (this.pendingRankedReports.length === 0) {
+      this.clearRankedReportRetryTimer();
+      return;
+    }
+
+    if (!this.signaling.isOpen()) {
+      this.signaling.reconnect();
+      const maxAttempts = this.pendingRankedReports.reduce((m, r) => Math.max(m, r.attempts), 0);
+      this.scheduleNextRankedReportRetry(maxAttempts + 1);
+      return;
+    }
+    if (!immediate && this.signaling.isReclaimingHostedRoom()) {
+      const maxAttempts = this.pendingRankedReports.reduce((m, r) => Math.max(m, r.attempts), 0);
+      this.scheduleNextRankedReportRetry(maxAttempts + 1);
+      return;
+    }
+
+    let highestAttempt = 0;
+
+    for (const entry of this.pendingRankedReports) {
+      entry.attempts += 1;
+      if (entry.attempts > highestAttempt) {
+        highestAttempt = entry.attempts;
+      }
+      if (userProfile.jwt) {
+        entry.payload.accessToken = userProfile.jwt;
+      }
+      this.signaling.send(entry.payload);
+    }
+
+    if (this.pendingRankedReports.length > 0) {
+      this.scheduleNextRankedReportRetry(highestAttempt);
+    } else {
+      this.clearRankedReportRetryTimer();
+    }
+  }
+
+  private handleRankedMatchResult(msg: any): void {
+    const isSuccess = Boolean(msg?.success || msg?.ok);
+    const isTerminalFailure = msg?.success === false;
+    const msgRoomId = typeof msg?.roomId === 'string' && msg.roomId.trim() ? msg.roomId.trim() : null;
+
+    if (isSuccess || isTerminalFailure) {
+      if (this.pendingRankedReports.length > 0) {
+        const clearedTokens = new Set<string>();
+        this.pendingRankedReports = this.pendingRankedReports.filter((entry) => {
+          const matchesRoom = !msgRoomId || entry.roomId === msgRoomId;
+          if (matchesRoom) {
+            clearedTokens.add(entry.matchToken);
+            return false;
+          }
+          return true;
+        });
+        if (
+          this.activeMatchToken &&
+          (clearedTokens.has(this.activeMatchToken) || (!msgRoomId && this.pendingRankedReports.length === 0))
+        ) {
+          this.activeMatchToken = null;
+          this.activeRankedRoster.clear();
+        }
+        if (this.pendingRankedReports.length === 0) {
+          this.clearRankedReportRetryTimer();
+        }
+      }
+    }
+
+    if (isSuccess) {
+      void userProfile.fetchLeaderboard(userProfile.leaderboardCategory);
+      void userProfile.fetchPersonalRank(userProfile.leaderboardCategory);
+    }
+  }
+
+  public getPendingRankedReportCount(): number {
+    return this.pendingRankedReports.length;
   }
 
   public async joinRoom(
@@ -1141,7 +1321,19 @@ export class GameApp {
     this.lastJoinErrorCode = null;
     gameUI.lobbyError = null;
     this.signaling.setUserId(userProfile.id ?? null, userProfile.jwt ?? null);
-    await this.signaling.ensureConnected();
+    try {
+      await this.signaling.ensureConnected();
+    } catch {
+      // Handled below via isOpen() check
+    }
+    if (!this.signaling.isOpen()) {
+      const errMsg = 'Sin conexión con el servidor de señalización. Verifica tu red e intenta nuevamente.';
+      this.lastJoinErrorCode = 'SIGNALING_DISCONNECTED';
+      this.lastJoinError = errMsg;
+      gameUI.lobbyError = errMsg;
+      this.onJoinError?.('SIGNALING_DISCONNECTED', errMsg);
+      return false;
+    }
 
     const joinedViaSignaling = await new Promise<boolean>((resolve) => {
       let resolved = false;
@@ -1158,6 +1350,10 @@ export class GameApp {
           resolved = true;
           clearTimeout(timeout);
           cleanup();
+          this.signaling.setActiveGuestRoom(roomId, password, {
+            nickname: gameUI.nickname || 'Guest',
+            isGuest: userProfile.isGuest
+          });
           this.setupGuestState(roomId, msg);
           resolve(true);
         }
@@ -1414,6 +1610,7 @@ export class GameApp {
     const activeRoomName = roomName || gameUI.activeRoom?.name || undefined;
     this.currentRoomId = null;
     this.networkClient = null; // NetworkClient ya se auto-desconecta tras ROOM_CLOSED / moderación
+    this.signaling.setActiveGuestRoom(null);
     this.signaling.send({ type: 'leave_room', roomId });
     const stayOnGatekeeper = gameUI.currentScreen === 'GATEKEEPER';
     this.resetToLobbyState(!stayOnGatekeeper);
@@ -1455,6 +1652,9 @@ export class GameApp {
       this.currentRoomId = null;
     }
     this.signaling.setActiveHostedRoom(null);
+    this.signaling.setActiveGuestRoom(null);
+    this.clearRankedReportRetryTimer();
+    this.pendingRankedReports = [];
     this.activeMatchToken = null;
     this.activeRankedRoster.clear();
     this.setActiveGoalScorerId(null);

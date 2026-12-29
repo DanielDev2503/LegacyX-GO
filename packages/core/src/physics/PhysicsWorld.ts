@@ -328,10 +328,12 @@ export class PhysicsWorld {
   }
 
   public shouldBypassKickoffBarrier(
-    _kickoffTeam: 'red' | 'blue' | null = null,
-    _kickoffTeamCount?: number
+    kickoffTeam: 'red' | 'blue' | null = null,
+    kickoffTeamCount?: number
   ): boolean {
-    return this.isPracticeMode === true;
+    if (this.isPracticeMode === true) return true;
+    if (kickoffTeam !== null && kickoffTeamCount === 0) return true;
+    return false;
   }
 
   public enforceMidfieldBarrier(

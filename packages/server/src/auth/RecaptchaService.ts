@@ -1,3 +1,5 @@
+import { fetchWithTimeout, getRecaptchaHttpTimeoutMs, safeParseJson } from '../upstreamHttp.js';
+
 export interface RecaptchaVerifyResult {
   ok: boolean;
   code?: 'CAPTCHA_REQUIRED' | 'CAPTCHA_INVALID' | 'CAPTCHA_UNAVAILABLE';
@@ -58,11 +60,15 @@ export async function verifyRecaptchaToken(
       params.set('remoteip', remoteIp.trim());
     }
 
-    const res = await fetch('https://www.google.com/recaptcha/api/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString()
-    });
+    const res = await fetchWithTimeout(
+      'https://www.google.com/recaptcha/api/siteverify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString()
+      },
+      getRecaptchaHttpTimeoutMs()
+    );
     if (!res.ok) {
       return {
         ok: false,
@@ -71,7 +77,15 @@ export async function verifyRecaptchaToken(
       };
     }
 
-    const payload = (await res.json()) as { success?: boolean; 'error-codes'?: string[] };
+    const parsed = await safeParseJson<{ success?: boolean; 'error-codes'?: string[] }>(res);
+    if (!parsed.ok || !parsed.data || typeof parsed.data !== 'object') {
+      return {
+        ok: false,
+        code: 'CAPTCHA_UNAVAILABLE',
+        error: 'No se pudo verificar el reCAPTCHA con Google. Inténtalo de nuevo.'
+      };
+    }
+    const payload = parsed.data;
     if (!payload?.success) {
       const errorCodes = Array.isArray(payload?.['error-codes']) ? payload['error-codes'] : [];
       if (errorCodes.length > 0) {

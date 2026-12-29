@@ -80,8 +80,9 @@ export class SnapshotPacket {
         const kickerIdNum = typeof disc.lastKickerId === 'number' ? disc.lastKickerId : 0;
         view.setUint16(offset + 20, kickerIdNum, false);
       } else {
-        const c1 = disc.avatar.charCodeAt(0) || 32;
-        const c2 = disc.avatar.charCodeAt(1) || 32;
+        const avatar = typeof disc.avatar === 'string' ? disc.avatar : '';
+        const c1 = avatar.charCodeAt(0) || 32;
+        const c2 = avatar.charCodeAt(1) || 32;
         view.setUint16(offset + 20, (c1 << 8) | c2, false);
       }
 
@@ -115,6 +116,7 @@ export class SnapshotPacket {
     const matchPhase: MatchPhase = (phaseNum in MatchPhase) ? (phaseNum as MatchPhase) : MatchPhase.STOPPED;
     const timerSeconds = view.getUint16(6, false);
     const subStateTimer = view.getFloat32(8, false);
+    if (!Number.isFinite(subStateTimer)) return false;
     const rawTarget = view.getUint8(12);
     const targetTeam = rawTarget & 0x03;
     const isGoldenGoal = (rawTarget & 0x08) !== 0;
@@ -139,6 +141,18 @@ export class SnapshotPacket {
     if (discStride < 18) return false;
     const expectedMinLength = SnapshotPacket.HEADER_LENGTH + discCount * discStride;
     if (view.byteLength < expectedMinLength) return false;
+
+    const isV2 = discStride >= 34;
+    for (let i = 0, checkOffset = SnapshotPacket.HEADER_LENGTH; i < discCount; i++, checkOffset += discStride) {
+      const x = view.getFloat32(checkOffset + 4, false);
+      const y = view.getFloat32(checkOffset + 8, false);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (isV2) {
+        const vx = view.getFloat32(checkOffset + 12, false);
+        const vy = view.getFloat32(checkOffset + 16, false);
+        if (!Number.isFinite(vx) || !Number.isFinite(vy)) return false;
+      }
+    }
 
     target.tick = tick;
     target.matchPhase = matchPhase;
@@ -181,7 +195,6 @@ export class SnapshotPacket {
 
       const x = view.getFloat32(offset + 4, false);
       const y = view.getFloat32(offset + 8, false);
-      const isV2 = discStride >= 34;
       const vx = isV2 ? view.getFloat32(offset + 12, false) : view.getInt16(offset + 12, false) / 20;
       const vy = isV2 ? view.getFloat32(offset + 16, false) : view.getInt16(offset + 14, false) / 20;
 

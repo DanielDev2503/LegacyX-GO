@@ -113,27 +113,31 @@ class PresenceStore {
     room?: { roomId?: string; roomName?: string; isLocked?: boolean; isFull?: boolean }
   ): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
-    void Promise.all([this.getToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      if (!token) return;
-      sharedSignaling.send({
-        type: 'PRESENCE_UPDATE',
-        accessToken: token,
-        username: userProfile.username,
-        status,
-        ...(room?.roomId ? { roomId: room.roomId } : {}),
-        ...(room?.roomName ? { roomName: room.roomName } : {}),
-        ...(typeof room?.isLocked === 'boolean' ? { isLocked: room.isLocked } : {}),
-        ...(typeof room?.isFull === 'boolean' ? { isFull: room.isFull } : {})
-      });
-    });
+    void Promise.all([this.getToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        if (!token) return;
+        sharedSignaling.send({
+          type: 'PRESENCE_UPDATE',
+          accessToken: token,
+          username: userProfile.username,
+          status,
+          ...(room?.roomId ? { roomId: room.roomId } : {}),
+          ...(room?.roomName ? { roomName: room.roomName } : {}),
+          ...(typeof room?.isLocked === 'boolean' ? { isLocked: room.isLocked } : {}),
+          ...(typeof room?.isFull === 'boolean' ? { isFull: room.isFull } : {})
+        });
+      })
+      .catch(() => {});
   }
 
   public requestPresenceSnapshot(): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
-    void Promise.all([this.getToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      if (!token) return;
-      sharedSignaling.send({ type: 'PRESENCE_REQ', accessToken: token });
-    });
+    void Promise.all([this.getToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        if (!token) return;
+        sharedSignaling.send({ type: 'PRESENCE_REQ', accessToken: token });
+      })
+      .catch(() => {});
   }
 
   public getPresence(userId?: string | null): OnlinePresenceInfo | null {
