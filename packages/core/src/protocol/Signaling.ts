@@ -114,16 +114,40 @@ export type ClientSignalMessage =
 
 export type ServerSignalMessage =
   | { type: 'WELCOME'; peerId: string; iceServers: IceServerConfig[]; detectedCountry?: string }
-  | { type: 'ROOM_CREATED'; roomId: string; reclaimToken?: string; roomType?: RoomCategory; countryCode?: string }
-  | { type: 'ROOM_RECLAIMED'; roomId: string; hostPeerId: string; reclaimToken?: string; guests?: string[] }
+  | {
+      type: 'ROOM_CREATED';
+      roomId: string;
+      reclaimToken?: string;
+      roomType?: RoomCategory;
+      countryCode?: string;
+    }
+  | {
+      type: 'ROOM_RECLAIMED';
+      roomId: string;
+      hostPeerId: string;
+      reclaimToken?: string;
+      guests?: string[];
+    }
   | { type: 'HOST_RECONNECTING'; roomId: string; graceMs: number }
   | { type: 'HOST_RECONNECTED'; roomId: string; hostPeerId: string }
   | { type: 'ROOM_LIST'; rooms: RoomSummary[] }
-  | { type: 'ROOM_JOINED'; roomId: string; hostPeerId: string; stadiumId: string; roomType?: RoomCategory }
+  | {
+      type: 'ROOM_JOINED';
+      roomId: string;
+      hostPeerId: string;
+      stadiumId: string;
+      roomType?: RoomCategory;
+    }
   | { type: 'PEER_JOINED'; peerId: string; nickname: string; userId?: string; isGuest?: boolean }
   | { type: 'PEER_DISCONNECT'; peerId: string }
   | { type: 'RANKED_MATCH_TOKEN'; roomId: string; matchToken: string }
-  | { type: 'RANKED_MATCH_RESULT'; roomId: string; success: boolean; status?: string; error?: string }
+  | {
+      type: 'RANKED_MATCH_RESULT';
+      roomId: string;
+      success: boolean;
+      status?: string;
+      error?: string;
+    }
   | { type: SignalType; fromId: string; data: SignalData }
   | { type: 'ERROR'; code: string; message: string }
   | { type: 'PONG'; clientSentAt?: number; serverTime?: number };

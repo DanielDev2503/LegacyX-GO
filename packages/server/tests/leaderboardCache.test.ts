@@ -403,7 +403,10 @@ describe('GET /api/leaderboard Cache-Control HTTP headers', () => {
 
   beforeAll(async () => {
     tempDistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacyx-lb-headers-'));
-    fs.writeFileSync(path.join(tempDistDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');
+    fs.writeFileSync(
+      path.join(tempDistDir, 'index.html'),
+      '<!doctype html><html><body>OK</body></html>'
+    );
 
     testAuthService = new AuthService({ leaderboardCacheTtlMs: 20_000 });
     server = createHttpServer(tempDistDir, { authService: testAuthService });
@@ -460,9 +463,14 @@ describe('GET /api/leaderboard Cache-Control HTTP headers', () => {
       throw new Error(`Unexpected fetch URL: ${url}`);
     });
 
-    const publicRes = await sendGetRequest(port, '/api/leaderboard?category=elo&scope=all_time&limit=50');
+    const publicRes = await sendGetRequest(
+      port,
+      '/api/leaderboard?category=elo&scope=all_time&limit=50'
+    );
     expect(publicRes.status).toBe(200);
-    expect(publicRes.headers['cache-control']).toBe('public, max-age=15, stale-while-revalidate=30');
+    expect(publicRes.headers['cache-control']).toBe(
+      'public, max-age=15, stale-while-revalidate=30'
+    );
     expect(publicRes.body?.success).toBe(true);
     expect(publicRes.body?.personalRank).toBeNull();
 
@@ -483,16 +491,32 @@ describe('Leaderboard composite index & RPC migration invariants', () => {
     const sql = fs.readFileSync(migrationPath, 'utf8');
 
     // Composite indexes on player_season_rankings
-    expect(sql).toMatch(/ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
-    expect(sql).toMatch(/ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*goals\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
-    expect(sql).toMatch(/ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*assists\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
-    expect(sql).toMatch(/ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*saves\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
+    expect(sql).toMatch(
+      /ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
+    expect(sql).toMatch(
+      /ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*goals\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
+    expect(sql).toMatch(
+      /ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*assists\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
+    expect(sql).toMatch(
+      /ON\s+public\.player_season_rankings\s*\(\s*season_id\s*,\s*saves\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
 
     // Composite indexes on player_rankings
-    expect(sql).toMatch(/ON\s+public\.player_rankings\s*\(\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
-    expect(sql).toMatch(/ON\s+public\.player_rankings\s*\(\s*goals\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
-    expect(sql).toMatch(/ON\s+public\.player_rankings\s*\(\s*assists\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
-    expect(sql).toMatch(/ON\s+public\.player_rankings\s*\(\s*saves\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i);
+    expect(sql).toMatch(
+      /ON\s+public\.player_rankings\s*\(\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
+    expect(sql).toMatch(
+      /ON\s+public\.player_rankings\s*\(\s*goals\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
+    expect(sql).toMatch(
+      /ON\s+public\.player_rankings\s*\(\s*assists\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
+    expect(sql).toMatch(
+      /ON\s+public\.player_rankings\s*\(\s*saves\s+DESC\s*,\s*elo\s+DESC\s*,\s*player_id\s+ASC\s*\)/i
+    );
 
     // Drops superseded indexes
     for (const oldIdx of [
@@ -521,7 +545,10 @@ describe('Leaderboard composite index & RPC migration invariants', () => {
       'get_player_rank_summary_v3'
     ]) {
       const fnMatch = sql.match(
-        new RegExp(`CREATE OR REPLACE FUNCTION\\s+public\\.${fnName}\\s*\\([\\s\\S]*?\\$function\\$;`, 'i')
+        new RegExp(
+          `CREATE OR REPLACE FUNCTION\\s+public\\.${fnName}\\s*\\([\\s\\S]*?\\$function\\$;`,
+          'i'
+        )
       );
       expect(fnMatch, `Missing function ${fnName}`).not.toBeNull();
       const fnSql = fnMatch![0];

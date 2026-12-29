@@ -15,11 +15,7 @@ import { presenceStore } from '../ui/state/PresenceStore.svelte.js';
 import { getExplosionPhysicsById } from '../ui/config/cosmeticsCatalog.js';
 import { soundFX } from '../audio/SoundFX.js';
 import { triggerPitchEmote } from '../renderer/DiscRenderer.js';
-import {
-  INPUT_FLAG_DASH,
-  type PlayerInput,
-  type PlayerPosition
-} from '@legacyx/core';
+import { INPUT_FLAG_DASH, type PlayerInput, type PlayerPosition } from '@legacyx/core';
 
 export interface CreateRoomParams {
   name: string;
@@ -141,7 +137,10 @@ export class GameApp {
   public remoteInputs = new Map<number, PlayerInput>();
   private recentLocalEmotes = new Map<string, number>();
   public activeMatchToken: string | null = null;
-  private activeRankedRoster = new Map<number, { userId: string; team: 'red' | 'blue'; elo?: number }>();
+  private activeRankedRoster = new Map<
+    number,
+    { userId: string; team: 'red' | 'blue'; elo?: number }
+  >();
   private pendingRankedReports: PendingRankedReport[] = [];
   private rankedReportRetryTimer: ReturnType<typeof setTimeout> | null = null;
   public activeGoalScorerId: number | null = null;
@@ -173,7 +172,8 @@ export class GameApp {
 
     gameUI.onLeaveRoom = () => this.leaveCurrentRoom();
     gameUI.onRoomConfigChanged = (patch: RoomConfigPatch) => this.updateRoomConfig(patch);
-    gameUI.onAdminAction = (action: string, payload?: any) => this.dispatchAdminAction(action, payload);
+    gameUI.onAdminAction = (action: string, payload?: any) =>
+      this.dispatchAdminAction(action, payload);
     gameUI.onProfileUpdated = () => this.syncPlayerProfile();
     gameUI.onPositionChange = (playerId: number, position: PlayerPosition) => {
       this.requestPositionChange(playerId, position);
@@ -288,7 +288,9 @@ export class GameApp {
       avatarType: gameUI.avatarMode || 'letters',
       avatarUrl: userProfile.isGuest ? null : userProfile.avatarUrl,
       avatarPresetId: userProfile.avatarPresetId || 'preset_cyber_01',
-      frameId: userProfile.isGuest ? 'frame_default' : (userProfile.equippedFrameId || 'frame_default'),
+      frameId: userProfile.isGuest
+        ? 'frame_default'
+        : userProfile.equippedFrameId || 'frame_default',
       tagId: userProfile.isGuest ? null : (userProfile.equippedTagId ?? null),
       level: userProfile.isGuest ? 1 : userProfile.level,
       prestige: userProfile.isGuest ? 0 : userProfile.prestige,
@@ -316,7 +318,13 @@ export class GameApp {
     }
   }
 
-  private pushChat(sender: string, text: string, team?: string, isHost?: boolean, id?: string): void {
+  private pushChat(
+    sender: string,
+    text: string,
+    team?: string,
+    isHost?: boolean,
+    id?: string
+  ): void {
     const isSys = team === 'system';
     if (isSys) {
       soundFX.playPlayerJoinedSound();
@@ -346,10 +354,14 @@ export class GameApp {
     if (playerCardStore.isMuted(player?.accountId ?? null, cleanSender)) {
       return;
     }
-    const isSpectator = playerTeam === 'spectator' || playerTeam === 'spectators' || playerTeam === 'spec' || playerTeam === 'SPEC';
+    const isSpectator =
+      playerTeam === 'spectator' ||
+      playerTeam === 'spectators' ||
+      playerTeam === 'spec' ||
+      playerTeam === 'SPEC';
     const isGuestSender = Boolean(player?.isGuest) || /^inv_/i.test(cleanSender);
     const emoteEmoji = isSpectator || isGuestSender ? null : gameUI.matchEmoteTrigger(text);
-    const playerId = player ? player.id : (isHost ? 1 : null);
+    const playerId = player ? player.id : isHost ? 1 : null;
 
     if (emoteEmoji && gameUI.settings.showPitchEmotes !== false) {
       if (playerId !== null) {
@@ -407,7 +419,10 @@ export class GameApp {
     if (this.consumeRecentLocalEmote(playerId, emoji)) {
       return;
     }
-    if (gameUI.settings.showPitchEmotes !== false && gameUI.settings.chatEmotesSoundEnabled !== false) {
+    if (
+      gameUI.settings.showPitchEmotes !== false &&
+      gameUI.settings.chatEmotesSoundEnabled !== false
+    ) {
       soundFX.playPitchEmoteSound();
     }
     if (gameUI.onPlayerEmote) {
@@ -560,7 +575,8 @@ export class GameApp {
       if (patch.stadiumId !== undefined) host.stadiumId = patch.stadiumId;
       if (patch.maxPlayers !== undefined) host.maxPlayers = patch.maxPlayers;
       if (patch.teamsLocked !== undefined) host.teamsLocked = patch.teamsLocked;
-      if (patch.allowCaptainKitSwitch !== undefined) host.allowCaptainKitSwitch = patch.allowCaptainKitSwitch;
+      if (patch.allowCaptainKitSwitch !== undefined)
+        host.allowCaptainKitSwitch = patch.allowCaptainKitSwitch;
       if (patch.timeLimit !== undefined) host.timeLimit = patch.timeLimit;
       if (patch.scoreLimit !== undefined) host.scoreLimit = patch.scoreLimit;
       if (patch.redKitVariant !== undefined) host.redKitVariant = patch.redKitVariant;
@@ -638,7 +654,8 @@ export class GameApp {
       this.setActiveGoalScorerId(null);
     } else if (phase === 3 || phase === 3.5) {
       const engine = this.networkHost.engine ?? this.hostEngine;
-      const scorerId = typeof engine?.lastGoalScorerId === 'number' ? engine.lastGoalScorerId : null;
+      const scorerId =
+        typeof engine?.lastGoalScorerId === 'number' ? engine.lastGoalScorerId : null;
       this.setActiveGoalScorerId(scorerId);
     }
     if (this.networkHost.matchPhase === phase) return;
@@ -675,7 +692,9 @@ export class GameApp {
       return;
     }
     if (this.isHost && this.networkHost) {
-      this.networkHost.elevatePeerToAdmin(this.networkHost.getPlayers()[0]?.peerId || this.signaling.peerId);
+      this.networkHost.elevatePeerToAdmin(
+        this.networkHost.getPlayers()[0]?.peerId || this.signaling.peerId
+      );
       gameUI.isAdmin = true;
       gameUI.pushLocalSystemNotice('Permisos de administrador de sala verificados.');
       return;
@@ -722,7 +741,8 @@ export class GameApp {
       // Handled below via isOpen() check
     }
     if (!this.signaling.isOpen()) {
-      const errMsg = 'Sin conexión con el servidor de señalización. Verifica tu red e intenta nuevamente.';
+      const errMsg =
+        'Sin conexión con el servidor de señalización. Verifica tu red e intenta nuevamente.';
       this.lastJoinError = errMsg;
       gameUI.lobbyError = errMsg;
       return false;
@@ -792,7 +812,9 @@ export class GameApp {
           resolved = true;
           clearTimeout(timeout);
           cleanup();
-          const errMsg = String(msg.message || 'No tienes permisos para crear salas Clasificatorias.');
+          const errMsg = String(
+            msg.message || 'No tienes permisos para crear salas Clasificatorias.'
+          );
           this.lastJoinError = errMsg;
           gameUI.lobbyError = errMsg;
           resolve(false);
@@ -953,7 +975,12 @@ export class GameApp {
       this.syncLocalRole();
       if (this.activeMatchToken && gameUI.roomType === 'ranked') {
         for (const p of players) {
-          if ((p.team === 'red' || p.team === 'blue') && p.userId && !p.isGuest && !(p as any).isBot) {
+          if (
+            (p.team === 'red' || p.team === 'blue') &&
+            p.userId &&
+            !p.isGuest &&
+            !(p as any).isBot
+          ) {
             this.activeRankedRoster.set(p.id, {
               userId: p.userId,
               team: p.team,
@@ -970,7 +997,11 @@ export class GameApp {
       }
       if (this.currentRoomId) {
         const humanPlayersCount = players.filter((p) => !p.isBot).length;
-        this.signaling.send({ type: 'update_room', roomId: this.currentRoomId, playerCount: humanPlayersCount });
+        this.signaling.send({
+          type: 'update_room',
+          roomId: this.currentRoomId,
+          playerCount: humanPlayersCount
+        });
       }
     };
 
@@ -1022,7 +1053,10 @@ export class GameApp {
     this.activeMatchToken = null;
     const participantUserIds = this.networkHost
       .getPlayers()
-      .filter((p) => (p.team === 'red' || p.team === 'blue') && p.userId && !p.isGuest && !(p as any).isBot)
+      .filter(
+        (p) =>
+          (p.team === 'red' || p.team === 'blue') && p.userId && !p.isGuest && !(p as any).isBot
+      )
       .map((p) => p.userId as string);
     if (participantUserIds.length < 1) return;
     this.signaling.send({
@@ -1092,7 +1126,10 @@ export class GameApp {
 
     const participantPlayers = this.networkHost
       .getPlayers()
-      .filter((p) => (p.team === 'red' || p.team === 'blue') && p.userId && !p.isGuest && !(p as any).isBot);
+      .filter(
+        (p) =>
+          (p.team === 'red' || p.team === 'blue') && p.userId && !p.isGuest && !(p as any).isBot
+      );
 
     for (const p of participantPlayers) {
       this.activeRankedRoster.set(p.id, {
@@ -1129,7 +1166,13 @@ export class GameApp {
   }): void {
     // En salas Casual o en Modo Entrenamiento JAMÁS se suman estadísticas globales ni ELO
     if (gameUI.isPracticeMode || gameUI.roomType !== 'ranked') return;
-    if (!this.isHost || !this.currentRoomId || !this.activeMatchToken || !userProfile.jwt || !this.networkHost) {
+    if (
+      !this.isHost ||
+      !this.currentRoomId ||
+      !this.activeMatchToken ||
+      !userProfile.jwt ||
+      !this.networkHost
+    ) {
       return;
     }
 
@@ -1141,8 +1184,7 @@ export class GameApp {
         const cached = this.activeRankedRoster.get(pidNum);
         if (pInfo && ((pInfo as any).isBot || pInfo.isGuest)) return null;
         const userId = pInfo?.userId || cached?.userId;
-        const resolvedTeam =
-          s.team === 'red' || s.team === 'blue' ? s.team : cached?.team;
+        const resolvedTeam = s.team === 'red' || s.team === 'blue' ? s.team : cached?.team;
         if (!userId || (resolvedTeam !== 'red' && resolvedTeam !== 'blue')) return null;
         return {
           userId,
@@ -1274,7 +1316,8 @@ export class GameApp {
   private handleRankedMatchResult(msg: any): void {
     const isSuccess = Boolean(msg?.success || msg?.ok);
     const isTerminalFailure = msg?.success === false;
-    const msgRoomId = typeof msg?.roomId === 'string' && msg.roomId.trim() ? msg.roomId.trim() : null;
+    const msgRoomId =
+      typeof msg?.roomId === 'string' && msg.roomId.trim() ? msg.roomId.trim() : null;
 
     if (isSuccess || isTerminalFailure) {
       if (this.pendingRankedReports.length > 0) {
@@ -1289,7 +1332,8 @@ export class GameApp {
         });
         if (
           this.activeMatchToken &&
-          (clearedTokens.has(this.activeMatchToken) || (!msgRoomId && this.pendingRankedReports.length === 0))
+          (clearedTokens.has(this.activeMatchToken) ||
+            (!msgRoomId && this.pendingRankedReports.length === 0))
         ) {
           this.activeMatchToken = null;
           this.activeRankedRoster.clear();
@@ -1327,7 +1371,8 @@ export class GameApp {
       // Handled below via isOpen() check
     }
     if (!this.signaling.isOpen()) {
-      const errMsg = 'Sin conexión con el servidor de señalización. Verifica tu red e intenta nuevamente.';
+      const errMsg =
+        'Sin conexión con el servidor de señalización. Verifica tu red e intenta nuevamente.';
       this.lastJoinErrorCode = 'SIGNALING_DISCONNECTED';
       this.lastJoinError = errMsg;
       gameUI.lobbyError = errMsg;
@@ -1433,7 +1478,9 @@ export class GameApp {
 
     if (!joinedViaSignaling) return false;
     if (opts?.waitForHandshake && this.networkClient) {
-      const handshakeOk = await this.networkClient.waitForInitialHandshake(opts.handshakeTimeoutMs ?? 15_000);
+      const handshakeOk = await this.networkClient.waitForInitialHandshake(
+        opts.handshakeTimeoutMs ?? 15_000
+      );
       if (!handshakeOk) {
         const errMsg = 'No se pudo completar el handshake P2P (DataChannels) con el anfitrión.';
         this.lastJoinErrorCode = 'HANDSHAKE_TIMEOUT';
@@ -1556,7 +1603,8 @@ export class GameApp {
       this.syncLocalRole();
     };
 
-    client.onChatMessage = (sender, text, team, isHost, id) => this.pushChat(sender, text, team, isHost, id);
+    client.onChatMessage = (sender, text, team, isHost, id) =>
+      this.pushChat(sender, text, team, isHost, id);
 
     client.onEmote = (playerId, emoji) => {
       this.dispatchEmoteWithRecord(playerId, emoji);
@@ -1566,7 +1614,14 @@ export class GameApp {
       this.playAndApplyGameFx(fx, intensity, countdownValue);
     };
 
-    client.onGoalExplosion = (goalX, goalY, explosionId, physicsType, scorerPlayerId, isOwnGoal) => {
+    client.onGoalExplosion = (
+      goalX,
+      goalY,
+      explosionId,
+      physicsType,
+      scorerPlayerId,
+      isOwnGoal
+    ) => {
       this.onGoalExplosionReceived?.(
         goalX,
         goalY,

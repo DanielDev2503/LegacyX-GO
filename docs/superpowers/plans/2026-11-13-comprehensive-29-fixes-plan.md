@@ -31,23 +31,24 @@
 
 ## Complete Item-to-Task Mapping (29/29 Coverage + Host/Non-Host Parity)
 
-| Items | Area | Owning Task |
-| :--- | :--- | :--- |
-| #3, #4, #5, #11, #12 (scoring math), #26 (core velocity) | `@legacyx/core` Physics, Config, BinaryProtocol, Anti-Exploit | **Task 1** |
-| #3 (host fallback), #11 (ranked report check), #15 (real probe), #28 (online count), #29 (`name_changed`) | `@legacyx/server` Auth, RoomRegistry, Signaling, DedicatedHost | **Task 2** |
-| #7 (perimeter indicators), #25 (captain colors on posts/keeper/arrows) | `@legacyx/client/renderer` | **Task 3** |
-| #16, #17, #18, #19, #20, #21, #22 (Recording, gzip, Supabase JWT/Upload, Cloud Viewer, 16:9 HUD, WebM export) | `@legacyx/client/recorder` + `userProfile` + `ReplayViewerModal` | **Task 4** |
-| #1, #2, #3 (slider def), #6 (HUD card format), #8, #9, #10, #12 (Stats UI), #13, #14, #15 (Lobby ping UI), #18/#19/#23 (HUD buttons/toasts), #24 (chat copy), #27, #28 (Lobby listener dedup), #29 (`Cuenta` tab) | `@legacyx/client/ui` + `chatMentions` | **Task 5** |
-| #15/#28 (`SignalingClient`), #6/#9/#26 (`NetworkHost`/`NetworkClient`/`GameApp`), Host & Non-Host `App.svelte` + `gameUI.svelte.ts` parity wiring | `@legacyx/client` Integration (`net` + `App.svelte` + `gameUI`) | **Task 6** |
-| Full E2E Interactive + Visual Check + Ponytail Cleanup | Verification & `/browser` | **Task 7** |
+| Items                                                                                                                                                                                                             | Area                                                             | Owning Task |
+| :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- | :---------- |
+| #3, #4, #5, #11, #12 (scoring math), #26 (core velocity)                                                                                                                                                          | `@legacyx/core` Physics, Config, BinaryProtocol, Anti-Exploit    | **Task 1**  |
+| #3 (host fallback), #11 (ranked report check), #15 (real probe), #28 (online count), #29 (`name_changed`)                                                                                                         | `@legacyx/server` Auth, RoomRegistry, Signaling, DedicatedHost   | **Task 2**  |
+| #7 (perimeter indicators), #25 (captain colors on posts/keeper/arrows)                                                                                                                                            | `@legacyx/client/renderer`                                       | **Task 3**  |
+| #16, #17, #18, #19, #20, #21, #22 (Recording, gzip, Supabase JWT/Upload, Cloud Viewer, 16:9 HUD, WebM export)                                                                                                     | `@legacyx/client/recorder` + `userProfile` + `ReplayViewerModal` | **Task 4**  |
+| #1, #2, #3 (slider def), #6 (HUD card format), #8, #9, #10, #12 (Stats UI), #13, #14, #15 (Lobby ping UI), #18/#19/#23 (HUD buttons/toasts), #24 (chat copy), #27, #28 (Lobby listener dedup), #29 (`Cuenta` tab) | `@legacyx/client/ui` + `chatMentions`                            | **Task 5**  |
+| #15/#28 (`SignalingClient`), #6/#9/#26 (`NetworkHost`/`NetworkClient`/`GameApp`), Host & Non-Host `App.svelte` + `gameUI.svelte.ts` parity wiring                                                                 | `@legacyx/client` Integration (`net` + `App.svelte` + `gameUI`)  | **Task 6**  |
+| Full E2E Interactive + Visual Check + Ponytail Cleanup                                                                                                                                                            | Verification & `/browser`                                        | **Task 7**  |
 
-*(Note on Swarm Parallelism: Tasks 1, 2, 3, 4, and 5 touch disjoint file sets and can run concurrently in `/teamwork` after `BinaryProtocol`/core type contracts are finalized; Task 6 integrates `App.svelte` & `gameUI.svelte.ts` against Tasks 1–5; Task 7 verifies the whole integrated build.)*
+_(Note on Swarm Parallelism: Tasks 1, 2, 3, 4, and 5 touch disjoint file sets and can run concurrently in `/teamwork` after `BinaryProtocol`/core type contracts are finalized; Task 6 integrates `App.svelte` & `gameUI.svelte.ts` against Tasks 1–5; Task 7 verifies the whole integrated build.)_
 
 ---
 
 ### Task 1: Core Physics, BinaryProtocol, Scoring Math & Anti-Exploit (`@legacyx/core`)
 
 **Files:**
+
 - Modify: `packages/core/src/game/GameConfig.ts` (`DEFAULT_GAMEPLAY_CONFIG`)
 - Modify: `packages/core/src/physics/PlayerKinematics.ts` (`stepPlayerKinematics`)
 - Modify: `packages/core/src/physics/PhysicsWorld.ts` (`shouldBypassKickoffBarrier`, calls)
@@ -59,12 +60,13 @@
 - Test: `packages/core/tests/core-fixes-and-anticheat.test.ts` (new), plus verify existing `packages/core/tests/*.test.ts` (including `physics-determinism.test.ts`, `staminaTurboDash.test.ts`, `kickoffBarriers.test.ts`)
 
 **Interfaces (Contract exported to Server & Client):**
+
 - `GameStateSnapshot`: keep 12-byte header compatible while packing flags into byte 10 (`SOUND_MASK_BITS = 0x07`; `SNAPSHOT_FLAG_KICKOFF_ACTIVE = 1 << 4`; `SNAPSHOT_FLAG_GOLDEN_GOAL = 1 << 5`; `SNAPSHOT_FLAG_NEUTRAL_KICKOFF = 1 << 6`; `SNAPSHOT_FLAG_KICKOFF_BLUE = 1 << 7`), exposed as decoded optional booleans/fields on `GameStateSnapshot`: `isGoldenGoal?: boolean`, `kickoffActive?: boolean`, `isNeutralKickoff?: boolean`, `kickoffPossessingTeam?: 'red' | 'blue'`.
 - `ScoreEventEmitPayload`: `{ playerId: string; playerName: string; team: 'red' | 'blue' | 'spec'; text: string; points: number; x: number; y: number; color?: string; category: ScoreEventCategory }`.
 - `GoalBannerDetails`: `{ scoringTeam: 'red' | 'blue'; scorerName: string | null; assisterName: string | null; isOwnGoal: boolean; speedKmh: number; isPower: boolean; isCurve: boolean }`.
 
 - [ ] **Step 1: Write failing unit tests in `packages/core/tests/core-fixes-and-anticheat.test.ts`**
-  Cover:
+      Cover:
   1. `DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving === false` and `staminaRegenMovingRate === 25`; undefined config fallback does not regen while moving.
   2. Sticky turbo fix: pressing `INPUT_TURBO` activates `isTurbo`, releasing `INPUT_TURBO` while still moving immediately sets `player.isTurbo = false` on the very next tick.
   3. Kickoff barriers: in a non-practice (`isPracticeMode = false`) 1v0 room (`red=1, blue=0`) when `!isNeutralKickoff` (`kickoffPossessingTeam = 'blue'`), red player CANNOT cross midfield or enter center circle; when `isPracticeMode = true`, barriers bypass cleanly.
@@ -78,7 +80,7 @@
      - Assists expire after `420` ticks (7s) or opponent deliberate touch.
 
 - [ ] **Step 2: Run new test to verify failure**
-  Run: `npx vitest run packages/core/tests/core-fixes-and-anticheat.test.ts` (Expected: FAIL).
+      Run: `npx vitest run packages/core/tests/core-fixes-and-anticheat.test.ts` (Expected: FAIL).
 
 - [ ] **Step 3: Implement core config & kinematics fixes**
   - Update `packages/core/src/game/GameConfig.ts:236-237` -> `staminaRegenMoving: false`, `staminaRegenMovingRate: 25`.
@@ -97,15 +99,16 @@
     - Fix `handleGoalScored` arithmetic (`+100` base + `+30` power + `+30` curve, `powerGoals++`, `curveGoals++`, `curveAssists++`, `ownGoals++`), ensure `s.points` equals exact arithmetic breakdown, and emit `playerName` + `team` in `ScoreEventEmitPayload`.
 
 - [ ] **Step 5: Run full `@legacyx/core` test & build suite**
-  Run: `npm run check -w @legacyx/core && npm run test -w @legacyx/core && npm run build -w @legacyx/core`
-  Check if any pre-existing test asserted old `staminaRegenMoving: true` or `1v0` bypass and update/report cleanly.
-  Expected: All `@legacyx/core` tests PASS (including `physics-determinism.test.ts` 3,600 ticks).
+      Run: `npm run check -w @legacyx/core && npm run test -w @legacyx/core && npm run build -w @legacyx/core`
+      Check if any pre-existing test asserted old `staminaRegenMoving: true` or `1v0` bypass and update/report cleanly.
+      Expected: All `@legacyx/core` tests PASS (including `physics-determinism.test.ts` 3,600 ticks).
 
 ---
 
 ### Task 2: Server Auth, Real Room Hover Ping, Online Player Deduplication & Ranked Integrity (`@legacyx/server`)
 
 **Files:**
+
 - Modify: `packages/server/src/auth/AuthService.ts` (`fetchFullProfile` `name_changed`, `UserProfileRecord`, ranked payload integrity bounds)
 - Modify: `packages/server/src/signalingServer.ts` (real timestamped `ROOM_PING_PROBE` -> host `PING_PROBE` -> `PONG_PROBE` -> `ROOM_PING_RESULT`, `getRealOnlineCount()` deduplication by `userId`/`sessionKey`, `JOIN_LOBBY`/`IDENTIFY` metadata, `RANKED_MATCH_REPORT` consistency check)
 - Modify: `packages/server/src/rooms/RoomRegistry.ts` (helper/room ping metadata if needed)
@@ -113,6 +116,7 @@
 - Test: `packages/server/tests/server-fixes.test.ts`
 
 **Interfaces:**
+
 - Signaling messages:
   - Client -> Server: `ROOM_PING_PROBE: { type: 'ROOM_PING_PROBE', roomId: string, clientSentAt: number, probeId?: string }`
   - Server -> Room Host: `PING_PROBE: { type: 'PING_PROBE', roomId: string, requesterId: string, clientSentAt: number, probeId?: string }`
@@ -121,14 +125,14 @@
   - Lobby/Auth presence: `JOIN_LOBBY` accepts optional `{ userId?: string, clientSessionId?: string }` used strictly to deduplicate active connections in `getRealOnlineCount()`.
 
 - [ ] **Step 1: Write failing tests in `packages/server/tests/server-fixes.test.ts`**
-  Cover:
+      Cover:
   1. Two concurrent WebSocket connections sharing `userId: 'user-1'` count as `onlineCount === 1`, while two different users or guests count as `2`.
   2. `ROOM_PING_PROBE` relays to Room Host (`PING_PROBE`), waits for host `PONG_PROBE`, and computes actual `Date.now() - clientSentAt` back to requester in `ROOM_PING_RESULT` (never hardcoded `24ms` heuristic!). For `isDedicated` hosts co-located in process or unresponding host fallback, measure accurately.
   3. `AuthService.fetchFullProfile` queries `name_changed` and returns `nameChanged: true` when true in DB.
   4. `RANKED_MATCH_REPORT` server validation rejects tampered/impossible stats (negative numbers, sum mismatch > tolerance, or <2 distinct team participants).
 
 - [ ] **Step 2: Run failing tests**
-  Run: `npm run test -w @legacyx/server -- server-fixes.test.ts` (Expected: FAIL).
+      Run: `npm run test -w @legacyx/server -- server-fixes.test.ts` (Expected: FAIL).
 
 - [ ] **Step 3: Implement fixes in `AuthService.ts`, `signalingServer.ts`, `DedicatedHost.ts`**
   - Update `AuthService.ts:248-280`: include `name_changed` in `select=...` and map `nameChanged: Boolean(p.name_changed)` onto `UserProfileRecord`. Add pure helper `validateRankedMatchReport(report)` checking finite non-negative bounds and minimum opposing teams.
@@ -138,30 +142,32 @@
   - Update `DedicatedHost.ts`: ensure `DEFAULT_PHYSICS_MODIFIERS` / `GameplayConfig` aligns (`staminaRegenMoving: false, staminaRegenMovingRate: 25`), reply immediately on `PING_PROBE` if WS connected, propagate `speedKmh`/`isPower`/`isCurve` in goal banners.
 
 - [ ] **Step 4: Run server check, test & build**
-  Run: `npm run check -w @legacyx/server && npm run test -w @legacyx/server && npm run build -w @legacyx/server` (Expected: PASS).
+      Run: `npm run check -w @legacyx/server && npm run test -w @legacyx/server && npm run build -w @legacyx/server` (Expected: PASS).
 
 ---
 
 ### Task 3: Canvas Renderer — Perimeter Indicators & Captain Kit Colors (`packages/client/src/renderer/`)
 
 **Files:**
+
 - Modify: `packages/client/src/renderer/OffscreenIndicatorRenderer.ts` (`draw`)
 - Modify: `packages/client/src/renderer/StadiumRenderer.ts` (`renderPost`, `buildCachedCanvas`, `setTeamColors`, cache key invalidation)
 - Modify: `packages/client/src/renderer/GameRenderer.ts` (`render`, `setTeamKits`, pass `effectiveZoom`, `chatRect`, `redTeamColor`, `blueTeamColor` to `OffscreenIndicatorRenderer`, apply DPR transform cleanly without breaking `camera`)
 - Test: `packages/client/tests/renderer/offscreenAndCaptainColors.test.ts`
 
 **Interfaces:**
+
 - `OffscreenIndicatorRenderer.draw(ctx, discs, localDiscId, camX, camY, cx, cy, viewportWidth, viewportHeight, chatHeight, options?: { zoom?: number; chatWidth?: number; redColor?: string; blueColor?: string })`: converts `(disc.x - camX) * zoom + cx`, checks disc visibility including `disc.radius * zoom` against viewport `[0, viewportWidth] × [0, viewportHeight]` AND HUD exclusion rects (top scoreboard `[cx - 180, cx + 180, 0, 56]` and bottom-left chat `[0, chatWidth, viewportHeight - chatHeight, viewportHeight]`) so indicators NEVER trigger when a disc is visible on screen or near empty bottom-right space.
 
 - [ ] **Step 1: Write failing tests in `packages/client/tests/renderer/offscreenAndCaptainColors.test.ts`**
-  Cover:
+      Cover:
   1. Disc at `(camX + 350, camY + 250)` with `zoom = 0.5` on `1000×600` canvas is INSIDE viewport (`sx = 675, sy = 425`) -> draws 0 indicator arrows (even if `chatHeight = 200`, because `sx = 675 > chatWidth = 340`!).
   2. Disc occluded strictly behind bottom-left chat box (`sx = 150, sy = 500`, `chatWidth = 340, chatHeight = 200, viewportHeight = 600`) -> projects indicator to perimeter.
   3. Disc outside viewport (`sx = 1200`) -> draws indicator using captain `redColor`/`blueColor` instead of hardcoded `#FF0055`/`#0EA5E9`.
   4. `StadiumRenderer` renders left/right posts, halos, and keeper areas using configured `redTeamColor` and `blueTeamColor` (changing captain color invalidates cache and changes stroke color).
 
 - [ ] **Step 2: Run test to verify failure**
-  Run: `npm run test -w @legacyx/client -- offscreenAndCaptainColors.test.ts` (Expected: FAIL).
+      Run: `npm run test -w @legacyx/client -- offscreenAndCaptainColors.test.ts` (Expected: FAIL).
 
 - [ ] **Step 3: Fix `OffscreenIndicatorRenderer.ts`, `StadiumRenderer.ts`, and `GameRenderer.ts`**
   - Update `OffscreenIndicatorRenderer.ts`: use `zoom`, disc radius screen margin, HUD rect checks (`chatWidth` scoped bottom-left only), and `redColor`/`blueColor`.
@@ -169,13 +175,14 @@
   - Update `GameRenderer.ts`: ensure CSS-pixel viewport dimensions, `zoom = camera.zoom * camera.renderScale`, `dpr`, actual chat bounds, and `this.stadiumRenderer.redTeamColor`/`blueTeamColor` are passed into `offscreenRenderer.draw(...)` properly under `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)` (ensuring minimap & VFX layers align seamlessly in CSS px).
 
 - [ ] **Step 4: Run renderer tests**
-  Run: `npm run test -w @legacyx/client -- offscreenAndCaptainColors.test.ts` (Expected: PASS).
+      Run: `npm run test -w @legacyx/client -- offscreenAndCaptainColors.test.ts` (Expected: PASS).
 
 ---
 
 ### Task 4: Cloud Replays (.lxr v2 + Gzip + Supabase JWT Refresh), 16:9 HUD Scaling & On-Demand WebM Export
 
 **Files:**
+
 - Modify: `packages/client/src/ui/state/userProfile.svelte.ts` (`loadPersistedSession`, `ensureValidAccessToken`, `logout`, `uploadUserReplay`, `fetchUserReplays`, `downloadUserReplay`, `deleteUserReplay`, `renameUserReplay`, `validateAccountUsername` `3..15` chars matching SQL)
 - Modify: `packages/client/src/recorder/MatchRecorder.svelte.ts` (`LxrReplayFile` / `LxrReplayV2`, lossless gzip await fix, auto-upload on `stop()`, transient `showSavedCloudNotice`, remove local `.lxr` / `.webm` auto-download triggers)
 - Create: `packages/client/src/recorder/ReplayHudCompositor.ts` (renders identical scaled Canvas 2D HUD overlays — Top-left Room card, Top-center Scoreboard + 30s warning pulse + Golden Goal badge, Bottom-left Chat messages, Center Banners VS/Countdown/Pause/Goal+Speed+Power+Curve/Victory — for on-demand `.webm` video export from `.lxr`)
@@ -183,13 +190,14 @@
 - Test: `packages/client/tests/recorder/cloudReplaysAndCompositor.test.ts`
 
 **Interfaces:**
+
 - `LxrReplayFile` (v1/v2 union supported by `parseReplayText` / `decompressReplayGzip`): v2 adds `magic: 'LXR2', version: 2`, `recordingPlayerId?: number | null`, `recordingPlayerName?: string`, `cameraZoom: number`, `viewportWidth: number`, `viewportHeight: number`, `timeLimitSeconds: number`, `chatMessages: LxrChatEntry[]`, `banners: LxrBannerEvent[]`, and per-frame `isGoldenGoal?: boolean`.
 - `userProfile.ensureValidAccessToken(): Promise<string | null>`: checks JWT `exp` with 60s skew; calls `/auth/v1/token?grant_type=refresh_token` if needed, updates persisted session, logs out cleanly if refresh token itself is rejected/revoked.
 - `matchRecorder.recordChat(...)` & `matchRecorder.recordBanner(...)`: called by `App.svelte` (Task 6) while `matchRecorder.isRecording`.
 - `matchRecorder.consumeSavedCloudNotice()`: controls transient post-stop banner in `InGameHUD.svelte`.
 
 - [ ] **Step 1: Write failing tests in `packages/client/tests/recorder/cloudReplaysAndCompositor.test.ts`**
-  Cover:
+      Cover:
   1. `compressReplayGzip` + `decompressReplayGzip` awaits `writer.write`/`writer.close` and lossless-roundtrips `LXR2` payloads with chat/banners/zoom metadata AND reduces payload byte size.
   2. `userProfile.ensureValidAccessToken` detects an expired `jwt` (mocked base64 payload `exp < now`), calls Supabase refresh endpoint with `refreshToken`, updates `this.jwt` & retries `uploadUserReplay` without HTTP 400/403 `ERR_JWT_EXPIRED`; truncates `red_acronym`/`blue_acronym` to `<= 6` chars; deletes Storage object if DB insert fails.
   3. `userProfile.logout()` clears `username`, `displayName`, `email`, `nameChanged`, `elo = 1000`, `stats` zeroed, `personalRank = null`, sets `isAuthenticated = false, isGuest = true`.
@@ -197,7 +205,7 @@
   5. `MatchRecorder.stop()` never triggers browser `.lxr` or video download, triggers cloud upload for authenticated users, and sets `savedCloudNotice`.
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `npm run test -w @legacyx/client -- cloudReplaysAndCompositor.test.ts` (Expected: FAIL).
+      Run: `npm run test -w @legacyx/client -- cloudReplaysAndCompositor.test.ts` (Expected: FAIL).
 
 - [ ] **Step 3: Implement `userProfile.svelte.ts` JWT refresh, cleanup & logout fixes**
   - Decode JWT `exp` cleanly (`atob` URL-safe base64); implement `ensureValidAccessToken()`.
@@ -220,13 +228,14 @@
     - Player view renders fixed **16:9 proportional stage** using `computeReplayEffectiveZoom(...)` (`scale = stageWidth / 1280`), follows `recordingPlayerId` (with optional Ball Focus toggle), draws synced DOM scaled HUD + Minimap, and calls `renderer.setTeamKits(redKit, blueKit)`.
 
 - [ ] **Step 6: Run recorder & cloud replay tests**
-  Run: `npm run test -w @legacyx/client -- cloudReplaysAndCompositor.test.ts` (Expected: PASS).
+      Run: `npm run test -w @legacyx/client -- cloudReplaysAndCompositor.test.ts` (Expected: PASS).
 
 ---
 
 ### Task 5: Client Svelte UI & Chat UX Fixes (`@legacyx/client/src/ui/**`)
 
 **Files:**
+
 - Modify: `packages/client/src/ui/utils/chatMentions.ts` (`findActiveMentionToken`, `getMentionCandidates`, `segmentChatMentions`)
 - Modify: `packages/client/src/ui/hud/InGameHUD.svelte`
 - Modify: `packages/client/src/ui/modals/PhysicsModal.svelte`
@@ -237,7 +246,7 @@
 - Test: `packages/client/tests/ui/chatMentionsAndUiFixes.test.ts`
 
 - [ ] **Step 1: Write failing tests in `packages/client/tests/ui/chatMentionsAndUiFixes.test.ts`**
-  Cover:
+      Cover:
   1. `getMentionCandidates('@dan', roster, 'Daniel')` NEVER returns `'Daniel'` (self-mention excluded case-insensitively).
   2. After `applyMentionCandidate('@', token, 'Carlos')` produces `'@Carlos '` with cursor at `8`, `findActiveMentionToken('@Carlos ', 8)` returns `null` (so mention menu closes immediately and next `Enter` sends message instead of re-selecting!).
   3. `segmentChatMentions('@Daniel hola', 'Daniel', ['Daniel'], 'Daniel')` does NOT mark own message as self-alert when sender === local player.
@@ -245,7 +254,7 @@
   5. `chatOpacity` slider value `85` / `10` converts to `0.85` / `0.10` alpha (not raw `85`).
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `npm run test -w @legacyx/client -- chatMentionsAndUiFixes.test.ts` (Expected: FAIL).
+      Run: `npm run test -w @legacyx/client -- chatMentionsAndUiFixes.test.ts` (Expected: FAIL).
 
 - [ ] **Step 3: Implement Chat, HUD, VS Banner & Recording Controls (`chatMentions.ts`, `InGameHUD.svelte`)**
   - `chatMentions.ts`:
@@ -278,13 +287,14 @@
     - **Item 29**: Extend `SettingsTab` to `'controls' | 'audio' | 'video' | 'kits' | 'avatar' | 'account'`. Add `'Cuenta'` nav button cleanly. Remove `.username-change-card` from `'avatar'` tab and place inside `'account'` tab along with account summary card (email, role badge, verified status, ELO, matches/wins/losses/draws/goals/assists/saves/MVP stats from `userProfile.stats`) for registered users, and an informative guest card with `"Iniciar sesión / Registrarse"` CTA for guests. Align username input `maxlength="15"` and validation (`3..15`).
 
 - [ ] **Step 5: Run UI tests & `svelte-check`**
-  Run: `npm run test -w @legacyx/client -- chatMentionsAndUiFixes.test.ts` (Expected: PASS).
+      Run: `npm run test -w @legacyx/client -- chatMentionsAndUiFixes.test.ts` (Expected: PASS).
 
 ---
 
 ### Task 6: Host & Non-Host Parity Integration (`SignalingClient`, `NetworkHost`, `NetworkClient`, `GameApp`, `gameUI.svelte.ts`, `App.svelte`)
 
 **Files:**
+
 - Modify: `packages/client/src/net/SignalingClient.ts` (`ensureConnected` `CONNECTING` guard, `userId`/`clientSessionId` identity in `JOIN_LOBBY`, `probeRoomPing(roomId)` live RTT measurement + host `PING_PROBE` -> `PONG_PROBE` echo handler)
 - Modify: `packages/client/src/net/NetworkHost.ts` (`broadcastScoreEvent`, `broadcastBanner`)
 - Modify: `packages/client/src/net/NetworkClient.ts` (handle `SCORE_EVENT`, `ROOM_STATE_SYNC`, `MATCH_STATS_SUMMARY`)
@@ -293,14 +303,14 @@
 - Modify: `packages/client/src/App.svelte` (blur/modal/chat clears + dispatches immediate guest input to prevent sticky turbo on host; `syncEngineMatchLimits` + `predEngine` receives `isGoldenGoal`, `isNeutralKickoff`, `kickoffPossessingTeam` from binary snapshots; `dispatchScoreEvent` strictly filters `ev.playerId === localPlayerId`, sends `playerName: ''`, NEVER calls `addFloatingScore` for BOTH Host and Non-Host; `GoalBannerDetails` populates `speedKmh`/`isPower`/`isCurve`; `renderer.setTeamKits` for captain colors; hooks `matchRecorder.recordChat` & `recordBanner` + zoom/viewport dims!)
 
 - [ ] **Step 1: Write failing parity & integration tests (`packages/client/tests/net/hostGuestParityIntegration.test.ts`)**
-  Cover:
+      Cover:
   1. `SignalingClient.ensureConnected()` does NOT open a second WebSocket when `readyState === WebSocket.CONNECTING`.
   2. `SignalingClient` responds to `PING_PROBE` immediately with `PONG_PROBE` and updates `room.ping` cleanly on `ROOM_PING_RESULT`.
   3. Non-host `ClientPredictionReconciler` + `EngineInstance.setState` preserves `isGoldenGoal`, `isNeutralKickoff`, `kickoffPossessingTeam`, and enforces kickoff barriers identically to host in multiplayer `1v0` / post-goal states.
   4. Event filter parity: when `playerId: '2'` scores a Goal while local player is `'1'`, local HUD receives 0 event cards; when local player `'1'` scores with Power, local HUD renders `[GOL POTENTE]` + `[+130]` (NO player name).
 
 - [ ] **Step 2: Run failing tests**
-  Run: `npm run test -w @legacyx/client -- hostGuestParityIntegration.test.ts` (Expected: FAIL).
+      Run: `npm run test -w @legacyx/client -- hostGuestParityIntegration.test.ts` (Expected: FAIL).
 
 - [ ] **Step 3: Implement networking, state & `App.svelte` integration**
   - Update `SignalingClient.ts`, `NetworkHost.ts`, `NetworkClient.ts`, `GameApp.ts`, `gameUI.svelte.ts`, and `App.svelte` cleanly per interfaces above.
@@ -308,7 +318,7 @@
   - Ensure `App.svelte:79-82` Gatekeeper redirect does not trap logout cleanly (check `userProfile.logout()` clears state before navigating).
 
 - [ ] **Step 4: Run integration tests & full workspace check/test/build**
-  Run: `npm run check && npm run test && npm run build` (Expected: 0 errors across `@legacyx/core`, `@legacyx/server`, `@legacyx/client`).
+      Run: `npm run check && npm run test && npm run build` (Expected: 0 errors across `@legacyx/core`, `@legacyx/server`, `@legacyx/client`).
 
 ---
 

@@ -12,7 +12,12 @@
     const mq = window.matchMedia('(min-width: 1280px)');
     const sync = () => {
       isWideDesktop = mq.matches;
-      if (isWideDesktop && !adManager.config.testMode && adManager.config.adsenseSidebarSlot && !pushedOnce) {
+      if (
+        isWideDesktop &&
+        !adManager.config.testMode &&
+        adManager.config.adsenseSidebarSlot &&
+        !pushedOnce
+      ) {
         pushedOnce = true;
         void requestSidebarAdSlot({
           isWideDesktop,

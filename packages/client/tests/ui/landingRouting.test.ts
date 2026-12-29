@@ -12,7 +12,10 @@ const CLIENT_ROOT = resolve(__dirname, '../..');
 describe('Landing & /play routing', () => {
   it('resolves web, deep-link, legal, unknown, and embedded routes accurately', () => {
     expect(resolveAppRoute('/', '', '', false)).toEqual({ view: 'landing', redirectTo: null });
-    expect(resolveAppRoute('/', '', '#about', false)).toEqual({ view: 'landing', redirectTo: null });
+    expect(resolveAppRoute('/', '', '#about', false)).toEqual({
+      view: 'landing',
+      redirectTo: null
+    });
 
     expect(resolveAppRoute('/', '', '#room=ABC', false)).toEqual({
       view: 'play',
@@ -45,18 +48,42 @@ describe('Landing & /play routing', () => {
 
     expect(resolveAppRoute('/play', '', '', false)).toEqual({ view: 'play', redirectTo: null });
     expect(resolveAppRoute('/play/', '', '', false)).toEqual({ view: 'play', redirectTo: null });
-    expect(resolveAppRoute('/room/ABC123', '', '', false)).toEqual({ view: 'play', redirectTo: null });
-    expect(resolveAppRoute('/legal/terms', '', '', false)).toEqual({ view: 'legal', redirectTo: null });
-    expect(resolveAppRoute('/delete-account', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
-    expect(resolveAppRoute('/delete-account/', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
-    expect(resolveAppRoute('/eliminar-cuenta', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/room/ABC123', '', '', false)).toEqual({
+      view: 'play',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/legal/terms', '', '', false)).toEqual({
+      view: 'legal',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/delete-account', '', '', false)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/delete-account/', '', '', false)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/eliminar-cuenta', '', '', false)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
     expect(resolveAppRoute('/nope', '', '', false)).toEqual({ view: 'notFound', redirectTo: null });
 
     expect(resolveAppRoute('/', '', '', true)).toEqual({ view: 'play', redirectTo: null });
-    expect(resolveAppRoute('/C:/x/index.html', '', '', true)).toEqual({ view: 'play', redirectTo: null });
+    expect(resolveAppRoute('/C:/x/index.html', '', '', true)).toEqual({
+      view: 'play',
+      redirectTo: null
+    });
     expect(resolveAppRoute('/legal', '', '', true)).toEqual({ view: 'legal', redirectTo: null });
-    expect(resolveAppRoute('/delete-account', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
-    expect(resolveAppRoute('/eliminar-cuenta', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/delete-account', '', '', true)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/eliminar-cuenta', '', '', true)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
   });
 
   it('renders LandingPage with brand, /play CTA, visible #about Google disclosure, and legal links', () => {
@@ -94,11 +121,17 @@ describe('Landing & /play routing', () => {
     const mainTs = readFileSync(resolve(CLIENT_ROOT, 'src/main.ts'), 'utf8');
     expect(mainTs).toContain('replaceChildren');
 
-    const userProfileTs = readFileSync(resolve(CLIENT_ROOT, 'src/ui/state/userProfile.svelte.ts'), 'utf8');
+    const userProfileTs = readFileSync(
+      resolve(CLIENT_ROOT, 'src/ui/state/userProfile.svelte.ts'),
+      'utf8'
+    );
     expect(userProfileTs).toMatch(/loginWithGoogle[\s\S]*?PLAY_PATH/);
 
     const serverIndexTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/index.ts'), 'utf8');
-    const serverRoutesTs = readFileSync(resolve(CLIENT_ROOT, '../server/src/seo/routeMetadata.ts'), 'utf8');
+    const serverRoutesTs = readFileSync(
+      resolve(CLIENT_ROOT, '../server/src/seo/routeMetadata.ts'),
+      'utf8'
+    );
     expect(serverIndexTs).toContain('isKnownServerRoute');
     expect(serverRoutesTs).toContain("'/play'");
     expect(serverRoutesTs).toContain("'/delete-account'");

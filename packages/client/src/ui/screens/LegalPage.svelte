@@ -19,9 +19,7 @@
   let cookieFunctional = $state(true);
   let savedToast = $state(false);
 
-  let activeDoc = $derived(
-    LEGAL_DOCUMENTS.find((d) => d.id === activeDocId) ?? LEGAL_DOCUMENTS[0]
-  );
+  let activeDoc = $derived(LEGAL_DOCUMENTS.find((d) => d.id === activeDocId) ?? LEGAL_DOCUMENTS[0]);
 
   function selectDoc(id: LegalDocId) {
     soundFX.playUIClick();
@@ -64,7 +62,13 @@
   <header class="legal-topbar">
     <div class="brand-area">
       <a href="/" class="legal-home-link">
-        <img src="/icons/logo-72.webp" alt="Logo de LegacyX-GO" width="32" height="32" decoding="async" />
+        <img
+          src="/icons/logo-72.webp"
+          alt="Logo de LegacyX-GO"
+          width="32"
+          height="32"
+          decoding="async"
+        />
         <span>LegacyX-GO</span>
       </a>
       <div class="brand-meta">
@@ -137,16 +141,26 @@
           <section class="delete-cta-box">
             <div>
               <h3>Enlace directo de eliminación de cuenta</h3>
-              <p>Inicia sesión y elimina tu cuenta y datos asociados al instante desde nuestra herramienta oficial.</p>
+              <p>
+                Inicia sesión y elimina tu cuenta y datos asociados al instante desde nuestra
+                herramienta oficial.
+              </p>
             </div>
-            <a href="/delete-account" class="delete-account-link">Ir a Eliminar mi cuenta permanentemente →</a>
+            <a href="/delete-account" class="delete-account-link"
+              >Ir a Eliminar mi cuenta permanentemente →</a
+            >
           </section>
         {/if}
       </div>
 
       <footer class="reader-footer">
         <span>Dominio oficial del servicio: <strong>{LEGAL_OPERATOR.appUrl}</strong></span>
-        <a href={LEGAL_OPERATOR.discordInvite} target="_blank" rel="noopener noreferrer" class="discord-pill">
+        <a
+          href={LEGAL_OPERATOR.discordInvite}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="discord-pill"
+        >
           Soporte Discord
         </a>
       </footer>

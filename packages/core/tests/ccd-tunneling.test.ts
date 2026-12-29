@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld';
-import { Disc, COLLISION_GROUP_BALL, COLLISION_GROUP_ALL, COLLISION_GROUP_WALL } from '../src/entities/Disc';
+import {
+  Disc,
+  COLLISION_GROUP_BALL,
+  COLLISION_GROUP_ALL,
+  COLLISION_GROUP_WALL
+} from '../src/entities/Disc';
 import { Segment } from '../src/entities/Segment';
 
 describe('Continuous Collision Detection (CCD) and Anti-Tunneling', () => {
@@ -29,7 +34,7 @@ describe('Continuous Collision Detection (CCD) and Anti-Tunneling', () => {
       radius: 10,
       mass: 0.2,
       damping: 1.0, // Sin fricción para aislar la prueba de impulso
-      bounciness: 0.80,
+      bounciness: 0.8,
       cGroup: COLLISION_GROUP_BALL,
       cMask: COLLISION_GROUP_ALL,
       isBall: true
@@ -58,7 +63,7 @@ describe('Continuous Collision Detection (CCD) and Anti-Tunneling', () => {
       y0: -100,
       x1: 60,
       y1: 100,
-      bounciness: 0.80,
+      bounciness: 0.8,
       cGroup: COLLISION_GROUP_WALL,
       cMask: COLLISION_GROUP_BALL
     });
@@ -71,7 +76,7 @@ describe('Continuous Collision Detection (CCD) and Anti-Tunneling', () => {
       radius: 10,
       mass: 0.2,
       damping: 1.0,
-      bounciness: 0.80,
+      bounciness: 0.8,
       cGroup: COLLISION_GROUP_BALL,
       cMask: COLLISION_GROUP_ALL,
       isBall: true

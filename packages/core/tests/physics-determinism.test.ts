@@ -1,6 +1,13 @@
 ﻿import { describe, it, expect } from 'vitest';
 import { GameEngine } from '../src/game/GameEngine';
-import { Player, INPUT_UP, INPUT_RIGHT, INPUT_KICK, INPUT_DOWN, INPUT_LEFT } from '../src/game/Player';
+import {
+  Player,
+  INPUT_UP,
+  INPUT_RIGHT,
+  INPUT_KICK,
+  INPUT_DOWN,
+  INPUT_LEFT
+} from '../src/game/Player';
 
 describe('Deterministic Physics Engine', () => {
   it('produces identical state across two isolated instances after 1800 ticks', () => {
@@ -64,4 +71,3 @@ describe('Deterministic Physics Engine', () => {
     }
   });
 });
-

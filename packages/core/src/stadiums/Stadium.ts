@@ -73,7 +73,12 @@ export class Stadium {
     return this.goalHalfHeight * 2;
   }
 
-  public get bounds(): { halfWidth: number; halfHeight: number; goalDepth: number; goalHalfHeight: number } {
+  public get bounds(): {
+    halfWidth: number;
+    halfHeight: number;
+    goalDepth: number;
+    goalHalfHeight: number;
+  } {
     return {
       halfWidth: this.halfWidth,
       halfHeight: this.halfHeight,
@@ -85,7 +90,14 @@ export class Stadium {
   /**
    * Límites rectangulares de la cancha reglamentaria para minimapa y proyecciones
    */
-  public get pitchBounds(): { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number } {
+  public get pitchBounds(): {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    width: number;
+    height: number;
+  } {
     return {
       minX: -this.halfWidth,
       maxX: this.halfWidth,
@@ -163,57 +175,87 @@ export class Stadium {
     // 1. Límite Interior (Líneas de la Cancha): cMask: ['ball'], cGroup: ['pitchLine']
     // El balón rebota estrictamente en las líneas reglamentarias (X = ±W/2, Y = ±H/2, salvo apertura de arcos)
     // Top
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -hw, y0: -hh, x1: hw, y1: -hh,
-      bounciness: 0.5,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_BALL,
-      color: '#64748b'
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -hw,
+        y0: -hh,
+        x1: hw,
+        y1: -hh,
+        bounciness: 0.5,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_BALL,
+        color: '#64748b'
+      })
+    );
     // Bottom
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -hw, y0: hh, x1: hw, y1: hh,
-      bounciness: 0.5,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_BALL,
-      color: '#64748b'
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -hw,
+        y0: hh,
+        x1: hw,
+        y1: hh,
+        bounciness: 0.5,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_BALL,
+        color: '#64748b'
+      })
+    );
     // Left top & bottom (fuera de la boca del arco)
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -hw, y0: -hh, x1: -hw, y1: -gh,
-      bounciness: 0.5,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_BALL,
-      color: '#64748b'
-    }));
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -hw, y0: gh, x1: -hw, y1: hh,
-      bounciness: 0.5,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_BALL,
-      color: '#64748b'
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -hw,
+        y0: -hh,
+        x1: -hw,
+        y1: -gh,
+        bounciness: 0.5,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_BALL,
+        color: '#64748b'
+      })
+    );
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -hw,
+        y0: gh,
+        x1: -hw,
+        y1: hh,
+        bounciness: 0.5,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_BALL,
+        color: '#64748b'
+      })
+    );
     // Right top & bottom (fuera de la boca del arco)
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: hw, y0: -hh, x1: hw, y1: -gh,
-      bounciness: 0.5,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_BALL,
-      color: '#64748b'
-    }));
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: hw, y0: gh, x1: hw, y1: hh,
-      bounciness: 0.5,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_BALL,
-      color: '#64748b'
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: hw,
+        y0: -hh,
+        x1: hw,
+        y1: -gh,
+        bounciness: 0.5,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_BALL,
+        color: '#64748b'
+      })
+    );
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: hw,
+        y0: gh,
+        x1: hw,
+        y1: hh,
+        bounciness: 0.5,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_BALL,
+        color: '#64748b'
+      })
+    );
 
     // 2. Límite Exterior Invisible (Zona de Escape del Jugador):
     // Distancia delta = 45 px. Segmentos colocados a (X = ±(W/2 + delta), Y = ±(H/2 + delta))
@@ -222,41 +264,61 @@ export class Stadium {
     const extHh = hh + delta;
 
     // Top exterior
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -extHw, y0: -extHh, x1: extHw, y1: -extHh,
-      bounciness: 0.2,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
-      visible: false
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -extHw,
+        y0: -extHh,
+        x1: extHw,
+        y1: -extHh,
+        bounciness: 0.2,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
+        visible: false
+      })
+    );
     // Bottom exterior
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -extHw, y0: extHh, x1: extHw, y1: extHh,
-      bounciness: 0.2,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
-      visible: false
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -extHw,
+        y0: extHh,
+        x1: extHw,
+        y1: extHh,
+        bounciness: 0.2,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
+        visible: false
+      })
+    );
     // Left exterior
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: -extHw, y0: -extHh, x1: -extHw, y1: extHh,
-      bounciness: 0.2,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
-      visible: false
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: -extHw,
+        y0: -extHh,
+        x1: -extHw,
+        y1: extHh,
+        bounciness: 0.2,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
+        visible: false
+      })
+    );
     // Right exterior
-    this.segments.push(new Segment({
-      id: segId++,
-      x0: extHw, y0: -extHh, x1: extHw, y1: extHh,
-      bounciness: 0.2,
-      cGroup: COLLISION_GROUP_WALL,
-      cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
-      visible: false
-    }));
+    this.segments.push(
+      new Segment({
+        id: segId++,
+        x0: extHw,
+        y0: -extHh,
+        x1: extHw,
+        y1: extHh,
+        bounciness: 0.2,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_RED | COLLISION_GROUP_BLUE,
+        visible: false
+      })
+    );
 
     // 3. Postes de Portería (Goal Posts)
     let postId = 100;
@@ -264,12 +326,64 @@ export class Stadium {
     const postColor = this.postColor;
 
     // Left posts (Red goal)
-    this.posts.push(new Disc({ id: postId++, x: -hw, y: -gh, radius: postRadius, mass: 0, bounciness: 0.5, color: postColor, cGroup: COLLISION_GROUP_WALL, cMask: COLLISION_GROUP_ALL, isPost: true }));
-    this.posts.push(new Disc({ id: postId++, x: -hw, y: gh, radius: postRadius, mass: 0, bounciness: 0.5, color: postColor, cGroup: COLLISION_GROUP_WALL, cMask: COLLISION_GROUP_ALL, isPost: true }));
+    this.posts.push(
+      new Disc({
+        id: postId++,
+        x: -hw,
+        y: -gh,
+        radius: postRadius,
+        mass: 0,
+        bounciness: 0.5,
+        color: postColor,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_ALL,
+        isPost: true
+      })
+    );
+    this.posts.push(
+      new Disc({
+        id: postId++,
+        x: -hw,
+        y: gh,
+        radius: postRadius,
+        mass: 0,
+        bounciness: 0.5,
+        color: postColor,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_ALL,
+        isPost: true
+      })
+    );
 
     // Right posts (Blue goal)
-    this.posts.push(new Disc({ id: postId++, x: hw, y: -gh, radius: postRadius, mass: 0, bounciness: 0.5, color: postColor, cGroup: COLLISION_GROUP_WALL, cMask: COLLISION_GROUP_ALL, isPost: true }));
-    this.posts.push(new Disc({ id: postId++, x: hw, y: gh, radius: postRadius, mass: 0, bounciness: 0.5, color: postColor, cGroup: COLLISION_GROUP_WALL, cMask: COLLISION_GROUP_ALL, isPost: true }));
+    this.posts.push(
+      new Disc({
+        id: postId++,
+        x: hw,
+        y: -gh,
+        radius: postRadius,
+        mass: 0,
+        bounciness: 0.5,
+        color: postColor,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_ALL,
+        isPost: true
+      })
+    );
+    this.posts.push(
+      new Disc({
+        id: postId++,
+        x: hw,
+        y: gh,
+        radius: postRadius,
+        mass: 0,
+        bounciness: 0.5,
+        color: postColor,
+        cGroup: COLLISION_GROUP_WALL,
+        cMask: COLLISION_GROUP_ALL,
+        isPost: true
+      })
+    );
 
     // 5. Goal definitions
     if (this.leftGoalPos) {

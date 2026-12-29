@@ -7,7 +7,11 @@
   import { gameApp } from '../../net/GameApp.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
-  import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
+  import {
+    resolveAnalyticsPlatform,
+    resolveRoomMode,
+    trackEvent
+  } from '../../analytics/analytics.js';
 
   interface Props {
     onGoCreateAccount?: () => void;
@@ -16,17 +20,19 @@
   let { onGoCreateAccount }: Props = $props();
 
   let searchQuery = $state('');
-  let searchResults = $state<Array<{
-    id: string;
-    username: string;
-    avatar_url: string | null;
-    avatar_preset_id: string;
-    equipped_frame_id: string;
-    equipped_tag_id: string | null;
-    level: number;
-    prestige: number;
-    elo: number;
-  }>>([]);
+  let searchResults = $state<
+    Array<{
+      id: string;
+      username: string;
+      avatar_url: string | null;
+      avatar_preset_id: string;
+      equipped_frame_id: string;
+      equipped_tag_id: string | null;
+      level: number;
+      prestige: number;
+      elo: number;
+    }>
+  >([]);
   let isSearching = $state(false);
   let searchStatus = $state<string | null>(null);
   let expandedFriendId = $state<string | null>(null);
@@ -75,7 +81,7 @@
     const res = await presenceStore.sendFriendRequest(targetId, targetUsername);
     searchStatus = res.ok
       ? `Solicitud enviada a ${targetUsername}.`
-      : (res.error || 'No se pudo enviar la solicitud.');
+      : res.error || 'No se pudo enviar la solicitud.';
   }
 
   async function handlePrivacyChange(mode: 'all' | 'friends' | 'none') {
@@ -131,7 +137,12 @@
           <span class="sd-kicker">SISTEMA SOCIAL</span>
           <h3>AMIGOS Y PRESENCIA</h3>
         </div>
-        <button type="button" class="sd-close" aria-label="Cerrar panel social" onclick={() => presenceStore.openDrawer(false)}>✕</button>
+        <button
+          type="button"
+          class="sd-close"
+          aria-label="Cerrar panel social"
+          onclick={() => presenceStore.openDrawer(false)}>✕</button
+        >
       </header>
 
       <div class="sd-body custom-scrollbar">
@@ -139,7 +150,8 @@
           <div class="sd-guest-box">
             <strong>Amigos exclusivo de cuentas oficiales</strong>
             <p>
-              Inicia sesión o crea tu cuenta gratuita para agregar amigos, unirte a sus salas con 1 clic y chatear en privado.
+              Inicia sesión o crea tu cuenta gratuita para agregar amigos, unirte a sus salas con 1
+              clic y chatear en privado.
             </p>
             {#if onGoCreateAccount}
               <button
@@ -156,267 +168,293 @@
             {/if}
           </div>
         {:else}
-        <section class="sd-sec">
-          <h4>Buscar Jugador</h4>
-          <form class="sd-search-form" onsubmit={handlePlayerSearch}>
-            <input
-              type="text"
-              maxlength="15"
-              placeholder="Buscar nick para agregar..."
-              bind:value={searchQuery}
-            />
-            <button type="submit" class="sd-btn ok" disabled={isSearching}>
-              {isSearching ? '...' : 'Buscar'}
-            </button>
-          </form>
-          {#if searchStatus}
-            <p class="sd-feedback">{searchStatus}</p>
-          {/if}
-          {#if searchResults.length > 0}
-            <div class="sd-search-list">
-              {#each searchResults as p (p.id)}
-                {@const rel = presenceStore.getRelationshipStatus(p.id)}
-                <div class="sd-row">
-                  <AvatarWithFrame
-                    avatarUrl={p.avatar_url}
-                    avatarPresetId={p.avatar_preset_id}
-                    fallbackText={p.username}
-                    frameId={p.equipped_frame_id}
-                    level={p.level}
-                    prestige={p.prestige}
-                    size="xs"
-                    showLevelBadge={false}
-                  />
-                  <div class="sd-info">
-                    <strong>{p.username}</strong>
-                    <span>Nv.{p.level} · {p.elo} ELO</span>
-                  </div>
-                  <div class="sd-acts">
-                    {#if rel === 'friends'}
-                      <span class="sd-chip">Amigos ✓</span>
-                      <button
-                        type="button"
-                        class="sd-btn ok"
-                        onclick={() => {
-                          chatStore.openDmWith(p.id, p.username);
-                          presenceStore.openDrawer(false);
-                        }}
-                      >💬</button>
-                    {:else if rel === 'outgoing'}
-                      <span class="sd-chip">Enviada</span>
-                    {:else if rel === 'incoming'}
-                      <span class="sd-chip">Pendiente</span>
-                    {:else if rel !== 'blocked'}
-                      <button
-                        type="button"
-                        class="sd-btn ok"
-                        onclick={() => handleQuickAddFriend(p.id, p.username)}
-                      >
-                        Añadir
-                      </button>
-                    {/if}
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {/if}
-        </section>
-
-        {#if clubStore.pendingInvites.length > 0}
           <section class="sd-sec">
-            <h4>Invitaciones de Club ({clubStore.pendingInvites.length})</h4>
-            {#each clubStore.pendingInvites as inv (inv.id)}
-              <div class="sd-row">
-                <div class="sd-info">
-                  <strong>[{inv.club?.acronym ?? 'CLB'}] {inv.club?.name ?? 'Club'}</strong>
-                  <span>Te invitaron a unirte</span>
-                </div>
-                <div class="sd-acts">
-                  <button type="button" class="sd-btn ok" onclick={() => clubStore.respondClubInvite(inv.id, true)}>
-                    Aceptar
-                  </button>
-                  <button type="button" class="sd-btn" onclick={() => clubStore.respondClubInvite(inv.id, false)}>
-                    Rechazar
-                  </button>
-                </div>
-              </div>
-            {/each}
-          </section>
-        {/if}
-
-        {#if presenceStore.incomingRequests.length > 0}
-          <section class="sd-sec">
-            <h4>Solicitudes de Amistad ({presenceStore.incomingRequests.length})</h4>
-            {#each presenceStore.incomingRequests as req (req.friendshipId)}
-              <div class="sd-row">
-                <div class="sd-info">
-                  <strong>{req.username}</strong>
-                  <span>Nv. {req.level}</span>
-                </div>
-                <div class="sd-acts">
-                  <button
-                    type="button"
-                    class="sd-btn ok"
-                    onclick={() => presenceStore.respondFriendRequest(req.friendshipId, 'accept', req.userId)}
-                  >
-                    Aceptar
-                  </button>
-                  <button
-                    type="button"
-                    class="sd-btn"
-                    onclick={() => presenceStore.respondFriendRequest(req.friendshipId, 'reject', req.userId)}
-                  >
-                    Rechazar
-                  </button>
-                </div>
-              </div>
-            {/each}
-          </section>
-        {/if}
-
-        <section class="sd-sec">
-          <h4>Amigos ({presenceStore.friends.length})</h4>
-          {#if presenceStore.friends.length === 0}
-            <p class="sd-empty">Aún no tienes amigos añadidos. Haz clic en cualquier jugador para agregarlo.</p>
-          {:else}
-            {#each presenceStore.friends as f (f.userId)}
-              {@const pres = presenceStore.getPresence(f.userId)}
-              {@const joinable = Boolean(pres && pres.status === 'in_room' && pres.roomId && !pres.isFull)}
-              <div class="sd-friend-wrap">
-                <div class="sd-row">
-                  <AvatarWithFrame
-                    avatarUrl={f.avatarUrl}
-                    avatarPresetId={f.avatarPresetId}
-                    fallbackText={f.username}
-                    frameId={f.equippedFrameId}
-                    level={f.level}
-                    prestige={f.prestige}
-                    size="xs"
-                    showLevelBadge={false}
-                  />
-                  <div class="sd-info">
-                    <strong>
-                      <span class="pres-dot" class:is-online={Boolean(pres)}></span>
-                      {f.username}
-                    </strong>
-                    <span>
-                      {#if !pres}
-                        Desconectado
-                      {:else if pres.status === 'in_room'}
-                        En Sala: {pres.roomName || pres.roomId}
-                      {:else if pres.status === 'training'}
-                        Entrenando
-                      {:else}
-                        En Lobby
+            <h4>Buscar Jugador</h4>
+            <form class="sd-search-form" onsubmit={handlePlayerSearch}>
+              <input
+                type="text"
+                maxlength="15"
+                placeholder="Buscar nick para agregar..."
+                bind:value={searchQuery}
+              />
+              <button type="submit" class="sd-btn ok" disabled={isSearching}>
+                {isSearching ? '...' : 'Buscar'}
+              </button>
+            </form>
+            {#if searchStatus}
+              <p class="sd-feedback">{searchStatus}</p>
+            {/if}
+            {#if searchResults.length > 0}
+              <div class="sd-search-list">
+                {#each searchResults as p (p.id)}
+                  {@const rel = presenceStore.getRelationshipStatus(p.id)}
+                  <div class="sd-row">
+                    <AvatarWithFrame
+                      avatarUrl={p.avatar_url}
+                      avatarPresetId={p.avatar_preset_id}
+                      fallbackText={p.username}
+                      frameId={p.equipped_frame_id}
+                      level={p.level}
+                      prestige={p.prestige}
+                      size="xs"
+                      showLevelBadge={false}
+                    />
+                    <div class="sd-info">
+                      <strong>{p.username}</strong>
+                      <span>Nv.{p.level} · {p.elo} ELO</span>
+                    </div>
+                    <div class="sd-acts">
+                      {#if rel === 'friends'}
+                        <span class="sd-chip">Amigos ✓</span>
+                        <button
+                          type="button"
+                          class="sd-btn ok"
+                          onclick={() => {
+                            chatStore.openDmWith(p.id, p.username);
+                            presenceStore.openDrawer(false);
+                          }}>💬</button
+                        >
+                      {:else if rel === 'outgoing'}
+                        <span class="sd-chip">Enviada</span>
+                      {:else if rel === 'incoming'}
+                        <span class="sd-chip">Pendiente</span>
+                      {:else if rel !== 'blocked'}
+                        <button
+                          type="button"
+                          class="sd-btn ok"
+                          onclick={() => handleQuickAddFriend(p.id, p.username)}
+                        >
+                          Añadir
+                        </button>
                       {/if}
-                    </span>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </section>
+
+          {#if clubStore.pendingInvites.length > 0}
+            <section class="sd-sec">
+              <h4>Invitaciones de Club ({clubStore.pendingInvites.length})</h4>
+              {#each clubStore.pendingInvites as inv (inv.id)}
+                <div class="sd-row">
+                  <div class="sd-info">
+                    <strong>[{inv.club?.acronym ?? 'CLB'}] {inv.club?.name ?? 'Club'}</strong>
+                    <span>Te invitaron a unirte</span>
                   </div>
                   <div class="sd-acts">
                     <button
                       type="button"
                       class="sd-btn ok"
-                      title="Enviar mensaje privado"
-                      onclick={() => {
-                        soundFX.playUIClick();
-                        chatStore.openDmWith(f.userId, f.username);
-                        presenceStore.openDrawer(false);
-                      }}
+                      onclick={() => clubStore.respondClubInvite(inv.id, true)}
                     >
-                      💬
+                      Aceptar
                     </button>
-                    {#if joinable && pres?.roomId}
-                      <button type="button" class="sd-btn join" onclick={() => joinFriendRoom(pres.roomId!)}>
-                        Unirse
-                      </button>
-                    {/if}
                     <button
                       type="button"
-                      class="sd-btn more"
-                      class:is-open={expandedFriendId === f.userId}
-                      aria-label="Gestionar amigo"
-                      onclick={() => {
-                        soundFX.playUIClick();
-                        expandedFriendId = expandedFriendId === f.userId ? null : f.userId;
-                        confirmRemoveId = null;
-                      }}
+                      class="sd-btn"
+                      onclick={() => clubStore.respondClubInvite(inv.id, false)}
                     >
-                      ⋯
+                      Rechazar
                     </button>
                   </div>
                 </div>
-                {#if expandedFriendId === f.userId}
-                  <div class="sd-friend-more">
-                    <button
-                      type="button"
-                      class="sd-btn warn"
-                      class:is-confirming={confirmRemoveId === f.userId}
-                      onclick={() => handleRemoveFriendClick(f.userId)}
-                    >
-                      {confirmRemoveId === f.userId ? '¿Confirmar quitar amigo?' : 'Quitar amigo'}
-                    </button>
-                  </div>
-                {/if}
-              </div>
-            {/each}
+              {/each}
+            </section>
           {/if}
-        </section>
 
-        {#if presenceStore.outgoingRequests.length > 0}
-          <section class="sd-sec">
-            <h4>Solicitudes Enviadas ({presenceStore.outgoingRequests.length})</h4>
-            {#each presenceStore.outgoingRequests as req (req.friendshipId)}
-              <div class="sd-row">
-                <div class="sd-info">
-                  <strong>{req.username}</strong>
-                  <span>Esperando respuesta</span>
+          {#if presenceStore.incomingRequests.length > 0}
+            <section class="sd-sec">
+              <h4>Solicitudes de Amistad ({presenceStore.incomingRequests.length})</h4>
+              {#each presenceStore.incomingRequests as req (req.friendshipId)}
+                <div class="sd-row">
+                  <div class="sd-info">
+                    <strong>{req.username}</strong>
+                    <span>Nv. {req.level}</span>
+                  </div>
+                  <div class="sd-acts">
+                    <button
+                      type="button"
+                      class="sd-btn ok"
+                      onclick={() =>
+                        presenceStore.respondFriendRequest(req.friendshipId, 'accept', req.userId)}
+                    >
+                      Aceptar
+                    </button>
+                    <button
+                      type="button"
+                      class="sd-btn"
+                      onclick={() =>
+                        presenceStore.respondFriendRequest(req.friendshipId, 'reject', req.userId)}
+                    >
+                      Rechazar
+                    </button>
+                  </div>
                 </div>
-                <button type="button" class="sd-btn warn" onclick={() => presenceStore.removeFriend(req.userId)}>
-                  Cancelar
-                </button>
-              </div>
-            {/each}
-          </section>
-        {/if}
+              {/each}
+            </section>
+          {/if}
 
-        {#if presenceStore.blockedUsers.length > 0}
           <section class="sd-sec">
-            <h4>Bloqueados ({presenceStore.blockedUsers.length})</h4>
-            {#each presenceStore.blockedUsers as blk (blk.userId)}
-              <div class="sd-row">
-                <div class="sd-info">
-                  <strong>{blk.username}</strong>
+            <h4>Amigos ({presenceStore.friends.length})</h4>
+            {#if presenceStore.friends.length === 0}
+              <p class="sd-empty">
+                Aún no tienes amigos añadidos. Haz clic en cualquier jugador para agregarlo.
+              </p>
+            {:else}
+              {#each presenceStore.friends as f (f.userId)}
+                {@const pres = presenceStore.getPresence(f.userId)}
+                {@const joinable = Boolean(
+                  pres && pres.status === 'in_room' && pres.roomId && !pres.isFull
+                )}
+                <div class="sd-friend-wrap">
+                  <div class="sd-row">
+                    <AvatarWithFrame
+                      avatarUrl={f.avatarUrl}
+                      avatarPresetId={f.avatarPresetId}
+                      fallbackText={f.username}
+                      frameId={f.equippedFrameId}
+                      level={f.level}
+                      prestige={f.prestige}
+                      size="xs"
+                      showLevelBadge={false}
+                    />
+                    <div class="sd-info">
+                      <strong>
+                        <span class="pres-dot" class:is-online={Boolean(pres)}></span>
+                        {f.username}
+                      </strong>
+                      <span>
+                        {#if !pres}
+                          Desconectado
+                        {:else if pres.status === 'in_room'}
+                          En Sala: {pres.roomName || pres.roomId}
+                        {:else if pres.status === 'training'}
+                          Entrenando
+                        {:else}
+                          En Lobby
+                        {/if}
+                      </span>
+                    </div>
+                    <div class="sd-acts">
+                      <button
+                        type="button"
+                        class="sd-btn ok"
+                        title="Enviar mensaje privado"
+                        onclick={() => {
+                          soundFX.playUIClick();
+                          chatStore.openDmWith(f.userId, f.username);
+                          presenceStore.openDrawer(false);
+                        }}
+                      >
+                        💬
+                      </button>
+                      {#if joinable && pres?.roomId}
+                        <button
+                          type="button"
+                          class="sd-btn join"
+                          onclick={() => joinFriendRoom(pres.roomId!)}
+                        >
+                          Unirse
+                        </button>
+                      {/if}
+                      <button
+                        type="button"
+                        class="sd-btn more"
+                        class:is-open={expandedFriendId === f.userId}
+                        aria-label="Gestionar amigo"
+                        onclick={() => {
+                          soundFX.playUIClick();
+                          expandedFriendId = expandedFriendId === f.userId ? null : f.userId;
+                          confirmRemoveId = null;
+                        }}
+                      >
+                        ⋯
+                      </button>
+                    </div>
+                  </div>
+                  {#if expandedFriendId === f.userId}
+                    <div class="sd-friend-more">
+                      <button
+                        type="button"
+                        class="sd-btn warn"
+                        class:is-confirming={confirmRemoveId === f.userId}
+                        onclick={() => handleRemoveFriendClick(f.userId)}
+                      >
+                        {confirmRemoveId === f.userId ? '¿Confirmar quitar amigo?' : 'Quitar amigo'}
+                      </button>
+                    </div>
+                  {/if}
                 </div>
-                <button type="button" class="sd-btn" onclick={() => presenceStore.unblockUser(blk.userId)}>
-                  Desbloquear
-                </button>
-              </div>
-            {/each}
+              {/each}
+            {/if}
           </section>
-        {/if}
 
-        <section class="sd-sec sd-sec-privacy">
-          <h4>Privacidad de Privados (DM)</h4>
-          <div class="sd-privacy-row">
-            <button
-              type="button"
-              class="sd-btn"
-              class:ok={userProfile.allowDmFrom === 'all'}
-              onclick={() => handlePrivacyChange('all')}
-            >Todos</button>
-            <button
-              type="button"
-              class="sd-btn"
-              class:ok={userProfile.allowDmFrom === 'friends'}
-              onclick={() => handlePrivacyChange('friends')}
-            >Solo amigos</button>
-            <button
-              type="button"
-              class="sd-btn"
-              class:ok={userProfile.allowDmFrom === 'none'}
-              onclick={() => handlePrivacyChange('none')}
-            >Nadie</button>
-          </div>
-        </section>
+          {#if presenceStore.outgoingRequests.length > 0}
+            <section class="sd-sec">
+              <h4>Solicitudes Enviadas ({presenceStore.outgoingRequests.length})</h4>
+              {#each presenceStore.outgoingRequests as req (req.friendshipId)}
+                <div class="sd-row">
+                  <div class="sd-info">
+                    <strong>{req.username}</strong>
+                    <span>Esperando respuesta</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="sd-btn warn"
+                    onclick={() => presenceStore.removeFriend(req.userId)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              {/each}
+            </section>
+          {/if}
+
+          {#if presenceStore.blockedUsers.length > 0}
+            <section class="sd-sec">
+              <h4>Bloqueados ({presenceStore.blockedUsers.length})</h4>
+              {#each presenceStore.blockedUsers as blk (blk.userId)}
+                <div class="sd-row">
+                  <div class="sd-info">
+                    <strong>{blk.username}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="sd-btn"
+                    onclick={() => presenceStore.unblockUser(blk.userId)}
+                  >
+                    Desbloquear
+                  </button>
+                </div>
+              {/each}
+            </section>
+          {/if}
+
+          <section class="sd-sec sd-sec-privacy">
+            <h4>Privacidad de Privados (DM)</h4>
+            <div class="sd-privacy-row">
+              <button
+                type="button"
+                class="sd-btn"
+                class:ok={userProfile.allowDmFrom === 'all'}
+                onclick={() => handlePrivacyChange('all')}>Todos</button
+              >
+              <button
+                type="button"
+                class="sd-btn"
+                class:ok={userProfile.allowDmFrom === 'friends'}
+                onclick={() => handlePrivacyChange('friends')}>Solo amigos</button
+              >
+              <button
+                type="button"
+                class="sd-btn"
+                class:ok={userProfile.allowDmFrom === 'none'}
+                onclick={() => handlePrivacyChange('none')}>Nadie</button
+              >
+            </div>
+          </section>
         {/if}
       </div>
     </aside>

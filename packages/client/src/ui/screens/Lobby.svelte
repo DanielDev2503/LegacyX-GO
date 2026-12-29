@@ -25,7 +25,11 @@
   import LobbyIcons from '../components/LobbyIcons.svelte';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
-  import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
+  import {
+    resolveAnalyticsPlatform,
+    resolveRoomMode,
+    trackEvent
+  } from '../../analytics/analytics.js';
 
   let passwordInput = $state('');
   let passwordError = $state('');
@@ -72,7 +76,8 @@
   const visibleLobbyRooms = $derived.by(() => {
     const base = gameUI.filteredRooms;
     if (roomFilterChip === 'ranked') return base.filter((r) => r.roomType === 'ranked');
-    if (roomFilterChip === 'open') return base.filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers);
+    if (roomFilterChip === 'open')
+      return base.filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers);
     return base;
   });
 
@@ -102,7 +107,12 @@
   function handleQuickPlay() {
     soundFX.playUIClick();
     const candidates = visibleLobbyRooms
-      .filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers && (r.roomType !== 'ranked' || userProfile.canJoinRanked))
+      .filter(
+        (r) =>
+          !r.isPrivate &&
+          r.playersCount < r.maxPlayers &&
+          (r.roomType !== 'ranked' || userProfile.canJoinRanked)
+      )
       .sort((a, b) => {
         const pa = a.ping > 0 ? a.ping : 9999;
         const pb = b.ping > 0 ? b.ping : 9999;
@@ -233,7 +243,8 @@
       } else if (errCode === 'RANKED_ACCOUNT_REQUIRED') {
         pendingRankedInviteRoomId = targetRoomId;
         gameUI.lobbyError =
-          errMsg || 'Esta invitación es para una sala RANKED. Inicia sesión con una cuenta oficial para entrar.';
+          errMsg ||
+          'Esta invitación es para una sala RANKED. Inicia sesión con una cuenta oficial para entrar.';
         gameUI.pendingInviteRoomId = null;
       } else {
         gameUI.lobbyError =
@@ -342,13 +353,42 @@
 
 <div class="lobby-root">
   <!-- Sutil trama de campo Cyber-Pitch en el fondo -->
-  <svg class="lobby-pitch-aura" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <svg
+    class="lobby-pitch-aura"
+    viewBox="0 0 1200 700"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+  >
     <line x1="600" y1="30" x2="600" y2="670" stroke="rgba(0,229,255,0.06)" stroke-width="2" />
     <circle cx="600" cy="350" r="115" fill="none" stroke="rgba(0,229,255,0.06)" stroke-width="2" />
     <circle cx="600" cy="350" r="6" fill="rgba(0,229,255,0.12)" />
-    <rect x="40" y="30" width="1120" height="640" fill="none" stroke="rgba(56,189,248,0.05)" stroke-width="2" />
-    <rect x="40" y="190" width="140" height="320" fill="none" stroke="rgba(255,0,85,0.06)" stroke-width="2" />
-    <rect x="1020" y="190" width="140" height="320" fill="none" stroke="rgba(0,229,255,0.06)" stroke-width="2" />
+    <rect
+      x="40"
+      y="30"
+      width="1120"
+      height="640"
+      fill="none"
+      stroke="rgba(56,189,248,0.05)"
+      stroke-width="2"
+    />
+    <rect
+      x="40"
+      y="190"
+      width="140"
+      height="320"
+      fill="none"
+      stroke="rgba(255,0,85,0.06)"
+      stroke-width="2"
+    />
+    <rect
+      x="1020"
+      y="190"
+      width="140"
+      height="320"
+      fill="none"
+      stroke="rgba(0,229,255,0.06)"
+      stroke-width="2"
+    />
   </svg>
 
   <LobbyTopBar onGoCreateAccount={goCreateAccount} />
@@ -434,41 +474,41 @@
             </div>
           </header>
 
-            <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={roomFilterChip === 'all'}
-                class="rf-chip"
-                class:is-active={roomFilterChip === 'all'}
-                onclick={() => (roomFilterChip = 'all')}
-              >
-                Todas ({gameUI.filteredRooms.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={roomFilterChip === 'ranked'}
-                class="rf-chip"
-                class:is-active={roomFilterChip === 'ranked'}
-                onclick={() => (roomFilterChip = 'ranked')}
-              >
-                Ranked
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={roomFilterChip === 'open'}
-                class="rf-chip"
-                class:is-active={roomFilterChip === 'open'}
-                onclick={() => (roomFilterChip = 'open')}
-              >
-                Abiertas
-              </button>
-              <div class="mobile-reward-slot">
-                <RewardedCoinsButton onGoCreateAccount={goCreateAccount} compact={true} />
-              </div>
+          <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roomFilterChip === 'all'}
+              class="rf-chip"
+              class:is-active={roomFilterChip === 'all'}
+              onclick={() => (roomFilterChip = 'all')}
+            >
+              Todas ({gameUI.filteredRooms.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roomFilterChip === 'ranked'}
+              class="rf-chip"
+              class:is-active={roomFilterChip === 'ranked'}
+              onclick={() => (roomFilterChip = 'ranked')}
+            >
+              Ranked
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roomFilterChip === 'open'}
+              class="rf-chip"
+              class:is-active={roomFilterChip === 'open'}
+              onclick={() => (roomFilterChip = 'open')}
+            >
+              Abiertas
+            </button>
+            <div class="mobile-reward-slot">
+              <RewardedCoinsButton onGoCreateAccount={goCreateAccount} compact={true} />
             </div>
+          </div>
 
           <div class="rooms-list custom-scrollbar">
             {#if visibleLobbyRooms.length === 0}
@@ -547,7 +587,8 @@
                   </div>
 
                   <div class="room-meta-col">
-                    <span class="room-players">{room.playersCount ?? 0}/{room.maxPlayers ?? 0}</span>
+                    <span class="room-players">{room.playersCount ?? 0}/{room.maxPlayers ?? 0}</span
+                    >
                     <span class="ping-pill ping-{tier}">
                       {room.ping > 0 ? `${room.ping} ms` : 'Midiendo...'}
                     </span>
@@ -584,7 +625,9 @@
               </div>
               <div class="insp-stat">
                 <span>Modo</span>
-                <strong>{inspectedRoom.roomType === 'ranked' ? 'Ranked · ELO' : 'Casual Libre'}</strong>
+                <strong
+                  >{inspectedRoom.roomType === 'ranked' ? 'Ranked · ELO' : 'Casual Libre'}</strong
+                >
               </div>
               <div class="insp-stat">
                 <span>Cupo</span>
@@ -592,7 +635,9 @@
               </div>
               <div class="insp-stat">
                 <span>Latencia</span>
-                <strong>{inspectedRoom.ping > 0 ? `${inspectedRoom.ping} ms` : 'Midiendo...'}</strong>
+                <strong
+                  >{inspectedRoom.ping > 0 ? `${inspectedRoom.ping} ms` : 'Midiendo...'}</strong
+                >
               </div>
             </div>
 
@@ -606,7 +651,8 @@
             </button>
           {:else}
             <p class="insp-idle-copy">
-              Crea una sala personalizada, entra a práctica libre para calentar tu efecto Magnus o revisa los controles antes de competir.
+              Crea una sala personalizada, entra a práctica libre para calentar tu efecto Magnus o
+              revisa los controles antes de competir.
             </p>
             <button
               type="button"

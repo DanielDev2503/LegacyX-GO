@@ -93,7 +93,8 @@ const DEVLOG_ARTICLES: Record<
     category: 'Ingeniería'
   },
   'netcode-webrtc-p2p-baja-latencia': {
-    title: 'Netcode WebRTC P2P en LegacyX-GO: baja latencia, cuantización binaria y autoridad del host',
+    title:
+      'Netcode WebRTC P2P en LegacyX-GO: baja latencia, cuantización binaria y autoridad del host',
     description:
       'Cómo serializamos estados en ArrayBuffer, evitamos el bloqueo Head-of-Line con DataChannels no ordenados y mantenemos partidas justas entre PC y móvil.',
     datePublished: '2026-12-18',
@@ -177,7 +178,11 @@ const OFFICIAL_SAME_AS: readonly string[] = [
   'https://www.tiktok.com/@legacyxgo'
 ];
 
-function baseVideoGameJsonLd(url: string, description: string, inLanguage: string[]): Record<string, unknown> {
+function baseVideoGameJsonLd(
+  url: string,
+  description: string,
+  inLanguage: string[]
+): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': ['VideoGame', 'WebApplication'],
@@ -427,10 +432,7 @@ function escapeHtmlAttr(val: string): string {
 }
 
 function escapeHtmlText(val: string): string {
-  return String(val)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return String(val).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function resolveRouteSeoMeta(
@@ -467,7 +469,8 @@ export function resolveRouteSeoMeta(
       };
     }
     const title = `Sala #${rawId} — LegacyX-GO`;
-    const description = 'Únete a esta partida de fútbol 2D en 1 clic sin descargar desde PC o móvil.';
+    const description =
+      'Únete a esta partida de fútbol 2D en 1 clic sin descargar desde PC o móvil.';
     return {
       lang: 'es',
       title,
@@ -1031,7 +1034,10 @@ export function injectRouteMetadata(html: string, meta: RouteSeoMeta): string {
 
   const hreflangBlock = meta.alternates.length
     ? `<!-- hreflang-start -->\n${meta.alternates
-        .map((a) => `    <link rel="alternate" hreflang="${escapeHtmlAttr(a.hreflang)}" href="${escapeHtmlAttr(a.href)}" />`)
+        .map(
+          (a) =>
+            `    <link rel="alternate" hreflang="${escapeHtmlAttr(a.hreflang)}" href="${escapeHtmlAttr(a.href)}" />`
+        )
         .join('\n')}\n    <!-- hreflang-end -->`
     : '<!-- hreflang-start --><!-- hreflang-end -->';
 

@@ -118,7 +118,9 @@ describe('Wave-4 Server Moderation: Kick, Ban, Banned-Rejoin & Room Closed Notic
         userId: 'host-uid-1'
       })
     );
-    const created = await host.waitFor((m) => m.type === 'room_created' || m.type === 'ROOM_CREATED');
+    const created = await host.waitFor(
+      (m) => m.type === 'room_created' || m.type === 'ROOM_CREATED'
+    );
     const roomId = created.room?.id ?? created.roomId;
     expect(roomId).toBeTruthy();
 
@@ -176,7 +178,9 @@ describe('Wave-4 Server Moderation: Kick, Ban, Banned-Rejoin & Room Closed Notic
         accessToken: 'valid-tok-guest-a'
       })
     );
-    const banReject = await guestAReconnect.waitFor((m) => m.type === 'ERROR' || m.type === 'error');
+    const banReject = await guestAReconnect.waitFor(
+      (m) => m.type === 'ERROR' || m.type === 'error'
+    );
     expect(banReject.code).toBe('ROOM_BANNED');
 
     // 3. Host closes room while Guest B is connected

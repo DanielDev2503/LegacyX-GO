@@ -125,9 +125,9 @@ describe('Phase 1 Progression, XP Curve, Daily Caps, Unlocks & Cosmetics', () =>
     expect(AVATAR_MAX_BYTES).toBe(153_600);
     expect(AVATAR_UPLOAD_MIN_LEVEL).toBe(3);
 
-    expect(
-      canUploadCustomAvatar({ isGuest: true, isVerified: false, level: 10 }).allowed
-    ).toBe(false);
+    expect(canUploadCustomAvatar({ isGuest: true, isVerified: false, level: 10 }).allowed).toBe(
+      false
+    );
 
     expect(
       canUploadCustomAvatar({ isGuest: false, isVerified: true, level: 2, prestige: 0 }).allowed

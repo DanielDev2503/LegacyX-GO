@@ -1,8 +1,4 @@
-export type PointerEventType =
-  | 'pointerdown'
-  | 'pointermove'
-  | 'pointerup'
-  | 'pointercancel';
+export type PointerEventType = 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel';
 
 export type PointerDeviceType = 'touch' | 'mouse' | 'pen';
 

@@ -14,7 +14,11 @@ import {
   INPUT_MOUSE_AIM
 } from '../src/game/Player';
 import { MatchPhase } from '../src/game/GameFSM';
-import { BinaryProtocol, INPUT_FLAG_MOUSE_AIM, INPUT_FLAG_KICK } from '../src/protocol/BinaryProtocol';
+import {
+  BinaryProtocol,
+  INPUT_FLAG_MOUSE_AIM,
+  INPUT_FLAG_KICK
+} from '../src/protocol/BinaryProtocol';
 
 describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
   let engine: GameEngine;
@@ -397,7 +401,8 @@ describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
       engine.addPlayer(pRed);
       engine.isPracticeMode = true;
 
-      const emitted: Array<{ playerId: string; text: string; points: number; category?: string }> = [];
+      const emitted: Array<{ playerId: string; text: string; points: number; category?: string }> =
+        [];
       engine.onScoreEvent = (playerId, text, points, _x, _y, _color, category) => {
         emitted.push({ playerId, text, points, category });
       };

@@ -120,7 +120,11 @@ class ClubStore {
     this.isLoading = true;
     try {
       const [dirRes, lbRes] = await Promise.all([
-        fetch(resolveApiUrl(`/api/clubs${searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : ''}`)),
+        fetch(
+          resolveApiUrl(
+            `/api/clubs${searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : ''}`
+          )
+        ),
         fetch(resolveApiUrl('/api/clubs/leaderboard?limit=50'))
       ]);
       if (dirRes.ok) {
@@ -211,13 +215,18 @@ class ClubStore {
         body: JSON.stringify({ targetUserId })
       });
       const data = await res.json().catch(() => ({}));
-      return res.ok && data?.success ? { ok: true } : { ok: false, error: data?.error || 'No se pudo invitar.' };
+      return res.ok && data?.success
+        ? { ok: true }
+        : { ok: false, error: data?.error || 'No se pudo invitar.' };
     } catch {
       return { ok: false, error: 'Error de red.' };
     }
   }
 
-  public async respondClubInvite(inviteId: string, accept: boolean): Promise<{ ok: boolean; error?: string }> {
+  public async respondClubInvite(
+    inviteId: string,
+    accept: boolean
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
@@ -260,7 +269,8 @@ class ClubStore {
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo guardar identidad.' };
+      if (!res.ok || !data?.success)
+        return { ok: false, error: data?.error || 'No se pudo guardar identidad.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -268,7 +278,10 @@ class ClubStore {
     }
   }
 
-  public async promoteMember(targetUserId: string, role: 'captain' | 'member'): Promise<{ ok: boolean; error?: string }> {
+  public async promoteMember(
+    targetUserId: string,
+    role: 'captain' | 'member'
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
@@ -281,7 +294,8 @@ class ClubStore {
         body: JSON.stringify({ targetUserId, role })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo actualizar el cargo.' };
+      if (!res.ok || !data?.success)
+        return { ok: false, error: data?.error || 'No se pudo actualizar el cargo.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -302,7 +316,8 @@ class ClubStore {
         body: JSON.stringify({ targetUserId: targetUserId ?? null })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Operación fallida.' };
+      if (!res.ok || !data?.success)
+        return { ok: false, error: data?.error || 'Operación fallida.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -310,7 +325,10 @@ class ClubStore {
     }
   }
 
-  public async postAnnouncement(title: string, content: string): Promise<{ ok: boolean; error?: string }> {
+  public async postAnnouncement(
+    title: string,
+    content: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
@@ -323,7 +341,8 @@ class ClubStore {
         body: JSON.stringify({ title, content })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error publicando anuncio.' };
+      if (!res.ok || !data?.success)
+        return { ok: false, error: data?.error || 'Error publicando anuncio.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -354,13 +373,16 @@ class ClubStore {
     if (this.clubKitsSaveTimer) {
       clearTimeout(this.clubKitsSaveTimer);
     }
-    this.clubKitsSaveTimer = setTimeout(() => {
-      this.clubKitsSaveTimer = null;
-      const pending = this.pendingClubKits;
-      this.pendingClubKits = null;
-      if (!pending) return;
-      void this.flushClubKitsToCloud(pending.kitHome, pending.kitAway);
-    }, Math.max(0, delayMs));
+    this.clubKitsSaveTimer = setTimeout(
+      () => {
+        this.clubKitsSaveTimer = null;
+        const pending = this.pendingClubKits;
+        this.pendingClubKits = null;
+        if (!pending) return;
+        void this.flushClubKitsToCloud(pending.kitHome, pending.kitAway);
+      },
+      Math.max(0, delayMs)
+    );
   }
 
   private async flushClubKitsToCloud(

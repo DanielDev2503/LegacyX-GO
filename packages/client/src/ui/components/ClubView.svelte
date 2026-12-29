@@ -190,11 +190,20 @@
   <header class="club-header">
     <div>
       <span class="club-kicker">FRANQUICIAS Y IDENTIDAD</span>
-      <h2>{clubStore.myClub ? `[${clubStore.myClub.acronym}] ${clubStore.myClub.name}` : 'DIRECTORIO DE CLUBES'}</h2>
+      <h2>
+        {clubStore.myClub
+          ? `[${clubStore.myClub.acronym}] ${clubStore.myClub.name}`
+          : 'DIRECTORIO DE CLUBES'}
+      </h2>
     </div>
     <div class="club-hdr-acts">
       {#if clubStore.myClub}
-        <button type="button" class="c-tab" class:is-active={subTab === 'overview'} onclick={() => (subTab = 'overview')}>
+        <button
+          type="button"
+          class="c-tab"
+          class:is-active={subTab === 'overview'}
+          onclick={() => (subTab = 'overview')}
+        >
           Mi Club
         </button>
       {/if}
@@ -206,7 +215,12 @@
       >
         Explorar
       </button>
-      <button type="button" class="c-tab" class:is-active={subTab === 'leaderboard'} onclick={() => (subTab = 'leaderboard')}>
+      <button
+        type="button"
+        class="c-tab"
+        class:is-active={subTab === 'leaderboard'}
+        onclick={() => (subTab = 'leaderboard')}
+      >
         Ranking de Clubes
       </button>
       {#if !clubStore.myClub && !userProfile.isGuest}
@@ -270,7 +284,11 @@
 
         <div class="club-card club-identity-card">
           <div class="club-hero">
-            <div class="crest-badge" style:border-color={club.primary_color} style:background={club.secondary_color}>
+            <div
+              class="crest-badge"
+              style:border-color={club.primary_color}
+              style:background={club.secondary_color}
+            >
               <span style:color={club.accent_color}>{club.acronym}</span>
             </div>
             <div>
@@ -315,9 +333,21 @@
 
           {#if clubStore.canManageClub}
             <div class="ann-form">
-              <input type="text" placeholder="Título del anuncio..." bind:value={annTitle} maxlength="80" />
-              <input type="text" placeholder="Mensaje para el plantel..." bind:value={annContent} maxlength="400" />
-              <button type="button" class="c-btn primary" onclick={submitAnnouncement}>Publicar anuncio</button>
+              <input
+                type="text"
+                placeholder="Título del anuncio..."
+                bind:value={annTitle}
+                maxlength="80"
+              />
+              <input
+                type="text"
+                placeholder="Mensaje para el plantel..."
+                bind:value={annContent}
+                maxlength="400"
+              />
+              <button type="button" class="c-btn primary" onclick={submitAnnouncement}
+                >Publicar anuncio</button
+              >
             </div>
           {/if}
         </div>
@@ -357,7 +387,13 @@
               />
               <div class="mem-info">
                 <strong>{m.username}</strong>
-                <span>{m.role === 'president' ? 'Presidente' : m.role === 'captain' ? 'Capitán' : 'Miembro'}</span>
+                <span
+                  >{m.role === 'president'
+                    ? 'Presidente'
+                    : m.role === 'captain'
+                      ? 'Capitán'
+                      : 'Miembro'}</span
+                >
               </div>
               {#if canEditRole || canKick}
                 <button
@@ -381,7 +417,11 @@
                   <button
                     type="button"
                     class="mini-act"
-                    onclick={() => clubStore.promoteMember(m.userId, m.role === 'captain' ? 'member' : 'captain')}
+                    onclick={() =>
+                      clubStore.promoteMember(
+                        m.userId,
+                        m.role === 'captain' ? 'member' : 'captain'
+                      )}
                   >
                     {m.role === 'captain' ? 'Quitar Cap.' : 'Hacer Cap.'}
                   </button>
@@ -415,8 +455,8 @@
 
       {#if clubStore.directory.length === 0}
         <p class="muted-note">
-          No hay clubes registrados todavía. Requiere Nivel {CLUB_CREATION_MIN_LEVEL} y {CLUB_CREATION_COST_COINS} Créditos
-          Legacy para fundar el primero.
+          No hay clubes registrados todavía. Requiere Nivel {CLUB_CREATION_MIN_LEVEL} y {CLUB_CREATION_COST_COINS}
+          Créditos Legacy para fundar el primero.
         </p>
       {:else}
         {#each clubStore.directory as row (row.id)}
@@ -424,7 +464,10 @@
             <span class="c-acr" style:border-color={row.primary_color}>{row.acronym}</span>
             <div class="mem-info">
               <strong>{row.name}</strong>
-              <span>{row.description || 'Club competitivo LegacyX'} · {row.matches_played} PJ · {row.wins} V</span>
+              <span
+                >{row.description || 'Club competitivo LegacyX'} · {row.matches_played} PJ · {row.wins}
+                V</span
+              >
             </div>
             <span class="c-meta">Por invitación</span>
             <span class="c-elo">{row.club_elo} ELO</span>
@@ -445,12 +488,28 @@
       <div class="create-club-modal" role="dialog" aria-modal="true" aria-label="Crear Club">
         <h3>Fundar Club Oficial</h3>
         <p class="muted-note">
-          Requisito: Cuenta verificada, Nivel {CLUB_CREATION_MIN_LEVEL}+ y {CLUB_CREATION_COST_COINS} Créditos Legacy.
+          Requisito: Cuenta verificada, Nivel {CLUB_CREATION_MIN_LEVEL}+ y {CLUB_CREATION_COST_COINS}
+          Créditos Legacy.
         </p>
 
-        <input type="text" maxlength="24" placeholder="Nombre del Club (3-24)" bind:value={newName} />
-        <input type="text" maxlength="4" placeholder="Acrónimo (2-4, ej. LXG)" bind:value={newAcronym} />
-        <input type="text" maxlength="200" placeholder="Descripción opcional..." bind:value={newDescription} />
+        <input
+          type="text"
+          maxlength="24"
+          placeholder="Nombre del Club (3-24)"
+          bind:value={newName}
+        />
+        <input
+          type="text"
+          maxlength="4"
+          placeholder="Acrónimo (2-4, ej. LXG)"
+          bind:value={newAcronym}
+        />
+        <input
+          type="text"
+          maxlength="200"
+          placeholder="Descripción opcional..."
+          bind:value={newDescription}
+        />
 
         <div class="kit-row">
           <label>Primario <input type="color" bind:value={newPrimary} /></label>
@@ -463,7 +522,9 @@
         {/if}
 
         <div class="modal-acts">
-          <button type="button" class="c-btn" onclick={() => (showCreateModal = false)}>Cancelar</button>
+          <button type="button" class="c-btn" onclick={() => (showCreateModal = false)}
+            >Cancelar</button
+          >
           <button type="button" class="c-btn primary" disabled={isBusy} onclick={submitCreateClub}>
             {isBusy ? 'Fundando...' : `Crear (${CLUB_CREATION_COST_COINS} ◈)`}
           </button>
@@ -901,11 +962,11 @@
       flex-shrink: 0;
     }
     .club-header > div:first-child {
-    min-width: 0;
-    flex: 1;
-  }
+      min-width: 0;
+      flex: 1;
+    }
 
-  .club-kicker {
+    .club-kicker {
       display: none;
     }
     .club-header h2 {

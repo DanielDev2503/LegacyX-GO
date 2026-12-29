@@ -32,32 +32,35 @@
 
 ## File Ownership Map (Parallel Swarm Safe)
 
-| Worker Role | Owned Files (Exclusive) | Items Covered |
-|---|---|---|
-| `core-score` | `packages/core/src/index.ts`, `packages/core/src/game/GameEngine.ts`, `packages/core/tests/core-fixes-and-anticheat.test.ts`, `packages/core/tests/practiceMouseDashAndScoringRebalance.test.ts` | Item 1, Item 5 guard check |
-| `supabase-auth` | `supabase/migrations/20261113203000_fix_username_change_rpc_and_backfill.sql`, `packages/client/src/ui/state/userProfile.svelte.ts`, `packages/server/src/auth/AuthService.ts`, `packages/client/tests/ui/profileUsernameChange.test.ts`, `packages/server/tests/usernameChangeRpc.test.ts` | Item 6 (+ live DB migration) |
-| `net-ping` | `packages/server/src/signalingServer.ts`, `packages/client/src/net/NetworkHost.ts`, `packages/client/src/net/NetworkClient.ts`, `packages/client/src/net/SignalingClient.ts`, `packages/client/src/net/GameApp.ts`, `packages/client/src/ui/screens/Lobby.svelte`, `packages/server/tests/server-fixes.test.ts`, `packages/client/tests/net/hoverPingParity.test.ts` | Item 3 |
-| `hud-modals` | `packages/client/src/ui/hud/InGameHUD.svelte`, `packages/client/src/ui/modals/ReplayViewerModal.svelte`, `packages/client/src/ui/modals/SettingsModal.svelte`, `packages/client/src/ui/hud/PostMatchCarousel.svelte`, `packages/client/tests/ui/chatMentionsAndUiFixes.test.ts`, `packages/client/tests/ui/modalsAndHudFixes.test.ts` | Items 1 (stats UI), 2, 4, 5, 6 (Account UI check), 7 |
-| `replay-compositor` | `packages/client/src/recorder/ReplayHudCompositor.ts`, `packages/client/src/controllers/components/ScoreboardHUD.ts`, `packages/client/tests/recorder/cloudReplaysAndCompositor.test.ts` | Items 2 & 5 (WebM/Canvas compositor) |
-| `client-wiring` | `packages/client/src/App.svelte`, `packages/client/src/ui/state/gameUI.svelte.ts`, `packages/client/tests/net/hostGuestParityIntegration.test.ts` | Items 1, 3 (Host/Guest telemetry), 7 (settings migration) |
-| `verifier` | Read-only review + test runner + `svelte-check` + `vite build` | All Items |
+| Worker Role         | Owned Files (Exclusive)                                                                                                                                                                                                                                                                                                                                              | Items Covered                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `core-score`        | `packages/core/src/index.ts`, `packages/core/src/game/GameEngine.ts`, `packages/core/tests/core-fixes-and-anticheat.test.ts`, `packages/core/tests/practiceMouseDashAndScoringRebalance.test.ts`                                                                                                                                                                     | Item 1, Item 5 guard check                                |
+| `supabase-auth`     | `supabase/migrations/20261113203000_fix_username_change_rpc_and_backfill.sql`, `packages/client/src/ui/state/userProfile.svelte.ts`, `packages/server/src/auth/AuthService.ts`, `packages/client/tests/ui/profileUsernameChange.test.ts`, `packages/server/tests/usernameChangeRpc.test.ts`                                                                          | Item 6 (+ live DB migration)                              |
+| `net-ping`          | `packages/server/src/signalingServer.ts`, `packages/client/src/net/NetworkHost.ts`, `packages/client/src/net/NetworkClient.ts`, `packages/client/src/net/SignalingClient.ts`, `packages/client/src/net/GameApp.ts`, `packages/client/src/ui/screens/Lobby.svelte`, `packages/server/tests/server-fixes.test.ts`, `packages/client/tests/net/hoverPingParity.test.ts` | Item 3                                                    |
+| `hud-modals`        | `packages/client/src/ui/hud/InGameHUD.svelte`, `packages/client/src/ui/modals/ReplayViewerModal.svelte`, `packages/client/src/ui/modals/SettingsModal.svelte`, `packages/client/src/ui/hud/PostMatchCarousel.svelte`, `packages/client/tests/ui/chatMentionsAndUiFixes.test.ts`, `packages/client/tests/ui/modalsAndHudFixes.test.ts`                                | Items 1 (stats UI), 2, 4, 5, 6 (Account UI check), 7      |
+| `replay-compositor` | `packages/client/src/recorder/ReplayHudCompositor.ts`, `packages/client/src/controllers/components/ScoreboardHUD.ts`, `packages/client/tests/recorder/cloudReplaysAndCompositor.test.ts`                                                                                                                                                                             | Items 2 & 5 (WebM/Canvas compositor)                      |
+| `client-wiring`     | `packages/client/src/App.svelte`, `packages/client/src/ui/state/gameUI.svelte.ts`, `packages/client/tests/net/hostGuestParityIntegration.test.ts`                                                                                                                                                                                                                    | Items 1, 3 (Host/Guest telemetry), 7 (settings migration) |
+| `verifier`          | Read-only review + test runner + `svelte-check` + `vite build`                                                                                                                                                                                                                                                                                                       | All Items                                                 |
 
 ---
 
 ### Task 1 (`core-score`): Emit Score Events & Match Stats Across Casual, Ranked, `1v0` & Entrenamiento
 
 **Files:**
+
 - Modify: `packages/core/src/index.ts`
 - Modify: `packages/core/src/game/GameEngine.ts`
 - Test: `packages/core/tests/core-fixes-and-anticheat.test.ts`
 - Test: `packages/core/tests/practiceMouseDashAndScoringRebalance.test.ts`
 
 **Interfaces:**
+
 - Produces: `EngineInstance.canAwardMatchPoints(): boolean` and `GameEngine.canAwardPoints(): boolean` returning `this.fsm.state === MatchPhase.PLAYING` (or `currentState === MatchPhase.PLAYING`), emitting `score_event` (`goal`, `assist`, `save`, `shot`, `pass`, `ownGoal`, `hattrick`) without adding `km/h` text to `score_event` payloads.
 
 - [ ] **Step 1: Write failing core tests for 1v0, `isPracticeMode`, Casual & Ranked event emission + PAUSED/anti-cheat retention**
 
 Update `packages/core/tests/core-fixes-and-anticheat.test.ts` (`Item 11 + 12` suite) and `packages/core/tests/practiceMouseDashAndScoringRebalance.test.ts`:
+
 - Assert `EngineInstance` emits `score_event` and updates `stats.points` / `stats.goals` / `stats.shots` in BOTH `isPracticeMode = true` AND `1v0` rooms (`red=1, blue=0`) when `fsm.state === MatchPhase.PLAYING`.
 - Assert `GameEngine.canAwardPoints()` returns `true` whenever `fsm.currentState === MatchPhase.PLAYING` (including `isPracticeMode = true` and `1v0`), and returns `false` during `MatchPhase.PAUSE`, `MatchPhase.STOP`, `MatchPhase.KICKOFF`, `MatchPhase.CELEBRATION`.
 - Assert all anti-exploit cooldowns and corridor/speed checks (`<220 px/s`, self-shots, rival cooldown reset attempts, out-of-PLAYING phases) remain strictly enforced.
@@ -89,6 +92,7 @@ git commit -m "fix(core): emit score events and stats across casual, solo 1v0, a
 ### Task 2 (`supabase-auth`): Fix Username Change Trigger Bypass via Atomic RPC & Backfill Broken Accounts
 
 **Files:**
+
 - Create: `supabase/migrations/20261113203000_fix_username_change_rpc_and_backfill.sql`
 - Modify: `packages/client/src/ui/state/userProfile.svelte.ts`
 - Modify: `packages/server/src/auth/AuthService.ts`
@@ -96,6 +100,7 @@ git commit -m "fix(core): emit score events and stats across casual, solo 1v0, a
 - Create: `packages/server/tests/usernameChangeRpc.test.ts`
 
 **Interfaces:**
+
 - Produces SQL RPC: `public.change_username_once(p_new_username text) RETURNS jsonb` (callable by `authenticated` with caller JWT via `/rest/v1/rpc/change_username_once`).
 - Produces `userProfile.changeUsernameOnce(newName: string): Promise<boolean>` which updates `username`, `displayName`, `nameChanged`, `gameUI.setPlayerNickname`, persisted session, active room profile, and refreshes `fetchLeaderboard()` + `fetchPersonalRank()`.
 
@@ -131,7 +136,7 @@ Expected: FAIL (`changeUsernameOnce` currently calls `PATCH /rest/v1/profiles` i
    - `REVOKE ALL ON FUNCTION public.change_username_once(text) FROM PUBLIC, anon;` and `GRANT EXECUTE ON FUNCTION public.change_username_once(text) TO authenticated;`
 3. Ensure `get_leaderboard` & `get_player_rank_summary` remain consistent (reading updated `p.username`).
 
-*(Note for execution phase: Apply migration to live project `jeopwutoxmaagxlebpsl` via `supabase_mcp:apply_migration` and verify with SQL SELECT on `victorsamchez40` -> `Yami` while leaving `Dev_test` `name_changed = false`!)*
+_(Note for execution phase: Apply migration to live project `jeopwutoxmaagxlebpsl` via `supabase_mcp:apply_migration` and verify with SQL SELECT on `victorsamchez40` -> `Yami` while leaving `Dev_test` `name_changed = false`!)_
 
 - [ ] **Step 4: Implement RPC client flow in `packages/client/src/ui/state/userProfile.svelte.ts` and `AuthService.ts` sync check**
 
@@ -153,6 +158,7 @@ git commit -m "fix(auth,db): repair one-time username change via SECURITY DEFINE
 ### Task 3 (`net-ping`): Direct WebRTC Hover Ping Probe + Clock-Skew-Free WS Fallback + In-Room Parity
 
 **Files:**
+
 - Modify: `packages/server/src/signalingServer.ts`
 - Modify: `packages/client/src/net/NetworkHost.ts`
 - Modify: `packages/client/src/net/NetworkClient.ts`
@@ -163,6 +169,7 @@ git commit -m "fix(auth,db): repair one-time username change via SECURITY DEFINE
 - Create: `packages/client/tests/net/hoverPingParity.test.ts`
 
 **Interfaces:**
+
 - Signaling protocol:
   - WS clock-skew-free relay: `ROOM_PING_PROBE` stamps server monotonic/epoch `serverRelaySentAt` internally and returns `clientSentAt` untouched alongside `hostRelayMs` & `hostWsRttMs` in `ROOM_PING_RESULT` (`SignalingClient` measures `now - clientSentAt` strictly on the SAME browser clock).
   - Direct ephemeral WebRTC hover probe: `RTC_PING_SIGNAL` relayed directly between requester `peerId` and `room.hostPeerId` tagged with `probeId` — strictly isolated from `PEER_JOINED`, player count, `players` Map, and chat join notices.
@@ -212,6 +219,7 @@ git commit -m "fix(net): measure direct WebRTC P2P hover ping and eliminate WS c
 ### Task 4 (`hud-modals`): Fix Replay Modal Click-Through, Golden Goal Ball Icon, Icon-Only Replay Button, Goal Banner Pills, Ball Customization & Practice Stats
 
 **Files:**
+
 - Modify: `packages/client/src/ui/modals/ReplayViewerModal.svelte`
 - Modify: `packages/client/src/ui/hud/InGameHUD.svelte`
 - Modify: `packages/client/src/ui/modals/SettingsModal.svelte`
@@ -220,6 +228,7 @@ git commit -m "fix(net): measure direct WebRTC P2P hover ping and eliminate WS c
 - Create: `packages/client/tests/ui/modalsAndHudFixes.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ballDesigns.ts` `'gold'` metallic palette (`#FEF9C3`, `#FACC15`, `#CA8A04`, `#713F12`, patches `#451A03`, seams `#854D0E`), `userProfile.changeUsernameOnce`.
 - Produces UI contracts:
   - `ReplayViewerModal.svelte .modal-backdrop`: includes `pointer-events: auto;` and remains strictly scoped (`z-index: 900`) with zero `backdrop-filter: blur`.
@@ -277,11 +286,13 @@ git commit -m "fix(ui): fix replay modal overlay pointer-events, gold ball badge
 ### Task 5 (`replay-compositor`): Update Canvas/WebM HUD Compositor & ScoreboardHUD for Items 2 & 5
 
 **Files:**
+
 - Modify: `packages/client/src/recorder/ReplayHudCompositor.ts`
 - Modify: `packages/client/src/controllers/components/ScoreboardHUD.ts`
 - Modify: `packages/client/tests/recorder/cloudReplaysAndCompositor.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ReplayHudOverlayState` & `MatchBannerPayload`.
 - Behavior:
   - `drawScoreboard`: when `state.isGoldenGoal` is `true`, draws ONLY the championship metallic gold soccer ball emblem (matching `ballDesigns.ts` `'gold'` gradient + dark bronze patches + glow) docked right of the scoreboard — NO rectangular card background and NO `'GOL DE ORO'` text!
@@ -320,11 +331,13 @@ git commit -m "fix(recorder): draw metallic gold ball emblem and speed-only goal
 ### Task 6 (`client-wiring`): Wire Score Event Delivery Parity, Host `0 ms` Telemetry, End-of-Match Stats & Ball Setting Migration
 
 **Files:**
+
 - Modify: `packages/client/src/App.svelte`
 - Modify: `packages/client/src/ui/state/gameUI.svelte.ts`
 - Modify: `packages/client/tests/net/hostGuestParityIntegration.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 `EngineInstance` `score_event` emissions, `NetworkClient.onScoreEvent`, `gameUI.pushScoreEvent`, `gameUI.recordTelemetrySample`.
 - Guarantees:
   - Both Host (`localPlayerId = 1`) and Non-Host (`localPlayerId >= 2`) reliably dispatch own `score_event` items into `gameUI.pushScoreEvent` across `Casual`, `Ranked`, `1v0`, and `Entrenamiento` (even during early match/practice setup, without silently dropping due to `localPlayerId` race or Ranked checks!).
@@ -366,6 +379,7 @@ git commit -m "fix(client): ensure score event/stats parity, host 0ms ping telem
 ### Task 7 (`verifier` + `/browser` Gate): Merge Swarm Branches, Run Full Checks & Live E2E Browser Verification
 
 **Files:**
+
 - Merge all 6 author worktrees cleanly into coordinator working copy (`main`)
 - Run all monorepo checks & live E2E test with `Dev_test` / `dev_test` (`superadmin`)
 
@@ -375,7 +389,7 @@ git commit -m "fix(client): ensure score event/stats parity, host 0ms ping telem
 2. Run `pnpm --filter @legacyx/server test`
 3. Run `pnpm --filter @legacyx/client test`
 4. Run `pnpm --filter @legacyx/client check` (or `svelte-check`) & full workspace build (`pnpm build`)
-Expected: 0 failures, 0 skipped tests, clean build.
+   Expected: 0 failures, 0 skipped tests, clean build.
 
 - [ ] **Step 2: Apply & verify Supabase Migration in live DB (`jeopwutoxmaagxlebpsl`)**
 
@@ -386,6 +400,7 @@ Expected: 0 failures, 0 skipped tests, clean build.
 - [ ] **Step 3: Live `/browser` E2E Verification (`Model: "flash"`, Host + Guest tabs)**
 
 Start signaling + client server locally (or point to full built app on localhost) and dispatch `browser` subagent (`Model: "flash"`) logging in as `Dev_test` / `dev_test` (`superadmin`):
+
 1. **Ball Customization (Item 7):** Open `Ajustes -> Personalización -> Balón -> Diseño`; verify `Clásico`, `Retro`, `Neón`, `Cyber`, `Oro` exist and `"Sólido"` is gone; verify `"Color sólido"` works cleanly.
 2. **Casual / Practice / 1v0 Score Events & Stats (Item 1):** Enter `Entrenamiento Offline` AND create a `Casual` room; perform shots/passes/goals and verify sliding score events appear visibly on HUD (`Tiro al arco +20`, `¡Gol! +100`, etc.) AND match stats populate on stop/end without pushing to Ranked global leaderboard. Also test a 2-tab Host + Guest match verifying Host + Guest both see their own score events cleanly!
 3. **Golden Goal Ball & Icon-Only Replay Button & 30s Glow (Item 2):** Verify `#btn-hud-replays` shows only the Play icon (no `"Ver Repeticiones"` text), verify final 30s triggers red scoreboard glow, and enter Golden Goal to verify ONLY the glowing metallic gold soccer ball shows right of the scoreboard (NO wide card / `"GOL DE ORO"` text).

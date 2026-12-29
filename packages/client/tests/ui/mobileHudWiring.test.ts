@@ -98,10 +98,7 @@ describe('Mobile HUD & App Wiring (Phase 5)', () => {
   });
 
   it('compiles mobile-wired Svelte 5 components cleanly and verifies App.svelte + InGameHUD.svelte integration contracts', () => {
-    const svelteTargets = [
-      'ui/hud/InGameHUD.svelte',
-      'ui/hud/MobileControlsOverlay.svelte'
-    ];
+    const svelteTargets = ['ui/hud/InGameHUD.svelte', 'ui/hud/MobileControlsOverlay.svelte'];
     for (const rel of svelteTargets) {
       const code = readClientFile(rel);
       const result = compile(code, { filename: rel, runes: true });

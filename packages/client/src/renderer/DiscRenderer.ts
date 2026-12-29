@@ -1,4 +1,9 @@
-import { DEFAULT_GAMEPLAY_CONFIG, type DiscSnapshot, type CompactDiscState, type PlayerPosition } from '@legacyx/core';
+import {
+  DEFAULT_GAMEPLAY_CONFIG,
+  type DiscSnapshot,
+  type CompactDiscState,
+  type PlayerPosition
+} from '@legacyx/core';
 import {
   drawBallDesign,
   isBallSkin,
@@ -21,7 +26,11 @@ export interface ActivePitchEmote {
 
 export const activePitchEmotes = new Map<number, ActivePitchEmote>();
 
-export function triggerPitchEmote(playerId: number, emoji: string, durationMs: number = 2000): void {
+export function triggerPitchEmote(
+  playerId: number,
+  emoji: string,
+  durationMs: number = 2000
+): void {
   activePitchEmotes.set(playerId, {
     emoji,
     expiresAt: (typeof performance !== 'undefined' ? performance.now() : Date.now()) + durationMs
@@ -55,12 +64,13 @@ const DISC_SPRITE_PAD = 2;
 const NICKNAME_FONT = '700 10px "Plus Jakarta Sans", "Space Grotesk", sans-serif';
 const EMOJI_AVATAR_REGEX = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
 
-const POSITION_BADGE_COLORS: Record<PlayerPosition, { bg: string; border: string; text: string }> = {
-  GK: { bg: 'rgba(20, 14, 4, 0.9)', border: '#f59e0b', text: '#fbbf24' },
-  DFC: { bg: 'rgba(4, 18, 28, 0.9)', border: '#00e5ff', text: '#67e8f9' },
-  MC: { bg: 'rgba(4, 22, 16, 0.9)', border: '#10b981', text: '#34d399' },
-  ST: { bg: 'rgba(28, 8, 12, 0.9)', border: '#ff4757', text: '#ff6b81' }
-};
+const POSITION_BADGE_COLORS: Record<PlayerPosition, { bg: string; border: string; text: string }> =
+  {
+    GK: { bg: 'rgba(20, 14, 4, 0.9)', border: '#f59e0b', text: '#fbbf24' },
+    DFC: { bg: 'rgba(4, 18, 28, 0.9)', border: '#00e5ff', text: '#67e8f9' },
+    MC: { bg: 'rgba(4, 22, 16, 0.9)', border: '#10b981', text: '#34d399' },
+    ST: { bg: 'rgba(28, 8, 12, 0.9)', border: '#ff4757', text: '#ff6b81' }
+  };
 
 type SpriteCanvas = HTMLCanvasElement | OffscreenCanvas;
 
@@ -110,19 +120,46 @@ const INV_NORM = 1 / Math.sqrt(1 + PHI * PHI);
 
 export class DiscRenderer {
   public static readonly ICOSA_X = new Float32Array([
-    -1 * INV_NORM,  1 * INV_NORM, -1 * INV_NORM,  1 * INV_NORM,
-     0,             0,             0,             0,
-    -PHI * INV_NORM, PHI * INV_NORM, -PHI * INV_NORM, PHI * INV_NORM
+    -1 * INV_NORM,
+    1 * INV_NORM,
+    -1 * INV_NORM,
+    1 * INV_NORM,
+    0,
+    0,
+    0,
+    0,
+    -PHI * INV_NORM,
+    PHI * INV_NORM,
+    -PHI * INV_NORM,
+    PHI * INV_NORM
   ]);
   public static readonly ICOSA_Y = new Float32Array([
-    -PHI * INV_NORM, -PHI * INV_NORM,  PHI * INV_NORM,  PHI * INV_NORM,
-    -1 * INV_NORM,   1 * INV_NORM, -1 * INV_NORM,   1 * INV_NORM,
-     0,              0,             0,              0
+    -PHI * INV_NORM,
+    -PHI * INV_NORM,
+    PHI * INV_NORM,
+    PHI * INV_NORM,
+    -1 * INV_NORM,
+    1 * INV_NORM,
+    -1 * INV_NORM,
+    1 * INV_NORM,
+    0,
+    0,
+    0,
+    0
   ]);
   public static readonly ICOSA_Z = new Float32Array([
-     0,              0,             0,              0,
-    -PHI * INV_NORM, -PHI * INV_NORM,  PHI * INV_NORM,  PHI * INV_NORM,
-    -1 * INV_NORM,  -1 * INV_NORM,  1 * INV_NORM,   1 * INV_NORM
+    0,
+    0,
+    0,
+    0,
+    -PHI * INV_NORM,
+    -PHI * INV_NORM,
+    PHI * INV_NORM,
+    PHI * INV_NORM,
+    -1 * INV_NORM,
+    -1 * INV_NORM,
+    1 * INV_NORM,
+    1 * INV_NORM
   ]);
 
   public ballRadius: number = DEFAULT_GAMEPLAY_CONFIG.ballRadius;
@@ -143,10 +180,22 @@ export class DiscRenderer {
   // Capacidad potencia de 2 (16) para máscara binaria (& 15) sin corrupción de anillo
   private static readonly POWER_TRAIL_CAPACITY = 16;
   private static readonly POWER_TRAIL_PALETTE = [
-    '#FF5000', '#FF5B00', '#FF6600', '#FF7200',
-    '#FF7E00', '#FF8A00', '#FF9600', '#FFA200',
-    '#FFAE00', '#FFBA00', '#FFC600', '#FFD200',
-    '#FFDC00', '#FFE420', '#FFEC40', '#FFF260'
+    '#FF5000',
+    '#FF5B00',
+    '#FF6600',
+    '#FF7200',
+    '#FF7E00',
+    '#FF8A00',
+    '#FF9600',
+    '#FFA200',
+    '#FFAE00',
+    '#FFBA00',
+    '#FFC600',
+    '#FFD200',
+    '#FFDC00',
+    '#FFE420',
+    '#FFEC40',
+    '#FFF260'
   ] as const;
   private powerTrailX: Float32Array = new Float32Array(16);
   private powerTrailY: Float32Array = new Float32Array(16);
@@ -177,7 +226,13 @@ export class DiscRenderer {
   private scratchCoreRightY: Float32Array = new Float32Array(TURBO_TRAIL_CAPACITY);
 
   public isPaused: boolean = false;
-  public stadiumBounds: { halfWidth: number; halfHeight: number; goalDepth: number; goalHalfHeight: number; runOff?: number } | null = null;
+  public stadiumBounds: {
+    halfWidth: number;
+    halfHeight: number;
+    goalDepth: number;
+    goalHalfHeight: number;
+    runOff?: number;
+  } | null = null;
   public dampingBall: number = 0.99;
   public dampingPlayer: number = 0.96;
   public showTypingIndicator: boolean = true;
@@ -229,18 +284,31 @@ export class DiscRenderer {
     }
   }
 
-  public setStadiumBounds(bounds: { halfWidth: number; halfHeight: number; goalDepth: number; goalHalfHeight: number; runOff?: number } | null): void {
+  public setStadiumBounds(
+    bounds: {
+      halfWidth: number;
+      halfHeight: number;
+      goalDepth: number;
+      goalHalfHeight: number;
+      runOff?: number;
+    } | null
+  ): void {
     this.stadiumBounds = bounds;
   }
 
-  public isBallControlledLocally(ball: DiscSnapshot, discs: DiscSnapshot[], localDiscId?: number | null): boolean {
+  public isBallControlledLocally(
+    ball: DiscSnapshot,
+    discs: DiscSnapshot[],
+    localDiscId?: number | null
+  ): boolean {
     if (localDiscId === null || localDiscId === undefined) return false;
     for (let i = 0; i < discs.length; i++) {
       const d = discs[i]!;
       if (d.id === localDiscId && d.team !== 0) {
         const dx = ball.x - d.x;
         const dy = ball.y - d.y;
-        const touchDist = (ball.radius || this.ballRadius) + (d.radius || this.playerRadius) + this.kickMargin;
+        const touchDist =
+          (ball.radius || this.ballRadius) + (d.radius || this.playerRadius) + this.kickMargin;
         if (dx * dx + dy * dy <= touchDist * touchDist && d.kicking) {
           return true;
         }
@@ -250,7 +318,11 @@ export class DiscRenderer {
     return false;
   }
 
-  public draw(ctx: CanvasRenderingContext2D, discs: DiscSnapshot[], localDiscId?: number | null): void {
+  public draw(
+    ctx: CanvasRenderingContext2D,
+    discs: DiscSnapshot[],
+    localDiscId?: number | null
+  ): void {
     this.render(ctx, discs, localDiscId);
   }
 
@@ -310,90 +382,97 @@ export class DiscRenderer {
 
     this.populateFrameRenderDiscs(discs);
 
-      const renderCount = this.frameRenderDiscs.length;
-      this.activeTurboIds.clear();
-      this.activePlayerIds.clear();
-      let ballDisc: DiscSnapshot | undefined;
+    const renderCount = this.frameRenderDiscs.length;
+    this.activeTurboIds.clear();
+    this.activePlayerIds.clear();
+    let ballDisc: DiscSnapshot | undefined;
 
-      for (let i = 0; i < renderCount; i++) {
-        const renderD = this.frameRenderDiscs[i]!;
-        if (renderD.team === 0) {
-          if (!ballDisc) ballDisc = renderD;
-          continue;
+    for (let i = 0; i < renderCount; i++) {
+      const renderD = this.frameRenderDiscs[i]!;
+      if (renderD.team === 0) {
+        if (!ballDisc) ballDisc = renderD;
+        continue;
+      }
+      this.activePlayerIds.add(renderD.id);
+      if (renderD.isDashing) {
+        this.recordDashGhost(renderD);
+      }
+      if (renderD.isTurbo && !this.useCustomTurboVfx) {
+        this.activeTurboIds.add(renderD.id);
+        this.recordRibbonPoint(renderD);
+        this.emitTurboParticle(renderD);
+      }
+    }
+
+    if (!this.useCustomTurboVfx) {
+      for (const [id, buf] of this.ribbonMap.entries()) {
+        if (!this.activeTurboIds.has(id) && buf.count > 0) {
+          buf.count--;
         }
-        this.activePlayerIds.add(renderD.id);
-        if (renderD.isDashing) {
-          this.recordDashGhost(renderD);
-        }
-        if (renderD.isTurbo && !this.useCustomTurboVfx) {
-          this.activeTurboIds.add(renderD.id);
-          this.recordRibbonPoint(renderD);
-          this.emitTurboParticle(renderD);
+      }
+    }
+
+    if (ballDisc) {
+      const bx = ballDisc.x;
+      const by = ballDisc.y;
+      if (!this.useCustomMagnusVfx) {
+        const spinVal = ballDisc.spin ?? (ballDisc.curveFactor ? ballDisc.curveFactor / 10 : 0);
+        const isSpinning = Math.abs(spinVal) > 0.001;
+        if (isSpinning) {
+          this.recordBallTrailPoint(bx, by, spinVal);
+        } else {
+          this.ballTrailCount = 0;
         }
       }
 
-      if (!this.useCustomTurboVfx) {
-        for (const [id, buf] of this.ribbonMap.entries()) {
-          if (!this.activeTurboIds.has(id) && buf.count > 0) {
-            buf.count--;
-          }
-        }
+      if (ballDisc.isPowerShot) {
+        this.recordPowerTrailPoint(bx, by);
+      } else if (this.powerTrailCount > 0) {
+        this.powerTrailCount--;
       }
+    }
 
-      if (ballDisc) {
-        const bx = ballDisc.x;
-        const by = ballDisc.y;
-        if (!this.useCustomMagnusVfx) {
-          const spinVal = ballDisc.spin ?? (ballDisc.curveFactor ? ballDisc.curveFactor / 10 : 0);
-          const isSpinning = Math.abs(spinVal) > 0.001;
-          if (isSpinning) {
-            this.recordBallTrailPoint(bx, by, spinVal);
-          } else {
-            this.ballTrailCount = 0;
-          }
-        }
+    if (!this.useCustomTurboVfx) {
+      this.renderRibbonTrails(ctx);
+      this.renderTurboParticles(ctx);
+    }
+    this.renderDashGhosts(ctx);
+    if (ballDisc) {
+      const ballRadius = ballDisc.radius || this.ballRadius;
+      if (!this.useCustomMagnusVfx) {
+        this.renderBallMagnusTrail(ctx, ballRadius);
+      }
+      this.renderBallPowerTrail(ctx, ballRadius);
+    }
 
-        if (ballDisc.isPowerShot) {
-          this.recordPowerTrailPoint(bx, by);
-        } else if (this.powerTrailCount > 0) {
-          this.powerTrailCount--;
-        }
+    for (let i = 0; i < renderCount; i++) {
+      const renderD = this.frameRenderDiscs[i]!;
+      if (renderD.team !== 0) {
+        this.renderStaminaBar(ctx, renderD);
       }
+    }
 
-      if (!this.useCustomTurboVfx) {
-        this.renderRibbonTrails(ctx);
-        this.renderTurboParticles(ctx);
+    for (let i = 0; i < renderCount; i++) {
+      const renderD = this.frameRenderDiscs[i]!;
+      if (renderD.team !== 0) {
+        const info = this.playerInfos.get(renderD.id);
+        this.renderPlayerDisc(
+          ctx,
+          renderD,
+          renderD.id === localDiscId,
+          false,
+          info?.nickname,
+          info
+        );
       }
-      this.renderDashGhosts(ctx);
-      if (ballDisc) {
-        const ballRadius = ballDisc.radius || this.ballRadius;
-        if (!this.useCustomMagnusVfx) {
-          this.renderBallMagnusTrail(ctx, ballRadius);
-        }
-        this.renderBallPowerTrail(ctx, ballRadius);
-      }
+    }
 
-      for (let i = 0; i < renderCount; i++) {
-        const renderD = this.frameRenderDiscs[i]!;
-        if (renderD.team !== 0) {
-          this.renderStaminaBar(ctx, renderD);
-        }
+    for (let i = 0; i < renderCount; i++) {
+      const renderD = this.frameRenderDiscs[i]!;
+      if (renderD.team === 0) {
+        this.renderBallDisc(ctx, renderD);
       }
-
-      for (let i = 0; i < renderCount; i++) {
-        const renderD = this.frameRenderDiscs[i]!;
-        if (renderD.team !== 0) {
-          const info = this.playerInfos.get(renderD.id);
-          this.renderPlayerDisc(ctx, renderD, renderD.id === localDiscId, false, info?.nickname, info);
-        }
-      }
-
-      for (let i = 0; i < renderCount; i++) {
-        const renderD = this.frameRenderDiscs[i]!;
-        if (renderD.team === 0) {
-          this.renderBallDisc(ctx, renderD);
-        }
-      }
+    }
 
     ctx.restore();
   }
@@ -437,12 +516,18 @@ export class DiscRenderer {
   ): void {
     const isSnap = 'avatar' in player;
     if (isSnap && typeof playerInfoOrRenderStamina !== 'object') {
-      this.renderPlayerDisc(ctx, player as DiscSnapshot, isLocalPlayer, playerInfoOrRenderStamina ?? true);
+      this.renderPlayerDisc(
+        ctx,
+        player as DiscSnapshot,
+        isLocalPlayer,
+        playerInfoOrRenderStamina ?? true
+      );
       return;
     }
 
     const compact = player as CompactDiscState;
-    const info = typeof playerInfoOrRenderStamina === 'object' ? playerInfoOrRenderStamina : undefined;
+    const info =
+      typeof playerInfoOrRenderStamina === 'object' ? playerInfoOrRenderStamina : undefined;
     const flags = compact.flags ?? 0;
     const s = this.scratchDisc;
     s.id = compact.id;
@@ -519,9 +604,12 @@ export class DiscRenderer {
         const px = buf.posX[curIdx]!;
         const py = buf.posY[curIdx]!;
 
-        const prevIdx = i > 0 ? ((buf.head - (i - 1) + TURBO_TRAIL_CAPACITY) & (TURBO_TRAIL_CAPACITY - 1)) : curIdx;
+        const prevIdx =
+          i > 0 ? (buf.head - (i - 1) + TURBO_TRAIL_CAPACITY) & (TURBO_TRAIL_CAPACITY - 1) : curIdx;
         const nextIdx =
-          i < count - 1 ? ((buf.head - (i + 1) + TURBO_TRAIL_CAPACITY) & (TURBO_TRAIL_CAPACITY - 1)) : curIdx;
+          i < count - 1
+            ? (buf.head - (i + 1) + TURBO_TRAIL_CAPACITY) & (TURBO_TRAIL_CAPACITY - 1)
+            : curIdx;
 
         let dx = buf.posX[prevIdx]! - buf.posX[nextIdx]!;
         let dy = buf.posY[prevIdx]! - buf.posY[nextIdx]!;
@@ -666,7 +754,11 @@ export class DiscRenderer {
       }
 
       // 1. Aerodynamic Stella slipstream lines between consecutive traversed positions
-      if (activeCount >= 2 && typeof ctx.moveTo === 'function' && typeof ctx.lineTo === 'function') {
+      if (
+        activeCount >= 2 &&
+        typeof ctx.moveTo === 'function' &&
+        typeof ctx.lineTo === 'function'
+      ) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
@@ -824,9 +916,15 @@ export class DiscRenderer {
       const d22 = c;
 
       const m = this.ballRotMat;
-      const a00 = m[0]!, a01 = m[1]!, a02 = m[2]!;
-      const a10 = m[3]!, a11 = m[4]!, a12 = m[5]!;
-      const a20 = m[6]!, a21 = m[7]!, a22 = m[8]!;
+      const a00 = m[0]!,
+        a01 = m[1]!,
+        a02 = m[2]!;
+      const a10 = m[3]!,
+        a11 = m[4]!,
+        a12 = m[5]!;
+      const a20 = m[6]!,
+        a21 = m[7]!,
+        a22 = m[8]!;
 
       m[0] = d00 * a00 + d01 * a10 + d02 * a20;
       m[1] = d00 * a01 + d01 * a11 + d02 * a21;
@@ -928,7 +1026,15 @@ export class DiscRenderer {
       ctx.fill();
     }
 
-    drawKitPatternShapes(ctx, cx - radius, cy - radius, radius * 2, radius * 2, pattern, secondaryColor);
+    drawKitPatternShapes(
+      ctx,
+      cx - radius,
+      cy - radius,
+      radius * 2,
+      radius * 2,
+      pattern,
+      secondaryColor
+    );
     ctx.restore();
 
     if (showAvatar && rawAv && typeof ctx.fillText === 'function') {
@@ -985,7 +1091,8 @@ export class DiscRenderer {
     const canvas = this.createOffscreenCanvas(logicalSize * dpr, logicalSize * dpr);
     if (!canvas) return null;
 
-    const offCtx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    const offCtx = canvas.getContext('2d') as
+      CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (
       !offCtx ||
       typeof offCtx.save !== 'function' ||
@@ -1119,7 +1226,8 @@ export class DiscRenderer {
     }
 
     // 3b. Nombre del jugador debajo del disco y encima de la etiqueta de posición (GK / DFC / MC / ST)
-    const hasNickBelow = this.showPlayerNicknames !== false && Boolean(visualInfo?.nickname?.trim());
+    const hasNickBelow =
+      this.showPlayerNicknames !== false && Boolean(visualInfo?.nickname?.trim());
     if (hasNickBelow && visualInfo?.nickname) {
       this.renderPlayerNickname(ctx, x, y, radius, visualInfo.nickname);
     }
@@ -1178,7 +1286,8 @@ export class DiscRenderer {
     const canvas = this.createOffscreenCanvas(1, 1);
     if (!canvas) return null;
 
-    const offCtx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    const offCtx = canvas.getContext('2d') as
+      CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (!offCtx || typeof offCtx.fillText !== 'function') return null;
 
     const drawCtx = offCtx as CanvasRenderingContext2D;
@@ -1469,7 +1578,9 @@ export class DiscRenderer {
     ctx.fillStyle = '#00E5FF';
 
     for (let i = 0; i < this.ballTrailCount; i++) {
-      const idx = (this.ballTrailHead - i + DiscRenderer.BALL_TRAIL_CAPACITY) & (DiscRenderer.BALL_TRAIL_CAPACITY - 1);
+      const idx =
+        (this.ballTrailHead - i + DiscRenderer.BALL_TRAIL_CAPACITY) &
+        (DiscRenderer.BALL_TRAIL_CAPACITY - 1);
       const px = this.ballTrailX[idx]!;
       const py = this.ballTrailY[idx]!;
       const spin = this.ballTrailSpin[idx]!;
@@ -1515,7 +1626,9 @@ export class DiscRenderer {
     const currentHeadY = this.powerTrailY[this.powerTrailHead]!;
 
     for (let i = 0; i < this.powerTrailCount; i++) {
-      const idx = (this.powerTrailHead - i + DiscRenderer.POWER_TRAIL_CAPACITY) & (DiscRenderer.POWER_TRAIL_CAPACITY - 1);
+      const idx =
+        (this.powerTrailHead - i + DiscRenderer.POWER_TRAIL_CAPACITY) &
+        (DiscRenderer.POWER_TRAIL_CAPACITY - 1);
       const px = this.powerTrailX[idx]!;
       const py = this.powerTrailY[idx]!;
 

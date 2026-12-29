@@ -46,25 +46,25 @@ LegacyX-GO/
 
 ## Development Commands
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Runs `@legacyx/server` and `@legacyx/client` concurrently |
-| `npm run dev:server` | Starts the signaling/API server with `tsx watch` |
-| `npm run dev:client` | Starts the Vite dev server for the Svelte 5 client |
+| Command              | Description                                               |
+| -------------------- | --------------------------------------------------------- |
+| `npm run dev`        | Runs `@legacyx/server` and `@legacyx/client` concurrently |
+| `npm run dev:server` | Starts the signaling/API server with `tsx watch`          |
+| `npm run dev:client` | Starts the Vite dev server for the Svelte 5 client        |
 
 ## Verification Commands
 
 Run the full verification suite locally before opening a pull request (matching `.github/workflows/ci.yml`):
 
-| Command | Description |
-| --- | --- |
-| `npm run lint` | Runs ESLint 9 across all TypeScript, JavaScript, and Svelte 5 files |
-| `npm run lint:fix` | Auto-fixes fixable ESLint issues |
-| `npm run format` | Formats the repository with Prettier |
-| `npm run format:check` | Verifies formatting without modifying files |
-| `npm run check` | Runs TypeScript (`tsc --noEmit`) and `svelte-check` across all workspaces |
-| `npm run test` | Runs Vitest unit tests across all workspaces |
-| `npm run build` | Builds `@legacyx/core`, `@legacyx/server`, and `@legacyx/client` |
+| Command                | Description                                                               |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `npm run lint`         | Runs ESLint 9 across all TypeScript, JavaScript, and Svelte 5 files       |
+| `npm run lint:fix`     | Auto-fixes fixable ESLint issues                                          |
+| `npm run format`       | Formats the repository with Prettier                                      |
+| `npm run format:check` | Verifies formatting without modifying files                               |
+| `npm run check`        | Runs TypeScript (`tsc --noEmit`) and `svelte-check` across all workspaces |
+| `npm run test`         | Runs Vitest unit tests across all workspaces                              |
+| `npm run build`        | Builds `@legacyx/core`, `@legacyx/server`, and `@legacyx/client`          |
 
 ### Pre-commit Hooks
 
@@ -76,31 +76,31 @@ See `.env.example` for the complete template. Key variables include:
 
 ### Server (Required in Production)
 
-| Variable | Description |
-| --- | --- |
-| `SUPABASE_URL` | Supabase project URL (`https://<project-ref>.supabase.co`) |
-| `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable API key (or set `SUPABASE_ANON_KEY`) |
-| `MATCH_TOKEN_SECRET` | Strong random HMAC secret used to sign ranked match tokens |
+| Variable                   | Description                                                |
+| -------------------------- | ---------------------------------------------------------- |
+| `SUPABASE_URL`             | Supabase project URL (`https://<project-ref>.supabase.co`) |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable API key (or set `SUPABASE_ANON_KEY`)  |
+| `MATCH_TOKEN_SECRET`       | Strong random HMAC secret used to sign ranked match tokens |
 
 ### Server (Optional / Runtime)
 
-| Variable | Description |
-| --- | --- |
-| `PORT` | HTTP/WebSocket listen port (default `8080`, auto-injected by Railway) |
-| `NODE_ENV` | `development`, `test`, or `production` |
-| `SHUTDOWN_TIMEOUT_MS` | Graceful shutdown drain timeout in ms (default `10000`) |
-| `PUBLIC_SIGNALING_URL` | Public `wss://` signaling URL advertised to clients and dedicated hosts |
-| `SIGNALING_URL` | Fallback signaling URL for headless `DedicatedHost` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Backend-only Supabase service role key (never expose to client) |
-| `SUPABASE_HEALTH_CACHE_TTL_MS` / `SUPABASE_HEALTH_TIMEOUT_MS` | Supabase health check cache TTL and timeout |
-| `LEADERBOARD_CACHE_TTL_MS` | Server leaderboard cache TTL in ms |
-| `SUPERADMIN_IDENTIFIERS` | Comma-separated usernames/emails granted superadmin role |
-| `DEDICATED_ROOM_SECRET` | Shared secret allowing headless dedicated hosts to bypass reCAPTCHA in production |
-| `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | Google reCAPTCHA v2 keys for room creation protection |
-| `BREVO_API_KEY` / `RESEND_API_KEY` / `VERIFICATION_FROM_EMAIL` | Transactional email providers for 6-digit verification codes |
-| `METERED_DOMAIN` / `METERED_API_KEY` | Metered.ca dynamic WebRTC TURN relay credentials |
-| `METERED_ICE_TTL_MS` / `METERED_ICE_FAILURE_BACKOFF_MS` / `METERED_ICE_TIMEOUT_MS` | Metered TURN cache TTL, failure backoff, and HTTP timeout |
-| `UPSTREAM_HTTP_TIMEOUT_MS` / `EMAIL_HTTP_TIMEOUT_MS` / `RECAPTCHA_HTTP_TIMEOUT_MS` | Upstream HTTP request timeouts in ms |
+| Variable                                                                           | Description                                                                       |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `PORT`                                                                             | HTTP/WebSocket listen port (default `8080`, auto-injected by Railway)             |
+| `NODE_ENV`                                                                         | `development`, `test`, or `production`                                            |
+| `SHUTDOWN_TIMEOUT_MS`                                                              | Graceful shutdown drain timeout in ms (default `10000`)                           |
+| `PUBLIC_SIGNALING_URL`                                                             | Public `wss://` signaling URL advertised to clients and dedicated hosts           |
+| `SIGNALING_URL`                                                                    | Fallback signaling URL for headless `DedicatedHost`                               |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                        | Backend-only Supabase service role key (never expose to client)                   |
+| `SUPABASE_HEALTH_CACHE_TTL_MS` / `SUPABASE_HEALTH_TIMEOUT_MS`                      | Supabase health check cache TTL and timeout                                       |
+| `LEADERBOARD_CACHE_TTL_MS`                                                         | Server leaderboard cache TTL in ms                                                |
+| `SUPERADMIN_IDENTIFIERS`                                                           | Comma-separated usernames/emails granted superadmin role                          |
+| `DEDICATED_ROOM_SECRET`                                                            | Shared secret allowing headless dedicated hosts to bypass reCAPTCHA in production |
+| `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY`                                      | Google reCAPTCHA v2 keys for room creation protection                             |
+| `BREVO_API_KEY` / `RESEND_API_KEY` / `VERIFICATION_FROM_EMAIL`                     | Transactional email providers for 6-digit verification codes                      |
+| `METERED_DOMAIN` / `METERED_API_KEY`                                               | Metered.ca dynamic WebRTC TURN relay credentials                                  |
+| `METERED_ICE_TTL_MS` / `METERED_ICE_FAILURE_BACKOFF_MS` / `METERED_ICE_TIMEOUT_MS` | Metered TURN cache TTL, failure backoff, and HTTP timeout                         |
+| `UPSTREAM_HTTP_TIMEOUT_MS` / `EMAIL_HTTP_TIMEOUT_MS` / `RECAPTCHA_HTTP_TIMEOUT_MS` | Upstream HTTP request timeouts in ms                                              |
 
 ### Client (`VITE_*` Build-Time Variables)
 

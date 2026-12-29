@@ -1,10 +1,7 @@
 import { createMockCanvas } from './canvasMock';
 
 export type BrowserEnvPreset =
-  | 'mobile-portrait'
-  | 'mobile-landscape'
-  | 'tablet-landscape'
-  | 'desktop';
+  'mobile-portrait' | 'mobile-landscape' | 'tablet-landscape' | 'desktop';
 
 interface PresetSpec {
   width: number;
@@ -64,13 +61,10 @@ const PRESETS: Record<BrowserEnvPreset, PresetSpec> = {
   }
 };
 
-type EventListenerInput =
-  | ((event: any) => void)
-  | { handleEvent: (event: any) => void };
+type EventListenerInput = ((event: any) => void) | { handleEvent: (event: any) => void };
 
 type EventListenerOptionsInput =
-  | boolean
-  | { capture?: boolean; once?: boolean; passive?: boolean; signal?: AbortSignal };
+  boolean | { capture?: boolean; once?: boolean; passive?: boolean; signal?: AbortSignal };
 
 type ListenerEntry = {
   listener: EventListenerInput;
@@ -92,8 +86,7 @@ function instrumentEventPropagation(ev: any): void {
 
   const origStopImmediate =
     typeof ev.stopImmediatePropagation === 'function' ? ev.stopImmediatePropagation : null;
-  const origStopPropagation =
-    typeof ev.stopPropagation === 'function' ? ev.stopPropagation : null;
+  const origStopPropagation = typeof ev.stopPropagation === 'function' ? ev.stopPropagation : null;
 
   try {
     Object.defineProperty(ev, 'stopImmediatePropagation', {
@@ -128,18 +121,12 @@ function instrumentEventPropagation(ev: any): void {
 }
 
 function normalizeCapture(options?: EventListenerOptionsInput): boolean {
-  return typeof options === 'boolean'
-    ? options
-    : Boolean(options && options.capture);
+  return typeof options === 'boolean' ? options : Boolean(options && options.capture);
 }
 
 function isPropagationStopped(ev: any): boolean {
   return (
-    Boolean(
-      ev?.propagationStopped ||
-        ev?.immediatePropagationStopped ||
-        ev?.cancelBubble
-    ) ||
+    Boolean(ev?.propagationStopped || ev?.immediatePropagationStopped || ev?.cancelBubble) ||
     (typeof ev === 'object' &&
       ev !== null &&
       (propagationStoppedEvents.has(ev) || immediateStoppedEvents.has(ev)))
@@ -180,41 +167,24 @@ function createEmitter() {
       options?: EventListenerOptionsInput
     ) {
       if (!listener) return;
-      if (
-        typeof listener !== 'function' &&
-        typeof listener.handleEvent !== 'function'
-      ) {
+      if (typeof listener !== 'function' && typeof listener.handleEvent !== 'function') {
         return;
       }
       const capture = normalizeCapture(options);
-      const once =
-        typeof options === 'object' && options !== null
-          ? Boolean(options.once)
-          : false;
-      const signal =
-        typeof options === 'object' && options !== null
-          ? options.signal
-          : undefined;
+      const once = typeof options === 'object' && options !== null ? Boolean(options.once) : false;
+      const signal = typeof options === 'object' && options !== null ? options.signal : undefined;
       if (signal?.aborted) return;
 
       const list = listeners.get(type) ?? [];
-      if (
-        !list.some(
-          (item) => item.listener === listener && item.capture === capture
-        )
-      ) {
+      if (!list.some((item) => item.listener === listener && item.capture === capture)) {
         const invoke =
-          typeof listener === 'function'
-            ? listener
-            : (ev: any) => listener.handleEvent(ev);
+          typeof listener === 'function' ? listener : (ev: any) => listener.handleEvent(ev);
         list.push({ listener, capture, once, invoke });
         listeners.set(type, list);
         if (signal && typeof signal.addEventListener === 'function') {
-          signal.addEventListener(
-            'abort',
-            () => api.removeEventListener(type, listener, capture),
-            { once: true }
-          );
+          signal.addEventListener('abort', () => api.removeEventListener(type, listener, capture), {
+            once: true
+          });
         }
       }
     },
@@ -252,10 +222,7 @@ function createEmitter() {
       }
     },
     dispatchEvent(eventOrType: any, targetObj: unknown = null) {
-      const ev =
-        typeof eventOrType === 'string'
-          ? createBasicEvent(eventOrType)
-          : eventOrType;
+      const ev = typeof eventOrType === 'string' ? createBasicEvent(eventOrType) : eventOrType;
       if (!ev || typeof ev !== 'object') return true;
       instrumentEventPropagation(ev);
       if (ev.target == null) {
@@ -278,16 +245,8 @@ function createEmitter() {
 
 const emitterByTarget = new WeakMap<object, ReturnType<typeof createEmitter>>();
 
-function dispatchDomEvent(
-  originTarget: any,
-  eventOrType: any,
-  docRef: any,
-  winRef: any
-): boolean {
-  const ev =
-    typeof eventOrType === 'string'
-      ? createBasicEvent(eventOrType)
-      : eventOrType;
+function dispatchDomEvent(originTarget: any, eventOrType: any, docRef: any, winRef: any): boolean {
+  const ev = typeof eventOrType === 'string' ? createBasicEvent(eventOrType) : eventOrType;
   if (!ev || typeof ev !== 'object') return true;
   instrumentEventPropagation(ev);
 
@@ -517,10 +476,7 @@ function createMockElement(tagName: string, docRef: any) {
       if (!child) return child;
       if (typeof child.remove === 'function') {
         child.remove();
-      } else if (
-        child.parentNode &&
-        typeof child.parentNode.removeChild === 'function'
-      ) {
+      } else if (child.parentNode && typeof child.parentNode.removeChild === 'function') {
         child.parentNode.removeChild(child);
       }
       const existingIdx = children.indexOf(child);
@@ -600,13 +556,9 @@ function createMockElement(tagName: string, docRef: any) {
     async requestFullscreen() {
       docRef.fullscreenElement = el;
       if (isConnectedToDocument(el, docRef)) {
-        el.dispatchEvent(
-          createBasicEvent('fullscreenchange', { target: el, bubbles: true })
-        );
+        el.dispatchEvent(createBasicEvent('fullscreenchange', { target: el, bubbles: true }));
       } else {
-        el.dispatchEvent(
-          createBasicEvent('fullscreenchange', { target: el, bubbles: false })
-        );
+        el.dispatchEvent(createBasicEvent('fullscreenchange', { target: el, bubbles: false }));
         docRef.dispatchEvent(
           createBasicEvent('fullscreenchange', { target: docRef, bubbles: true })
         );
@@ -709,9 +661,7 @@ function stripOuterParens(expr: string): string {
 }
 
 function evaluateMediaTerm(rawTerm: string, w: number, h: number, isTouch: boolean): boolean {
-  let term = stripOuterParens(rawTerm.toLowerCase())
-    .replace(/\s+/g, ' ')
-    .replace(/:\s*/g, ': ');
+  let term = stripOuterParens(rawTerm.toLowerCase()).replace(/\s+/g, ' ').replace(/:\s*/g, ': ');
   if (!term) return false;
 
   if (term.startsWith('not ')) {
@@ -1202,13 +1152,11 @@ export function flushAnimationFrames(nowMs: number = performance.now()): number 
   return pending.length;
 }
 
-export function getStorageSnapshot(
-  kind: 'local' | 'session' = 'local'
-): Record<string, string> {
+export function getStorageSnapshot(kind: 'local' | 'session' = 'local'): Record<string, string> {
   const storage =
     kind === 'session'
-      ? activeEnv?.sessionStorageObj ?? (globalThis as any).sessionStorage
-      : activeEnv?.localStorageObj ?? (globalThis as any).localStorage;
+      ? (activeEnv?.sessionStorageObj ?? (globalThis as any).sessionStorage)
+      : (activeEnv?.localStorageObj ?? (globalThis as any).localStorage);
   if (!storage) return {};
   const snapshot: Record<string, string> = {};
   for (let i = 0; i < storage.length; i++) {

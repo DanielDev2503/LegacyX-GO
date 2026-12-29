@@ -38,9 +38,39 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
     gameUI.chatMessages = [];
     gameUI.settings.chatOpacity = 0.95;
     gameUI.rosterPlayers = [
-      { id: 1, peerId: 'p1', name: 'CyberHost', nickname: 'CyberHost', team: 'red', avatar: 'CH', isAdmin: true, isHost: true, ping: 0 },
-      { id: 2, peerId: 'p2', name: 'Striker', nickname: 'Striker', team: 'blue', avatar: 'ST', isAdmin: false, isHost: false, ping: 20 },
-      { id: 3, peerId: 'p3', name: 'Keeper', nickname: 'Keeper', team: 'red', avatar: 'KP', isAdmin: false, isHost: false, ping: 25 }
+      {
+        id: 1,
+        peerId: 'p1',
+        name: 'CyberHost',
+        nickname: 'CyberHost',
+        team: 'red',
+        avatar: 'CH',
+        isAdmin: true,
+        isHost: true,
+        ping: 0
+      },
+      {
+        id: 2,
+        peerId: 'p2',
+        name: 'Striker',
+        nickname: 'Striker',
+        team: 'blue',
+        avatar: 'ST',
+        isAdmin: false,
+        isHost: false,
+        ping: 20
+      },
+      {
+        id: 3,
+        peerId: 'p3',
+        name: 'Keeper',
+        nickname: 'Keeper',
+        team: 'red',
+        avatar: 'KP',
+        isAdmin: false,
+        isHost: false,
+        ping: 25
+      }
     ];
     gameUI.players = [...gameUI.rosterPlayers];
     gameUI.hasCompletedMatch = false;
@@ -298,11 +328,34 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
         ...overrides
       });
 
-      const red1 = makePlayer({ nickname: 'Alpha', points: 240, goals: 2, assists: 1, saves: 3, passes: 5, shots: 4 });
-      const blue1 = makePlayer({ nickname: 'Beta', points: 180, goals: 1, assists: 1, saves: 6, passes: 2, shots: 3, isMvp: true });
+      const red1 = makePlayer({
+        nickname: 'Alpha',
+        points: 240,
+        goals: 2,
+        assists: 1,
+        saves: 3,
+        passes: 5,
+        shots: 4
+      });
+      const blue1 = makePlayer({
+        nickname: 'Beta',
+        points: 180,
+        goals: 1,
+        assists: 1,
+        saves: 6,
+        passes: 2,
+        shots: 3,
+        isMvp: true
+      });
       gameUI.redTeamStats = [red1];
       gameUI.blueTeamStats = [blue1];
-      gameUI.mvp = { nickname: blue1.nickname, points: blue1.points, goals: blue1.goals, assists: blue1.assists, team: 'blue' };
+      gameUI.mvp = {
+        nickname: blue1.nickname,
+        points: blue1.points,
+        goals: blue1.goals,
+        assists: blue1.assists,
+        team: 'blue'
+      };
       gameUI.lastMatchStats = {
         redScore: 2,
         blueScore: 1,
@@ -411,7 +464,9 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       expect(settingsSrc).toContain('maxlength="15"');
 
       // Avatar tab must NOT keep username-change-card
-      const avatarSectionMatch = settingsSrc.match(/activeTab === 'avatar'[\s\S]*?(?=activeTab === 'account'|<\/div>\s*<\/div>\s*<\/div>)/);
+      const avatarSectionMatch = settingsSrc.match(
+        /activeTab === 'avatar'[\s\S]*?(?=activeTab === 'account'|<\/div>\s*<\/div>\s*<\/div>)/
+      );
       expect(avatarSectionMatch?.[0] ?? '').not.toContain('username-change-card');
 
       (gameUI as any).activeSettingsTab = 'account';
@@ -457,7 +512,9 @@ describe('Task 5: Chat Mentions, HUD Polish, Stats Redesign, Lobby & Account Tab
       ];
       for (const file of files) {
         const src = readUiFile(file);
-        expect(src, `${file} must not use backdrop-filter: blur`).not.toMatch(/backdrop-filter\s*:\s*blur/i);
+        expect(src, `${file} must not use backdrop-filter: blur`).not.toMatch(
+          /backdrop-filter\s*:\s*blur/i
+        );
       }
     });
   });

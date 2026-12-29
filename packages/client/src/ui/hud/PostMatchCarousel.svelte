@@ -7,11 +7,7 @@
   import { getKitPatternCss } from '../utils/kitPatterns.js';
 
   function findRosterMeta(nickname: string) {
-    return (
-      gameUI.players.find(
-        (p) => (p.name || p.nickname) === nickname
-      ) ?? null
-    );
+    return gameUI.players.find((p) => (p.name || p.nickname) === nickname) ?? null;
   }
 
   function openPostMatchPlayerCard(e: MouseEvent, nickname: string) {
@@ -36,9 +32,10 @@
   let mobileStatsTeam = $state<'red' | 'blue'>('red');
   let mobileStatsLastKey = '';
   $effect(() => {
-    const snap = gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
-      ? (gameUI.lastMatchStats as MatchStatsSnapshot)
-      : null;
+    const snap =
+      gameUI.lastMatchStats && !Array.isArray(gameUI.lastMatchStats)
+        ? (gameUI.lastMatchStats as MatchStatsSnapshot)
+        : null;
     if (!snap) return;
     const key = `${snap.redScore}-${snap.blueScore}-${snap.matchDuration}-${gameUI.redTeamStats.length}-${gameUI.blueTeamStats.length}`;
     if (key !== mobileStatsLastKey) {
@@ -58,20 +55,36 @@
 
   let redTeamName = $derived(redActiveKit?.name || gameUI.redTeamKit?.name || 'Equipo Rojo');
   let redTeamTag = $derived(redActiveKit?.tag || gameUI.redTeamKit?.tag || 'RED');
-  let redPrimaryColor = $derived(redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c');
-  let redSecondaryColor = $derived(redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#b02a1c');
-  let redKitTertiary = $derived(redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff');
-  let redOutlineColor = $derived(redActiveKit?.outlineColor || gameUI.redTeamKit?.outlineColor || '#000000');
+  let redPrimaryColor = $derived(
+    redActiveKit?.primaryColor || gameUI.redTeamKit?.primaryColor || '#e74c3c'
+  );
+  let redSecondaryColor = $derived(
+    redActiveKit?.secondaryColor || gameUI.redTeamKit?.secondaryColor || '#b02a1c'
+  );
+  let redKitTertiary = $derived(
+    redActiveKit?.tertiaryColor || gameUI.redTeamKit?.tertiaryColor || '#ffffff'
+  );
+  let redOutlineColor = $derived(
+    redActiveKit?.outlineColor || gameUI.redTeamKit?.outlineColor || '#000000'
+  );
   let redHasOutline = $derived(
     Boolean(redActiveKit?.outline === true || redActiveKit?.hasOutline === true)
   );
 
   let blueTeamName = $derived(blueActiveKit?.name || gameUI.blueTeamKit?.name || 'Equipo Azul');
   let blueTeamTag = $derived(blueActiveKit?.tag || gameUI.blueTeamKit?.tag || 'BLUE');
-  let bluePrimaryColor = $derived(blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#3498db');
-  let blueSecondaryColor = $derived(blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#217dbb');
-  let blueKitTertiary = $derived(blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff');
-  let blueOutlineColor = $derived(blueActiveKit?.outlineColor || gameUI.blueTeamKit?.outlineColor || '#000000');
+  let bluePrimaryColor = $derived(
+    blueActiveKit?.primaryColor || gameUI.blueTeamKit?.primaryColor || '#3498db'
+  );
+  let blueSecondaryColor = $derived(
+    blueActiveKit?.secondaryColor || gameUI.blueTeamKit?.secondaryColor || '#217dbb'
+  );
+  let blueKitTertiary = $derived(
+    blueActiveKit?.tertiaryColor || gameUI.blueTeamKit?.tertiaryColor || '#ffffff'
+  );
+  let blueOutlineColor = $derived(
+    blueActiveKit?.outlineColor || gameUI.blueTeamKit?.outlineColor || '#000000'
+  );
   let blueHasOutline = $derived(
     Boolean(blueActiveKit?.outline === true || blueActiveKit?.hasOutline === true)
   );
@@ -87,7 +100,9 @@
       : null
   );
   let matchRedScore = $derived(matchStatsSnapshot ? matchStatsSnapshot.redScore : gameUI.redScore);
-  let matchBlueScore = $derived(matchStatsSnapshot ? matchStatsSnapshot.blueScore : gameUI.blueScore);
+  let matchBlueScore = $derived(
+    matchStatsSnapshot ? matchStatsSnapshot.blueScore : gameUI.blueScore
+  );
   let matchDurationFormatted = $derived(
     matchStatsSnapshot
       ? `${String(Math.floor(matchStatsSnapshot.matchDuration / 60)).padStart(2, '0')}:${String(matchStatsSnapshot.matchDuration % 60).padStart(2, '0')}`
@@ -218,420 +233,478 @@
 
           <!-- Tarjeta Central de Stats (Regla canónica ** Invariant) -->
           <div class="stats-card team-modal-card">
-          <!-- Cabecera de Stats & Marcador Final en 3 Zonas Horizontales -->
-          <div class="stats-header-row">
-            <!-- Zona Izquierda: Marcador Homologado con HUD y Colores del Capitán -->
-            <div class="stats-scoreboard-banner">
-              <div
-                class="stats-acronym-badge red-acronym"
-                style="
+            <!-- Cabecera de Stats & Marcador Final en 3 Zonas Horizontales -->
+            <div class="stats-header-row">
+              <!-- Zona Izquierda: Marcador Homologado con HUD y Colores del Capitán -->
+              <div class="stats-scoreboard-banner">
+                <div
+                  class="stats-acronym-badge red-acronym"
+                  style="
                   background: {redKitBg};
                   border: {redHasOutline ? '1.5px solid #000000' : 'none'};
                   box-shadow: {redHasOutline ? '0 0 0 1.5px #000000' : 'none'};
                   color: {redKitTertiary};
-                  {redHasOutline ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
+                  {redHasOutline
+                    ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);'
+                    : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
                 "
-              >
-                {redTeamTag}
-              </div>
-              <span class="stats-score-num" id="post-score-red">{matchRedScore}</span>
-              <span class="stats-score-sep">-</span>
-              <span class="stats-score-num" id="post-score-blue">{matchBlueScore}</span>
-              <div
-                class="stats-acronym-badge blue-acronym"
-                style="
+                >
+                  {redTeamTag}
+                </div>
+                <span class="stats-score-num" id="post-score-red">{matchRedScore}</span>
+                <span class="stats-score-sep">-</span>
+                <span class="stats-score-num" id="post-score-blue">{matchBlueScore}</span>
+                <div
+                  class="stats-acronym-badge blue-acronym"
+                  style="
                   background: {blueKitBg};
                   border: {blueHasOutline ? '1.5px solid #000000' : 'none'};
                   box-shadow: {blueHasOutline ? '0 0 0 1.5px #000000' : 'none'};
                   color: {blueKitTertiary};
-                  {blueHasOutline ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
+                  {blueHasOutline
+                    ? '-webkit-text-stroke: 3px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);'
+                    : '-webkit-text-stroke: 0px transparent; text-shadow: none;'}
                 "
-              >
-                {blueTeamTag}
-              </div>
-            </div>
-
-                <!-- Zona Centro: Placa Dorada Destacada MVP con Glow Neón (#ffd700) -->
-            <div class="stats-center-zone">
-              {#if gameUI.mvp}
-                {@const mvpMeta = findRosterMeta(gameUI.mvp.nickname)}
-                <div class="mvp-golden-plaque">
-                  <AvatarWithFrame
-                    avatarUrl={mvpMeta && !mvpMeta.isGuest ? mvpMeta.avatarUrl : null}
-                    avatarPresetId={mvpMeta?.avatarPresetId ?? 'preset_cyber_01'}
-                    fallbackText={mvpMeta?.avatar || gameUI.mvp.nickname}
-                    frameId={mvpMeta && !mvpMeta.isGuest ? (mvpMeta.frameId ?? 'frame_default') : 'frame_default'}
-                    level={mvpMeta?.level ?? 1}
-                    prestige={mvpMeta?.prestige ?? 0}
-                    size="xs"
-                    showLevelBadge={false}
-                  />
-                  <svg class="crown-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
-                  </svg>
-                  <button
-                    type="button"
-                    class="mvp-name-btn"
-                    onclick={(e) => openPostMatchPlayerCard(e, gameUI.mvp!.nickname)}
-                  >
-                    <span class="mvp-title">MVP: {gameUI.mvp.nickname}</span>
-                  </button>
-                  {#if mvpMeta && !mvpMeta.isGuest && mvpMeta.tagId}
-                    <PlayerTagBadge tagId={mvpMeta.tagId} compact={true} />
-                  {/if}
-                  <span class="mvp-points-chip">({gameUI.mvp.points} pts)</span>
-                </div>
-              {/if}
-            </div>
-
-            <!-- Zona Derecha: Duración del Partido -->
-            <div class="match-status-meta">
-              <span class="match-time-chip">{matchDurationFormatted}</span>
-            </div>
-          </div>
-
-          <div class="stats-mobile-team-tabs" role="tablist" aria-label="Seleccionar equipo de estadísticas">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobileStatsTeam === 'red'}
-              class="sm-team-tab is-red"
-              class:is-active={mobileStatsTeam === 'red'}
-              onclick={() => {
-                soundFX.playUIClick();
-                mobileStatsTeam = 'red';
-              }}
-            >
-              <span class="sm-tab-dot"></span>
-              <span class="sm-tab-label">{redTeamTag} · {gameUI.redTeamStats.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobileStatsTeam === 'blue'}
-              class="sm-team-tab is-blue"
-              class:is-active={mobileStatsTeam === 'blue'}
-              onclick={() => {
-                soundFX.playUIClick();
-                mobileStatsTeam = 'blue';
-              }}
-            >
-              <span class="sm-tab-dot"></span>
-              <span class="sm-tab-label">{blueTeamTag} · {gameUI.blueTeamStats.length}</span>
-            </button>
-            <button
-              type="button"
-              class="sm-expand-btn"
-              disabled={(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).length === 0}
-              onclick={() => toggleAllTeam(mobileStatsTeam)}
-            >
-              {(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).length > 0 &&
-              (mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).every((p) => expandedPlayers.has(p.nickname))
-                ? 'Contraer ▲'
-                : 'Desplegar ▼'}
-            </button>
-          </div>
-
-          <!-- Tablas Duales Paralelas RED y BLUE con Cabeceras Bicolor Suave y Nombres de Capitán -->
-          <div class="tables-parallel-grid">
-            <!-- TABLA RED -->
-            <div
-              class="team-table-box red-box"
-              class:is-mobile-hidden={mobileStatsTeam !== 'red'}
-              style="--captain-local-primary: {redPrimaryColor}; --captain-local-glow: {redPrimaryColor}40; --captain-local-tertiary: {redKitTertiary};"
-            >
-              <div
-                class="table-header red-header captain-bicolor-header"
-                style="background: {redKitBg}; border: {redHasOutline ? '1.5px solid #000000' : 'none'};"
-              >
-                <span
-                  class="col-team-name-hdr"
-                  style="color: {redKitTertiary}; {redHasOutline ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill; text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;' : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}"
-                >{redTeamName}</span>
-                <div
-                  class="col-headers-right"
-                  style="color: {redKitTertiary}; {redHasOutline ? 'text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;' : ''}"
                 >
-                  <span class="col-pts">PTS</span>
-                  <span class="col-stat" title="Goles">G</span>
-                  <span class="col-stat" title="Asistencias">A</span>
-                  <span class="col-stat" title="Atajadas">S</span>
-                  <span class="col-stat" title="Pases">P</span>
-                  <span class="col-stat" title="Tiros">T</span>
-                  <button
-                    type="button"
-                    class="btn-toggle-all"
-                    title="Alternar todos los desgloses"
-                    onclick={(e) => { e.stopPropagation(); toggleAllTeam('red'); }}
-                  >
-                    {gameUI.redTeamStats.length > 0 && gameUI.redTeamStats.every((p) => expandedPlayers.has(p.nickname)) ? '▲' : '▼'}
-                  </button>
+                  {blueTeamTag}
                 </div>
               </div>
-              <div class="table-scroll-body custom-scrollbar">
-                {#each gameUI.redTeamStats as player}
-                  {@const isExpanded = expandedPlayers.has(player.nickname)}
-                  {@const rMeta = findRosterMeta(player.nickname)}
-                  <div class="player-stat-row" class:row-expanded={isExpanded}>
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                    <!-- svelte-ignore a11y_interactive_supports_focus -->
-                    <div
-                      class="row-summary accordion-trigger"
-                      role="button"
-                      tabindex="0"
-                      onclick={() => toggleAccordion(player.nickname)}
+
+              <!-- Zona Centro: Placa Dorada Destacada MVP con Glow Neón (#ffd700) -->
+              <div class="stats-center-zone">
+                {#if gameUI.mvp}
+                  {@const mvpMeta = findRosterMeta(gameUI.mvp.nickname)}
+                  <div class="mvp-golden-plaque">
+                    <AvatarWithFrame
+                      avatarUrl={mvpMeta && !mvpMeta.isGuest ? mvpMeta.avatarUrl : null}
+                      avatarPresetId={mvpMeta?.avatarPresetId ?? 'preset_cyber_01'}
+                      fallbackText={mvpMeta?.avatar || gameUI.mvp.nickname}
+                      frameId={mvpMeta && !mvpMeta.isGuest
+                        ? (mvpMeta.frameId ?? 'frame_default')
+                        : 'frame_default'}
+                      level={mvpMeta?.level ?? 1}
+                      prestige={mvpMeta?.prestige ?? 0}
+                      size="xs"
+                      showLevelBadge={false}
+                    />
+                    <svg
+                      class="crown-svg"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
                     >
-                      <span class="col-player bold">
-                        {#if player.isCaptain}
-                          <span class="badge-cap red">C</span>
-                        {/if}
-                        {#if rMeta && !rMeta.isBot}
-                          <AvatarWithFrame
-                            avatarUrl={rMeta.isGuest ? null : rMeta.avatarUrl}
-                            avatarPresetId={rMeta.avatarPresetId ?? 'preset_cyber_01'}
-                            fallbackText={rMeta.avatar || player.nickname}
-                            frameId={rMeta.isGuest ? 'frame_default' : (rMeta.frameId ?? 'frame_default')}
-                            level={rMeta.level ?? 1}
-                            prestige={rMeta.prestige ?? 0}
-                            size="xs"
-                            showLevelBadge={false}
-                          />
-                        {/if}
-                        <button
-                          type="button"
-                          class="player-card-name-btn"
-                          onclick={(e) => openPostMatchPlayerCard(e, player.nickname)}
-                        >
-                          {player.nickname}
-                        </button>
-                      </span>
-                      <span class="col-pts red-txt">{player.points}</span>
-                      <span class="col-stat">{player.goals}</span>
-                      <span class="col-stat">{player.assists}</span>
-                      <span class="col-stat">{player.saves || 0}</span>
-                      <span class="col-stat">{player.passes}</span>
-                      <span class="col-stat">{player.shots}</span>
-                      <span class="col-arrow chevron-icon">{isExpanded ? '▲' : '▼'}</span>
-                    </div>
-
-                    <!-- Desglose de Puntos Acumulativos (Acordeón Interactivo) -->
-                    {#if isExpanded}
-                      <div class="accordion-drawer">
-                        <div class="drawer-grid">
-                          <div class="drawer-chip">
-                            <span class="chip-label">Gol (+100)</span>
-                            <span class="chip-val text-green">+{player.goals * 100}</span>
-                          </div>
-                          {#if player.powerGoals}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Gol Pot. (+30)</span>
-                              <span class="chip-val text-cyan">+{player.powerGoals * 30}</span>
-                            </div>
-                          {/if}
-                          {#if player.curveGoals}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Gol Ef. (+30)</span>
-                              <span class="chip-val text-purple">+{player.curveGoals * 30}</span>
-                            </div>
-                          {/if}
-                          <div class="drawer-chip">
-                            <span class="chip-label">Asistencia (+50)</span>
-                            <span class="chip-val text-cyan">+{player.assists * 50}</span>
-                          </div>
-                          {#if player.curveAssists}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Asist. Ef. (+20)</span>
-                              <span class="chip-val text-purple">+{player.curveAssists * 20}</span>
-                            </div>
-                          {/if}
-                          <div class="drawer-chip">
-                            <span class="chip-label">Atajada (+100)</span>
-                            <span class="chip-val text-gold">+{(player.saves || 0) * 100}</span>
-                          </div>
-                          <div class="drawer-chip">
-                            <span class="chip-label">Tiro (+20)</span>
-                            <span class="chip-val text-cyan">+{player.shots * 20}</span>
-                          </div>
-                          <div class="drawer-chip">
-                            <span class="chip-label">Pase (+10)</span>
-                            <span class="chip-val text-cyan">+{player.passes * 10}</span>
-                          </div>
-                          {#if player.hasHattrickBonus}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Hattrick (+100)</span>
-                              <span class="chip-val text-gold">+100</span>
-                            </div>
-                          {/if}
-                          {#if player.ownGoals}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Autogol (-50)</span>
-                              <span class="chip-val text-error">-{player.ownGoals * 50}</span>
-                            </div>
-                          {/if}
-                        </div>
-                      </div>
+                      <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
+                    </svg>
+                    <button
+                      type="button"
+                      class="mvp-name-btn"
+                      onclick={(e) => openPostMatchPlayerCard(e, gameUI.mvp!.nickname)}
+                    >
+                      <span class="mvp-title">MVP: {gameUI.mvp.nickname}</span>
+                    </button>
+                    {#if mvpMeta && !mvpMeta.isGuest && mvpMeta.tagId}
+                      <PlayerTagBadge tagId={mvpMeta.tagId} compact={true} />
                     {/if}
+                    <span class="mvp-points-chip">({gameUI.mvp.points} pts)</span>
                   </div>
-                {/each}
+                {/if}
+              </div>
+
+              <!-- Zona Derecha: Duración del Partido -->
+              <div class="match-status-meta">
+                <span class="match-time-chip">{matchDurationFormatted}</span>
               </div>
             </div>
 
-            <!-- TABLA BLUE -->
             <div
-              class="team-table-box blue-box"
-              class:is-mobile-hidden={mobileStatsTeam !== 'blue'}
-              style="--captain-visitor-primary: {bluePrimaryColor}; --captain-visitor-glow: {bluePrimaryColor}40; --captain-visitor-tertiary: {blueKitTertiary};"
+              class="stats-mobile-team-tabs"
+              role="tablist"
+              aria-label="Seleccionar equipo de estadísticas"
             >
-              <div
-                class="table-header blue-header captain-bicolor-header"
-                style="background: {blueKitBg}; border: {blueHasOutline ? '1.5px solid #000000' : 'none'};"
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileStatsTeam === 'red'}
+                class="sm-team-tab is-red"
+                class:is-active={mobileStatsTeam === 'red'}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  mobileStatsTeam = 'red';
+                }}
               >
-                <span
-                  class="col-team-name-hdr"
-                  style="color: {blueKitTertiary}; {blueHasOutline ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill; text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;' : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}"
-                >{blueTeamName}</span>
+                <span class="sm-tab-dot"></span>
+                <span class="sm-tab-label">{redTeamTag} · {gameUI.redTeamStats.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileStatsTeam === 'blue'}
+                class="sm-team-tab is-blue"
+                class:is-active={mobileStatsTeam === 'blue'}
+                onclick={() => {
+                  soundFX.playUIClick();
+                  mobileStatsTeam = 'blue';
+                }}
+              >
+                <span class="sm-tab-dot"></span>
+                <span class="sm-tab-label">{blueTeamTag} · {gameUI.blueTeamStats.length}</span>
+              </button>
+              <button
+                type="button"
+                class="sm-expand-btn"
+                disabled={(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats)
+                  .length === 0}
+                onclick={() => toggleAllTeam(mobileStatsTeam)}
+              >
+                {(mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).length >
+                  0 &&
+                (mobileStatsTeam === 'red' ? gameUI.redTeamStats : gameUI.blueTeamStats).every(
+                  (p) => expandedPlayers.has(p.nickname)
+                )
+                  ? 'Contraer ▲'
+                  : 'Desplegar ▼'}
+              </button>
+            </div>
+
+            <!-- Tablas Duales Paralelas RED y BLUE con Cabeceras Bicolor Suave y Nombres de Capitán -->
+            <div class="tables-parallel-grid">
+              <!-- TABLA RED -->
+              <div
+                class="team-table-box red-box"
+                class:is-mobile-hidden={mobileStatsTeam !== 'red'}
+                style="--captain-local-primary: {redPrimaryColor}; --captain-local-glow: {redPrimaryColor}40; --captain-local-tertiary: {redKitTertiary};"
+              >
                 <div
-                  class="col-headers-right"
-                  style="color: {blueKitTertiary}; {blueHasOutline ? 'text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;' : ''}"
+                  class="table-header red-header captain-bicolor-header"
+                  style="background: {redKitBg}; border: {redHasOutline
+                    ? '1.5px solid #000000'
+                    : 'none'};"
                 >
-                  <span class="col-pts">PTS</span>
-                  <span class="col-stat" title="Goles">G</span>
-                  <span class="col-stat" title="Asistencias">A</span>
-                  <span class="col-stat" title="Atajadas">S</span>
-                  <span class="col-stat" title="Pases">P</span>
-                  <span class="col-stat" title="Tiros">T</span>
-                  <button
-                    type="button"
-                    class="btn-toggle-all"
-                    title="Alternar todos los desgloses"
-                    onclick={(e) => { e.stopPropagation(); toggleAllTeam('blue'); }}
+                  <span
+                    class="col-team-name-hdr"
+                    style="color: {redKitTertiary}; {redHasOutline
+                      ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill; text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;'
+                      : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}">{redTeamName}</span
                   >
-                    {gameUI.blueTeamStats.length > 0 && gameUI.blueTeamStats.every((p) => expandedPlayers.has(p.nickname)) ? '▲' : '▼'}
-                  </button>
-                </div>
-              </div>
-              <div class="table-scroll-body custom-scrollbar">
-                {#each gameUI.blueTeamStats as player}
-                  {@const isExpanded = expandedPlayers.has(player.nickname)}
-                  {@const bMeta = findRosterMeta(player.nickname)}
                   <div
-                    class="player-stat-row"
-                    class:is-mvp={player.isMvp}
-                    class:row-expanded={isExpanded}
+                    class="col-headers-right"
+                    style="color: {redKitTertiary}; {redHasOutline
+                      ? 'text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;'
+                      : ''}"
                   >
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                    <!-- svelte-ignore a11y_interactive_supports_focus -->
-                    <div
-                      class="row-summary accordion-trigger"
-                      role="button"
-                      tabindex="0"
-                      onclick={() => toggleAccordion(player.nickname)}
+                    <span class="col-pts">PTS</span>
+                    <span class="col-stat" title="Goles">G</span>
+                    <span class="col-stat" title="Asistencias">A</span>
+                    <span class="col-stat" title="Atajadas">S</span>
+                    <span class="col-stat" title="Pases">P</span>
+                    <span class="col-stat" title="Tiros">T</span>
+                    <button
+                      type="button"
+                      class="btn-toggle-all"
+                      title="Alternar todos los desgloses"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        toggleAllTeam('red');
+                      }}
                     >
-                      <span class="col-player bold" class:gold-player={player.isMvp}>
-                        {#if player.isMvp}
-                          <svg class="crown-svg-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
-                          </svg>
-                        {:else if player.isCaptain}
-                          <span class="badge-cap blue">C</span>
-                        {/if}
-                        {#if bMeta && !bMeta.isBot}
-                          <AvatarWithFrame
-                            avatarUrl={bMeta.isGuest ? null : bMeta.avatarUrl}
-                            avatarPresetId={bMeta.avatarPresetId ?? 'preset_cyber_01'}
-                            fallbackText={bMeta.avatar || player.nickname}
-                            frameId={bMeta.isGuest ? 'frame_default' : (bMeta.frameId ?? 'frame_default')}
-                            level={bMeta.level ?? 1}
-                            prestige={bMeta.prestige ?? 0}
-                            size="xs"
-                            showLevelBadge={false}
-                          />
-                        {/if}
-                        <button
-                          type="button"
-                          class="player-card-name-btn"
-                          onclick={(e) => openPostMatchPlayerCard(e, player.nickname)}
-                        >
-                          {player.nickname}
-                        </button>
-                        {#if player.isHost}
-                          <span class="host-tag">(Host)</span>
-                        {/if}
-                      </span>
-                      <span class="col-pts" class:gold-txt={player.isMvp} class:blue-txt={!player.isMvp}>
-                        {player.points}
-                      </span>
-                      <span class="col-stat" class:gold-stat={player.isMvp}>{player.goals}</span>
-                      <span class="col-stat">{player.assists}</span>
-                      <span class="col-stat">{player.saves || 0}</span>
-                      <span class="col-stat">{player.passes}</span>
-                      <span class="col-stat">{player.shots}</span>
-                      <span class="col-arrow chevron-icon">{isExpanded ? '▲' : '▼'}</span>
-                    </div>
-
-                    <!-- Desglose de Puntos Acumulativos (Acordeón Interactivo) -->
-                    {#if isExpanded}
-                      <div class="accordion-drawer">
-                        <div class="drawer-grid">
-                          <div class="drawer-chip">
-                            <span class="chip-label">Gol (+100)</span>
-                            <span class="chip-val text-gold">+{player.goals * 100}</span>
-                          </div>
-                          {#if player.powerGoals}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Gol Pot. (+30)</span>
-                              <span class="chip-val text-cyan">+{player.powerGoals * 30}</span>
-                            </div>
-                          {/if}
-                          {#if player.curveGoals}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Gol Ef. (+30)</span>
-                              <span class="chip-val text-purple">+{player.curveGoals * 30}</span>
-                            </div>
-                          {/if}
-                          <div class="drawer-chip">
-                            <span class="chip-label">Asistencia (+50)</span>
-                            <span class="chip-val text-cyan">+{player.assists * 50}</span>
-                          </div>
-                          {#if player.curveAssists}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Asist. Ef. (+20)</span>
-                              <span class="chip-val text-purple">+{player.curveAssists * 20}</span>
-                            </div>
-                          {/if}
-                          <div class="drawer-chip">
-                            <span class="chip-label">Atajada (+100)</span>
-                            <span class="chip-val text-gold">+{(player.saves || 0) * 100}</span>
-                          </div>
-                          <div class="drawer-chip">
-                            <span class="chip-label">Tiro (+20)</span>
-                            <span class="chip-val text-cyan">+{player.shots * 20}</span>
-                          </div>
-                          <div class="drawer-chip">
-                            <span class="chip-label">Pase (+10)</span>
-                            <span class="chip-val text-cyan">+{player.passes * 10}</span>
-                          </div>
-                          {#if player.hasHattrickBonus}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Hattrick (+100)</span>
-                              <span class="chip-val text-gold">+100</span>
-                            </div>
-                          {/if}
-                          {#if player.ownGoals}
-                            <div class="drawer-chip">
-                              <span class="chip-label">Autogol (-50)</span>
-                              <span class="chip-val text-error">-{player.ownGoals * 50}</span>
-                            </div>
-                          {/if}
-                        </div>
-                      </div>
-                    {/if}
+                      {gameUI.redTeamStats.length > 0 &&
+                      gameUI.redTeamStats.every((p) => expandedPlayers.has(p.nickname))
+                        ? '▲'
+                        : '▼'}
+                    </button>
                   </div>
-                {/each}
+                </div>
+                <div class="table-scroll-body custom-scrollbar">
+                  {#each gameUI.redTeamStats as player}
+                    {@const isExpanded = expandedPlayers.has(player.nickname)}
+                    {@const rMeta = findRosterMeta(player.nickname)}
+                    <div class="player-stat-row" class:row-expanded={isExpanded}>
+                      <!-- svelte-ignore a11y_click_events_have_key_events -->
+                      <!-- svelte-ignore a11y_interactive_supports_focus -->
+                      <div
+                        class="row-summary accordion-trigger"
+                        role="button"
+                        tabindex="0"
+                        onclick={() => toggleAccordion(player.nickname)}
+                      >
+                        <span class="col-player bold">
+                          {#if player.isCaptain}
+                            <span class="badge-cap red">C</span>
+                          {/if}
+                          {#if rMeta && !rMeta.isBot}
+                            <AvatarWithFrame
+                              avatarUrl={rMeta.isGuest ? null : rMeta.avatarUrl}
+                              avatarPresetId={rMeta.avatarPresetId ?? 'preset_cyber_01'}
+                              fallbackText={rMeta.avatar || player.nickname}
+                              frameId={rMeta.isGuest
+                                ? 'frame_default'
+                                : (rMeta.frameId ?? 'frame_default')}
+                              level={rMeta.level ?? 1}
+                              prestige={rMeta.prestige ?? 0}
+                              size="xs"
+                              showLevelBadge={false}
+                            />
+                          {/if}
+                          <button
+                            type="button"
+                            class="player-card-name-btn"
+                            onclick={(e) => openPostMatchPlayerCard(e, player.nickname)}
+                          >
+                            {player.nickname}
+                          </button>
+                        </span>
+                        <span class="col-pts red-txt">{player.points}</span>
+                        <span class="col-stat">{player.goals}</span>
+                        <span class="col-stat">{player.assists}</span>
+                        <span class="col-stat">{player.saves || 0}</span>
+                        <span class="col-stat">{player.passes}</span>
+                        <span class="col-stat">{player.shots}</span>
+                        <span class="col-arrow chevron-icon">{isExpanded ? '▲' : '▼'}</span>
+                      </div>
+
+                      <!-- Desglose de Puntos Acumulativos (Acordeón Interactivo) -->
+                      {#if isExpanded}
+                        <div class="accordion-drawer">
+                          <div class="drawer-grid">
+                            <div class="drawer-chip">
+                              <span class="chip-label">Gol (+100)</span>
+                              <span class="chip-val text-green">+{player.goals * 100}</span>
+                            </div>
+                            {#if player.powerGoals}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Gol Pot. (+30)</span>
+                                <span class="chip-val text-cyan">+{player.powerGoals * 30}</span>
+                              </div>
+                            {/if}
+                            {#if player.curveGoals}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Gol Ef. (+30)</span>
+                                <span class="chip-val text-purple">+{player.curveGoals * 30}</span>
+                              </div>
+                            {/if}
+                            <div class="drawer-chip">
+                              <span class="chip-label">Asistencia (+50)</span>
+                              <span class="chip-val text-cyan">+{player.assists * 50}</span>
+                            </div>
+                            {#if player.curveAssists}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Asist. Ef. (+20)</span>
+                                <span class="chip-val text-purple">+{player.curveAssists * 20}</span
+                                >
+                              </div>
+                            {/if}
+                            <div class="drawer-chip">
+                              <span class="chip-label">Atajada (+100)</span>
+                              <span class="chip-val text-gold">+{(player.saves || 0) * 100}</span>
+                            </div>
+                            <div class="drawer-chip">
+                              <span class="chip-label">Tiro (+20)</span>
+                              <span class="chip-val text-cyan">+{player.shots * 20}</span>
+                            </div>
+                            <div class="drawer-chip">
+                              <span class="chip-label">Pase (+10)</span>
+                              <span class="chip-val text-cyan">+{player.passes * 10}</span>
+                            </div>
+                            {#if player.hasHattrickBonus}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Hattrick (+100)</span>
+                                <span class="chip-val text-gold">+100</span>
+                              </div>
+                            {/if}
+                            {#if player.ownGoals}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Autogol (-50)</span>
+                                <span class="chip-val text-error">-{player.ownGoals * 50}</span>
+                              </div>
+                            {/if}
+                          </div>
+                        </div>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
+              </div>
+
+              <!-- TABLA BLUE -->
+              <div
+                class="team-table-box blue-box"
+                class:is-mobile-hidden={mobileStatsTeam !== 'blue'}
+                style="--captain-visitor-primary: {bluePrimaryColor}; --captain-visitor-glow: {bluePrimaryColor}40; --captain-visitor-tertiary: {blueKitTertiary};"
+              >
+                <div
+                  class="table-header blue-header captain-bicolor-header"
+                  style="background: {blueKitBg}; border: {blueHasOutline
+                    ? '1.5px solid #000000'
+                    : 'none'};"
+                >
+                  <span
+                    class="col-team-name-hdr"
+                    style="color: {blueKitTertiary}; {blueHasOutline
+                      ? '-webkit-text-stroke: 2px #000000; paint-order: stroke fill; text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;'
+                      : 'text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}">{blueTeamName}</span
+                  >
+                  <div
+                    class="col-headers-right"
+                    style="color: {blueKitTertiary}; {blueHasOutline
+                      ? 'text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000;'
+                      : ''}"
+                  >
+                    <span class="col-pts">PTS</span>
+                    <span class="col-stat" title="Goles">G</span>
+                    <span class="col-stat" title="Asistencias">A</span>
+                    <span class="col-stat" title="Atajadas">S</span>
+                    <span class="col-stat" title="Pases">P</span>
+                    <span class="col-stat" title="Tiros">T</span>
+                    <button
+                      type="button"
+                      class="btn-toggle-all"
+                      title="Alternar todos los desgloses"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        toggleAllTeam('blue');
+                      }}
+                    >
+                      {gameUI.blueTeamStats.length > 0 &&
+                      gameUI.blueTeamStats.every((p) => expandedPlayers.has(p.nickname))
+                        ? '▲'
+                        : '▼'}
+                    </button>
+                  </div>
+                </div>
+                <div class="table-scroll-body custom-scrollbar">
+                  {#each gameUI.blueTeamStats as player}
+                    {@const isExpanded = expandedPlayers.has(player.nickname)}
+                    {@const bMeta = findRosterMeta(player.nickname)}
+                    <div
+                      class="player-stat-row"
+                      class:is-mvp={player.isMvp}
+                      class:row-expanded={isExpanded}
+                    >
+                      <!-- svelte-ignore a11y_click_events_have_key_events -->
+                      <!-- svelte-ignore a11y_interactive_supports_focus -->
+                      <div
+                        class="row-summary accordion-trigger"
+                        role="button"
+                        tabindex="0"
+                        onclick={() => toggleAccordion(player.nickname)}
+                      >
+                        <span class="col-player bold" class:gold-player={player.isMvp}>
+                          {#if player.isMvp}
+                            <svg
+                              class="crown-svg-sm"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"></path>
+                            </svg>
+                          {:else if player.isCaptain}
+                            <span class="badge-cap blue">C</span>
+                          {/if}
+                          {#if bMeta && !bMeta.isBot}
+                            <AvatarWithFrame
+                              avatarUrl={bMeta.isGuest ? null : bMeta.avatarUrl}
+                              avatarPresetId={bMeta.avatarPresetId ?? 'preset_cyber_01'}
+                              fallbackText={bMeta.avatar || player.nickname}
+                              frameId={bMeta.isGuest
+                                ? 'frame_default'
+                                : (bMeta.frameId ?? 'frame_default')}
+                              level={bMeta.level ?? 1}
+                              prestige={bMeta.prestige ?? 0}
+                              size="xs"
+                              showLevelBadge={false}
+                            />
+                          {/if}
+                          <button
+                            type="button"
+                            class="player-card-name-btn"
+                            onclick={(e) => openPostMatchPlayerCard(e, player.nickname)}
+                          >
+                            {player.nickname}
+                          </button>
+                          {#if player.isHost}
+                            <span class="host-tag">(Host)</span>
+                          {/if}
+                        </span>
+                        <span
+                          class="col-pts"
+                          class:gold-txt={player.isMvp}
+                          class:blue-txt={!player.isMvp}
+                        >
+                          {player.points}
+                        </span>
+                        <span class="col-stat" class:gold-stat={player.isMvp}>{player.goals}</span>
+                        <span class="col-stat">{player.assists}</span>
+                        <span class="col-stat">{player.saves || 0}</span>
+                        <span class="col-stat">{player.passes}</span>
+                        <span class="col-stat">{player.shots}</span>
+                        <span class="col-arrow chevron-icon">{isExpanded ? '▲' : '▼'}</span>
+                      </div>
+
+                      <!-- Desglose de Puntos Acumulativos (Acordeón Interactivo) -->
+                      {#if isExpanded}
+                        <div class="accordion-drawer">
+                          <div class="drawer-grid">
+                            <div class="drawer-chip">
+                              <span class="chip-label">Gol (+100)</span>
+                              <span class="chip-val text-gold">+{player.goals * 100}</span>
+                            </div>
+                            {#if player.powerGoals}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Gol Pot. (+30)</span>
+                                <span class="chip-val text-cyan">+{player.powerGoals * 30}</span>
+                              </div>
+                            {/if}
+                            {#if player.curveGoals}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Gol Ef. (+30)</span>
+                                <span class="chip-val text-purple">+{player.curveGoals * 30}</span>
+                              </div>
+                            {/if}
+                            <div class="drawer-chip">
+                              <span class="chip-label">Asistencia (+50)</span>
+                              <span class="chip-val text-cyan">+{player.assists * 50}</span>
+                            </div>
+                            {#if player.curveAssists}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Asist. Ef. (+20)</span>
+                                <span class="chip-val text-purple">+{player.curveAssists * 20}</span
+                                >
+                              </div>
+                            {/if}
+                            <div class="drawer-chip">
+                              <span class="chip-label">Atajada (+100)</span>
+                              <span class="chip-val text-gold">+{(player.saves || 0) * 100}</span>
+                            </div>
+                            <div class="drawer-chip">
+                              <span class="chip-label">Tiro (+20)</span>
+                              <span class="chip-val text-cyan">+{player.shots * 20}</span>
+                            </div>
+                            <div class="drawer-chip">
+                              <span class="chip-label">Pase (+10)</span>
+                              <span class="chip-val text-cyan">+{player.passes * 10}</span>
+                            </div>
+                            {#if player.hasHattrickBonus}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Hattrick (+100)</span>
+                                <span class="chip-val text-gold">+100</span>
+                              </div>
+                            {/if}
+                            {#if player.ownGoals}
+                              <div class="drawer-chip">
+                                <span class="chip-label">Autogol (-50)</span>
+                                <span class="chip-val text-error">-{player.ownGoals * 50}</span>
+                              </div>
+                            {/if}
+                          </div>
+                        </div>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
               </div>
             </div>
           </div>
-        </div>
         </div>
       </div>
 
@@ -654,292 +727,303 @@
 
           <!-- Tarjeta Central del Menú de Sala (Regla canónica ** Invariant) -->
           <div class="lobby-card team-modal-card">
-          <!-- Cabecera de Sala -->
-          <div class="lobby-header-row">
-            <div class="room-title-identity">
-              <span class="pulse-live-dot"></span>
-              {#if gameUI.isPracticeMode}
-                <h2 class="room-title-text">MODO ENTRENAMIENTO (OFFLINE)</h2>
-              {:else}
-                <h2 class="room-title-text">
-                  [ {gameUI.activeRoomName || 'Torneo Nocturno'} - ID: <span class="text-cyan">{gameUI.matchId || 'CTNYRS'}</span> ]
-                </h2>
-              {/if}
-            </div>
-            <div class="header-action-group">
-              {#if !gameUI.isPracticeMode}
+            <!-- Cabecera de Sala -->
+            <div class="lobby-header-row">
+              <div class="room-title-identity">
+                <span class="pulse-live-dot"></span>
+                {#if gameUI.isPracticeMode}
+                  <h2 class="room-title-text">MODO ENTRENAMIENTO (OFFLINE)</h2>
+                {:else}
+                  <h2 class="room-title-text">
+                    [ {gameUI.activeRoomName || 'Torneo Nocturno'} - ID:
+                    <span class="text-cyan">{gameUI.matchId || 'CTNYRS'}</span> ]
+                  </h2>
+                {/if}
+              </div>
+              <div class="header-action-group">
+                {#if !gameUI.isPracticeMode}
+                  <button
+                    type="button"
+                    class="btn-hdr-action"
+                    title="Copiar enlace de sala"
+                    onclick={copyRoomLink}
+                  >
+                    <span>Copiar Link</span>
+                  </button>
+                {/if}
                 <button
                   type="button"
                   class="btn-hdr-action"
-                  title="Copiar enlace de sala"
-                  onclick={copyRoomLink}
+                  title="Ajustes Generales"
+                  onclick={openSettings}
                 >
-                  <span>Copiar Link</span>
+                  <span>Ajustes</span>
                 </button>
-              {/if}
-              <button
-                type="button"
-                class="btn-hdr-action"
-                title="Ajustes Generales"
-                onclick={openSettings}
-              >
-                <span>Ajustes</span>
-              </button>
-              <button
-                type="button"
-                class="btn-hdr-danger"
-                title="Salir de la sala"
-                onclick={handleLeaveRoom}
-              >
-                <span>Salir</span>
-              </button>
+                <button
+                  type="button"
+                  class="btn-hdr-danger"
+                  title="Salir de la sala"
+                  onclick={handleLeaveRoom}
+                >
+                  <span>Salir</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <!-- Cuerpo Asimétrico en 2 Columnas -->
-          <div class="lobby-body-cols">
-            <!-- Zona Izquierda: Reglas y Operación FSM (42%) -->
-            <div class="rules-fsm-col">
-              <div class="rules-scroll-section custom-scrollbar">
-                <!-- Cuadrícula 2x2 de Reglas -->
-                <div class="rules-grid-2x2">
-                  <div class="rule-select-field">
-                    <label for="slide-dur-select" class="rule-lbl">DURACIÓN</label>
-                    <select
-                      id="slide-dur-select"
-                      class="cyber-select"
-                      value={gameUI.timeLimitMinutes}
-                      disabled={!gameUI.isHost}
-                      onchange={(e) => {
-                        const val = Number((e.currentTarget as HTMLSelectElement).value);
-                        gameUI.timeLimitMinutes = val;
-                        gameUI.physicsModifiers.matchTimeMinutes = val;
-                        gameUI.onRoomConfigChanged?.({ timeLimit: val });
-                      }}
-                    >
-                      {#each Array.from({ length: 16 }, (_, i) => i) as t}
-                        <option value={t}>{t === 0 ? '0 (Indefinido)' : `${t} min`}</option>
-                      {/each}
-                    </select>
+            <!-- Cuerpo Asimétrico en 2 Columnas -->
+            <div class="lobby-body-cols">
+              <!-- Zona Izquierda: Reglas y Operación FSM (42%) -->
+              <div class="rules-fsm-col">
+                <div class="rules-scroll-section custom-scrollbar">
+                  <!-- Cuadrícula 2x2 de Reglas -->
+                  <div class="rules-grid-2x2">
+                    <div class="rule-select-field">
+                      <label for="slide-dur-select" class="rule-lbl">DURACIÓN</label>
+                      <select
+                        id="slide-dur-select"
+                        class="cyber-select"
+                        value={gameUI.timeLimitMinutes}
+                        disabled={!gameUI.isHost}
+                        onchange={(e) => {
+                          const val = Number((e.currentTarget as HTMLSelectElement).value);
+                          gameUI.timeLimitMinutes = val;
+                          gameUI.physicsModifiers.matchTimeMinutes = val;
+                          gameUI.onRoomConfigChanged?.({ timeLimit: val });
+                        }}
+                      >
+                        {#each Array.from({ length: 16 }, (_, i) => i) as t}
+                          <option value={t}>{t === 0 ? '0 (Indefinido)' : `${t} min`}</option>
+                        {/each}
+                      </select>
+                    </div>
+
+                    <div class="rule-select-field">
+                      <label for="slide-goal-select" class="rule-lbl">LÍMITE GOL</label>
+                      <select
+                        id="slide-goal-select"
+                        class="cyber-select"
+                        value={gameUI.scoreLimitGoals}
+                        disabled={!gameUI.isHost}
+                        onchange={(e) => {
+                          const val = Number((e.currentTarget as HTMLSelectElement).value);
+                          gameUI.scoreLimitGoals = val;
+                          gameUI.physicsModifiers.goalLimit = val;
+                          gameUI.onRoomConfigChanged?.({ scoreLimit: val });
+                        }}
+                      >
+                        {#each Array.from({ length: 16 }, (_, i) => i) as g}
+                          <option value={g}
+                            >{g === 0
+                              ? '0 (Sin límite)'
+                              : `${g} ${g === 1 ? 'gol' : 'goles'}`}</option
+                          >
+                        {/each}
+                      </select>
+                    </div>
+
+                    {#if !gameUI.isPracticeMode}
+                      <!-- Toggle Equipos Libres -->
+                      <div class="teams-lock-toggle-box">
+                        <span class="toggle-text">Equipos Libres</span>
+                        <button
+                          type="button"
+                          class="mini-switch"
+                          class:is-active={!gameUI.teamsLocked}
+                          disabled={!gameUI.isHost}
+                          onclick={() => gameUI.toggleTeamsLock()}
+                          aria-label="Bloquear o desbloquear equipos"
+                        >
+                          <span class="switch-thumb"></span>
+                        </button>
+                      </div>
+                    {/if}
+
+                    <!-- Botón Modificadores Físicos -->
+                    <button type="button" class="btn-open-modifiers" onclick={openModifiers}>
+                      <span>Modifiers</span>
+                    </button>
                   </div>
 
-                  <div class="rule-select-field">
-                    <label for="slide-goal-select" class="rule-lbl">LÍMITE GOL</label>
-                    <select
-                      id="slide-goal-select"
-                      class="cyber-select"
-                      value={gameUI.scoreLimitGoals}
-                      disabled={!gameUI.isHost}
-                      onchange={(e) => {
-                        const val = Number((e.currentTarget as HTMLSelectElement).value);
-                        gameUI.scoreLimitGoals = val;
-                        gameUI.physicsModifiers.goalLimit = val;
-                        gameUI.onRoomConfigChanged?.({ scoreLimit: val });
-                      }}
-                    >
-                      {#each Array.from({ length: 16 }, (_, i) => i) as g}
-                        <option value={g}>{g === 0 ? '0 (Sin límite)' : `${g} ${g === 1 ? 'gol' : 'goles'}`}</option>
-                      {/each}
-                    </select>
-                  </div>
+                  <!-- Selector de Estadio -->
+                  <button type="button" class="stadium-selector-banner" onclick={openStadiumSelect}>
+                    <div class="stadium-meta">
+                      <span class="stadium-lbl">ESTADIO SELECCIONADO</span>
+                      <span class="stadium-name"
+                        >{gameUI.activeStadiumName || 'AF 3v3 Official'}</span
+                      >
+                    </div>
+                    <span class="stadium-chevron">▾</span>
+                  </button>
 
                   {#if !gameUI.isPracticeMode}
-                    <!-- Toggle Equipos Libres -->
-                    <div class="teams-lock-toggle-box">
-                      <span class="toggle-text">Equipos Libres</span>
-                      <button
-                        type="button"
-                        class="mini-switch"
-                        class:is-active={!gameUI.teamsLocked}
-                        disabled={!gameUI.isHost}
-                        onclick={() => gameUI.toggleTeamsLock()}
-                        aria-label="Bloquear o desbloquear equipos"
-                      >
-                        <span class="switch-thumb"></span>
-                      </button>
+                    <!-- Ajustes Rápidos de Sala -->
+                    <div class="room-quick-params-card">
+                      <span class="params-title">Ajustes de Sala</span>
+                      <div class="param-row">
+                        <span class="param-lbl">Capacidad:</span>
+                        <div class="capacity-stepper">
+                          <button
+                            type="button"
+                            class="step-btn"
+                            disabled={!gameUI.isHost || (gameUI.activeRoom?.maxPlayers ?? 12) <= 2}
+                            onclick={() => {
+                              if (gameUI.activeRoom)
+                                gameUI.activeRoom.maxPlayers = Math.max(
+                                  2,
+                                  gameUI.activeRoom.maxPlayers - 2
+                                );
+                            }}>[-]</button
+                          >
+                          <span class="cap-val">{gameUI.activeRoom?.maxPlayers ?? 12}</span>
+                          <button
+                            type="button"
+                            class="step-btn"
+                            disabled={!gameUI.isHost || (gameUI.activeRoom?.maxPlayers ?? 12) >= 30}
+                            onclick={() => {
+                              if (gameUI.activeRoom)
+                                gameUI.activeRoom.maxPlayers = Math.min(
+                                  30,
+                                  gameUI.activeRoom.maxPlayers + 2
+                                );
+                            }}>[+]</button
+                          >
+                        </div>
+                      </div>
                     </div>
                   {/if}
-
-                  <!-- Botón Modificadores Físicos -->
-                  <button
-                    type="button"
-                    class="btn-open-modifiers"
-                    onclick={openModifiers}
-                  >
-                    <span>Modifiers</span>
-                  </button>
                 </div>
 
-                <!-- Selector de Estadio -->
-                <button
-                  type="button"
-                  class="stadium-selector-banner"
-                  onclick={openStadiumSelect}
-                >
-                  <div class="stadium-meta">
-                    <span class="stadium-lbl">ESTADIO SELECCIONADO</span>
-                    <span class="stadium-name">{gameUI.activeStadiumName || 'AF 3v3 Official'}</span>
-                  </div>
-                  <span class="stadium-chevron">▾</span>
-                </button>
-
-                {#if !gameUI.isPracticeMode}
-                  <!-- Ajustes Rápidos de Sala -->
-                  <div class="room-quick-params-card">
-                    <span class="params-title">Ajustes de Sala</span>
-                    <div class="param-row">
-                      <span class="param-lbl">Capacidad:</span>
-                      <div class="capacity-stepper">
-                        <button
-                          type="button"
-                          class="step-btn"
-                          disabled={!gameUI.isHost || (gameUI.activeRoom?.maxPlayers ?? 12) <= 2}
-                          onclick={() => {
-                            if (gameUI.activeRoom) gameUI.activeRoom.maxPlayers = Math.max(2, gameUI.activeRoom.maxPlayers - 2);
-                          }}
-                        >[-]</button>
-                        <span class="cap-val">{gameUI.activeRoom?.maxPlayers ?? 12}</span>
-                        <button
-                          type="button"
-                          class="step-btn"
-                          disabled={!gameUI.isHost || (gameUI.activeRoom?.maxPlayers ?? 12) >= 30}
-                          onclick={() => {
-                            if (gameUI.activeRoom) gameUI.activeRoom.maxPlayers = Math.min(30, gameUI.activeRoom.maxPlayers + 2);
-                          }}
-                        >[+]</button>
-                      </div>
-                    </div>
-                  </div>
-                {/if}
-              </div>
-
-              <!-- Subpanel inferior anclado FSM (Iniciar, Detener, Pausar) -->
-              <div class="fsm-actions-sticky">
-                <button
-                  type="button"
-                  id="btn-fsm-start"
-                  class="btn-start-match-cta"
-                  disabled={!gameUI.isHost}
-                  onclick={handleStartMatch}
-                >
-                  <span>INICIAR PARTIDO</span>
-                </button>
-                <div class="fsm-secondary-grid">
+                <!-- Subpanel inferior anclado FSM (Iniciar, Detener, Pausar) -->
+                <div class="fsm-actions-sticky">
                   <button
                     type="button"
-                    class="btn-fsm-stop"
+                    id="btn-fsm-start"
+                    class="btn-start-match-cta"
                     disabled={!gameUI.isHost}
-                    onclick={handleStopMatch}
+                    onclick={handleStartMatch}
                   >
-                    DETENER
+                    <span>INICIAR PARTIDO</span>
                   </button>
-                  <button
-                    type="button"
-                    class="btn-fsm-pause"
-                    disabled={!gameUI.isHost}
-                    onclick={handlePauseToggle}
-                  >
-                    PAUSAR
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Zona Derecha: Banquillos de Jugadores (3 Columnas Paralelas: 58%) -->
-            <div class="roster-benches-grid">
-              <!-- Columna RED -->
-              <div class="bench-col red-bench">
-                <div class="bench-hdr red">
-                  <button
-                    type="button"
-                    class="join-team-hdr"
-                    disabled={gameUI.teamsLocked && !gameUI.isHost}
-                    onclick={() => joinTeam('red')}
-                  >
-                    Red
-                  </button>
-                  <span class="count-chip red">{redPlayers.length}</span>
-                </div>
-                <div class="bench-player-list custom-scrollbar">
-                  {#each redPlayers as p (p.id)}
-                    <div class="bench-item red-border">
-                      <div class="bench-avatar red">{p.avatar || p.number}</div>
-                      <div class="bench-meta">
-                        <span class="b-name">{p.name || p.nickname}</span>
-                        {#if p.isAdmin}<span class="b-role red">Capitán C</span>{:else}<span class="b-role muted">Player</span>{/if}
-                      </div>
-                    </div>
-                  {:else}
-                    <div class="empty-bench-note">Sin jugadores</div>
-                  {/each}
+                  <div class="fsm-secondary-grid">
+                    <button
+                      type="button"
+                      class="btn-fsm-stop"
+                      disabled={!gameUI.isHost}
+                      onclick={handleStopMatch}
+                    >
+                      DETENER
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-fsm-pause"
+                      disabled={!gameUI.isHost}
+                      onclick={handlePauseToggle}
+                    >
+                      PAUSAR
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <!-- Columna SPECTATORS -->
-              <div class="bench-col spec-bench">
-                <div class="bench-hdr spec">
-                  <button
-                    type="button"
-                    class="join-team-hdr spec-hdr"
-                    onclick={() => joinTeam('spectator')}
-                  >
-                    Spec
-                  </button>
-                  <span class="count-chip spec">{specPlayers.length}</span>
-                </div>
-                <div class="bench-player-list custom-scrollbar">
-                  {#each specPlayers as p (p.id)}
-                    <div class="bench-item spec-border">
-                      <div class="bench-avatar spec">{p.avatar || p.number}</div>
-                      <div class="bench-meta">
-                        <span class="b-name">{p.name || p.nickname}</span>
-                        <span class="b-role muted">Viewer</span>
+              <!-- Zona Derecha: Banquillos de Jugadores (3 Columnas Paralelas: 58%) -->
+              <div class="roster-benches-grid">
+                <!-- Columna RED -->
+                <div class="bench-col red-bench">
+                  <div class="bench-hdr red">
+                    <button
+                      type="button"
+                      class="join-team-hdr"
+                      disabled={gameUI.teamsLocked && !gameUI.isHost}
+                      onclick={() => joinTeam('red')}
+                    >
+                      Red
+                    </button>
+                    <span class="count-chip red">{redPlayers.length}</span>
+                  </div>
+                  <div class="bench-player-list custom-scrollbar">
+                    {#each redPlayers as p (p.id)}
+                      <div class="bench-item red-border">
+                        <div class="bench-avatar red">{p.avatar || p.number}</div>
+                        <div class="bench-meta">
+                          <span class="b-name">{p.name || p.nickname}</span>
+                          {#if p.isAdmin}<span class="b-role red">Capitán C</span>{:else}<span
+                              class="b-role muted">Player</span
+                            >{/if}
+                        </div>
                       </div>
-                    </div>
-                  {:else}
-                    <div class="empty-bench-note">Sin espectadores</div>
-                  {/each}
+                    {:else}
+                      <div class="empty-bench-note">Sin jugadores</div>
+                    {/each}
+                  </div>
                 </div>
-              </div>
 
-              <!-- Columna BLUE -->
-              <div class="bench-col blue-bench">
-                <div class="bench-hdr blue">
-                  <button
-                    type="button"
-                    class="join-team-hdr blue-hdr"
-                    disabled={gameUI.teamsLocked && !gameUI.isHost}
-                    onclick={() => joinTeam('blue')}
-                  >
-                    Blue
-                  </button>
-                  <span class="count-chip blue">{bluePlayers.length}</span>
+                <!-- Columna SPECTATORS -->
+                <div class="bench-col spec-bench">
+                  <div class="bench-hdr spec">
+                    <button
+                      type="button"
+                      class="join-team-hdr spec-hdr"
+                      onclick={() => joinTeam('spectator')}
+                    >
+                      Spec
+                    </button>
+                    <span class="count-chip spec">{specPlayers.length}</span>
+                  </div>
+                  <div class="bench-player-list custom-scrollbar">
+                    {#each specPlayers as p (p.id)}
+                      <div class="bench-item spec-border">
+                        <div class="bench-avatar spec">{p.avatar || p.number}</div>
+                        <div class="bench-meta">
+                          <span class="b-name">{p.name || p.nickname}</span>
+                          <span class="b-role muted">Viewer</span>
+                        </div>
+                      </div>
+                    {:else}
+                      <div class="empty-bench-note">Sin espectadores</div>
+                    {/each}
+                  </div>
                 </div>
-                <div class="bench-player-list custom-scrollbar">
-                  {#each bluePlayers as p (p.id)}
-                    <div class="bench-item blue-border" class:is-host-gold={p.isHost}>
-                      <div class="bench-avatar" class:gold={p.isHost} class:blue={!p.isHost}>
-                        {p.avatar || p.number || 'H'}
+
+                <!-- Columna BLUE -->
+                <div class="bench-col blue-bench">
+                  <div class="bench-hdr blue">
+                    <button
+                      type="button"
+                      class="join-team-hdr blue-hdr"
+                      disabled={gameUI.teamsLocked && !gameUI.isHost}
+                      onclick={() => joinTeam('blue')}
+                    >
+                      Blue
+                    </button>
+                    <span class="count-chip blue">{bluePlayers.length}</span>
+                  </div>
+                  <div class="bench-player-list custom-scrollbar">
+                    {#each bluePlayers as p (p.id)}
+                      <div class="bench-item blue-border" class:is-host-gold={p.isHost}>
+                        <div class="bench-avatar" class:gold={p.isHost} class:blue={!p.isHost}>
+                          {p.avatar || p.number || 'H'}
+                        </div>
+                        <div class="bench-meta">
+                          <span class="b-name" class:gold-text={p.isHost}
+                            >{p.name || p.nickname}</span
+                          >
+                          {#if p.isHost}
+                            <span class="b-role gold">Host</span>
+                          {:else if p.isAdmin}
+                            <span class="b-role blue">Capitán C</span>
+                          {:else}
+                            <span class="b-role muted">Player</span>
+                          {/if}
+                        </div>
                       </div>
-                      <div class="bench-meta">
-                        <span class="b-name" class:gold-text={p.isHost}>{p.name || p.nickname}</span>
-                        {#if p.isHost}
-                          <span class="b-role gold">Host</span>
-                        {:else if p.isAdmin}
-                          <span class="b-role blue">Capitán C</span>
-                        {:else}
-                          <span class="b-role muted">Player</span>
-                        {/if}
-                      </div>
-                    </div>
-                  {:else}
-                    <div class="empty-bench-note">Sin jugadores</div>
-                  {/each}
+                    {:else}
+                      <div class="empty-bench-note">Sin jugadores</div>
+                    {/each}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
         </div>
       </div>
     </div>
@@ -1030,12 +1114,16 @@
     background: #00e5ff;
     color: #0a101a;
     border: 2px solid #a5f3fc;
-    box-shadow: 0 0 20px rgba(0, 229, 255, 0.65), 0 0 40px rgba(0, 229, 255, 0.35);
+    box-shadow:
+      0 0 20px rgba(0, 229, 255, 0.65),
+      0 0 40px rgba(0, 229, 255, 0.35);
   }
 
   .right-btn:hover {
     background: #38bdf8;
-    box-shadow: 0 0 25px rgba(0, 229, 255, 0.85), 0 0 50px rgba(0, 229, 255, 0.5);
+    box-shadow:
+      0 0 25px rgba(0, 229, 255, 0.85),
+      0 0 50px rgba(0, 229, 255, 0.5);
     transform: translateY(-50%) scale(1.05);
   }
 
@@ -1044,12 +1132,16 @@
     background: #ffd700;
     color: #0a101a;
     border: 2px solid #fff275;
-    box-shadow: 0 0 20px rgba(255, 215, 0, 0.65), 0 0 40px rgba(255, 215, 0, 0.35);
+    box-shadow:
+      0 0 20px rgba(255, 215, 0, 0.65),
+      0 0 40px rgba(255, 215, 0, 0.35);
   }
 
   .left-btn:hover {
     background: #ffe033;
-    box-shadow: 0 0 25px rgba(255, 215, 0, 0.85), 0 0 50px rgba(255, 215, 0, 0.5);
+    box-shadow:
+      0 0 25px rgba(255, 215, 0, 0.85),
+      0 0 50px rgba(255, 215, 0, 0.5);
     transform: translateY(-50%) scale(1.05);
   }
 
@@ -1074,7 +1166,9 @@
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid #00e5ff;
     border-radius: 10px;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35), inset 0 0 12px rgba(0, 229, 255, 0.15);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.35),
+      inset 0 0 12px rgba(0, 229, 255, 0.15);
     padding: 1.25rem 1.5rem;
     display: flex;
     flex-direction: column;
@@ -1219,7 +1313,6 @@
     border-radius: 0.2rem;
   }
 
-
   /* Tablas Duales */
   .tables-parallel-grid {
     display: grid;
@@ -1264,7 +1357,9 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.5rem 0.75rem;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.9),
+      0 0 6px rgba(0, 0, 0, 0.8);
     border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   }
 
@@ -1306,10 +1401,22 @@
     color: #00e5ff;
   }
 
-  .col-player { flex: 1; text-align: left; }
-  .col-pts { width: 44px; text-align: right; }
-  .col-stat { width: 26px; text-align: center; }
-  .col-arrow { width: 22px; text-align: center; }
+  .col-player {
+    flex: 1;
+    text-align: left;
+  }
+  .col-pts {
+    width: 44px;
+    text-align: right;
+  }
+  .col-stat {
+    width: 26px;
+    text-align: center;
+  }
+  .col-arrow {
+    width: 22px;
+    text-align: center;
+  }
 
   .btn-toggle-all {
     background: transparent;
@@ -1323,7 +1430,9 @@
     align-items: center;
     justify-content: center;
     opacity: 0.85;
-    transition: opacity 0.15s ease, transform 0.15s ease;
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease;
   }
   .btn-toggle-all:hover {
     opacity: 1;
@@ -1395,16 +1504,36 @@
     font-size: 0.7rem;
   }
 
-  .badge-cap.red { color: #ff4757; }
-  .badge-cap.blue { color: #00e5ff; }
+  .badge-cap.red {
+    color: #ff4757;
+  }
+  .badge-cap.blue {
+    color: #00e5ff;
+  }
 
-  .host-tag { font-size: 0.65rem; color: #849396; font-weight: normal; }
+  .host-tag {
+    font-size: 0.65rem;
+    color: #849396;
+    font-weight: normal;
+  }
 
-  .col-pts.red-txt { color: #ff4757; font-weight: 800; }
-  .col-pts.blue-txt { color: #00e5ff; font-weight: 800; }
-  .col-pts.gold-txt { color: #ffe16d; font-weight: 900; }
+  .col-pts.red-txt {
+    color: #ff4757;
+    font-weight: 800;
+  }
+  .col-pts.blue-txt {
+    color: #00e5ff;
+    font-weight: 800;
+  }
+  .col-pts.gold-txt {
+    color: #ffe16d;
+    font-weight: 900;
+  }
 
-  .gold-stat { color: #ffe16d; font-weight: 800; }
+  .gold-stat {
+    color: #ffe16d;
+    font-weight: 800;
+  }
 
   .chevron-icon {
     font-size: 0.65rem;
@@ -1446,11 +1575,21 @@
     font-weight: 800;
   }
 
-  .text-cyan { color: #00e5ff; }
-  .text-green { color: #2ecc71; }
-  .text-gold { color: #ffe16d; }
-  .text-purple { color: #d070ff; }
-  .text-error { color: #ff4757; }
+  .text-cyan {
+    color: #00e5ff;
+  }
+  .text-green {
+    color: #2ecc71;
+  }
+  .text-gold {
+    color: #ffe16d;
+  }
+  .text-purple {
+    color: #d070ff;
+  }
+  .text-error {
+    color: #ff4757;
+  }
 
   /* CABECERA DE SALA (SLIDE 1) */
   .lobby-header-row {
@@ -1714,7 +1853,9 @@
     font-size: 0.75rem;
   }
 
-  .param-lbl { color: #849396; }
+  .param-lbl {
+    color: #849396;
+  }
 
   .capacity-stepper {
     display: flex;
@@ -1853,9 +1994,15 @@
     flex-direction: column;
   }
 
-  .bench-col.red-bench { border: 1px solid rgba(255, 71, 87, 0.4); }
-  .bench-col.spec-bench { border: 1px solid rgba(255, 255, 255, 0.15); }
-  .bench-col.blue-bench { border: 1px solid rgba(0, 229, 255, 0.4); }
+  .bench-col.red-bench {
+    border: 1px solid rgba(255, 71, 87, 0.4);
+  }
+  .bench-col.spec-bench {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
+  .bench-col.blue-bench {
+    border: 1px solid rgba(0, 229, 255, 0.4);
+  }
 
   .bench-hdr {
     padding: 0.35rem 0.5rem;
@@ -1865,9 +2012,18 @@
     flex-shrink: 0;
   }
 
-  .bench-hdr.red { background: rgba(255, 71, 87, 0.2); border-bottom: 1px solid rgba(255, 71, 87, 0.4); }
-  .bench-hdr.spec { background: rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
-  .bench-hdr.blue { background: rgba(0, 229, 255, 0.2); border-bottom: 1px solid rgba(0, 229, 255, 0.4); }
+  .bench-hdr.red {
+    background: rgba(255, 71, 87, 0.2);
+    border-bottom: 1px solid rgba(255, 71, 87, 0.4);
+  }
+  .bench-hdr.spec {
+    background: rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  }
+  .bench-hdr.blue {
+    background: rgba(0, 229, 255, 0.2);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.4);
+  }
 
   .join-team-hdr {
     background: none;
@@ -1879,9 +2035,15 @@
     cursor: pointer;
   }
 
-  .bench-hdr.red .join-team-hdr { color: #ff4757; }
-  .bench-hdr.blue .join-team-hdr { color: #00e5ff; }
-  .bench-hdr.spec .join-team-hdr { color: #849396; }
+  .bench-hdr.red .join-team-hdr {
+    color: #ff4757;
+  }
+  .bench-hdr.blue .join-team-hdr {
+    color: #00e5ff;
+  }
+  .bench-hdr.spec .join-team-hdr {
+    color: #849396;
+  }
 
   .count-chip {
     font-family: 'JetBrains Mono', monospace;
@@ -1891,9 +2053,18 @@
     border-radius: 0.2rem;
   }
 
-  .count-chip.red { background: rgba(255, 71, 87, 0.25); color: #ff4757; }
-  .count-chip.blue { background: rgba(0, 229, 255, 0.25); color: #00e5ff; }
-  .count-chip.spec { background: rgba(255, 255, 255, 0.1); color: #849396; }
+  .count-chip.red {
+    background: rgba(255, 71, 87, 0.25);
+    color: #ff4757;
+  }
+  .count-chip.blue {
+    background: rgba(0, 229, 255, 0.25);
+    color: #00e5ff;
+  }
+  .count-chip.spec {
+    background: rgba(255, 255, 255, 0.1);
+    color: #849396;
+  }
 
   .bench-player-list {
     flex: 1;
@@ -1915,9 +2086,15 @@
     border-left: 2px solid transparent;
   }
 
-  .bench-item.red-border { border-left-color: #ff4757; }
-  .bench-item.blue-border { border-left-color: #00e5ff; }
-  .bench-item.spec-border { border-left-color: #849396; }
+  .bench-item.red-border {
+    border-left-color: #ff4757;
+  }
+  .bench-item.blue-border {
+    border-left-color: #00e5ff;
+  }
+  .bench-item.spec-border {
+    border-left-color: #849396;
+  }
   .bench-item.is-host-gold {
     background: rgba(255, 219, 60, 0.1);
     border-left-color: #ffe16d;
@@ -1936,10 +2113,22 @@
     flex-shrink: 0;
   }
 
-  .bench-avatar.red { background: #ff4757; color: #ffffff; }
-  .bench-avatar.blue { background: #00e5ff; color: #00363d; }
-  .bench-avatar.spec { background: #3b494c; color: #ffffff; }
-  .bench-avatar.gold { background: #ffe16d; color: #050811; }
+  .bench-avatar.red {
+    background: #ff4757;
+    color: #ffffff;
+  }
+  .bench-avatar.blue {
+    background: #00e5ff;
+    color: #00363d;
+  }
+  .bench-avatar.spec {
+    background: #3b494c;
+    color: #ffffff;
+  }
+  .bench-avatar.gold {
+    background: #ffe16d;
+    color: #050811;
+  }
 
   .bench-meta {
     display: flex;
@@ -1957,17 +2146,30 @@
     text-overflow: ellipsis;
   }
 
-  .b-name.gold-text { color: #ffe16d; }
+  .b-name.gold-text {
+    color: #ffe16d;
+  }
 
   .b-role {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.6rem;
   }
 
-  .b-role.red { color: #ff4757; font-weight: 700; }
-  .b-role.blue { color: #00e5ff; font-weight: 700; }
-  .b-role.gold { color: #ffe16d; font-weight: 700; }
-  .b-role.muted { color: #849396; }
+  .b-role.red {
+    color: #ff4757;
+    font-weight: 700;
+  }
+  .b-role.blue {
+    color: #00e5ff;
+    font-weight: 700;
+  }
+  .b-role.gold {
+    color: #ffe16d;
+    font-weight: 700;
+  }
+  .b-role.muted {
+    color: #849396;
+  }
 
   .empty-bench-note {
     font-family: 'Chivo', system-ui, sans-serif;
@@ -2009,8 +2211,12 @@
   @media (max-width: 960px), (max-height: 520px) {
     .team-modal-card {
       width: min(96vw, 920px);
-      height: calc(100dvh - 18px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      max-height: calc(100dvh - 18px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(
+        100dvh - 18px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
+      max-height: calc(
+        100dvh - 18px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
       padding: 0.55rem 0.65rem;
       gap: 0.38rem;
     }
@@ -2117,9 +2323,20 @@
       display: none;
     }
 
-    .col-pts { width: 40px; font-size: 0.68rem; flex-shrink: 0; }
-    .col-stat { width: 24px; font-size: 0.68rem; flex-shrink: 0; }
-    .col-arrow { width: 18px; flex-shrink: 0; }
+    .col-pts {
+      width: 40px;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+    }
+    .col-stat {
+      width: 24px;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+    }
+    .col-arrow {
+      width: 18px;
+      flex-shrink: 0;
+    }
 
     .table-scroll-body {
       max-height: none;

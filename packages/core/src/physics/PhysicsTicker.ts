@@ -11,7 +11,12 @@ export class PhysicsTicker {
 
   constructor() {
     const g = globalThis as any;
-    if (typeof g !== 'undefined' && typeof g.Worker === 'function' && typeof g.Blob === 'function' && typeof g.URL?.createObjectURL === 'function') {
+    if (
+      typeof g !== 'undefined' &&
+      typeof g.Worker === 'function' &&
+      typeof g.Blob === 'function' &&
+      typeof g.URL?.createObjectURL === 'function'
+    ) {
       try {
         const workerCode = `
           let intervalId = null;

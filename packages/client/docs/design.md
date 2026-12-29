@@ -199,28 +199,34 @@ To guarantee pitch visibility, traditional blurred backdrop-filters are banned. 
 
 ## Shapes
 
-The HUD uses a tactical, moderate-radius architectural form factor (`roundedness: 2`). Elements have a clean, technical corner radius of `0.5rem`, reinforced with structural outlines to maintain the telemetry cockpit feel while offering a slightly softer interface geometry than base sharp layouts. 
+The HUD uses a tactical, moderate-radius architectural form factor (`roundedness: 2`). Elements have a clean, technical corner radius of `0.5rem`, reinforced with structural outlines to maintain the telemetry cockpit feel while offering a slightly softer interface geometry than base sharp layouts.
 
 Pill shapes are explicitly avoided in favor of crisp rectangular cartridges and containers.
 
 ## Components
 
 ### Buttons & Trigger Cartridges
+
 - **Primary Cyber Button:** Background `rgba(0, 229, 255, 0.1)`, 1px border `#00e5ff`, text `#00e5ff` (`Chivo` 12px bold, uppercase, tracking +0.08em). On hover, background shifts to `#00e5ff`, text turns `#0a101a`, and box-shadow triggers `0 0 16px rgba(0, 229, 255, 0.5)`.
 - **Danger / Forfeit Button:** 1px border `#ff4757`, background `rgba(255, 71, 87, 0.1)`, text `#ff4757`. Hover glows red `0 0 16px rgba(255, 71, 87, 0.4)`.
 
 ### Chips & Stat Badges
+
 - Compact telemetry cartridges (`padding: 2px 8px`, border-radius 4px). Monospace typography (`label-mono-sm`).
 - Team indicators use solid left-border accents (3px border-left in Team Red `#e74c3c` or Team Blue `#3498db`).
 
 ### Scoreboard & Clock HUD
+
 - Floating horizontal pill-box at viewport top. Central clock rendered in `label-mono-lg` with an electric cyan border separator. Team scores flanked left and right in high-contrast tabular weights.
 
 ### Minimap & Radar
+
 - Bordered in `rgba(0, 229, 255, 0.3)`. Pure transparent pitch field backplate with vector line markings. Player blips rendered with hard glow vectors in `#3498db` and `#e74c3c`, with the ball highlighted in `#ffd700`.
 
 ### Input Fields & Controls
+
 - Tactical data insets. Background `rgba(16, 24, 38, 0.95)`, 1px border `rgba(255, 255, 255, 0.15)`. Active focus transitions border to `#00e5ff` with an inner cyan baseline glow.
 
 ### Checkboxes & Radios
+
 - Sharp, squared 14px boxes with 1px borders in `rgba(0, 229, 255, 0.4)`. Checked states render a solid inner diamond pip in `#00e5ff`.

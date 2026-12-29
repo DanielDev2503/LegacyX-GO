@@ -178,7 +178,8 @@ type EventCallback = (payload: any) => void;
 
 export function getDefaultSignalingUrl(): string {
   if (typeof window === 'undefined') return 'ws://localhost:8080';
-  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_SIGNALING_URL;
+  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_SIGNALING_URL;
   if (envUrl) return envUrl;
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   // Si estamos en Vite dev server (puerto 5173), apunta al backend (8080)
@@ -206,8 +207,17 @@ export class SignalingClient {
   private reconnectAttempt = 0;
   private intentionalDisconnect = false;
   private lastPongReceivedAt = 0;
-  private activeHostedRoom: { roomId: string; reclaimToken?: string; previousPeerId: string } | null = null;
-  private activeGuestRoom: { roomId: string; password?: string; nickname?: string; isGuest?: boolean } | null = null;
+  private activeHostedRoom: {
+    roomId: string;
+    reclaimToken?: string;
+    previousPeerId: string;
+  } | null = null;
+  private activeGuestRoom: {
+    roomId: string;
+    password?: string;
+    nickname?: string;
+    isGuest?: boolean;
+  } | null = null;
   private reclaimInFlight: boolean = false;
   private listeners = new Map<string, Set<EventCallback>>();
   private connectPromise: Promise<void> | null = null;
@@ -261,13 +271,17 @@ export class SignalingClient {
 
   private static getWsReadyStateConstants(): { connecting: number; open: number } {
     const connecting =
-      typeof WebSocket !== 'undefined' && typeof WebSocket.CONNECTING === 'number' ? WebSocket.CONNECTING : 0;
-    const open = typeof WebSocket !== 'undefined' && typeof WebSocket.OPEN === 'number' ? WebSocket.OPEN : 1;
+      typeof WebSocket !== 'undefined' && typeof WebSocket.CONNECTING === 'number'
+        ? WebSocket.CONNECTING
+        : 0;
+    const open =
+      typeof WebSocket !== 'undefined' && typeof WebSocket.OPEN === 'number' ? WebSocket.OPEN : 1;
     return { connecting, open };
   }
 
   public setUserId(userId: string | null, accessToken?: string | null): void {
-    const normalized = typeof userId === 'string' && userId.trim().length > 0 ? userId.trim() : null;
+    const normalized =
+      typeof userId === 'string' && userId.trim().length > 0 ? userId.trim() : null;
     this.userId = normalized;
     const resolvedToken = normalized
       ? typeof accessToken === 'string' && accessToken.trim()
@@ -299,7 +313,10 @@ export class SignalingClient {
     }
   }
 
-  public identify(userId: string | null = this.userId, accessToken: string | null = this.accessToken): void {
+  public identify(
+    userId: string | null = this.userId,
+    accessToken: string | null = this.accessToken
+  ): void {
     if (userId !== undefined) {
       this.userId = typeof userId === 'string' && userId.trim().length > 0 ? userId.trim() : null;
     }
@@ -451,7 +468,11 @@ export class SignalingClient {
     });
   }
 
-  private probeViaWebRtc(roomId: string, probeId: string, hostPeerId?: string): Promise<number | null> {
+  private probeViaWebRtc(
+    roomId: string,
+    probeId: string,
+    hostPeerId?: string
+  ): Promise<number | null> {
     this.activeRtcProbeIds.add(probeId);
     return new Promise<number | null>((resolve) => {
       let settled = false;
@@ -520,7 +541,10 @@ export class SignalingClient {
             const rtt = Math.max(1, Math.round(performance.now() - sentT));
             samples.push(rtt);
             if (samples.length >= 2) {
-              const avg = Math.max(1, Math.round(samples.reduce((a, b) => a + b, 0) / samples.length));
+              const avg = Math.max(
+                1,
+                Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)
+              );
               finish(avg);
             } else if (!sampleGraceTimer) {
               sampleGraceTimer = setTimeout(() => {
@@ -571,7 +595,10 @@ export class SignalingClient {
     }
 
     const cached = this.roomPingCache.get(roomId);
-    if (cached && performance.now() - cached.measuredAtPerf < SignalingClient.ROOM_PING_CACHE_TTL_MS) {
+    if (
+      cached &&
+      performance.now() - cached.measuredAtPerf < SignalingClient.ROOM_PING_CACHE_TTL_MS
+    ) {
       this.onRoomPingResult?.(roomId, cached.ms);
       return Promise.resolve(cached.ms);
     }
@@ -630,7 +657,11 @@ export class SignalingClient {
     this.lastPongReceivedAt = Date.now();
     this.measurePing();
     this.pingInterval = setInterval(() => {
-      if (this.isOpen() && this.lastPongReceivedAt > 0 && Date.now() - this.lastPongReceivedAt > SignalingClient.HEARTBEAT_STALE_TIMEOUT_MS) {
+      if (
+        this.isOpen() &&
+        this.lastPongReceivedAt > 0 &&
+        Date.now() - this.lastPongReceivedAt > SignalingClient.HEARTBEAT_STALE_TIMEOUT_MS
+      ) {
         // Socket zombie sin respuesta del servidor -> cerrar para disparar reconexión con backoff
         try {
           this.ws?.close();
@@ -722,9 +753,13 @@ export class SignalingClient {
     this.send({
       type: 'join_room',
       roomId: this.activeGuestRoom.roomId,
-      ...(this.activeGuestRoom.password !== undefined ? { password: this.activeGuestRoom.password } : {}),
+      ...(this.activeGuestRoom.password !== undefined
+        ? { password: this.activeGuestRoom.password }
+        : {}),
       ...(this.activeGuestRoom.nickname ? { nickname: this.activeGuestRoom.nickname } : {}),
-      ...(this.activeGuestRoom.isGuest !== undefined ? { isGuest: this.activeGuestRoom.isGuest } : {}),
+      ...(this.activeGuestRoom.isGuest !== undefined
+        ? { isGuest: this.activeGuestRoom.isGuest }
+        : {}),
       userId: this.userId ?? undefined,
       clientSessionId: this.clientSessionId,
       ...(activeToken ? { accessToken: activeToken } : {})
@@ -831,7 +866,10 @@ export class SignalingClient {
           this.lastPongReceivedAt = Date.now();
           try {
             const msg = JSON.parse(event.data as string) as SignalingMessage;
-            if ((msg.type === 'ROOM_CREATED' || msg.type === 'room_created') && typeof msg.roomId === 'string') {
+            if (
+              (msg.type === 'ROOM_CREATED' || msg.type === 'room_created') &&
+              typeof msg.roomId === 'string'
+            ) {
               if (typeof msg.reclaimToken === 'string' && msg.reclaimToken) {
                 this.setActiveHostedRoom(msg.roomId, msg.reclaimToken);
               }
@@ -845,7 +883,10 @@ export class SignalingClient {
                 this.peerId = msg.hostPeerId.trim();
                 this.hasAdoptedServerPeerId = true;
               }
-              this.setActiveHostedRoom(msg.roomId, typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined);
+              this.setActiveHostedRoom(
+                msg.roomId,
+                typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined
+              );
             }
             if (typeof msg.onlineCount === 'number') {
               this.onlineCount = msg.onlineCount;
@@ -874,7 +915,10 @@ export class SignalingClient {
               }
               return;
             }
-            if ((msg.type === 'room_list' || msg.type === 'ROOM_LIST') && Array.isArray(msg.rooms)) {
+            if (
+              (msg.type === 'room_list' || msg.type === 'ROOM_LIST') &&
+              Array.isArray(msg.rooms)
+            ) {
               for (const r of msg.rooms as Array<Record<string, unknown>>) {
                 const rid = typeof r?.id === 'string' ? r.id : '';
                 if (!rid) continue;
@@ -944,12 +988,19 @@ export class SignalingClient {
               if (roomId && resolvedMs > 0) {
                 msg.ping = resolvedMs;
                 msg.pingMs = resolvedMs;
-                this.roomPingCache.set(roomId, { ms: resolvedMs, measuredAtPerf: performance.now() });
+                this.roomPingCache.set(roomId, {
+                  ms: resolvedMs,
+                  measuredAtPerf: performance.now()
+                });
                 this.onRoomPingResult?.(roomId, resolvedMs);
               }
             }
             if (msg.type === 'WELCOME') {
-              if (!this.hasAdoptedServerPeerId && typeof msg.peerId === 'string' && msg.peerId.trim()) {
+              if (
+                !this.hasAdoptedServerPeerId &&
+                typeof msg.peerId === 'string' &&
+                msg.peerId.trim()
+              ) {
                 this.peerId = msg.peerId.trim();
                 this.hasAdoptedServerPeerId = true;
               }
@@ -957,13 +1008,18 @@ export class SignalingClient {
                 this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
               }
             }
-            if ((msg.type === 'ice_config' || msg.type === 'WELCOME') && Array.isArray(msg.iceServers)) {
+            if (
+              (msg.type === 'ice_config' || msg.type === 'WELCOME') &&
+              Array.isArray(msg.iceServers)
+            ) {
               console.log('[WebRTC] Servidores ICE recibidos de señalización:', msg.iceServers);
               setDynamicIceServers(msg.iceServers);
               const hasMeteredTurn = msg.iceServers.some((s) => {
                 const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
                 return urls.some(
-                  (u) => typeof u === 'string' && (u.includes('relay.metered.ca') || u.includes('.metered.live'))
+                  (u) =>
+                    typeof u === 'string' &&
+                    (u.includes('relay.metered.ca') || u.includes('.metered.live'))
                 );
               });
               if (hasMeteredTurn) {
@@ -986,7 +1042,11 @@ export class SignalingClient {
                 eventKeys.add('room_joined');
                 eventKeys.add('JOIN_SUCCESS');
                 eventKeys.add('join_success');
-              } else if (upper === 'ROOM_CLOSED' || upper === 'HOST_DISCONNECT' || upper === 'HOST_LEFT') {
+              } else if (
+                upper === 'ROOM_CLOSED' ||
+                upper === 'HOST_DISCONNECT' ||
+                upper === 'HOST_LEFT'
+              ) {
                 eventKeys.add('ROOM_CLOSED');
                 eventKeys.add('room_closed');
                 eventKeys.add('HOST_DISCONNECT');
@@ -1063,7 +1123,11 @@ export class SignalingClient {
         if (!this.intentionalDisconnect && !this.sessionReplaced) {
           this.scheduleAutoReconnect();
         }
-        settleReject(err instanceof Error ? err : new Error(String(err || 'Signaling WebSocket connection failed')));
+        settleReject(
+          err instanceof Error
+            ? err
+            : new Error(String(err || 'Signaling WebSocket connection failed'))
+        );
       }
     });
 
@@ -1097,7 +1161,11 @@ export class SignalingClient {
       ...msg
     };
     const { open } = SignalingClient.getWsReadyStateConstants();
-    if (this.ws && (this.isConnected || this.ws.readyState === open) && this.ws.readyState === open) {
+    if (
+      this.ws &&
+      (this.isConnected || this.ws.readyState === open) &&
+      this.ws.readyState === open
+    ) {
       this.ws.send(JSON.stringify(payload));
     }
   }
@@ -1162,7 +1230,12 @@ export class SignalingClient {
     });
   }
 
-  public sendOffer(roomId: string, senderPeerId: string, targetPeerId: string, sdp: RTCSessionDescriptionInit): void {
+  public sendOffer(
+    roomId: string,
+    senderPeerId: string,
+    targetPeerId: string,
+    sdp: RTCSessionDescriptionInit
+  ): void {
     this.send({
       type: 'offer',
       roomId,
@@ -1172,7 +1245,12 @@ export class SignalingClient {
     });
   }
 
-  public sendAnswer(roomId: string, senderPeerId: string, targetPeerId: string, sdp: RTCSessionDescriptionInit): void {
+  public sendAnswer(
+    roomId: string,
+    senderPeerId: string,
+    targetPeerId: string,
+    sdp: RTCSessionDescriptionInit
+  ): void {
     this.send({
       type: 'answer',
       roomId,
@@ -1207,7 +1285,10 @@ export class SignalingClient {
     if (this.sessionReplaced) {
       return;
     }
-    if (this.connectPromise || (this.ws && (this.ws.readyState === open || this.ws.readyState === connecting))) {
+    if (
+      this.connectPromise ||
+      (this.ws && (this.ws.readyState === open || this.ws.readyState === connecting))
+    ) {
       return;
     }
     void this.ensureConnected().catch(() => {});
@@ -1233,4 +1314,3 @@ export class SignalingClient {
 }
 
 export const sharedSignaling = new SignalingClient();
-

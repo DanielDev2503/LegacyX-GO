@@ -47,11 +47,7 @@ function recordCall(plugin: string, method: string, args: unknown[] = []): void 
   });
 }
 
-function addPluginListener(
-  plugin: string,
-  eventName: string,
-  callback: (payload?: any) => void
-) {
+function addPluginListener(plugin: string, eventName: string, callback: (payload?: any) => void) {
   const id = mockState.nextListenerId++;
   mockState.listeners.push({ id, plugin, eventName, callback });
   return {

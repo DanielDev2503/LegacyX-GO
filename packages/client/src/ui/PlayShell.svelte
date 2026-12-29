@@ -42,7 +42,12 @@
   import { gameApp } from '../net/GameApp.js';
   import { SimulationTicker } from '../net/SimulationTicker.js';
   import { SharedSimSync, type SharedSimSyncTelemetry } from '../net/SharedSimSync.js';
-  import { computeMouseMovementVector, findActiveGamepad, mouseButtonToCode, pollGamepadInput } from '../controllers/InputManager.js';
+  import {
+    computeMouseMovementVector,
+    findActiveGamepad,
+    mouseButtonToCode,
+    pollGamepadInput
+  } from '../controllers/InputManager.js';
   import { matchRecorder } from '../recorder/MatchRecorder.svelte.js';
   import { userProfile } from './state/userProfile.svelte.js';
   import { chatStore } from './state/ChatStore.svelte.js';
@@ -110,7 +115,8 @@
       // Ignore storage access errors
     }
     try {
-      if (typeof document !== 'undefined' && document.cookie.includes(`${NATIVE_OAUTH_COOKIE}=1`)) return true;
+      if (typeof document !== 'undefined' && document.cookie.includes(`${NATIVE_OAUTH_COOKIE}=1`))
+        return true;
     } catch {
       // Ignore cookie access errors
     }
@@ -262,7 +268,11 @@
     };
     const onTouchRestoreControls = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return;
-      if (gameUI.currentScreen !== 'IN_GAME' || gameUI.activeModal !== 'NONE' || gameUI.isHudEditorOpen) {
+      if (
+        gameUI.currentScreen !== 'IN_GAME' ||
+        gameUI.activeModal !== 'NONE' ||
+        gameUI.isHudEditorOpen
+      ) {
         return;
       }
       if ((e.target as Element | null)?.closest?.('.canvas-layer')) {
@@ -282,8 +292,6 @@
       window.removeEventListener('pointerdown', onTouchRestoreControls);
     };
   });
-
-
 
   let lastMusicContext: 'lobby' | 'match' | null = null;
 
@@ -312,11 +320,17 @@
   function applyModifiersToEngine(modifiers: PhysicsModifiers): void {
     if (rendererInstance) {
       rendererInstance.discRenderer.ballRadius =
-        modifiers.ballRadius ?? gameUI.gameplayConfig.ballRadius ?? DEFAULT_GAMEPLAY_CONFIG.ballRadius;
+        modifiers.ballRadius ??
+        gameUI.gameplayConfig.ballRadius ??
+        DEFAULT_GAMEPLAY_CONFIG.ballRadius;
       rendererInstance.discRenderer.playerRadius =
-        modifiers.playerRadius ?? gameUI.gameplayConfig.playerRadius ?? DEFAULT_GAMEPLAY_CONFIG.playerRadius;
+        modifiers.playerRadius ??
+        gameUI.gameplayConfig.playerRadius ??
+        DEFAULT_GAMEPLAY_CONFIG.playerRadius;
       rendererInstance.discRenderer.kickMargin =
-        modifiers.kickMargin ?? gameUI.gameplayConfig.kickMargin ?? DEFAULT_GAMEPLAY_CONFIG.kickMargin;
+        modifiers.kickMargin ??
+        gameUI.gameplayConfig.kickMargin ??
+        DEFAULT_GAMEPLAY_CONFIG.kickMargin;
     }
     if (!testEngine) return;
     testEngine.applyModifiers(modifiers);
@@ -365,7 +379,10 @@
     if (ballRadius !== prevTrackedBallRadius || playerRadius !== prevTrackedPlayerRadius) {
       prevTrackedBallRadius = ballRadius;
       prevTrackedPlayerRadius = playerRadius;
-      matchRecorder.recordModifiers(gameUI.physicsModifiers.ballRadius, gameUI.physicsModifiers.playerRadius);
+      matchRecorder.recordModifiers(
+        gameUI.physicsModifiers.ballRadius,
+        gameUI.physicsModifiers.playerRadius
+      );
     }
   }
 
@@ -389,10 +406,7 @@
       }
       lastAuthenticatedUserId = nextAccountId;
     }
-    gameApp.signaling.setUserId(
-      nextAccountId,
-      isLoggedAccount ? (userProfile.jwt ?? null) : null
-    );
+    gameApp.signaling.setUserId(nextAccountId, isLoggedAccount ? (userProfile.jwt ?? null) : null);
 
     if (wasAuthenticatedSession && !isLoggedAccount) {
       didAutoRouteAuthenticatedBoot = true;
@@ -427,10 +441,17 @@
           gameUI.pendingInviteRoomId = invite;
         }
       });
-    } else if (!didAutoRouteAuthenticatedBoot && isLoggedAccount && gameUI.currentScreen === 'GATEKEEPER') {
+    } else if (
+      !didAutoRouteAuthenticatedBoot &&
+      isLoggedAccount &&
+      gameUI.currentScreen === 'GATEKEEPER'
+    ) {
       didAutoRouteAuthenticatedBoot = true;
       try {
-        if (typeof window !== 'undefined' && window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google') {
+        if (
+          typeof window !== 'undefined' &&
+          window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google'
+        ) {
           window.sessionStorage.removeItem('legacyx_ga_auth_mode');
           const platform = resolveAnalyticsPlatform();
           trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
@@ -508,8 +529,7 @@
             return;
           }
           const roomMatch =
-            /\/room\/([A-Za-z0-9_-]+)/i.exec(clean) ||
-            /[#?&]room=([A-Za-z0-9_-]+)/i.exec(clean);
+            /\/room\/([A-Za-z0-9_-]+)/i.exec(clean) || /[#?&]room=([A-Za-z0-9_-]+)/i.exec(clean);
           if (roomMatch?.[1]) {
             gameUI.pendingInviteRoomId = roomMatch[1];
             const isLoggedAccount = Boolean(userProfile.isAuthenticated && !userProfile.isGuest);
@@ -724,7 +744,10 @@
         }
       }
       for (const id of Array.from(engine.players.keys())) {
-        if (!activeIds.has(id) && !(gameUI.isTutorialMode && engineTutorialController.isTutorialNpc(id))) {
+        if (
+          !activeIds.has(id) &&
+          !(gameUI.isTutorialMode && engineTutorialController.isTutorialNpc(id))
+        ) {
           engine.removePlayer(id);
         }
       }
@@ -756,7 +779,10 @@
             : entry.senderTeam === 'spectator' || entry.team === 'SPEC'
               ? 'SPECTATOR'
               : undefined;
-      const kind = entry.isSystem || entry.team === 'SYSTEM' || entry.senderTeam === 'system' ? 'system' : 'chat';
+      const kind =
+        entry.isSystem || entry.team === 'SYSTEM' || entry.senderTeam === 'system'
+          ? 'system'
+          : 'chat';
       matchRecorder.recordChat({
         kind,
         sender: entry.sender || '',
@@ -832,7 +858,8 @@
       const blueName = gameUI.blueCaptainKit?.name || gameUI.blueTeamKit?.name || 'Equipo Azul';
       const redAcronym = gameUI.redCaptainKit?.tag || gameUI.redTeamKit?.tag || 'RED';
       const blueAcronym = gameUI.blueCaptainKit?.tag || gameUI.blueTeamKit?.tag || 'BLU';
-      const winnerTeamName = matchWinner === 'red' ? redName : (matchWinner === 'blue' ? blueName : 'Empate');
+      const winnerTeamName =
+        matchWinner === 'red' ? redName : matchWinner === 'blue' ? blueName : 'Empate';
 
       return {
         snapshot: {
@@ -938,7 +965,8 @@
               (s.points || 0) !== 0
           );
         if (hasMatchActivity) {
-          capturedStatsSnapshot = frozenMatchSnapshot ?? buildMatchStatsSnapshot(undefined, liveStats);
+          capturedStatsSnapshot =
+            frozenMatchSnapshot ?? buildMatchStatsSnapshot(undefined, liveStats);
         }
         frozenMatchSnapshot = null;
         engine.stopMatch();
@@ -1177,7 +1205,9 @@
         playerName: '',
         eventType,
         pointsText,
-        color: String(ev.color || (team === 'red' ? '#ff0055' : team === 'blue' ? '#00e5ff' : '#ffd700')),
+        color: String(
+          ev.color || (team === 'red' ? '#ff0055' : team === 'blue' ? '#00e5ff' : '#ffd700')
+        ),
         team
       });
     }
@@ -1219,7 +1249,8 @@
         soundFX.playGoalCelebration();
         const expId = String(payload?.goalExplosionId || 'explosion_cyber_wave');
         const phys =
-          payload?.goalExplosionPhysics === 'black_hole' || payload?.goalExplosionPhysics === 'seismic_pulse'
+          payload?.goalExplosionPhysics === 'black_hole' ||
+          payload?.goalExplosionPhysics === 'seismic_pulse'
             ? payload.goalExplosionPhysics
             : 'radial_push';
         const gx = Number(payload?.goalX ?? hostEngine.ball.pos.x ?? 0);
@@ -1291,7 +1322,9 @@
             isCurve: Boolean(payload?.isCurve),
             ...(scorerRosterMeta
               ? {
-                  scorerAvatarUrl: scorerRosterMeta.isGuest ? null : (scorerRosterMeta.avatarUrl ?? null),
+                  scorerAvatarUrl: scorerRosterMeta.isGuest
+                    ? null
+                    : (scorerRosterMeta.avatarUrl ?? null),
                   scorerAvatarPresetId: scorerRosterMeta.avatarPresetId ?? 'preset_cyber_01',
                   scorerFrameId: scorerRosterMeta.isGuest
                     ? 'frame_default'
@@ -1307,31 +1340,34 @@
         }
       });
 
-      hostEngine.on('victory_celebration', ({ winner, redScore, blueScore, stats, mvp, lastGoal }: any) => {
-        // Congelar inmediatamente el snapshot inmutable de estadísticas al inicio de los 5.0s
-        frozenMatchSnapshot = buildMatchStatsSnapshot(winner, stats, mvp);
-        gameUI.lastMatchStats = frozenMatchSnapshot.snapshot;
-        gameUI.mvp = frozenMatchSnapshot.theMVP;
-        gameUI.redTeamStats = frozenMatchSnapshot.redStats;
-        gameUI.blueTeamStats = frozenMatchSnapshot.blueStats;
-        if (typeof redScore === 'number') gameUI.redScore = redScore;
-        if (typeof blueScore === 'number') gameUI.blueScore = blueScore;
+      hostEngine.on(
+        'victory_celebration',
+        ({ winner, redScore, blueScore, stats, mvp, lastGoal }: any) => {
+          // Congelar inmediatamente el snapshot inmutable de estadísticas al inicio de los 5.0s
+          frozenMatchSnapshot = buildMatchStatsSnapshot(winner, stats, mvp);
+          gameUI.lastMatchStats = frozenMatchSnapshot.snapshot;
+          gameUI.mvp = frozenMatchSnapshot.theMVP;
+          gameUI.redTeamStats = frozenMatchSnapshot.redStats;
+          gameUI.blueTeamStats = frozenMatchSnapshot.blueStats;
+          if (typeof redScore === 'number') gameUI.redScore = redScore;
+          if (typeof blueScore === 'number') gameUI.blueScore = blueScore;
 
-        setAndBroadcastBanner({
-          kind: 'VICTORY',
-          winner: winner ?? 'draw',
-          redScore: redScore ?? gameUI.redScore,
-          blueScore: blueScore ?? gameUI.blueScore,
-          scorerName: lastGoal?.scorerName ?? null,
-          assisterName: lastGoal?.assisterName ?? null,
-          isOwnGoal: Boolean(lastGoal?.isOwnGoal),
-          ...(typeof lastGoal?.speedKmh === 'number' ? { speedKmh: lastGoal.speedKmh } : {}),
-          isPower: Boolean(lastGoal?.isPower),
-          isCurve: Boolean(lastGoal?.isCurve)
-        });
-        gameUI.handleMatchPhaseTransition(MatchPhase.CELEBRATION);
-        gameApp.syncMatchPhase(MatchPhase.CELEBRATION);
-      });
+          setAndBroadcastBanner({
+            kind: 'VICTORY',
+            winner: winner ?? 'draw',
+            redScore: redScore ?? gameUI.redScore,
+            blueScore: blueScore ?? gameUI.blueScore,
+            scorerName: lastGoal?.scorerName ?? null,
+            assisterName: lastGoal?.assisterName ?? null,
+            isOwnGoal: Boolean(lastGoal?.isOwnGoal),
+            ...(typeof lastGoal?.speedKmh === 'number' ? { speedKmh: lastGoal.speedKmh } : {}),
+            isPower: Boolean(lastGoal?.isPower),
+            isCurve: Boolean(lastGoal?.isCurve)
+          });
+          gameUI.handleMatchPhaseTransition(MatchPhase.CELEBRATION);
+          gameApp.syncMatchPhase(MatchPhase.CELEBRATION);
+        }
+      );
 
       hostEngine.on('post_hit', () => {
         soundFX.playPostHit();
@@ -1363,62 +1399,69 @@
         gameApp.networkHost?.broadcastGameFx(isPower ? 'power_shot' : 'kick', strength);
       });
 
-      hostEngine.on('countdown_tick', ({ count, isResume }: { count: number; isResume: boolean }) => {
-        soundFX.playCountdown(count === 0);
-        gameApp.networkHost?.broadcastGameFx('countdown_tick', undefined, count);
-        if (count > 0) {
-          setAndBroadcastBanner({
-            kind: 'COUNTDOWN',
-            count,
-            label: String(count),
-            isResume
-          });
-        } else {
-          setAndBroadcastBanner({
-            kind: 'COUNTDOWN',
-            count: 0,
-            label: '¡JUEGUEN!',
-            isResume
-          });
-          goBannerTimer = setTimeout(() => {
-            goBannerTimer = null;
-            if (gameUI.activeBanner.kind === 'COUNTDOWN' && gameUI.activeBanner.count === 0) {
-              setAndBroadcastBanner({ kind: 'NONE' });
-            }
-          }, 650);
+      hostEngine.on(
+        'countdown_tick',
+        ({ count, isResume }: { count: number; isResume: boolean }) => {
+          soundFX.playCountdown(count === 0);
+          gameApp.networkHost?.broadcastGameFx('countdown_tick', undefined, count);
+          if (count > 0) {
+            setAndBroadcastBanner({
+              kind: 'COUNTDOWN',
+              count,
+              label: String(count),
+              isResume
+            });
+          } else {
+            setAndBroadcastBanner({
+              kind: 'COUNTDOWN',
+              count: 0,
+              label: '¡JUEGUEN!',
+              isResume
+            });
+            goBannerTimer = setTimeout(() => {
+              goBannerTimer = null;
+              if (gameUI.activeBanner.kind === 'COUNTDOWN' && gameUI.activeBanner.count === 0) {
+                setAndBroadcastBanner({ kind: 'NONE' });
+              }
+            }, 650);
+          }
         }
-      });
+      );
 
       hostEngine.on('whistle', () => {
         soundFX.playWhistle();
         gameApp.networkHost?.broadcastGameFx('whistle');
       });
 
-      hostEngine.on('state_change', ({ newState, prevState }: { newState: MatchPhase; prevState: MatchPhase }) => {
-        gameUI.handleMatchPhaseTransition(newState);
-        gameApp.syncMatchPhase(newState);
+      hostEngine.on(
+        'state_change',
+        ({ newState, prevState }: { newState: MatchPhase; prevState: MatchPhase }) => {
+          gameUI.handleMatchPhaseTransition(newState);
+          gameApp.syncMatchPhase(newState);
 
-        if (newState === MatchPhase.PAUSE) {
-          setAndBroadcastBanner({ kind: 'PAUSED' });
-        } else if (newState === MatchPhase.GOAL_REPLAY) {
-          setAndBroadcastBanner({ kind: 'NONE' });
-        } else if (
-          newState === MatchPhase.KICKOFF &&
-          (prevState === MatchPhase.GOAL || prevState === MatchPhase.GOAL_REPLAY)
-        ) {
-          soundFX.playWhistle();
-          gameApp.networkHost?.broadcastGameFx('whistle');
-          setAndBroadcastBanner({ kind: 'NONE' });
-        } else if (newState === MatchPhase.STOP) {
-          setAndBroadcastBanner({ kind: 'NONE' });
+          if (newState === MatchPhase.PAUSE) {
+            setAndBroadcastBanner({ kind: 'PAUSED' });
+          } else if (newState === MatchPhase.GOAL_REPLAY) {
+            setAndBroadcastBanner({ kind: 'NONE' });
+          } else if (
+            newState === MatchPhase.KICKOFF &&
+            (prevState === MatchPhase.GOAL || prevState === MatchPhase.GOAL_REPLAY)
+          ) {
+            soundFX.playWhistle();
+            gameApp.networkHost?.broadcastGameFx('whistle');
+            setAndBroadcastBanner({ kind: 'NONE' });
+          } else if (newState === MatchPhase.STOP) {
+            setAndBroadcastBanner({ kind: 'NONE' });
+          }
         }
-      });
+      );
 
       hostEngine.on('goal_replay_explosion', (payload: any) => {
         if (!payload) return;
         const expId = String(payload.goalExplosionId || 'explosion_cyber_wave');
         const phys =
-          payload.goalExplosionPhysics === 'black_hole' || payload.goalExplosionPhysics === 'seismic_pulse'
+          payload.goalExplosionPhysics === 'black_hole' ||
+          payload.goalExplosionPhysics === 'seismic_pulse'
             ? payload.goalExplosionPhysics
             : 'radial_push';
         const gx = Number(payload.goalX ?? 0);
@@ -1572,7 +1615,12 @@
       updateExclusionRect('.node-kick-cluster', mobileExclusionKick, cLeft, cTop);
       updateExclusionRect('.node-dash', mobileExclusionDash, cLeft, cTop);
       updateExclusionRect('.node-turbo', mobileExclusionTurbo, cLeft, cTop);
-      updateExclusionRect('.hud-chat-container.mobile-chat-expanded', mobileExclusionChat, cLeft, cTop);
+      updateExclusionRect(
+        '.hud-chat-container.mobile-chat-expanded',
+        mobileExclusionChat,
+        cLeft,
+        cTop
+      );
       renderer.mobileExclusionZones = mobileExclusionList;
     }
 
@@ -1592,7 +1640,10 @@
               const { width, height } = entry.contentRect;
               if (width > 0) measuredChatWidth = Math.round(width);
               if (height > 0) measuredChatHeight = Math.round(height);
-              renderer.setChatBounds(measuredChatWidth, Math.max(measuredChatHeight, gameUI.chatHeight));
+              renderer.setChatBounds(
+                measuredChatWidth,
+                Math.max(measuredChatHeight, gameUI.chatHeight)
+              );
             });
             chatResizeObserver.observe(chatEl);
           }
@@ -1668,7 +1719,8 @@
     };
 
     function hasConnectedGamepadFast(): boolean {
-      if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return false;
+      if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function')
+        return false;
       try {
         return Boolean(findActiveGamepad(navigator.getGamepads(), gameUI.settings.gamepadDeadzone));
       } catch {
@@ -1683,7 +1735,8 @@
         gameUI.activeModal === 'NONE' &&
         !gameUI.isHudEditorOpen;
       const activeEl = document.activeElement;
-      const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+      const isTyping =
+        activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
 
       let padRes = EMPTY_GAMEPAD_RESULT;
       if (hasConnectedGamepadFast()) {
@@ -1693,7 +1746,11 @@
           prevGamepadButtons.forEach((b) => scratchPadPrev.add(b));
           padPrev = scratchPadPrev;
         }
-        padRes = pollGamepadInput(gameUI.settings.gamepadBinds, gameUI.settings.gamepadDeadzone, padPrev);
+        padRes = pollGamepadInput(
+          gameUI.settings.gamepadBinds,
+          gameUI.settings.gamepadDeadzone,
+          padPrev
+        );
       } else if (prevGamepadButtons.size > 0) {
         prevGamepadButtons.clear();
       }
@@ -1712,7 +1769,12 @@
         gameUI.touchRestoreOverride = false;
       }
 
-      if (consumeDash && !isTyping && gameUI.currentScreen === 'IN_GAME' && !gameUI.isHudEditorOpen) {
+      if (
+        consumeDash &&
+        !isTyping &&
+        gameUI.currentScreen === 'IN_GAME' &&
+        !gameUI.isHudEditorOpen
+      ) {
         if (padRes.menuRisingEdge) {
           const m = gameUI.activeModal as string;
           if (m === 'NONE') {
@@ -1743,7 +1805,8 @@
         return scratchLocalInput;
       }
 
-      const currentPhase = gameUI.isHost && engine ? engine.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
+      const currentPhase =
+        gameUI.isHost && engine ? engine.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
       if (currentPhase === MatchPhase.GOAL_REPLAY) {
         // Mantener teclas/joystick activos para evitar bloqueo del non-host en la transición al KICKOFF
         dashTriggered = false;
@@ -1804,7 +1867,12 @@
         const localPos = getLocalPlayerWorldPos();
         if (hasMousePosition && localPos) {
           const mouseWorld = renderer.clientToWorld(mouseClientX, mouseClientY);
-          const vec = computeMouseMovementVector(localPos.x, localPos.y, mouseWorld.x, mouseWorld.y);
+          const vec = computeMouseMovementVector(
+            localPos.x,
+            localPos.y,
+            mouseWorld.x,
+            mouseWorld.y
+          );
           if (vec.active) {
             mask |= INPUT_FLAG_MOUSE_AIM | INPUT_FLAG_MOUSE_ACTIVE;
             scratchLocalInput.inputMask = mask;
@@ -1833,20 +1901,22 @@
     /** Despacho inmediato en cada cambio de tecla/ratón sin esperar al siguiente tick de 60 Hz. */
     function dispatchImmediateInputChange(criticalFlag: number = 0): void {
       if (gameUI.isHost || !gameApp.networkClient) return;
-      if (gameUI.currentScreen !== 'IN_GAME' || gameUI.activeModal !== 'NONE' || gameUI.isHudEditorOpen) return;
-      const phase = sharedSimSync ? sharedSimSync.simWorld.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
+      if (
+        gameUI.currentScreen !== 'IN_GAME' ||
+        gameUI.activeModal !== 'NONE' ||
+        gameUI.isHudEditorOpen
+      )
+        return;
+      const phase = sharedSimSync
+        ? sharedSimSync.simWorld.fsm.state
+        : (currSnapshot?.phase ?? gameUI.matchPhase);
       if (!isMovablePhase(phase)) return;
       const pkt = computeLocalPlayerInput(false);
       const nextMask = (pkt.inputMask ?? 0) | criticalFlag;
       if (criticalFlag === 0 && nextMask === lastSentInputMask) return;
       clientTick = (clientTick + 1) >>> 0;
       lastSentInputMask = nextMask;
-      gameApp.networkClient.sendInputImmediate(
-        nextMask,
-        clientTick,
-        pkt.aimAngle,
-        pkt.aimThrottle
-      );
+      gameApp.networkClient.sendInputImmediate(nextMask, clientTick, pkt.aimAngle, pkt.aimThrottle);
     }
 
     function hasAnyHeldInput(): boolean {
@@ -1868,7 +1938,11 @@
         mobileTouchController.resetAll();
       }
       const activeTag = typeof document !== 'undefined' ? document.activeElement?.tagName : '';
-      if ((hadHeld || activeTag === 'INPUT' || activeTag === 'TEXTAREA') && !gameUI.isHost && gameApp.networkClient) {
+      if (
+        (hadHeld || activeTag === 'INPUT' || activeTag === 'TEXTAREA') &&
+        !gameUI.isHost &&
+        gameApp.networkClient
+      ) {
         clientTick = (clientTick + 1) >>> 0;
         lastSentInputMask = 0;
         gameApp.networkClient.sendInputImmediate(0, clientTick, null, 0);
@@ -1882,10 +1956,16 @@
       hasMousePosition = true;
 
       if (e.target !== canvasEl) return;
-      if (gameUI.currentScreen !== 'IN_GAME' || gameUI.activeModal !== 'NONE' || gameUI.isHudEditorOpen) return;
+      if (
+        gameUI.currentScreen !== 'IN_GAME' ||
+        gameUI.activeModal !== 'NONE' ||
+        gameUI.isHudEditorOpen
+      )
+        return;
 
       const activeEl = document.activeElement;
-      const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+      const isTyping =
+        activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
       if (isTyping) return;
 
       const code = mouseButtonToCode(e.button);
@@ -1921,7 +2001,8 @@
     };
 
     function skipGoalReplayIfAllowed(): boolean {
-      const currentPhase = gameUI.isHost && engine ? engine.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
+      const currentPhase =
+        gameUI.isHost && engine ? engine.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
       if (currentPhase !== MatchPhase.GOAL_REPLAY) return false;
       const activeFieldPlayers = gameUI.rosterPlayers.filter(
         (p) => p.team === 'red' || p.team === 'blue'
@@ -1968,7 +2049,8 @@
       }
 
       const activeEl = document.activeElement;
-      const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+      const isTyping =
+        activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
       if (isTyping) {
         return;
       }
@@ -1979,7 +2061,8 @@
         gameUI.currentScreen === 'IN_GAME' &&
         gameUI.activeModal === 'NONE'
       ) {
-        const currentPhase = gameUI.isHost && engine ? engine.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
+        const currentPhase =
+          gameUI.isHost && engine ? engine.fsm.state : (currSnapshot?.phase ?? gameUI.matchPhase);
         if (currentPhase === MatchPhase.GOAL_REPLAY) {
           if (skipGoalReplayIfAllowed()) {
             e.preventDefault();
@@ -2101,7 +2184,9 @@
         const totalSec = snap.matchTimer ?? 0;
         if (gameUI.matchTimerSeconds !== totalSec) {
           gameUI.matchTimerSeconds = totalSec;
-          const mins = Math.floor(totalSec / 60).toString().padStart(2, '0');
+          const mins = Math.floor(totalSec / 60)
+            .toString()
+            .padStart(2, '0');
           const secs = (totalSec % 60).toString().padStart(2, '0');
           const fmt = `${mins}:${secs}`;
           if (gameUI.matchTimeFormatted !== fmt) gameUI.matchTimeFormatted = fmt;
@@ -2382,7 +2467,8 @@
       }
       lastRenderedFrameTimeMs = now;
 
-      const rawFrameDtMs = prevRawFrameTimeMs > 0 ? Math.max(0, Math.min(200, now - prevRawFrameTimeMs)) : 16.67;
+      const rawFrameDtMs =
+        prevRawFrameTimeMs > 0 ? Math.max(0, Math.min(200, now - prevRawFrameTimeMs)) : 16.67;
       prevRawFrameTimeMs = now;
       frameTimeSamples[frameTimeHead] = rawFrameDtMs;
       frameTimeHead = (frameTimeHead + 1) % frameTimeSamples.length;
@@ -2433,7 +2519,8 @@
       renderer.setChatBounds(measuredChatWidth, Math.max(measuredChatHeight, gameUI.chatHeight));
       renderer.screenShakeEnabled = gameUI.screenShake;
       const effExtrapMs = gameUI.effectiveExtrapolationMs;
-      renderer.discRenderer.dampingBall = gameUI.modifiers.ballFriction ?? gameUI.modifiers.pitchFriction ?? 0.99;
+      renderer.discRenderer.dampingBall =
+        gameUI.modifiers.ballFriction ?? gameUI.modifiers.pitchFriction ?? 0.99;
       renderer.discRenderer.dampingPlayer = gameUI.modifiers.playerFriction ?? 0.96;
       renderer.setGoalNets(gameUI.isHost && engine ? engine.world.goalNets : null);
 
@@ -2442,11 +2529,17 @@
       const blueActiveKit = gameUI.blueCaptainKit;
       renderer.setTeamKits(redActiveKit, blueActiveKit);
       renderer.discRenderer.ballRadius =
-        gameUI.gameplayConfig.ballRadius || gameUI.modifiers.ballRadius || DEFAULT_GAMEPLAY_CONFIG.ballRadius;
+        gameUI.gameplayConfig.ballRadius ||
+        gameUI.modifiers.ballRadius ||
+        DEFAULT_GAMEPLAY_CONFIG.ballRadius;
       renderer.discRenderer.playerRadius =
-        gameUI.gameplayConfig.playerRadius || gameUI.modifiers.playerRadius || DEFAULT_GAMEPLAY_CONFIG.playerRadius;
+        gameUI.gameplayConfig.playerRadius ||
+        gameUI.modifiers.playerRadius ||
+        DEFAULT_GAMEPLAY_CONFIG.playerRadius;
       renderer.discRenderer.kickMargin =
-        gameUI.gameplayConfig.kickMargin ?? gameUI.modifiers.kickMargin ?? DEFAULT_GAMEPLAY_CONFIG.kickMargin;
+        gameUI.gameplayConfig.kickMargin ??
+        gameUI.modifiers.kickMargin ??
+        DEFAULT_GAMEPLAY_CONFIG.kickMargin;
       renderer.discRenderer.ballSkin = gameUI.effectiveBallSkin as any;
       renderer.discRenderer.ballMode = gameUI.effectiveBallMode;
       renderer.discRenderer.ballCustomColor = gameUI.effectiveBallCustomColor;
@@ -2591,7 +2684,10 @@
       }
 
       soundFX.setTurboActive(
-        nextIsTurbo && liveRenderPhase !== MatchPhase.STOPPED && liveRenderPhase !== MatchPhase.PAUSE && gameUI.fsmPhase !== 'PAUSED',
+        nextIsTurbo &&
+          liveRenderPhase !== MatchPhase.STOPPED &&
+          liveRenderPhase !== MatchPhase.PAUSE &&
+          gameUI.fsmPhase !== 'PAUSED',
         userProfile.equippedTurboId
       );
 
@@ -2602,7 +2698,8 @@
           gameUI.localIsDashing !== nextIsDashing ||
           gameUI.localIsTurbo !== nextIsTurbo ||
           (roundedDashCd === 0 && gameUI.localDashCooldown !== 0) ||
-          ((roundedStamina === 0 || roundedStamina === 100) && Math.round(gameUI.localStamina) !== roundedStamina);
+          ((roundedStamina === 0 || roundedStamina === 100) &&
+            Math.round(gameUI.localStamina) !== roundedStamina);
         if (stateChanged || now - lastMobileHudSyncAt >= 66) {
           lastMobileHudSyncAt = now;
           const maxDashCd = Math.max(
@@ -2770,10 +2867,16 @@
         }
 
         if (currSnapshot && currSnapshot.discs) {
-          gameUI.redScore = currSnapshot.redScore ?? (engine ? engine.fsm.redScore : gameUI.redScore);
-          gameUI.blueScore = currSnapshot.blueScore ?? (engine ? engine.fsm.blueScore : gameUI.blueScore);
+          gameUI.redScore =
+            currSnapshot.redScore ?? (engine ? engine.fsm.redScore : gameUI.redScore);
+          gameUI.blueScore =
+            currSnapshot.blueScore ?? (engine ? engine.fsm.blueScore : gameUI.blueScore);
 
-          if (gameUI.isHost && engine && typeof (engine.fsm as any).getPossessionPercentages === 'function') {
+          if (
+            gameUI.isHost &&
+            engine &&
+            typeof (engine.fsm as any).getPossessionPercentages === 'function'
+          ) {
             const possession = (engine.fsm as any).getPossessionPercentages();
             if (possession) {
               gameUI.redPossession = possession.red;
@@ -2789,7 +2892,8 @@
             gameUI.handleMatchPhaseTransition(0);
           } else {
             const isGolden = Boolean(
-              currSnapshot.isGoldenGoal ?? (gameUI.isHost && engine ? engine.fsm.isOvertime : gameUI.isGoldenGoal)
+              currSnapshot.isGoldenGoal ??
+              (gameUI.isHost && engine ? engine.fsm.isOvertime : gameUI.isGoldenGoal)
             );
             if (gameUI.isGoldenGoal !== isGolden) {
               if (!gameUI.isGoldenGoal && isGolden) {
@@ -2800,9 +2904,13 @@
               }
               gameUI.isGoldenGoal = isGolden;
             }
-            const totalSec = currSnapshot.matchTimer ?? (engine ? Math.floor(engine.fsm.matchTicksElapsed / 60) : 0);
+            const totalSec =
+              currSnapshot.matchTimer ??
+              (engine ? Math.floor(engine.fsm.matchTicksElapsed / 60) : 0);
             gameUI.matchTimerSeconds = totalSec;
-            const mins = Math.floor(totalSec / 60).toString().padStart(2, '0');
+            const mins = Math.floor(totalSec / 60)
+              .toString()
+              .padStart(2, '0');
             const secs = (totalSec % 60).toString().padStart(2, '0');
             gameUI.matchTimeFormatted = `${mins}:${secs}`;
             gameUI.handleMatchPhaseTransition(phase);
@@ -2967,12 +3075,18 @@
     {/if}
 
     {#if gameUI.isMobileLayout && gameUI.isPortraitOnMobile}
-      <div class="portrait-rotate-overlay" role="dialog" aria-modal="true" aria-label="Girar dispositivo a horizontal">
+      <div
+        class="portrait-rotate-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Girar dispositivo a horizontal"
+      >
         <div class="portrait-rotate-card">
           <div class="portrait-rotate-icon" aria-hidden="true">📱</div>
           <h2 class="portrait-rotate-title">Gira tu dispositivo a horizontal</h2>
           <p class="portrait-rotate-desc">
-            LegacyX-GO funciona en orientación horizontal (landscape) para disfrutar toda la cancha y los controles multitouch.
+            LegacyX-GO funciona en orientación horizontal (landscape) para disfrutar toda la cancha
+            y los controles multitouch.
           </p>
           <button
             type="button"
@@ -3004,7 +3118,13 @@
     overscroll-behavior: none;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family:
+      'Space Grotesk',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
   }
 
   .canvas-layer {

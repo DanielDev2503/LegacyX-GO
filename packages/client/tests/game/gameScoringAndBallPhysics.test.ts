@@ -309,7 +309,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       expect(b1Stats.points).toBe(b1PointsBefore - 50);
 
       // Event is emitted with crimson color
-      const ownGoalEvent = scoreEvents.find(e => e.text.includes('Autogol'));
+      const ownGoalEvent = scoreEvents.find((e) => e.text.includes('Autogol'));
       expect(ownGoalEvent).toBeDefined();
       expect(ownGoalEvent?.pts).toBe(-50);
       expect(ownGoalEvent?.color).toBe('#ff4757');
@@ -341,7 +341,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       expect(r1Stats.goals).toBe(1);
       expect(r1Stats.points).toBe(r1PointsBefore + 130);
 
-      const goalEvent = scoreEvents.find(e => e.text.includes('+130'));
+      const goalEvent = scoreEvents.find((e) => e.text.includes('+130'));
       expect(goalEvent).toBeDefined();
     });
 
@@ -356,7 +356,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       expect(stats.points).toBe(0);
       expect(stats.touches).toBe(1);
 
-      const touchEvent = scoreEvents.find(e => e.text.includes('Toque'));
+      const touchEvent = scoreEvents.find((e) => e.text.includes('Toque'));
       expect(touchEvent).toBeUndefined();
     });
 
@@ -415,8 +415,10 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
           innerHTML: '',
           appendChild: (c: any) => {
             if (c.id) createdElements[c.id] = c;
-            if (c.className && c.className.includes('match-stats-card')) createdElements['match-stats-card'] = c;
-            if (c.className && c.className.includes('match-stats-wrapper')) createdElements['match-stats-wrapper'] = c;
+            if (c.className && c.className.includes('match-stats-card'))
+              createdElements['match-stats-card'] = c;
+            if (c.className && c.className.includes('match-stats-wrapper'))
+              createdElements['match-stats-wrapper'] = c;
             el.children.push(c);
             return c;
           },
@@ -473,7 +475,9 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       modal.show(statsList);
       expect(modal.isOpen()).toBe(true);
 
-      const overlay = (globalThis as any).document.getElementById('match-stats-overlay') || (globalThis as any).document.getElementById('matchStatsModal');
+      const overlay =
+        (globalThis as any).document.getElementById('match-stats-overlay') ||
+        (globalThis as any).document.getElementById('matchStatsModal');
       expect(overlay).not.toBeNull();
       const card = createdElements['match-stats-card'] || overlay;
       expect(card.innerHTML).toContain('Beta');
@@ -546,7 +550,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
         clip: () => {},
         fillRect: () => {},
         createRadialGradient: () => ({ addColorStop: () => {} }),
-        createLinearGradient: () => ({ addColorStop: () => {} }),
+        createLinearGradient: () => ({ addColorStop: () => {} })
       };
 
       renderer.setBallRollAngles(0, 0);
@@ -586,7 +590,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
 
       const stats = engine.getOrCreatePlayerStats('p_math');
       stats.touches = 15; // 15 * 2 = 30
-      stats.passes = 4;   // 4 * 10 = 40
+      stats.passes = 4; // 4 * 10 = 40
       stats.shotsNormal = 2; // 2 * 20 = 40
       stats.shotsPowerCurve = 1; // 1 * 30 = 30
       stats.shots = 3;
@@ -598,32 +602,33 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       stats.hasHattrickBonus = true; // 100
       stats.hattrickBonus = 100;
 
-      stats.points = (stats.touches * 2) +
-                     (stats.passes * 10) +
-                     (stats.shotsNormal * 20) +
-                     (stats.shotsPowerCurve * 30) +
-                     (stats.assistsNormal * 50) +
-                     (stats.assistsCurve * 70) +
-                     (stats.saves * 100) +
-                     (stats.goals * 100) +
-                     (stats.hasHattrickBonus ? 100 : 0);
+      stats.points =
+        stats.touches * 2 +
+        stats.passes * 10 +
+        stats.shotsNormal * 20 +
+        stats.shotsPowerCurve * 30 +
+        stats.assistsNormal * 50 +
+        stats.assistsCurve * 70 +
+        stats.saves * 100 +
+        stats.goals * 100 +
+        (stats.hasHattrickBonus ? 100 : 0);
 
       const expectedTotal = 30 + 40 + 40 + 30 + 50 + 70 + 200 + 300 + 100;
       expect(stats.points).toBe(expectedTotal);
       expect(stats.points).toBe(860);
 
-      const calculatedSum = (stats.touches * 2) +
-                            (stats.passes * 10) +
-                            ((stats.shotsNormal ?? 0) * 20) +
-                            ((stats.shotsPowerCurve ?? 0) * 30) +
-                            ((stats.assistsNormal ?? 0) * 50) +
-                            ((stats.assistsCurve ?? 0) * 70) +
-                            (stats.saves * 100) +
-                            (stats.goals * 100) +
-                            (stats.hasHattrickBonus ? 100 : 0);
+      const calculatedSum =
+        stats.touches * 2 +
+        stats.passes * 10 +
+        (stats.shotsNormal ?? 0) * 20 +
+        (stats.shotsPowerCurve ?? 0) * 30 +
+        (stats.assistsNormal ?? 0) * 50 +
+        (stats.assistsCurve ?? 0) * 70 +
+        stats.saves * 100 +
+        stats.goals * 100 +
+        (stats.hasHattrickBonus ? 100 : 0);
 
       expect(calculatedSum).toBe(stats.points);
     });
   });
 });
-

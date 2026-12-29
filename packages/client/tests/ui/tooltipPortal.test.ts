@@ -132,7 +132,9 @@ describe('Global Singleton Tooltip Portal & 4-Layer Positioning Architecture', (
       expect(result.y).toBe(90 + 8); // 98
       expect(result.y).toBeGreaterThanOrEqual(SAFE_MARGIN);
       // y + height no debe exceder ventana
-      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(defaultViewport.height - SAFE_MARGIN);
+      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(
+        defaultViewport.height - SAFE_MARGIN
+      );
     });
 
     it('hard-clamp vertical: no permite que el tooltip se salga por abajo de la ventana', () => {
@@ -144,12 +146,19 @@ describe('Global Singleton Tooltip Portal & 4-Layer Positioning Architecture', (
       // Pero y = 760 - 100 - 8 = 652
       const result = calculateTooltipPosition(anchor, tooltipSize, defaultViewport, SAFE_MARGIN);
       expect(result.placement).toBe('top');
-      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(defaultViewport.height - SAFE_MARGIN);
+      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(
+        defaultViewport.height - SAFE_MARGIN
+      );
 
       // Ahora forzar que placement='bottom' se clampee al maxY si alguien está muy abajo
       const bottomAnchor = { top: 10, bottom: 780, left: 400, right: 440, width: 40, height: 20 };
       // 10 - 100 < 16 -> placement = 'bottom' -> y deseado = 780 + 8 = 788 -> clamped a 800 - 100 - 16 = 684
-      const bottomResult = calculateTooltipPosition(bottomAnchor, tooltipSize, defaultViewport, SAFE_MARGIN);
+      const bottomResult = calculateTooltipPosition(
+        bottomAnchor,
+        tooltipSize,
+        defaultViewport,
+        SAFE_MARGIN
+      );
       expect(bottomResult.placement).toBe('bottom');
       expect(bottomResult.y).toBe(defaultViewport.height - tooltipSize.height - SAFE_MARGIN);
     });
@@ -299,8 +308,8 @@ describe('Global Singleton Tooltip Portal & 4-Layer Positioning Architecture', (
 
         expect(content).not.toContain('class="tooltip-bubble"');
         expect(content).not.toContain('.tooltip-bubble');
-        expect(content).toContain("import { tooltip }");
-        expect(content).toContain("use:tooltip=");
+        expect(content).toContain('import { tooltip }');
+        expect(content).toContain('use:tooltip=');
       }
     });
   });

@@ -215,7 +215,12 @@ describe('NetworkHost Chat Cooldown & Emote Guardrails', () => {
     // Initial message at t = 10_000 -> accepted
     sendReliableFromPeer(sender.pc, { type: 'CHAT_MSG', text: 'Primer mensaje' });
     expect(chatSpy).toHaveBeenCalledTimes(1);
-    expect(chatSpy).toHaveBeenLastCalledWith('Striker', 'Primer mensaje', 'red', expect.any(String));
+    expect(chatSpy).toHaveBeenLastCalledWith(
+      'Striker',
+      'Primer mensaje',
+      'red',
+      expect.any(String)
+    );
 
     // +1400ms (11_400) -> rejected by 1450ms server anti-spam window
     nowMs = 11_400;
@@ -226,7 +231,12 @@ describe('NetworkHost Chat Cooldown & Emote Guardrails', () => {
     nowMs = 11_450;
     sendReliableFromPeer(sender.pc, { type: 'CHAT_MSG', text: 'Segundo mensaje' });
     expect(chatSpy).toHaveBeenCalledTimes(2);
-    expect(chatSpy).toHaveBeenLastCalledWith('Striker', 'Segundo mensaje', 'red', expect.any(String));
+    expect(chatSpy).toHaveBeenLastCalledWith(
+      'Striker',
+      'Segundo mensaje',
+      'red',
+      expect.any(String)
+    );
 
     const observerChats = parseReliableSent(observer.pc).filter((m) => m.type === 'CHAT');
     expect(observerChats.map((m) => m.text)).toEqual(['Primer mensaje', 'Segundo mensaje']);
@@ -237,7 +247,13 @@ describe('NetworkHost Chat Cooldown & Emote Guardrails', () => {
       { peerId: 'peer-guest-flag', nickname: 'GuestFlagged', team: 'red', isGuest: true },
       { peerId: 'peer-guest-nick', nickname: 'inv_visitante', team: 'blue', isGuest: false },
       { peerId: 'peer-guest-upper', nickname: 'INV_Mayus', team: 'red' },
-      { peerId: 'peer-spec', nickname: 'AuthSpectator', team: 'spectator', isGuest: false, userId: 'u-spec' },
+      {
+        peerId: 'peer-spec',
+        nickname: 'AuthSpectator',
+        team: 'spectator',
+        isGuest: false,
+        userId: 'u-spec'
+      },
       { peerId: 'peer-obs', nickname: 'AuthBlue', team: 'blue', isGuest: false, userId: 'u-blue' }
     ]);
 
@@ -315,7 +331,13 @@ describe('NetworkHost Chat Cooldown & Emote Guardrails', () => {
     const { host, connected } = await createHostWithPeers([
       { peerId: 'peer-sender', nickname: 'Sender', team: 'red', isGuest: false, userId: 'u-1' },
       { peerId: 'peer-other-1', nickname: 'OtherOne', team: 'blue', isGuest: false, userId: 'u-2' },
-      { peerId: 'peer-other-2', nickname: 'OtherTwo', team: 'spectator', isGuest: false, userId: 'u-3' }
+      {
+        peerId: 'peer-other-2',
+        nickname: 'OtherTwo',
+        team: 'spectator',
+        isGuest: false,
+        userId: 'u-3'
+      }
     ]);
 
     const [sender, other1, other2] = connected;

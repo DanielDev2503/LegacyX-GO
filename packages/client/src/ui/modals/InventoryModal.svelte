@@ -105,9 +105,7 @@
     return counts;
   });
 
-  const ownedItems = $derived(
-    getCatalogForCategory(activeCategory).filter(isOwnedItem)
-  );
+  const ownedItems = $derived(getCatalogForCategory(activeCategory).filter(isOwnedItem));
 
   const selectedItem = $derived(
     ownedItems.find((i) => i.id === selectedItemId) ?? ownedItems[0] ?? null
@@ -116,11 +114,13 @@
   function isItemEquipped(item: CosmeticItemDef): boolean {
     if (item.category === 'frame') return userProfile.equippedFrameId === item.id;
     if (item.category === 'tag') return userProfile.equippedTagId === item.id;
-    if (item.category === 'avatar_preset') return userProfile.avatarPresetId === item.id && !userProfile.avatarUrl;
+    if (item.category === 'avatar_preset')
+      return userProfile.avatarPresetId === item.id && !userProfile.avatarUrl;
     if (item.category === 'turbo') return userProfile.equippedTurboId === item.id;
     if (item.category === 'magnus') return userProfile.equippedMagnusId === item.id;
     if (item.category === 'goal_explosion') return userProfile.equippedExplosionId === item.id;
-    if (item.category === 'ball') return userProfile.equippedBallId === item.id.replace(/^ball_/, '');
+    if (item.category === 'ball')
+      return userProfile.equippedBallId === item.id.replace(/^ball_/, '');
     if (item.category === 'pitch') {
       return userProfile.equippedPitchId === item.id || gameUI.settings.pitchDesign === item.id;
     }
@@ -359,10 +359,16 @@
               {#if selectedItem.category === 'frame' || selectedItem.category === 'tag' || selectedItem.category === 'avatar_preset'}
                 <div class="identity-preview-card">
                   <AvatarWithFrame
-                    avatarUrl={selectedItem.category === 'avatar_preset' ? null : userProfile.avatarUrl}
-                    avatarPresetId={selectedItem.category === 'avatar_preset' ? selectedItem.id : userProfile.avatarPresetId}
+                    avatarUrl={selectedItem.category === 'avatar_preset'
+                      ? null
+                      : userProfile.avatarUrl}
+                    avatarPresetId={selectedItem.category === 'avatar_preset'
+                      ? selectedItem.id
+                      : userProfile.avatarPresetId}
                     fallbackText={userProfile.username || 'LX'}
-                    frameId={selectedItem.category === 'frame' ? selectedItem.id : userProfile.equippedFrameId}
+                    frameId={selectedItem.category === 'frame'
+                      ? selectedItem.id
+                      : userProfile.equippedFrameId}
                     level={userProfile.level}
                     prestige={userProfile.prestige}
                     size={isCompact ? 'md' : 'xl'}
@@ -370,11 +376,14 @@
                   />
                   <strong>{userProfile.username || 'Jugador'}</strong>
                   <PlayerTagBadge
-                    tagId={selectedItem.category === 'tag' ? selectedItem.id : userProfile.equippedTagId}
+                    tagId={selectedItem.category === 'tag'
+                      ? selectedItem.id
+                      : userProfile.equippedTagId}
                   />
                 </div>
               {:else}
-                <canvas bind:this={previewCanvas} width="320" height="200" class="inv-canvas"></canvas>
+                <canvas bind:this={previewCanvas} width="320" height="200" class="inv-canvas"
+                ></canvas>
               {/if}
             </div>
 
@@ -703,7 +712,9 @@
     font-weight: 800;
   }
 
-  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
     .inv-backdrop {
       padding: 6px;
     }

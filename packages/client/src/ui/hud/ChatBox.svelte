@@ -84,7 +84,8 @@
         if (activeEl === inputRef) {
           return;
         }
-        const isOtherInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+        const isOtherInput =
+          activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
         if (isOtherInput) {
           return;
         }
@@ -162,9 +163,13 @@
     if (text.length > 0) {
       const hasSlashSwitch = /^\/(s|c|g|w|r)\s+/i.test(text);
       if (hasSlashSwitch || chatStore.activeInGameChannel !== 'room') {
-        const res = chatStore.dispatchMultichannelInput(text, chatStore.activeInGameChannel, (rText) => {
-          dispatchRoomChat(rText);
-        });
+        const res = chatStore.dispatchMultichannelInput(
+          text,
+          chatStore.activeInGameChannel,
+          (rText) => {
+            dispatchRoomChat(rText);
+          }
+        );
         if (res.ok) {
           chatInput = '';
           chatCursor = 0;
@@ -439,7 +444,9 @@
           }}
         >
           <span class="mention-handle">@{candidate.handle}</span>
-          <span class="mention-team">{candidate.handle === 'all' ? 'Todos' : candidate.team.toUpperCase()}</span>
+          <span class="mention-team"
+            >{candidate.handle === 'all' ? 'Todos' : candidate.team.toUpperCase()}</span
+          >
         </button>
       {/each}
     </div>
@@ -464,9 +471,9 @@
         : chatStore.activeInGameChannel === 'club'
           ? 'Chat de Club (/c) · Tab cambia canal...'
           : chatStore.activeInGameChannel === 'dm'
-            ? (chatStore.activeDmPeerName
+            ? chatStore.activeDmPeerName
               ? `Privado para ${chatStore.activeDmPeerName} (/r responde)...`
-              : 'Usa /w <nick> <msg>...')
+              : 'Usa /w <nick> <msg>...'
             : 'Presiona Enter para chatear (@usuario, /s /c /g /w /r, Tab)...'}
       oninput={syncCursor}
       onclick={syncCursor}
@@ -489,7 +496,9 @@
     min-height: 64px;
     background: #0a101a;
     border: 1px solid rgba(0, 229, 255, 0.28);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 10px rgba(0, 229, 255, 0.12);
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.4),
+      0 0 10px rgba(0, 229, 255, 0.12);
     border-radius: 8px;
     padding: 0.55rem 0.65rem;
     display: flex;

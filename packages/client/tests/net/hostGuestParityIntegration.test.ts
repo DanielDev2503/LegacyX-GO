@@ -228,10 +228,17 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
     it('aligns DEFAULT_PHYSICS_MODIFIERS and syncGameplayConfigToModifiers with staminaRegenMoving=true & rate=25 and includes account tab', () => {
       expect(DEFAULT_PHYSICS_MODIFIERS.staminaRegenMoving).toBe(true);
       expect(DEFAULT_PHYSICS_MODIFIERS.staminaRegenMovingRate).toBe(25);
-      expect(DEFAULT_PHYSICS_MODIFIERS.boostMultiplier).toBe(DEFAULT_GAMEPLAY_CONFIG.boostMultiplier);
-      expect(DEFAULT_PHYSICS_MODIFIERS.dashesPerFullBar).toBe(DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar);
+      expect(DEFAULT_PHYSICS_MODIFIERS.boostMultiplier).toBe(
+        DEFAULT_GAMEPLAY_CONFIG.boostMultiplier
+      );
+      expect(DEFAULT_PHYSICS_MODIFIERS.dashesPerFullBar).toBe(
+        DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar
+      );
 
-      gameUI.applyRemoteGameplayConfig({ staminaRegenMoving: undefined as any, staminaRegenMovingRate: undefined as any });
+      gameUI.applyRemoteGameplayConfig({
+        staminaRegenMoving: undefined as any,
+        staminaRegenMovingRate: undefined as any
+      });
       expect(gameUI.modifiers.staminaRegenMoving).toBe(true);
       expect(gameUI.modifiers.staminaRegenMovingRate).toBe(25);
 
@@ -244,15 +251,39 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       gameUI.isPracticeMode = true;
       gameUI.isGoldenGoal = true;
 
-      gameUI.pushScoreEvent({ playerName: '', eventType: 'PASE', pointsText: '+10 PTS', color: '#00e5ff', team: 'red' });
+      gameUI.pushScoreEvent({
+        playerName: '',
+        eventType: 'PASE',
+        pointsText: '+10 PTS',
+        color: '#00e5ff',
+        team: 'red'
+      });
       vi.advanceTimersByTime(500);
-      gameUI.pushScoreEvent({ playerName: '', eventType: 'TIRO', pointsText: '+15 PTS', color: '#00e5ff', team: 'red' });
+      gameUI.pushScoreEvent({
+        playerName: '',
+        eventType: 'TIRO',
+        pointsText: '+15 PTS',
+        color: '#00e5ff',
+        team: 'red'
+      });
       vi.advanceTimersByTime(500);
-      gameUI.pushScoreEvent({ playerName: '', eventType: 'ATAJADA', pointsText: '+25 PTS', color: '#00e5ff', team: 'red' });
+      gameUI.pushScoreEvent({
+        playerName: '',
+        eventType: 'ATAJADA',
+        pointsText: '+25 PTS',
+        color: '#00e5ff',
+        team: 'red'
+      });
       expect(gameUI.slidingEventQueue.length).toBe(3);
 
       // 4th event caps queue at 3 oldest-evicted
-      gameUI.pushScoreEvent({ playerName: '', eventType: 'GOL', pointsText: '+100 PTS', color: '#22c55e', team: 'red' });
+      gameUI.pushScoreEvent({
+        playerName: '',
+        eventType: 'GOL',
+        pointsText: '+100 PTS',
+        color: '#22c55e',
+        team: 'red'
+      });
       expect(gameUI.slidingEventQueue.length).toBe(3);
       expect(gameUI.slidingEventQueue.map((e) => e.eventType)).toEqual(['TIRO', 'ATAJADA', 'GOL']);
 
@@ -282,7 +313,12 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       const joinPromise = app.joinRoom('R-100');
       await Promise.resolve();
       await Promise.resolve();
-      ws.simulateMessage({ type: 'ROOM_JOINED', roomId: 'R-100', hostPeerId: 'host-peer', stadiumId: 'mediano' });
+      ws.simulateMessage({
+        type: 'ROOM_JOINED',
+        roomId: 'R-100',
+        hostPeerId: 'host-peer',
+        stadiumId: 'mediano'
+      });
       const ok = await joinPromise;
       expect(ok).toBe(true);
       expect(gameUI.isPracticeMode).toBe(false);
@@ -448,7 +484,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
 
       // Item 27: guard Lobby/GATEKEEPER route transition & keep ReplayViewerModal available
       expect(appSrc).toContain('didAutoRouteAuthenticatedBoot');
-      expect(appSrc).toContain('activeModal === \'REPLAY_VIEWER\'');
+      expect(appSrc).toContain("activeModal === 'REPLAY_VIEWER'");
     });
   });
 
@@ -750,8 +786,30 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       gameUI.isHost = false;
       gameUI.localPlayerId = 2;
       gameUI.rosterPlayers = [
-        { id: 1, peerId: 'host', nickname: 'HostPro', name: 'HostPro', team: 'red', number: 1, isAdmin: true, isHost: true, avatar: 'H', ping: 0 },
-        { id: 2, peerId: 'guest-2', nickname: 'GuestTwo', name: 'GuestTwo', team: 'blue', number: 2, isAdmin: false, isHost: false, avatar: 'G', ping: 30 }
+        {
+          id: 1,
+          peerId: 'host',
+          nickname: 'HostPro',
+          name: 'HostPro',
+          team: 'red',
+          number: 1,
+          isAdmin: true,
+          isHost: true,
+          avatar: 'H',
+          ping: 0
+        },
+        {
+          id: 2,
+          peerId: 'guest-2',
+          nickname: 'GuestTwo',
+          name: 'GuestTwo',
+          team: 'blue',
+          number: 2,
+          isAdmin: false,
+          isHost: false,
+          avatar: 'G',
+          ping: 30
+        }
       ];
 
       netClient.onScoreEvent = (ev) => {
@@ -788,7 +846,20 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       });
       host.broadcastMatchStats(
         { redScore: 0, blueScore: 1, matchDuration: 35, winner: 'blue', winnerTeamName: 'BLUE' },
-        [{ playerId: '2', nickname: 'GuestTwo', team: 'blue', goals: 1, assists: 0, saves: 0, shots: 1, passes: 0, touches: 1, points: 150 }],
+        [
+          {
+            playerId: '2',
+            nickname: 'GuestTwo',
+            team: 'blue',
+            goals: 1,
+            assists: 0,
+            saves: 0,
+            shots: 1,
+            passes: 0,
+            touches: 1,
+            points: 150
+          }
+        ],
         { playerId: '2', nickname: 'GuestTwo', team: 'blue', points: 150 },
         [],
         [{ playerId: '2', nickname: 'GuestTwo', team: 'blue', goals: 1, points: 150 }]
@@ -899,7 +970,9 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       expect(appSrc).toContain('gameApp.attachHostEngine(engine)');
       expect(appSrc).toContain('MatchPhase.GOAL_REPLAY');
       expect(appSrc).toContain('gameApp.skipGoalReplay(');
-      expect(appSrc).toContain('renderer.focusBallOnly = gameUI.isFocusingBall || liveRenderPhase === MatchPhase.GOAL_REPLAY');
+      expect(appSrc).toContain(
+        'renderer.focusBallOnly = gameUI.isFocusingBall || liveRenderPhase === MatchPhase.GOAL_REPLAY'
+      );
 
       netClient.disconnect();
     });
@@ -934,7 +1007,10 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
         Math.hypot(squeezedOther[0]!.x - squeezedLocal.x, squeezedOther[0]!.y - squeezedLocal.y)
       ).toBeGreaterThanOrEqual(squeezedLocal.radius + squeezedOther[0]!.radius - 1e-6);
       expect(
-        Math.hypot(squeezedOther[0]!.x - squeezedOther[1]!.x, squeezedOther[0]!.y - squeezedOther[1]!.y)
+        Math.hypot(
+          squeezedOther[0]!.x - squeezedOther[1]!.x,
+          squeezedOther[0]!.y - squeezedOther[1]!.y
+        )
       ).toBeGreaterThanOrEqual(squeezedOther[0]!.radius + squeezedOther[1]!.radius - 1e-6);
       expect(
         Math.hypot(squeezedOther[1]!.x - squeezedLocal.x, squeezedOther[1]!.y - squeezedLocal.y)
@@ -1075,7 +1151,9 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
         if (clip?.magic !== 'LXR3') throw new Error('Expected LXR3');
         expect(clip.ballRadius).toBe(7.2);
         expect(clip.playerRadius).toBe(16.5);
-        expect(clip.hudEvents.some((e) => e.type === 'emote' && e.payload.emoji === '🔥')).toBe(true);
+        expect(clip.hudEvents.some((e) => e.type === 'emote' && e.payload.emoji === '🔥')).toBe(
+          true
+        );
         expect(
           clip.hudEvents.some(
             (e) =>

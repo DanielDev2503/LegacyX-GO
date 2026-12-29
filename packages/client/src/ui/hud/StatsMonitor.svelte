@@ -43,7 +43,8 @@
           const w = sparkCanvas.width;
           const h = sparkCanvas.height;
           ctx.clearRect(0, 0, w, h);
-          ctx.strokeStyle = displayPing > 120 ? '#ff4757' : displayPing > 65 ? '#f59e0b' : '#00e5ff';
+          ctx.strokeStyle =
+            displayPing > 120 ? '#ff4757' : displayPing > 65 ? '#f59e0b' : '#00e5ff';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           for (let i = 0; i < HISTORY_SIZE; i++) {
@@ -92,7 +93,10 @@
         <strong class:relay={shortIceBadge === 'TURN'}>{shortIceBadge}</strong>
       </div>
       {#if gameUI.simLagConfig.enabled}
-        <div class="metric" title={`Simulador de red: ${gameUI.simLagConfig.rttMs} ms RTT · ±${gameUI.simLagConfig.jitterMs} ms · ${gameUI.simLagConfig.lossPct}% loss`}>
+        <div
+          class="metric"
+          title={`Simulador de red: ${gameUI.simLagConfig.rttMs} ms RTT · ±${gameUI.simLagConfig.jitterMs} ms · ${gameUI.simLagConfig.lossPct}% loss`}
+        >
           <strong class="sim">SIM</strong>
         </div>
       {/if}
@@ -110,7 +114,9 @@
     border-radius: 8px;
     background: rgba(10, 16, 26, 0.92);
     border: 1px solid rgba(0, 229, 255, 0.3);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 10px rgba(0, 229, 255, 0.15);
+    box-shadow:
+      0 2px 10px rgba(0, 0, 0, 0.5),
+      0 0 10px rgba(0, 229, 255, 0.15);
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
     font-size: 0.72rem;

@@ -61,10 +61,10 @@
 
   const isWarning30s = $derived(
     (gameUI.matchPhase === 1 || gameUI.matchPhase === 2) &&
-    gameUI.timeLimit > 0 &&
-    !gameUI.isGoldenGoal &&
-    remainingSeconds <= 30 &&
-    remainingSeconds > 0
+      gameUI.timeLimit > 0 &&
+      !gameUI.isGoldenGoal &&
+      remainingSeconds <= 30 &&
+      remainingSeconds > 0
   );
 
   const normalizedChatOpacity = $derived.by(() => {
@@ -113,9 +113,7 @@
   let redActiveKit = $derived(gameUI.redCaptainKit);
   let blueActiveKit = $derived(gameUI.blueCaptainKit);
 
-  let redBannerCaptain = $derived(
-    gameUI.players.find((p) => p.team === 'red' && !p.isBot) ?? null
-  );
+  let redBannerCaptain = $derived(gameUI.players.find((p) => p.team === 'red' && !p.isBot) ?? null);
   let blueBannerCaptain = $derived(
     gameUI.players.find((p) => p.team === 'blue' && !p.isBot) ?? null
   );
@@ -141,7 +139,8 @@
     if (!clean) return;
     soundFX.playUIClick();
     const rosterMatch = gameUI.players.find(
-      (p) => (p.name || p.nickname) === clean || (extra?.accountId && p.accountId === extra.accountId)
+      (p) =>
+        (p.name || p.nickname) === clean || (extra?.accountId && p.accountId === extra.accountId)
     );
     if (rosterMatch) {
       void playerCardStore.openFromRosterPlayer(rosterMatch, { x: e.clientX, y: e.clientY });
@@ -219,9 +218,7 @@
     (activeBanner.kind === 'PAUSED' || gameUI.matchPhase === 2.1 || gameUI.fsmPhase === 'PAUSED') &&
       activeBanner.kind !== 'COUNTDOWN'
   );
-  let goalTeamName = $derived(
-    activeBanner.scoringTeam === 'blue' ? blueTeamName : redTeamName
-  );
+  let goalTeamName = $derived(activeBanner.scoringTeam === 'blue' ? blueTeamName : redTeamName);
   let goalPrimaryColor = $derived(
     activeBanner.scoringTeam === 'blue' ? blueKitPrimary : redKitPrimary
   );
@@ -286,7 +283,8 @@
   let minimapWidth = $derived.by(() => {
     if (!gameUI.settings.minimapEnabled) return 0;
     const sz = gameUI.settings.minimapSize;
-    const base = sz === 'small' || sz === 160 ? 160 : (sz === 'large' || sz === 280 || sz === 240 ? 280 : 220);
+    const base =
+      sz === 'small' || sz === 160 ? 160 : sz === 'large' || sz === 280 || sz === 240 ? 280 : 220;
     return base + 16;
   });
 
@@ -409,7 +407,9 @@
         }, 6000)
       );
 
-      const isSystemMsg = Boolean(msg.isSystem || msg.team === 'SYSTEM' || msg.senderTeam === 'system');
+      const isSystemMsg = Boolean(
+        msg.isSystem || msg.team === 'SYSTEM' || msg.senderTeam === 'system'
+      );
       if (!isSystemMsg && msg.text) {
         const hasRelevantMention = segmentChatMentions(
           msg.text,
@@ -528,9 +528,13 @@
       const hasSlashSwitch = /^\/(s|c|g|w|r)\s+/i.test(text);
       if (hasSlashSwitch || chatStore.activeInGameChannel !== 'room') {
         let roomDispatched = true;
-        const res = chatStore.dispatchMultichannelInput(text, chatStore.activeInGameChannel, (rText) => {
-          roomDispatched = dispatchRoomChat(rText);
-        });
+        const res = chatStore.dispatchMultichannelInput(
+          text,
+          chatStore.activeInGameChannel,
+          (rText) => {
+            roomDispatched = dispatchRoomChat(rText);
+          }
+        );
         if (res.ok && roomDispatched) {
           soundFX.playUIClick();
         } else if (!res.ok) {
@@ -635,7 +639,8 @@
         if (activeEl === chatInputEl) {
           return;
         }
-        const isOtherInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+        const isOtherInput =
+          activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
         if (isOtherInput) {
           return;
         }
@@ -675,9 +680,7 @@
     };
   });
 
-  let isMusicMutedInHud = $derived(
-    !gameUI.settings.musicEnabled || !gameUI.settings.musicInMatch
-  );
+  let isMusicMutedInHud = $derived(!gameUI.settings.musicEnabled || !gameUI.settings.musicInMatch);
 
   function toggleMusic(event?: Event) {
     blurHudControl(event);
@@ -860,262 +863,320 @@
   <!-- 1. TOP BAR: 3 CÁPSULAS FLOTANTES           -->
   <!-- ========================================== -->
   {#if !gameUI.isTutorialMode}
-  <div class="top-bar-container">
-    <!-- A) Cartucho Izquierdo: Nombre de Sala + Icono Salir independiente -->
-    <div class="top-left-cluster">
-      <div class="top-card top-card-left" class:is-ranked={isRankedRoom}>
-        <div class="room-title-block">
-          {#if isRankedRoom}
-            <span class="room-ranked-tag">RANKED</span>
-          {/if}
-          <h1 class="room-title">
-            {gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}
-          </h1>
-        </div>
-      </div>
-      <button
-        type="button"
-        class="hud-leave-room-btn"
-        title="Salir de la sala"
-        aria-label="Salir de la sala"
-        tabindex="-1"
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={(e) => {
-          blurHudControl(e);
-          soundFX.playUIClick();
-          gameUI.leaveRoom();
-        }}
-      >
-        <LobbyIcons name="exit_door" size={16} />
-      </button>
-    </div>
-
-    <!-- B) Cartucho Central: Marcador y Reloj -->
-    <div class="top-card-center top-card-center-slot" class:is-warning-30s={isWarning30s}>
-      <MatchScoreboard
-        design={scoreboardDesign}
-        redScore={gameUI.redScore}
-        blueScore={gameUI.blueScore}
-        clockText={gameUI.matchPhase === 0 ? '00:00' : gameUI.matchTimeFormatted}
-        redKit={redResolvedKit}
-        blueKit={blueResolvedKit}
-        {isWarning30s}
-        isGoldenGoal={gameUI.isGoldenGoal}
-      />
-    </div>
-
-    {#if isGoalReplay}
-      <div class="goal-replay-pill-bar" id="hud-goal-replay-indicator" role="status" aria-live="polite">
-        <span class="goal-replay-pill">
-          <span class="goal-replay-dot" aria-hidden="true"></span>
-          <span>REPETICIÓN DEL GOL</span>
-        </span>
-        {#if canSkipGoalReplay}
-          <button
-            type="button"
-            id="btn-hud-skip-replay"
-            class="goal-replay-skip-hint"
-            tabindex="-1"
-            onkeydown={preventHudButtonKeyActivation}
-            onclick={handleSkipGoalReplay}
-          >{gameUI.isMobileLayout ? 'Saltar repetición ⏭' : 'Pulsa ENTER para saltar'}</button>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- TARJETA DESLIZANTE DE EVENTOS BAJO EL MARCADOR -->
-    {#if slidingEvents.length > 0}
-      <div class="hud-sliding-event-container" role="status" aria-live="polite">
-        {#each slidingEvents as ev (ev.id)}
-          <div
-            class="hud-sliding-event-card team-{ev.team}"
-            style="--event-color: {ev.color};"
-          >
-            <span class="event-badge">{ev.eventType}</span>
-            <span class="event-points">{ev.pointsText}</span>
+    <div class="top-bar-container">
+      <!-- A) Cartucho Izquierdo: Nombre de Sala + Icono Salir independiente -->
+      <div class="top-left-cluster">
+        <div class="top-card top-card-left" class:is-ranked={isRankedRoom}>
+          <div class="room-title-block">
+            {#if isRankedRoom}
+              <span class="room-ranked-tag">RANKED</span>
+            {/if}
+            <h1 class="room-title">
+              {gameUI.activeRoomName || 'TORNEO NOCTURNO #12'}
+            </h1>
           </div>
-        {/each}
+        </div>
+        <button
+          type="button"
+          class="hud-leave-room-btn"
+          title="Salir de la sala"
+          aria-label="Salir de la sala"
+          tabindex="-1"
+          onkeydown={preventHudButtonKeyActivation}
+          onclick={(e) => {
+            blurHudControl(e);
+            soundFX.playUIClick();
+            gameUI.leaveRoom();
+          }}
+        >
+          <LobbyIcons name="exit_door" size={16} />
+        </button>
       </div>
-    {/if}
 
-    <!-- C) Cartucho Derecho: Ver Repeticiones + Grabadora + 3 Botones de Acción Cyber-Pitch -->
-    <div class="top-card top-card-right">
-      <button
-        type="button"
-        id="btn-hud-replays"
-        class="hud-replay-btn"
-        title="Ver Repeticiones guardadas"
-        aria-label="Ver Repeticiones"
-        onmouseenter={() => soundFX.playUIHover()}
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={openReplayViewer}
-      >
-        <svg class="replay-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-      </button>
+      <!-- B) Cartucho Central: Marcador y Reloj -->
+      <div class="top-card-center top-card-center-slot" class:is-warning-30s={isWarning30s}>
+        <MatchScoreboard
+          design={scoreboardDesign}
+          redScore={gameUI.redScore}
+          blueScore={gameUI.blueScore}
+          clockText={gameUI.matchPhase === 0 ? '00:00' : gameUI.matchTimeFormatted}
+          redKit={redResolvedKit}
+          blueKit={blueResolvedKit}
+          {isWarning30s}
+          isGoldenGoal={gameUI.isGoldenGoal}
+        />
+      </div>
 
-      <!-- 0. Grabadora en Vivo -->
-      <button
-        type="button"
-        id="btn-hud-record"
-        class="hud-rec-btn"
-        class:is-recording={matchRecorder.isRecording}
-        tabindex="-1"
-        title={matchRecorder.isRecording ? 'Detener grabación' : 'Grabar partida en vivo'}
-        aria-label={matchRecorder.isRecording ? 'Detener grabación' : 'Iniciar grabación'}
-        onmouseenter={() => soundFX.playUIHover()}
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={toggleMatchRecording}
-      >
-        {#if matchRecorder.isRecording}
-          <span class="rec-stop-square" aria-hidden="true"></span>
-          <span class="rec-label">GRABANDO {matchRecorder.formattedElapsed}</span>
-        {:else}
-          <span class="rec-dot" aria-hidden="true"></span>
-          <span class="rec-label">REC</span>
-        {/if}
-      </button>
-
-      {#if recAuthWarning}
-        <div class="rec-auth-warning-toast" role="alert">
-          <span>🔒 {recAuthWarning}</span>
+      {#if isGoalReplay}
+        <div
+          class="goal-replay-pill-bar"
+          id="hud-goal-replay-indicator"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="goal-replay-pill">
+            <span class="goal-replay-dot" aria-hidden="true"></span>
+            <span>REPETICIÓN DEL GOL</span>
+          </span>
+          {#if canSkipGoalReplay}
+            <button
+              type="button"
+              id="btn-hud-skip-replay"
+              class="goal-replay-skip-hint"
+              tabindex="-1"
+              onkeydown={preventHudButtonKeyActivation}
+              onclick={handleSkipGoalReplay}
+              >{gameUI.isMobileLayout ? 'Saltar repetición ⏭' : 'Pulsa ENTER para saltar'}</button
+            >
+          {/if}
         </div>
       {/if}
 
-      {#if gameUI.isMobileLayout && (gameUI.isHost || gameUI.isAdmin) && gameUI.matchPhase !== 0}
-        {@const isMatchPaused = gameUI.matchPhase === 2.1 || gameUI.fsmPhase === 'PAUSED'}
+      <!-- TARJETA DESLIZANTE DE EVENTOS BAJO EL MARCADOR -->
+      {#if slidingEvents.length > 0}
+        <div class="hud-sliding-event-container" role="status" aria-live="polite">
+          {#each slidingEvents as ev (ev.id)}
+            <div class="hud-sliding-event-card team-{ev.team}" style="--event-color: {ev.color};">
+              <span class="event-badge">{ev.eventType}</span>
+              <span class="event-points">{ev.pointsText}</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      <!-- C) Cartucho Derecho: Ver Repeticiones + Grabadora + 3 Botones de Acción Cyber-Pitch -->
+      <div class="top-card top-card-right">
         <button
           type="button"
-          id="btn-hud-pause"
-          class="hud-action-btn"
-          class:is-paused-active={isMatchPaused}
-          tabindex="-1"
-          title={isMatchPaused ? 'Reanudar partida' : 'Pausar partida'}
-          aria-label={isMatchPaused ? 'Reanudar partida' : 'Pausar partida'}
+          id="btn-hud-replays"
+          class="hud-replay-btn"
+          title="Ver Repeticiones guardadas"
+          aria-label="Ver Repeticiones"
+          onmouseenter={() => soundFX.playUIHover()}
           onkeydown={preventHudButtonKeyActivation}
-          onclick={handleQuickPause}
+          onclick={openReplayViewer}
         >
-          {#if isMatchPaused}
-            <svg class="hud-btn-svg text-amber" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          <svg
+            class="replay-btn-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </button>
+
+        <!-- 0. Grabadora en Vivo -->
+        <button
+          type="button"
+          id="btn-hud-record"
+          class="hud-rec-btn"
+          class:is-recording={matchRecorder.isRecording}
+          tabindex="-1"
+          title={matchRecorder.isRecording ? 'Detener grabación' : 'Grabar partida en vivo'}
+          aria-label={matchRecorder.isRecording ? 'Detener grabación' : 'Iniciar grabación'}
+          onmouseenter={() => soundFX.playUIHover()}
+          onkeydown={preventHudButtonKeyActivation}
+          onclick={toggleMatchRecording}
+        >
+          {#if matchRecorder.isRecording}
+            <span class="rec-stop-square" aria-hidden="true"></span>
+            <span class="rec-label">GRABANDO {matchRecorder.formattedElapsed}</span>
+          {:else}
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span class="rec-label">REC</span>
+          {/if}
+        </button>
+
+        {#if recAuthWarning}
+          <div class="rec-auth-warning-toast" role="alert">
+            <span>🔒 {recAuthWarning}</span>
+          </div>
+        {/if}
+
+        {#if gameUI.isMobileLayout && (gameUI.isHost || gameUI.isAdmin) && gameUI.matchPhase !== 0}
+          {@const isMatchPaused = gameUI.matchPhase === 2.1 || gameUI.fsmPhase === 'PAUSED'}
+          <button
+            type="button"
+            id="btn-hud-pause"
+            class="hud-action-btn"
+            class:is-paused-active={isMatchPaused}
+            tabindex="-1"
+            title={isMatchPaused ? 'Reanudar partida' : 'Pausar partida'}
+            aria-label={isMatchPaused ? 'Reanudar partida' : 'Pausar partida'}
+            onkeydown={preventHudButtonKeyActivation}
+            onclick={handleQuickPause}
+          >
+            {#if isMatchPaused}
+              <svg
+                class="hud-btn-svg text-amber"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+            {:else}
+              <svg
+                class="hud-btn-svg text-cyan"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+            {/if}
+          </button>
+        {/if}
+
+        <!-- 0.5. Silenciar / Activar Música -->
+        <button
+          type="button"
+          id="btn-music-toggle"
+          data-testid="hud-music-btn"
+          class="hud-action-btn"
+          class:is-muted={isMusicMutedInHud}
+          tabindex="-1"
+          title={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
+          aria-label={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
+          aria-pressed={isMusicMutedInHud}
+          onmouseenter={() => soundFX.playUIHover()}
+          onkeydown={preventHudButtonKeyActivation}
+          onclick={toggleMusic}
+        >
+          <LobbyIcons
+            name={isMusicMutedInHud ? 'music_off' : 'music_on'}
+            size={15}
+            active={!isMusicMutedInHud}
+          />
+        </button>
+
+        <!-- 1. Silenciar / Audio Toggle -->
+        <button
+          type="button"
+          id="btn-audio-toggle"
+          class="hud-action-btn"
+          class:is-muted={gameUI.isAudioMuted}
+          title={gameUI.isAudioMuted ? 'Activar Sonido' : 'Silenciar Todo'}
+          aria-label="Audio / Silenciar"
+          onmouseenter={() => soundFX.playUIHover()}
+          onkeydown={preventHudButtonKeyActivation}
+          onclick={toggleAudio}
+        >
+          {#if gameUI.isAudioMuted}
+            <svg
+              class="hud-btn-svg text-crimson"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
             </svg>
           {:else}
-            <svg class="hud-btn-svg text-cyan" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            <svg
+              class="hud-btn-svg text-cyan"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
             </svg>
           {/if}
         </button>
-      {/if}
 
-      <!-- 0.5. Silenciar / Activar Música -->
-      <button
-        type="button"
-        id="btn-music-toggle"
-        data-testid="hud-music-btn"
-        class="hud-action-btn"
-        class:is-muted={isMusicMutedInHud}
-        tabindex="-1"
-        title={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
-        aria-label={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
-        aria-pressed={isMusicMutedInHud}
-        onmouseenter={() => soundFX.playUIHover()}
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={toggleMusic}
-      >
-        <LobbyIcons name={isMusicMutedInHud ? 'music_off' : 'music_on'} size={15} active={!isMusicMutedInHud} />
-      </button>
-
-      <!-- 1. Silenciar / Audio Toggle -->
-      <button
-        type="button"
-        id="btn-audio-toggle"
-        class="hud-action-btn"
-        class:is-muted={gameUI.isAudioMuted}
-        title={gameUI.isAudioMuted ? 'Activar Sonido' : 'Silenciar Todo'}
-        aria-label="Audio / Silenciar"
-        onmouseenter={() => soundFX.playUIHover()}
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={toggleAudio}
-      >
-        {#if gameUI.isAudioMuted}
-          <svg class="hud-btn-svg text-crimson" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-        {:else}
-          <svg class="hud-btn-svg text-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          </svg>
-        {/if}
-      </button>
-
-      <!-- 2. Menú de Sala Toggle [Esc] -->
-      <button
-        type="button"
-        id="btn-menu-toggle"
-        class="hud-action-btn menu-toggle-btn"
-        title="Menú de Sala [Esc]"
-        aria-label="Menú de Sala"
-        onmouseenter={() => soundFX.playUIHover()}
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={toggleRoomMenu}
-      >
-        <svg class="hud-btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
-      </button>
-
-      <!-- 3. Ajustes Generales -->
-      <button
-        type="button"
-        class="hud-action-btn"
-        title="Ajustes Generales"
-        aria-label="Ajustes"
-        onmouseenter={() => soundFX.playUIHover()}
-        onkeydown={preventHudButtonKeyActivation}
-        onclick={openSettings}
-      >
-        <svg class="hud-btn-svg text-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-      </button>
-    </div>
-
-    {#if matchRecorder.showPostRecordPrompt && matchRecorder.hasRecordedClip && !matchRecorder.isRecording}
-      <div class="rec-export-toast" role="status" aria-live="polite" aria-label="Grabación guardada">
-        <div class="rec-export-head">
-          <span class="rec-export-title">
-            {matchRecorder.frameCapReachedNotice ? 'LÍMITE DE GRABACIÓN ALCANZADO' : 'GRABACIÓN GUARDADA'}
-          </span>
-          <button
-            type="button"
-            class="rec-export-close"
-            aria-label="Cerrar aviso de grabación"
-            onclick={() => matchRecorder.dismissPrompt()}
+        <!-- 2. Menú de Sala Toggle [Esc] -->
+        <button
+          type="button"
+          id="btn-menu-toggle"
+          class="hud-action-btn menu-toggle-btn"
+          title="Menú de Sala [Esc]"
+          aria-label="Menú de Sala"
+          onmouseenter={() => soundFX.playUIHover()}
+          onkeydown={preventHudButtonKeyActivation}
+          onclick={toggleRoomMenu}
+        >
+          <svg
+            class="hud-btn-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-        <p class="rec-saved-notice">
-          {#if matchRecorder.frameCapReachedNotice}
-            {matchRecorder.frameCapReachedNotice}
-          {:else}
-            Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para verla o descargar el video.
-          {/if}
-        </p>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
+        <!-- 3. Ajustes Generales -->
+        <button
+          type="button"
+          class="hud-action-btn"
+          title="Ajustes Generales"
+          aria-label="Ajustes"
+          onmouseenter={() => soundFX.playUIHover()}
+          onkeydown={preventHudButtonKeyActivation}
+          onclick={openSettings}
+        >
+          <svg
+            class="hud-btn-svg text-cyan"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
+            ></path>
+          </svg>
+        </button>
       </div>
-    {/if}
-  </div>
+
+      {#if matchRecorder.showPostRecordPrompt && matchRecorder.hasRecordedClip && !matchRecorder.isRecording}
+        <div
+          class="rec-export-toast"
+          role="status"
+          aria-live="polite"
+          aria-label="Grabación guardada"
+        >
+          <div class="rec-export-head">
+            <span class="rec-export-title">
+              {matchRecorder.frameCapReachedNotice
+                ? 'LÍMITE DE GRABACIÓN ALCANZADO'
+                : 'GRABACIÓN GUARDADA'}
+            </span>
+            <button
+              type="button"
+              class="rec-export-close"
+              aria-label="Cerrar aviso de grabación"
+              onclick={() => matchRecorder.dismissPrompt()}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <!-- prettier-ignore -->
+          <p class="rec-saved-notice">
+            {#if matchRecorder.frameCapReachedNotice}
+              {matchRecorder.frameCapReachedNotice}
+            {:else}
+              Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para verla o descargar el video.
+            {/if}
+          </p>
+        </div>
+      {/if}
+    </div>
   {/if}
 
   <!-- ========================================== -->
@@ -1154,16 +1215,20 @@
               background: {redKitBg};
               color: {redKitTertiary};
               border-color: {redHasOutline ? '#000000' : redKitTertiary};
-              {redHasOutline ? '-webkit-text-stroke: 2.5px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}
-            "
-          >{redTeamTag}</span>
+              {redHasOutline
+              ? '-webkit-text-stroke: 2.5px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);'
+              : '-webkit-text-stroke: 0px transparent; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}
+            ">{redTeamTag}</span
+          >
           {#if redBannerCaptain}
             <div class="vs-captain-badge">
               <AvatarWithFrame
                 avatarUrl={redBannerCaptain.isGuest ? null : redBannerCaptain.avatarUrl}
                 avatarPresetId={redBannerCaptain.avatarPresetId ?? 'preset_cyber_01'}
                 fallbackText={redBannerCaptain.avatar || redBannerCaptain.name || 'R'}
-                frameId={redBannerCaptain.isGuest ? 'frame_default' : (redBannerCaptain.frameId ?? 'frame_default')}
+                frameId={redBannerCaptain.isGuest
+                  ? 'frame_default'
+                  : (redBannerCaptain.frameId ?? 'frame_default')}
                 level={redBannerCaptain.level ?? 1}
                 prestige={redBannerCaptain.prestige ?? 0}
                 size="xs"
@@ -1200,7 +1265,9 @@
                 avatarUrl={blueBannerCaptain.isGuest ? null : blueBannerCaptain.avatarUrl}
                 avatarPresetId={blueBannerCaptain.avatarPresetId ?? 'preset_cyber_01'}
                 fallbackText={blueBannerCaptain.avatar || blueBannerCaptain.name || 'B'}
-                frameId={blueBannerCaptain.isGuest ? 'frame_default' : (blueBannerCaptain.frameId ?? 'frame_default')}
+                frameId={blueBannerCaptain.isGuest
+                  ? 'frame_default'
+                  : (blueBannerCaptain.frameId ?? 'frame_default')}
                 level={blueBannerCaptain.level ?? 1}
                 prestige={blueBannerCaptain.prestige ?? 0}
                 size="xs"
@@ -1214,9 +1281,11 @@
               background: {blueKitBg};
               color: {blueKitTertiary};
               border-color: {blueHasOutline ? '#000000' : blueKitTertiary};
-              {blueHasOutline ? '-webkit-text-stroke: 2.5px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);' : '-webkit-text-stroke: 0px transparent; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}
-            "
-          >{blueTeamTag}</span>
+              {blueHasOutline
+              ? '-webkit-text-stroke: 2.5px #000000; paint-order: stroke fill; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);'
+              : '-webkit-text-stroke: 0px transparent; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);'}
+            ">{blueTeamTag}</span
+          >
         </div>
       </div>
     </div>
@@ -1238,15 +1307,15 @@
     {@const scorerAvatarPreset =
       activeBanner.scorerAvatarPresetId ?? goalScorerMeta?.avatarPresetId ?? 'preset_cyber_01'}
     {@const scorerAvatarUrl =
-      activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest
+      (activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest)
         ? null
         : (activeBanner.scorerAvatarUrl ?? goalScorerMeta?.avatarUrl ?? null)}
     {@const scorerFrame =
-      activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest
+      (activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest)
         ? 'frame_default'
         : (activeBanner.scorerFrameId ?? goalScorerMeta?.frameId ?? 'frame_default')}
     {@const scorerTag =
-      activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest
+      (activeBanner.scorerIsGuest ?? goalScorerMeta?.isGuest)
         ? null
         : (activeBanner.scorerTagId ?? goalScorerMeta?.tagId ?? null)}
     <div class="cyber-banner-center" id="hud-banner-goal" role="status" aria-live="polite">
@@ -1286,7 +1355,14 @@
           </span>
           {#if activeBanner.speedKmh}
             <span class="goal-speed-pill">
-              <svg class="credit-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg
+                class="credit-inline-svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
                 <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
               </svg>
               {activeBanner.speedKmh} km/h
@@ -1294,7 +1370,14 @@
           {/if}
           {#if activeBanner.assisterName && !activeBanner.isOwnGoal}
             <span class="goal-assist-pill">
-              <svg class="credit-inline-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <svg
+                class="credit-inline-svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
                 <path d="M5 12h14"></path>
                 <path d="M13 6l6 6-6 6"></path>
               </svg>
@@ -1312,7 +1395,14 @@
       >
         <div class="victory-gold-crown">FINAL DEL ENCUENTRO</div>
         <h2 class="victory-banner-title">
-          <svg class="banner-inline-svg text-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg
+            class="banner-inline-svg text-gold"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
             <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
             <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
             <path d="M4 22h16"></path>
@@ -1334,7 +1424,8 @@
             fallbackColor={redKitPrimary}
           />
           <span class="victory-digits">
-            {activeBanner.redScore ?? gameUI.redScore} - {activeBanner.blueScore ?? gameUI.blueScore}
+            {activeBanner.redScore ?? gameUI.redScore} - {activeBanner.blueScore ??
+              gameUI.blueScore}
           </span>
           <KitPatternBadge
             kit={blueResolvedKit}
@@ -1365,7 +1456,10 @@
       title="Simulador sintético de red 4G activo (/simlag 0 para desactivar)"
     >
       <span class="simlag-dot" aria-hidden="true"></span>
-      <span>SIMLAG {gameUI.simLagConfig.rttMs}ms · ±{gameUI.simLagConfig.jitterMs}ms · {gameUI.simLagConfig.lossPct}%</span>
+      <span
+        >SIMLAG {gameUI.simLagConfig.rttMs}ms · ±{gameUI.simLagConfig.jitterMs}ms · {gameUI
+          .simLagConfig.lossPct}%</span
+      >
     </div>
   {/if}
 
@@ -1373,7 +1467,11 @@
   <!-- 2. TELEMETRÍA EN VIVO (ACTIVABLE EN VIDEO) -->
   <!-- ========================================== -->
   {#if gameUI.settings.showTelemetryCard === true}
-    <div class="hud-telemetry-corner" bind:this={telemetryEl} title={`Ruta ICE: ${gameUI.iceRoute} · Corrección sync: ${gameUI.syncCorrectionAvgPx.toFixed(1)} px`}>
+    <div
+      class="hud-telemetry-corner"
+      bind:this={telemetryEl}
+      title={`Ruta ICE: ${gameUI.iceRoute} · Corrección sync: ${gameUI.syncCorrectionAvgPx.toFixed(1)} px`}
+    >
       <span class="tel-pulse-dot"></span>
       <span class="tel-label">Ping:</span>
       <span class="tel-val {pingColorClass}">{gameUI.pingMs} ms</span>
@@ -1385,7 +1483,15 @@
       <span class="tel-val">{gameUI.packetLossPct.toFixed(1)}%</span>
       <span class="tel-sep">|</span>
       <span class="tel-label">ICE:</span>
-      <span class="tel-val">{gameUI.iceRoute.includes('TURN') ? 'TURN' : gameUI.iceRoute.includes('STUN') ? 'STUN' : gameUI.iceRoute.includes('LAN') ? 'LAN' : 'HOST'}</span>
+      <span class="tel-val"
+        >{gameUI.iceRoute.includes('TURN')
+          ? 'TURN'
+          : gameUI.iceRoute.includes('STUN')
+            ? 'STUN'
+            : gameUI.iceRoute.includes('LAN')
+              ? 'LAN'
+              : 'HOST'}</span
+      >
       <span class="tel-sep">|</span>
       <span class="tel-label">FPS:</span>
       <span class="tel-val text-cyan">{gameUI.fps}</span>
@@ -1396,7 +1502,11 @@
   <!-- 2.3 PANEL /netdebug (4 Hz NO REACTIVO)     -->
   <!-- ========================================== -->
   {#if gameUI.showNetDebug}
-    <aside id="hud-netdebug-panel" class="netdebug-panel" aria-label="Telemetría de red Opción 3 (/netdebug)">
+    <aside
+      id="hud-netdebug-panel"
+      class="netdebug-panel"
+      aria-label="Telemetría de red Opción 3 (/netdebug)"
+    >
       <div class="var-monitor-header">
         <span class="var-live-badge">
           <span class="var-pulse-dot" aria-hidden="true"></span>
@@ -1412,19 +1522,37 @@
           onclick={(event) => {
             gameUI.showNetDebug = false;
             blurHudControl(event);
-          }}
-        >✕</button>
+          }}>✕</button
+        >
       </div>
       <div class="netdebug-grid">
-        <div class="netdebug-cell"><span class="nd-k">RTT</span><span class="nd-v">{dbgRttMs} ms</span></div>
-        <div class="netdebug-cell"><span class="nd-k">JIT</span><span class="nd-v">{dbgJitterMs} ms</span></div>
-        <div class="netdebug-cell"><span class="nd-k">LOSS</span><span class="nd-v">{dbgLossPct.toFixed(1)}%</span></div>
-        <div class="netdebug-cell"><span class="nd-k">ICE</span><span class="nd-v">{dbgIceRoute}</span></div>
-        <div class="netdebug-cell"><span class="nd-k">CORR AVG</span><span class="nd-v">{dbgCorrAvgPx.toFixed(2)} px</span></div>
-        <div class="netdebug-cell"><span class="nd-k">CORR MAX</span><span class="nd-v">{dbgCorrMaxPx.toFixed(2)} px</span></div>
-        <div class="netdebug-cell"><span class="nd-k">EXTRAP</span><span class="nd-v">{dbgExtrapMs} ms</span></div>
-        <div class="netdebug-cell"><span class="nd-k">STEPS</span><span class="nd-v">{dbgLocalSteps}</span></div>
-        <div class="netdebug-cell"><span class="nd-k">P99 FT</span><span class="nd-v">{dbgFrameTimeP99.toFixed(2)} ms</span></div>
+        <div class="netdebug-cell">
+          <span class="nd-k">RTT</span><span class="nd-v">{dbgRttMs} ms</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">JIT</span><span class="nd-v">{dbgJitterMs} ms</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">LOSS</span><span class="nd-v">{dbgLossPct.toFixed(1)}%</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">ICE</span><span class="nd-v">{dbgIceRoute}</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">CORR AVG</span><span class="nd-v">{dbgCorrAvgPx.toFixed(2)} px</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">CORR MAX</span><span class="nd-v">{dbgCorrMaxPx.toFixed(2)} px</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">EXTRAP</span><span class="nd-v">{dbgExtrapMs} ms</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">STEPS</span><span class="nd-v">{dbgLocalSteps}</span>
+        </div>
+        <div class="netdebug-cell">
+          <span class="nd-k">P99 FT</span><span class="nd-v">{dbgFrameTimeP99.toFixed(2)} ms</span>
+        </div>
       </div>
     </aside>
   {/if}
@@ -1433,7 +1561,11 @@
   <!-- 2.5 MONITOR TELEMETRÍA /var (SUPERADMIN)   -->
   <!-- ========================================== -->
   {#if gameUI.showVarMonitor}
-    <aside id="hud-var-monitor" class="var-monitor-panel" aria-label="Monitor de telemetría VAR en vivo">
+    <aside
+      id="hud-var-monitor"
+      class="var-monitor-panel"
+      aria-label="Monitor de telemetría VAR en vivo"
+    >
       <div class="var-monitor-header">
         <span class="var-live-badge">
           <span class="var-pulse-dot" aria-hidden="true"></span>
@@ -1449,8 +1581,8 @@
           onclick={(event) => {
             gameUI.showVarMonitor = false;
             blurHudControl(event);
-          }}
-        >✕</button>
+          }}>✕</button
+        >
       </div>
 
       <div class="var-monitor-body">
@@ -1462,8 +1594,12 @@
             </span>
           </div>
           <div class="var-metrics-row">
-            <span class="var-metric-primary">{gameUI.varTelemetry.ballSpeedKmh.toFixed(1)} km/h</span>
-            <span class="var-metric-secondary">{Math.round(gameUI.varTelemetry.ballSpeedPx)} px/s</span>
+            <span class="var-metric-primary"
+              >{gameUI.varTelemetry.ballSpeedKmh.toFixed(1)} km/h</span
+            >
+            <span class="var-metric-secondary"
+              >{Math.round(gameUI.varTelemetry.ballSpeedPx)} px/s</span
+            >
           </div>
         </div>
 
@@ -1475,8 +1611,12 @@
             </span>
           </div>
           <div class="var-metrics-row">
-            <span class="var-metric-primary var-emerald">{gameUI.varTelemetry.playerSpeedKmh.toFixed(1)} km/h</span>
-            <span class="var-metric-secondary">{Math.round(gameUI.varTelemetry.playerSpeedPx)} px/s</span>
+            <span class="var-metric-primary var-emerald"
+              >{gameUI.varTelemetry.playerSpeedKmh.toFixed(1)} km/h</span
+            >
+            <span class="var-metric-secondary"
+              >{Math.round(gameUI.varTelemetry.playerSpeedPx)} px/s</span
+            >
           </div>
         </div>
       </div>
@@ -1504,18 +1644,31 @@
         onkeydown={preventHudButtonKeyActivation}
         onclick={openMobileChat}
       >
-        <svg class="mobile-chat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg
+          class="mobile-chat-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
         {#if unreadMobileMentions > 0}
-          <span class="mobile-chat-badge" aria-label="{unreadMobileMentions} menciones sin leer">@</span>
+          <span class="mobile-chat-badge" aria-label="{unreadMobileMentions} menciones sin leer"
+            >@</span
+          >
         {/if}
       </button>
 
       {#if mobilePreviewMessages.length > 0}
         <div class="mobile-chat-preview-stack">
           {#each mobilePreviewMessages as previewMsg (previewMsg.id)}
-            {@const isSys = Boolean(previewMsg.isSystem || previewMsg.team === 'SYSTEM' || previewMsg.senderTeam === 'system')}
+            {@const isSys = Boolean(
+              previewMsg.isSystem ||
+              previewMsg.team === 'SYSTEM' ||
+              previewMsg.senderTeam === 'system'
+            )}
             <button
               type="button"
               class="mobile-chat-preview-bar"
@@ -1524,7 +1677,9 @@
               onclick={openMobileChat}
             >
               {#if !isSys}
-                <span class="chat-sender preview-sender {previewMsg.team.toLowerCase()}">{previewMsg.sender}:</span>
+                <span class="chat-sender preview-sender {previewMsg.team.toLowerCase()}"
+                  >{previewMsg.sender}:</span
+                >
               {/if}
               <span class="preview-text">{previewMsg.text}</span>
             </button>
@@ -1540,7 +1695,9 @@
       class="hud-chat-container"
       class:mobile-chat-expanded={gameUI.isMobileLayout && isMobileChatOpen}
       class:is-resizing-width={isResizingChatWidth}
-      style="--chat-opacity: {normalizedChatOpacity};{canResizeChatOnPc && hasCustomChatWidth ? ` width: ${gameUI.chatWidth}px; right: auto;` : ''}"
+      style="--chat-opacity: {normalizedChatOpacity};{canResizeChatOnPc && hasCustomChatWidth
+        ? ` width: ${gameUI.chatWidth}px; right: auto;`
+        : ''}"
     >
       {#if gameUI.isMobileLayout}
         <div class="mobile-chat-header">
@@ -1568,8 +1725,8 @@
               aria-label="Cerrar chat"
               tabindex="-1"
               onkeydown={preventHudButtonKeyActivation}
-              onclick={closeMobileChat}
-            >✕</button>
+              onclick={closeMobileChat}>✕</button
+            >
           </div>
         </div>
       {:else}
@@ -1666,20 +1823,24 @@
           </button>
         </div>
 
-      {#if chatStore.activeInGameChannel === 'dm'}
-        <div class="chat-dm-bar">
-          <button
-            type="button"
-            class="chat-dm-pill"
-            onclick={() => (isHudDmPickerOpen = !isHudDmPickerOpen)}
-          >
-            <span>{isHudDmPickerOpen || !chatStore.activeDmPeerId ? 'Conversaciones' : '← Lista'}</span>
-            {#if chatStore.activeDmPeerId}
-              <strong>{chatStore.activeDmPeerName || 'Jugador'}</strong>
-            {/if}
-          </button>
-        </div>
-      {/if}
+        {#if chatStore.activeInGameChannel === 'dm'}
+          <div class="chat-dm-bar">
+            <button
+              type="button"
+              class="chat-dm-pill"
+              onclick={() => (isHudDmPickerOpen = !isHudDmPickerOpen)}
+            >
+              <span
+                >{isHudDmPickerOpen || !chatStore.activeDmPeerId
+                  ? 'Conversaciones'
+                  : '← Lista'}</span
+              >
+              {#if chatStore.activeDmPeerId}
+                <strong>{chatStore.activeDmPeerName || 'Jugador'}</strong>
+              {/if}
+            </button>
+          </div>
+        {/if}
       {/if}
 
       <div class="chat-messages-scroll custom-scrollbar" bind:this={chatScrollEl}>
@@ -1691,11 +1852,15 @@
           {/if}
           {#if !clubStore.myClub}
             <div class="chat-empty-state">
-              <span class="chat-empty-hint">No perteneces a ningún Club. Únete o funda uno desde la pestaña CLUB.</span>
+              <span class="chat-empty-hint"
+                >No perteneces a ningún Club. Únete o funda uno desde la pestaña CLUB.</span
+              >
             </div>
           {:else if chatStore.currentClubMessages.length === 0}
             <div class="chat-empty-state">
-              <span class="chat-empty-hint">Chat del club [{clubStore.myClub.acronym}]. Presiona Enter para escribir (/c).</span>
+              <span class="chat-empty-hint"
+                >Chat del club [{clubStore.myClub.acronym}]. Presiona Enter para escribir (/c).</span
+              >
             </div>
           {:else}
             {#each chatStore.currentClubMessages as cmsg (cmsg.id)}
@@ -1756,7 +1921,9 @@
             </div>
           {:else if chatStore.activeDmMessages.length === 0}
             <div class="chat-empty-state">
-              <span class="chat-empty-hint">Conversación privada con {chatStore.activeDmPeerName || 'Jugador'}.</span>
+              <span class="chat-empty-hint"
+                >Conversación privada con {chatStore.activeDmPeerName || 'Jugador'}.</span
+              >
             </div>
           {:else}
             {#each chatStore.activeDmMessages as dmsg (dmsg.id)}
@@ -1777,7 +1944,8 @@
           {#if chatStore.currentGlobalMessages.length === 0}
             <div class="chat-empty-state">
               <span class="chat-empty-hint">
-                Chat Global ({chatStore.globalRegion}). {#if !chatStore.canWriteGlobal}Solo lectura (requiere cuenta verificada Nv. 3).{/if}
+                Chat Global ({chatStore.globalRegion}). {#if !chatStore.canWriteGlobal}Solo lectura
+                  (requiere cuenta verificada Nv. 3).{/if}
               </span>
             </div>
           {:else}
@@ -1805,7 +1973,9 @@
           {/if}
         {:else if visibleRoomChatMessages.length === 0}
           <div class="chat-empty-state">
-            <span class="chat-empty-hint">Sala iniciada. Presiona Enter para escribir (@all / @usuario)...</span>
+            <span class="chat-empty-hint"
+              >Sala iniciada. Presiona Enter para escribir (@all / @usuario)...</span
+            >
           </div>
         {:else}
           {#each visibleRoomChatMessages as msg (msg.id)}
@@ -1827,7 +1997,11 @@
                 <span class="chat-text">
                   {#each segmentChatMentions(msg.text, gameUI.nickname, knownRosterNames, msg.sender) as seg}
                     {#if seg.kind === 'mention'}
-                      <span class="chat-mention-pill" class:is-self={seg.isSelf} class:is-all={seg.isAll}>{seg.value}</span>
+                      <span
+                        class="chat-mention-pill"
+                        class:is-self={seg.isSelf}
+                        class:is-all={seg.isAll}>{seg.value}</span
+                      >
                     {:else}
                       {seg.value}
                     {/if}
@@ -1854,7 +2028,9 @@
               }}
             >
               <span class="mention-handle">@{candidate.handle}</span>
-              <span class="mention-meta">{candidate.handle === 'all' ? 'Todos' : candidate.team.toUpperCase()}</span>
+              <span class="mention-meta"
+                >{candidate.handle === 'all' ? 'Todos' : candidate.team.toUpperCase()}</span
+              >
             </button>
           {/each}
         </div>
@@ -1866,15 +2042,15 @@
           type="text"
           class="chat-text-input"
           placeholder={chatStore.activeInGameChannel === 'global'
-            ? (chatStore.canWriteGlobal
+            ? chatStore.canWriteGlobal
               ? `Chat Global (${chatStore.globalRegion}) · Tab cambia canal...`
-              : 'Solo lectura en Global (Nivel 3 + cuenta verificada)')
+              : 'Solo lectura en Global (Nivel 3 + cuenta verificada)'
             : chatStore.activeInGameChannel === 'club'
               ? 'Chat de Club (/c) · Tab cambia canal...'
               : chatStore.activeInGameChannel === 'dm'
-                ? (chatStore.activeDmPeerName
+                ? chatStore.activeDmPeerName
                   ? `Privado para ${chatStore.activeDmPeerName} (/r responde)...`
-                  : 'Usa /w <nick> <msg> o elige contacto...')
+                  : 'Usa /w <nick> <msg> o elige contacto...'
                 : gameUI.isMobileLayout
                   ? 'Escribe un mensaje (@usuario, @all)...'
                   : 'Enter para escribir (@usuario, /s /c /g /w /r, Tab)...'}
@@ -1906,7 +2082,13 @@
           onclick={handleSendChat}
         >
           <span>ENVIAR</span>
-          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            class="w-3 h-3"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <line x1="22" y1="2" x2="11" y2="13"></line>
             <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
           </svg>
@@ -2009,9 +2191,15 @@
 
   .top-card-left.is-ranked {
     background: #422006;
-    background-image: linear-gradient(180deg, rgba(234, 179, 8, 0.16) 0%, rgba(161, 98, 7, 0.22) 100%);
+    background-image: linear-gradient(
+      180deg,
+      rgba(234, 179, 8, 0.16) 0%,
+      rgba(161, 98, 7, 0.22) 100%
+    );
     border-color: #ffd700;
-    box-shadow: 0 0 16px rgba(255, 215, 0, 0.28), 0 4px 20px rgba(0, 0, 0, 0.65);
+    box-shadow:
+      0 0 16px rgba(255, 215, 0, 0.28),
+      0 4px 20px rgba(0, 0, 0, 0.65);
   }
 
   .top-card-left.is-ranked .room-title {
@@ -2064,11 +2252,21 @@
     font-weight: 700;
   }
 
-  .text-emerald { color: #2ecc71; }
-  .text-amber { color: #ffdb3c; }
-  .text-crimson { color: #ff3366; }
-  .text-cyan { color: #00e5ff; }
-  .text-gold { color: #ffd700; }
+  .text-emerald {
+    color: #2ecc71;
+  }
+  .text-amber {
+    color: #ffdb3c;
+  }
+  .text-crimson {
+    color: #ff3366;
+  }
+  .text-cyan {
+    color: #00e5ff;
+  }
+  .text-gold {
+    color: #ffd700;
+  }
 
   .top-card-center {
     position: fixed;
@@ -2086,7 +2284,9 @@
     border-top-left-radius: 0;
     border-top-right-radius: 0;
     overflow: visible;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.18), 0 4px 20px rgba(0, 0, 0, 0.6);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.18),
+      0 4px 20px rgba(0, 0, 0, 0.6);
   }
 
   .top-card-center.top-card-center-slot {
@@ -2159,7 +2359,10 @@
     letter-spacing: 0.03em;
     pointer-events: auto;
     cursor: pointer;
-    transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      transform 0.12s ease,
+      background 0.15s ease;
   }
 
   .goal-replay-skip-hint:hover {
@@ -2174,11 +2377,15 @@
 
   @keyframes warningPulse30s {
     0% {
-      box-shadow: 0 0 16px rgba(239, 68, 68, 0.4), 0 4px 20px rgba(0, 0, 0, 0.6);
+      box-shadow:
+        0 0 16px rgba(239, 68, 68, 0.4),
+        0 4px 20px rgba(0, 0, 0, 0.6);
       background-color: rgba(30, 10, 15, 0.95);
     }
     100% {
-      box-shadow: 0 0 28px rgba(245, 158, 11, 0.8), 0 4px 25px rgba(239, 68, 68, 0.5);
+      box-shadow:
+        0 0 28px rgba(245, 158, 11, 0.8),
+        0 4px 25px rgba(239, 68, 68, 0.5);
       background-color: rgba(45, 15, 20, 0.98);
     }
   }
@@ -2191,16 +2398,19 @@
     width: 26px;
     height: 26px;
     overflow: visible;
-    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85)) drop-shadow(0 0 16px rgba(202, 138, 4, 0.5));
+    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85))
+      drop-shadow(0 0 16px rgba(202, 138, 4, 0.5));
     animation: goldenGoalGlow 1.5s ease-in-out infinite alternate;
   }
 
   @keyframes goldenGoalGlow {
     0% {
-      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6)) drop-shadow(0 0 12px rgba(202, 138, 4, 0.35));
+      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6))
+        drop-shadow(0 0 12px rgba(202, 138, 4, 0.35));
     }
     100% {
-      filter: drop-shadow(0 0 12px rgba(254, 249, 195, 0.95)) drop-shadow(0 0 22px rgba(250, 204, 21, 0.8));
+      filter: drop-shadow(0 0 12px rgba(254, 249, 195, 0.95))
+        drop-shadow(0 0 22px rgba(250, 204, 21, 0.8));
     }
   }
 
@@ -2227,7 +2437,9 @@
     background: #090e17;
     border: 1px solid var(--event-color, #00e5ff);
     border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), 0 0 16px var(--event-color, #00e5ff);
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.85),
+      0 0 16px var(--event-color, #00e5ff);
     font-family: 'Space Grotesk', system-ui, sans-serif;
   }
 
@@ -2275,8 +2487,14 @@
   }
 
   @keyframes toastFadeIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .goal-speed-pill {
@@ -2292,7 +2510,6 @@
     font-weight: 700;
     color: #38bdf8;
   }
-
 
   .scoreboard-main-row {
     display: flex;
@@ -2643,7 +2860,9 @@
     background: rgba(8, 13, 24, 0.92);
     border: 1px solid rgba(0, 229, 255, 0.45);
     border-radius: 0.5rem;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 16px rgba(0, 229, 255, 0.14);
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.78),
+      0 0 16px rgba(0, 229, 255, 0.14);
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
     box-sizing: border-box;
@@ -2692,7 +2911,9 @@
     background: rgba(8, 13, 24, 0.92);
     border: 1px solid rgba(0, 229, 255, 0.45);
     border-radius: 0.5rem;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 16px rgba(0, 229, 255, 0.14);
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.78),
+      0 0 16px rgba(0, 229, 255, 0.14);
     font-family: 'JetBrains Mono', monospace;
     box-sizing: border-box;
     overflow: hidden;
@@ -2741,7 +2962,9 @@
     font-weight: 700;
     line-height: 1;
     cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease;
   }
 
   .var-close-btn:hover {
@@ -2953,9 +3176,15 @@
     flex-shrink: 0;
   }
 
-  .chat-sender.red { color: #ff3366; }
-  .chat-sender.blue { color: #00e5ff; }
-  .chat-sender.spec { color: #8fa0b5; }
+  .chat-sender.red {
+    color: #ff3366;
+  }
+  .chat-sender.blue {
+    color: #00e5ff;
+  }
+  .chat-sender.spec {
+    color: #8fa0b5;
+  }
 
   .chat-text {
     color: #dde2f1;
@@ -3068,7 +3297,9 @@
     background: #0a101a;
     border: 1.5px solid #00e5ff;
     border-radius: 0.65rem;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.28), 0 8px 28px rgba(0, 0, 0, 0.75);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.28),
+      0 8px 28px rgba(0, 0, 0, 0.75);
     animation: bannerElasticIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
@@ -3209,12 +3440,16 @@
     background: #0a101a;
     border: 1.5px solid #00e5ff;
     border-radius: 0.75rem;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.78), 0 0 26px rgba(0, 229, 255, 0.28);
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.78),
+      0 0 26px rgba(0, 229, 255, 0.28);
   }
 
   .countdown-card.is-go {
     border-color: #2ecc71;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.78), 0 0 28px rgba(46, 204, 113, 0.42);
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.78),
+      0 0 28px rgba(46, 204, 113, 0.42);
   }
 
   .countdown-kicker {
@@ -3258,7 +3493,9 @@
     border: 2px solid var(--goal-c1);
     border-radius: 0.8rem;
     overflow: hidden;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.82), 0 0 30px rgba(0, 229, 255, 0.2);
+    box-shadow:
+      0 12px 36px rgba(0, 0, 0, 0.82),
+      0 0 30px rgba(0, 229, 255, 0.2);
     animation: bannerElasticIn 0.36s cubic-bezier(0.2, 1.15, 0.35, 1);
   }
 
@@ -3325,7 +3562,10 @@
     cursor: pointer;
     flex-shrink: 0;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
-    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    transition:
+      background 0.14s ease,
+      color 0.14s ease,
+      border-color 0.14s ease;
   }
 
   .hud-leave-room-btn:hover {
@@ -3400,7 +3640,9 @@
     background: linear-gradient(180deg, #101726 0%, #080d17 100%);
     border: 2px solid #ffd700;
     border-radius: 0.85rem;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85), 0 0 32px rgba(255, 215, 0, 0.28);
+    box-shadow:
+      0 14px 40px rgba(0, 0, 0, 0.85),
+      0 0 32px rgba(255, 215, 0, 0.28);
     animation: bannerElasticIn 0.4s cubic-bezier(0.2, 1.12, 0.35, 1);
   }
 
@@ -3483,7 +3725,8 @@
   }
 
   @keyframes pulseGlow {
-    0%, 100% {
+    0%,
+    100% {
       opacity: 1;
     }
     50% {
@@ -3525,7 +3768,9 @@
     min-width: 0;
     overflow: hidden;
     box-sizing: border-box;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   .chat-input-bar.is-cooldown {
@@ -3695,7 +3940,9 @@
     position: fixed;
     top: calc(44px + env(safe-area-inset-top, 0px));
     left: calc(10px + env(safe-area-inset-left, 0px));
-    max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    max-width: calc(
+      100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    );
     z-index: 95;
     display: flex;
     align-items: flex-start;
@@ -3798,8 +4045,13 @@
     bottom: auto;
     right: auto;
     width: clamp(236px, 46vw, 310px);
-    max-width: calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-    height: min(200px, calc(100dvh - 202px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    max-width: calc(
+      100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    );
+    height: min(
+      200px,
+      calc(100dvh - 202px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+    );
     min-height: 112px;
     overflow: hidden;
     box-sizing: border-box;

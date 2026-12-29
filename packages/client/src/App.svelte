@@ -20,15 +20,29 @@
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
   let legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
-  let seoGuide = $derived(resolveSeoGuideFromPath(currentPath) ?? { slug: 'haxball' as SeoGuideSlug, locale: i18nState.locale });
+  let seoGuide = $derived(
+    resolveSeoGuideFromPath(currentPath) ?? {
+      slug: 'haxball' as SeoGuideSlug,
+      locale: i18nState.locale
+    }
+  );
   let devlogSlug = $derived(resolveDevlogSlugFromPath(currentPath));
-  let trustPage = $derived(resolveTrustPageFromPath(currentPath) ?? { kind: 'about' as TrustPageKind, locale: i18nState.locale });
+  let trustPage = $derived(
+    resolveTrustPageFromPath(currentPath) ?? {
+      kind: 'about' as TrustPageKind,
+      locale: i18nState.locale
+    }
+  );
 
   // Cached lazy component chunks — nothing heavy is downloaded on landing/SEO routes
   let PlayShellComp = $state<Component<{ onNavigate?: (href: string) => void }> | null>(null);
-  let SeoGuideComp = $state<Component<{ slug?: SeoGuideSlug; locale?: SupportedLocale }> | null>(null);
+  let SeoGuideComp = $state<Component<{ slug?: SeoGuideSlug; locale?: SupportedLocale }> | null>(
+    null
+  );
   let DevlogComp = $state<Component<{ slug?: string | null }> | null>(null);
-  let TrustPageComp = $state<Component<{ kind?: TrustPageKind; locale?: SupportedLocale }> | null>(null);
+  let TrustPageComp = $state<Component<{ kind?: TrustPageKind; locale?: SupportedLocale }> | null>(
+    null
+  );
   let LegalPageComp = $state<Component<{ initialDoc?: any }> | null>(null);
   let DeleteAccountComp = $state<Component | null>(null);
   let NotFoundComp = $state<Component<{ pathname?: string }> | null>(null);
@@ -173,7 +187,11 @@
         return;
       }
       if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) {
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search &&
+        url.hash
+      ) {
         return;
       }
 
@@ -228,15 +246,13 @@
     {:else}
       <div class="route-loader"><span>Cargando...</span></div>
     {/if}
+  {:else if PlayShellComp}
+    <PlayShellComp onNavigate={navigateTo} />
   {:else}
-    {#if PlayShellComp}
-      <PlayShellComp onNavigate={navigateTo} />
-    {:else}
-      <div class="route-loader is-game" aria-label="Cargando LegacyX-GO">
-        <img src="/icons/logo-72.webp" alt="LegacyX-GO" width="56" height="56" />
-        <span class="loader-text">Iniciando cancha 60 Hz...</span>
-      </div>
-    {/if}
+    <div class="route-loader is-game" aria-label="Cargando LegacyX-GO">
+      <img src="/icons/logo-72.webp" alt="LegacyX-GO" width="56" height="56" />
+      <span class="loader-text">Iniciando cancha 60 Hz...</span>
+    </div>
   {/if}
 </div>
 
@@ -254,7 +270,13 @@
     overscroll-behavior: none;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family:
+      'Space Grotesk',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
   }
 
   .route-loader {

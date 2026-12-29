@@ -24,7 +24,8 @@ export class GameplayModifierModal {
 
   private valueDisplays: Map<NumericConfigKey, HTMLElement> = new Map();
   private sliderInputs: Map<NumericConfigKey, HTMLInputElement> = new Map();
-  private toggleInputs: Map<'turboEnabled' | 'dashEnabled' | 'magnusEnabled', HTMLInputElement> = new Map();
+  private toggleInputs: Map<'turboEnabled' | 'dashEnabled' | 'magnusEnabled', HTMLInputElement> =
+    new Map();
 
   constructor(
     initialConfig: GameplayConfig,
@@ -46,7 +47,8 @@ export class GameplayModifierModal {
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = 'gameplay-modifiers-modal';
-      overlay.className = 'ingame-menu-overlay modal-overlay modal-backdrop modifier-modal-overlay hidden';
+      overlay.className =
+        'ingame-menu-overlay modal-overlay modal-backdrop modifier-modal-overlay hidden';
       document.body?.appendChild(overlay);
     }
 
@@ -204,7 +206,11 @@ export class GameplayModifierModal {
       'dashesPerFullBar'
     ];
 
-    const renderSliderGroup = (key: NumericConfigKey, targetEl: Element | null, isStepper: boolean = false) => {
+    const renderSliderGroup = (
+      key: NumericConfigKey,
+      targetEl: Element | null,
+      isStepper: boolean = false
+    ) => {
       if (!targetEl) return;
       const meta = GAMEPLAY_CONFIG_LIMITS[key];
       const val = this.currentConfig[key];
@@ -278,14 +284,20 @@ export class GameplayModifierModal {
         });
 
         decBtn.addEventListener('click', () => {
-          const num = Math.max(meta.min, Math.round((this.currentConfig[key] - meta.step) * 100) / 100);
+          const num = Math.max(
+            meta.min,
+            Math.round((this.currentConfig[key] - meta.step) * 100) / 100
+          );
           this.currentConfig[key] = num;
           slider.value = num.toString();
           badge.textContent = `${num}${meta.unit ? ' ' + meta.unit : ''}`;
         });
 
         incBtn.addEventListener('click', () => {
-          const num = Math.min(meta.max, Math.round((this.currentConfig[key] + meta.step) * 100) / 100);
+          const num = Math.min(
+            meta.max,
+            Math.round((this.currentConfig[key] + meta.step) * 100) / 100
+          );
           this.currentConfig[key] = num;
           slider.value = num.toString();
           badge.textContent = `${num}${meta.unit ? ' ' + meta.unit : ''}`;
@@ -318,9 +330,11 @@ export class GameplayModifierModal {
       targetEl.appendChild(wrap);
     };
 
-    playerKeys.forEach(k => renderSliderGroup(k, playerContainer, k === 'playerRadius'));
-    ballKeys.forEach(k => renderSliderGroup(k, ballContainer, k === 'ballRadius'));
-    mechanicsKeys.forEach(k => renderSliderGroup(k, mechanicsContainer, k === 'dashesPerFullBar'));
+    playerKeys.forEach((k) => renderSliderGroup(k, playerContainer, k === 'playerRadius'));
+    ballKeys.forEach((k) => renderSliderGroup(k, ballContainer, k === 'ballRadius'));
+    mechanicsKeys.forEach((k) =>
+      renderSliderGroup(k, mechanicsContainer, k === 'dashesPerFullBar')
+    );
 
     // Toggles de mecánicas
     const chkDash = this.modalEl.querySelector('#chkToggleDash') as HTMLInputElement | null;
@@ -372,7 +386,10 @@ export class GameplayModifierModal {
     });
 
     // 3. Navegación por categorías en Sidebar
-    const navBtns = typeof this.modalEl.querySelectorAll === 'function' ? this.modalEl.querySelectorAll<HTMLButtonElement>('.modal-sidebar-nav-btn') : [];
+    const navBtns =
+      typeof this.modalEl.querySelectorAll === 'function'
+        ? this.modalEl.querySelectorAll<HTMLButtonElement>('.modal-sidebar-nav-btn')
+        : [];
     navBtns.forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -402,7 +419,10 @@ export class GameplayModifierModal {
     if (!this.modalEl) return;
 
     // Actualizar botones de sidebar
-    const navBtns = typeof this.modalEl.querySelectorAll === 'function' ? this.modalEl.querySelectorAll('.modal-sidebar-nav-btn') : [];
+    const navBtns =
+      typeof this.modalEl.querySelectorAll === 'function'
+        ? this.modalEl.querySelectorAll('.modal-sidebar-nav-btn')
+        : [];
     navBtns.forEach((btn) => {
       const c = btn.getAttribute('data-cat');
       if (c === catName) btn.classList.add('active');
@@ -505,7 +525,9 @@ export class GameplayModifierModal {
   public show(): void {
     if (!this.modalEl) return;
     if (!this.isHostCheck()) {
-      alert('Solo el anfitrión (Host) tiene permisos para modificar las variables de física del motor.');
+      alert(
+        'Solo el anfitrión (Host) tiene permisos para modificar las variables de física del motor.'
+      );
       return;
     }
     if (this.isMatchInProgressCheck()) {

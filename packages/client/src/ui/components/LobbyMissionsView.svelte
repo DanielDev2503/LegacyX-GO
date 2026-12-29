@@ -75,7 +75,8 @@
       </div>
       {#if !isGuest}
         <span class="ach-xp-pill">
-          {#if userProfile.prestige > 0}P{userProfile.prestige} · {/if}
+          {#if userProfile.prestige > 0}P{userProfile.prestige} ·
+          {/if}
           Nv.{userProfile.level} ({userProfile.levelProgress.progressPct}%)
         </span>
       {/if}
@@ -84,7 +85,8 @@
     {#if isGuest}
       <div class="ach-guest-box">
         <p>
-          Los hitos competitivos desbloquean automáticamente marcos y títulos exclusivos según tus goles, asistencias, atajadas, victorias y nivel.
+          Los hitos competitivos desbloquean automáticamente marcos y títulos exclusivos según tus
+          goles, asistencias, atajadas, victorias y nivel.
         </p>
         <button type="button" class="ach-cta-btn" onclick={onGoCreateAccount}>
           Iniciar sesión para guardar progreso
@@ -101,7 +103,9 @@
                 <strong>{m.title}</strong>
                 <span class="ach-target">{m.targetLabel} · {m.reward}</span>
               </div>
-              <span class="ach-status">{done ? 'Desbloqueado ✓' : `${Math.min(m.current, m.target)}/${m.target}`}</span>
+              <span class="ach-status"
+                >{done ? 'Desbloqueado ✓' : `${Math.min(m.current, m.target)}/${m.target}`}</span
+              >
             </div>
             <div class="ach-bar">
               <div class="ach-fill" style:width="{pct}%"></div>
@@ -283,7 +287,9 @@
     background: linear-gradient(90deg, #10b981, #34d399);
   }
 
-  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
     .missions-view {
       gap: 8px;
     }

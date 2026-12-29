@@ -272,14 +272,7 @@ export function createMockCanvas(width: number, height: number) {
     quadraticCurveTo(cpx: number, cpy: number, x: number, y: number) {
       record('quadraticCurveTo', cpx, cpy, x, y);
     },
-    bezierCurveTo(
-      cp1x: number,
-      cp1y: number,
-      cp2x: number,
-      cp2y: number,
-      x: number,
-      y: number
-    ) {
+    bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number) {
       record('bezierCurveTo', cp1x, cp1y, cp2x, cp2y, x, y);
     },
     rect(x: number, y: number, w: number, h: number) {

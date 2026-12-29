@@ -85,7 +85,7 @@
       key: 'playerFriction',
       label: 'Fricción del jugador',
       sublabel: 'Desaceleración al soltar teclas de movimiento',
-      min: 0.80,
+      min: 0.8,
       max: 0.999,
       step: 0.005,
       defaultVal: DEFAULT_GAMEPLAY_CONFIG.playerFriction
@@ -125,7 +125,7 @@
       key: 'ballFriction',
       label: 'Fricción del balón',
       sublabel: 'Amortiguamiento y rodadura sobre el césped',
-      min: 0.80,
+      min: 0.8,
       max: 0.999,
       step: 0.005,
       defaultVal: DEFAULT_GAMEPLAY_CONFIG.ballFriction
@@ -212,7 +212,8 @@
     {
       key: 'staminaRechargeDelay',
       label: 'Espera inmóvil para recarga',
-      sublabel: 'Segundos sin movimiento, Turbo ni Dash antes de empezar a recargar estamina (patear no reinicia esta espera)',
+      sublabel:
+        'Segundos sin movimiento, Turbo ni Dash antes de empezar a recargar estamina (patear no reinicia esta espera)',
       min: GAMEPLAY_CONFIG_LIMITS.staminaRechargeDelay.min,
       max: GAMEPLAY_CONFIG_LIMITS.staminaRechargeDelay.max,
       step: GAMEPLAY_CONFIG_LIMITS.staminaRechargeDelay.step,
@@ -232,7 +233,8 @@
     {
       key: 'staminaRegenMovingRate',
       label: 'Velocidad de recarga en movimiento',
-      sublabel: 'Porcentaje relativo de recarga al desplazarse sin usar Turbo (0% - 200%, defecto 25%)',
+      sublabel:
+        'Porcentaje relativo de recarga al desplazarse sin usar Turbo (0% - 200%, defecto 25%)',
       min: GAMEPLAY_CONFIG_LIMITS.staminaRegenMovingRate.min,
       max: GAMEPLAY_CONFIG_LIMITS.staminaRegenMovingRate.max,
       step: GAMEPLAY_CONFIG_LIMITS.staminaRegenMovingRate.step,
@@ -337,7 +339,13 @@
     gameUI.updateGameplayConfig(key, target.checked);
   }
 
-  function stepValue(key: keyof GameplayConfig, step: number, min: number, max: number, direction: 1 | -1) {
+  function stepValue(
+    key: keyof GameplayConfig,
+    step: number,
+    min: number,
+    max: number,
+    direction: 1 | -1
+  ) {
     if (!gameUI.isHost) return;
     soundFX.playUIClick();
     const current = Number(gameUI.gameplayConfig[key]);
@@ -367,7 +375,8 @@
 
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      e.preventDefault();      handleClose();
+      e.preventDefault();
+      handleClose();
       e.stopPropagation();
     }
   }
@@ -376,11 +385,7 @@
 <svelte:window onkeydown={handleKeyDown} />
 
 <!-- OVERLAY BACKDROP (Condición #) -->
-<div
-  class="modal-backdrop"
-  role="presentation"
-  onclick={handleBackdropClick}
->
+<div class="modal-backdrop" role="presentation" onclick={handleBackdropClick}>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modifiers-dialog-title">
     <!-- LEFT SIDEBAR -->
     <aside class="sidebar">
@@ -393,7 +398,15 @@
             aria-label="Volver a la pantalla anterior"
             title="Volver [Esc]"
           >
-            <svg class="back-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              class="back-arrow-svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <line x1="19" y1="12" x2="5" y2="12"></line>
               <polyline points="12 19 5 12 12 5"></polyline>
             </svg>
@@ -403,7 +416,16 @@
         <!-- Sidebar Header -->
         <div class="sidebar-header">
           <span class="lightning-box" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#00e5ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="#00e5ff"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
             </svg>
           </span>
@@ -422,7 +444,16 @@
             onclick={() => handleTabClick('presets')}
           >
             <span class="tab-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <rect x="3" y="3" width="7" height="7" rx="1" />
                 <rect x="14" y="3" width="7" height="7" rx="1" />
                 <rect x="3" y="14" width="7" height="7" rx="1" />
@@ -439,7 +470,16 @@
             onclick={() => handleTabClick('player')}
           >
             <span class="tab-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <circle cx="12" cy="8" r="4" />
                 <path d="M5 20a7 7 0 0 1 14 0" />
               </svg>
@@ -454,7 +494,16 @@
             onclick={() => handleTabClick('ball')}
           >
             <span class="tab-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <circle cx="12" cy="12" r="9" />
                 <polygon points="12 8 15 10.5 14 14 10 14 9 10.5" />
               </svg>
@@ -469,7 +518,16 @@
             onclick={() => handleTabClick('mechanics')}
           >
             <span class="tab-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
               </svg>
             </span>
@@ -485,7 +543,9 @@
           class="reset-btn"
           disabled={!gameUI.isHost}
           onclick={handleReset}
-          title={gameUI.isHost ? 'Restablecer constantes de fábrica' : 'Solo anfitriones pueden reiniciar modificadores'}
+          title={gameUI.isHost
+            ? 'Restablecer constantes de fábrica'
+            : 'Solo anfitriones pueden reiniciar modificadores'}
         >
           <span>↺</span>
           <span>Restablecer por Defecto</span>
@@ -519,7 +579,8 @@
 
         {#if !gameUI.isHost}
           <div class="guest-warning-banner">
-            Modo lectura: Solo el anfitrión de la sala puede alterar las variables físicas de la simulación.
+            Modo lectura: Solo el anfitrión de la sala puede alterar las variables físicas de la
+            simulación.
           </div>
         {/if}
       </div>
@@ -575,7 +636,15 @@
                       aria-label="Información sobre {ctrl.label}"
                       use:tooltip={ctrl.sublabel}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -604,15 +673,15 @@
                         class="micro-step-btn"
                         disabled={!gameUI.isHost || currentVal >= ctrl.max}
                         onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, 1)}
-                        aria-label="Incrementar {ctrl.label}"
-                      >▲</button>
+                        aria-label="Incrementar {ctrl.label}">▲</button
+                      >
                       <button
                         type="button"
                         class="micro-step-btn"
                         disabled={!gameUI.isHost || currentVal <= ctrl.min}
                         onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, -1)}
-                        aria-label="Decrementar {ctrl.label}"
-                      >▼</button>
+                        aria-label="Decrementar {ctrl.label}">▼</button
+                      >
                     </div>
                   </div>
                 </div>
@@ -624,8 +693,8 @@
                     class="touch-step-btn"
                     disabled={!gameUI.isHost || currentVal <= ctrl.min}
                     onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, -1)}
-                    aria-label="Reducir {ctrl.label}"
-                  >-</button>
+                    aria-label="Reducir {ctrl.label}">-</button
+                  >
 
                   <div class="slider-track-wrap">
                     <div class="track-bg"></div>
@@ -642,7 +711,17 @@
                       class="delta-track-fill"
                       class:positive={currentVal >= ctrl.defaultVal}
                       class:negative={currentVal < ctrl.defaultVal}
-                      style="left: {getDeltaLeft(currentVal, ctrl.defaultVal, ctrl.min, ctrl.max)}%; width: {getDeltaWidth(currentVal, ctrl.defaultVal, ctrl.min, ctrl.max)}%;"
+                      style="left: {getDeltaLeft(
+                        currentVal,
+                        ctrl.defaultVal,
+                        ctrl.min,
+                        ctrl.max
+                      )}%; width: {getDeltaWidth(
+                        currentVal,
+                        ctrl.defaultVal,
+                        ctrl.min,
+                        ctrl.max
+                      )}%;"
                     ></div>
 
                     <input
@@ -662,8 +741,8 @@
                     class="touch-step-btn"
                     disabled={!gameUI.isHost || currentVal >= ctrl.max}
                     onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, 1)}
-                    aria-label="Aumentar {ctrl.label}"
-                  >+</button>
+                    aria-label="Aumentar {ctrl.label}">+</button
+                  >
                 </div>
               </div>
             {/each}
@@ -686,7 +765,15 @@
                       aria-label="Información sobre {ctrl.label}"
                       use:tooltip={ctrl.sublabel}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -715,15 +802,15 @@
                         class="micro-step-btn"
                         disabled={!gameUI.isHost || currentVal >= ctrl.max}
                         onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, 1)}
-                        aria-label="Incrementar {ctrl.label}"
-                      >▲</button>
+                        aria-label="Incrementar {ctrl.label}">▲</button
+                      >
                       <button
                         type="button"
                         class="micro-step-btn"
                         disabled={!gameUI.isHost || currentVal <= ctrl.min}
                         onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, -1)}
-                        aria-label="Decrementar {ctrl.label}"
-                      >▼</button>
+                        aria-label="Decrementar {ctrl.label}">▼</button
+                      >
                     </div>
                   </div>
                 </div>
@@ -734,8 +821,8 @@
                     class="touch-step-btn"
                     disabled={!gameUI.isHost || currentVal <= ctrl.min}
                     onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, -1)}
-                    aria-label="Reducir {ctrl.label}"
-                  >-</button>
+                    aria-label="Reducir {ctrl.label}">-</button
+                  >
 
                   <div class="slider-track-wrap">
                     <div class="track-bg"></div>
@@ -750,7 +837,17 @@
                       class="delta-track-fill"
                       class:positive={currentVal >= ctrl.defaultVal}
                       class:negative={currentVal < ctrl.defaultVal}
-                      style="left: {getDeltaLeft(currentVal, ctrl.defaultVal, ctrl.min, ctrl.max)}%; width: {getDeltaWidth(currentVal, ctrl.defaultVal, ctrl.min, ctrl.max)}%;"
+                      style="left: {getDeltaLeft(
+                        currentVal,
+                        ctrl.defaultVal,
+                        ctrl.min,
+                        ctrl.max
+                      )}%; width: {getDeltaWidth(
+                        currentVal,
+                        ctrl.defaultVal,
+                        ctrl.min,
+                        ctrl.max
+                      )}%;"
                     ></div>
 
                     <input
@@ -770,8 +867,8 @@
                     class="touch-step-btn"
                     disabled={!gameUI.isHost || currentVal >= ctrl.max}
                     onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, 1)}
-                    aria-label="Aumentar {ctrl.label}"
-                  >+</button>
+                    aria-label="Aumentar {ctrl.label}">+</button
+                  >
                 </div>
               </div>
             {/each}
@@ -851,7 +948,10 @@
                     disabled={!gameUI.isHost}
                     onchange={(e) => handleToggle('staminaRegenMoving', e)}
                   />
-                  <span class="switch-capsule" class:active={gameUI.gameplayConfig.staminaRegenMoving}>
+                  <span
+                    class="switch-capsule"
+                    class:active={gameUI.gameplayConfig.staminaRegenMoving}
+                  >
                     <span class="switch-thumb"></span>
                   </span>
                 </label>
@@ -861,7 +961,9 @@
             <!-- Sliders de Mecánicas -->
             {#each MECHANICS_CONTROLS as ctrl (ctrl.key)}
               {@const currentVal = Number(gameUI.gameplayConfig[ctrl.key])}
-              {@const isParentDisabled = ctrl.parentToggle ? !gameUI.gameplayConfig[ctrl.parentToggle] : false}
+              {@const isParentDisabled = ctrl.parentToggle
+                ? !gameUI.gameplayConfig[ctrl.parentToggle]
+                : false}
               <div class="control-item" class:slider-disabled={isParentDisabled}>
                 <div class="control-header">
                   <div class="label-with-tooltip">
@@ -873,7 +975,15 @@
                       aria-label="Información sobre {ctrl.label}"
                       use:tooltip={ctrl.sublabel}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -902,15 +1012,15 @@
                         class="micro-step-btn"
                         disabled={!gameUI.isHost || isParentDisabled || currentVal >= ctrl.max}
                         onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, 1)}
-                        aria-label="Incrementar {ctrl.label}"
-                      >▲</button>
+                        aria-label="Incrementar {ctrl.label}">▲</button
+                      >
                       <button
                         type="button"
                         class="micro-step-btn"
                         disabled={!gameUI.isHost || isParentDisabled || currentVal <= ctrl.min}
                         onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, -1)}
-                        aria-label="Decrementar {ctrl.label}"
-                      >▼</button>
+                        aria-label="Decrementar {ctrl.label}">▼</button
+                      >
                     </div>
                   </div>
                 </div>
@@ -921,8 +1031,8 @@
                     class="touch-step-btn"
                     disabled={!gameUI.isHost || isParentDisabled || currentVal <= ctrl.min}
                     onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, -1)}
-                    aria-label="Reducir {ctrl.label}"
-                  >-</button>
+                    aria-label="Reducir {ctrl.label}">-</button
+                  >
 
                   <div class="slider-track-wrap">
                     <div class="track-bg"></div>
@@ -937,7 +1047,17 @@
                       class="delta-track-fill"
                       class:positive={currentVal >= ctrl.defaultVal}
                       class:negative={currentVal < ctrl.defaultVal}
-                      style="left: {getDeltaLeft(currentVal, ctrl.defaultVal, ctrl.min, ctrl.max)}%; width: {getDeltaWidth(currentVal, ctrl.defaultVal, ctrl.min, ctrl.max)}%;"
+                      style="left: {getDeltaLeft(
+                        currentVal,
+                        ctrl.defaultVal,
+                        ctrl.min,
+                        ctrl.max
+                      )}%; width: {getDeltaWidth(
+                        currentVal,
+                        ctrl.defaultVal,
+                        ctrl.min,
+                        ctrl.max
+                      )}%;"
                     ></div>
 
                     <input
@@ -957,8 +1077,8 @@
                     class="touch-step-btn"
                     disabled={!gameUI.isHost || isParentDisabled || currentVal >= ctrl.max}
                     onclick={() => stepValue(ctrl.key, ctrl.step, ctrl.min, ctrl.max, 1)}
-                    aria-label="Aumentar {ctrl.label}"
-                  >+</button>
+                    aria-label="Aumentar {ctrl.label}">+</button
+                  >
                 </div>
               </div>
             {/each}
@@ -1033,7 +1153,11 @@
     box-sizing: border-box;
     pointer-events: auto;
     user-select: none;
-    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    font-family:
+      'Space Grotesk',
+      system-ui,
+      -apple-system,
+      sans-serif;
   }
 
   /* Main Modal Card */
@@ -1052,7 +1176,9 @@
     overflow: hidden;
     overflow-x: hidden;
     box-sizing: border-box;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35), inset 0 0 12px rgba(0, 229, 255, 0.15);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.35),
+      inset 0 0 12px rgba(0, 229, 255, 0.15);
     pointer-events: auto;
   }
 
@@ -1252,7 +1378,6 @@
     letter-spacing: -0.01em;
   }
 
-
   .guest-warning-banner {
     margin-top: 0.75rem;
     padding: 0.5rem 0.75rem;
@@ -1296,7 +1421,9 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease;
   }
 
   .control-item:hover,
@@ -1346,7 +1473,9 @@
     width: 0.825rem;
     height: 0.825rem;
     color: #64748b;
-    transition: color 0.15s ease, filter 0.15s ease;
+    transition:
+      color 0.15s ease,
+      filter 0.15s ease;
   }
 
   .info-tooltip-wrapper:hover .info-help-icon,
@@ -1354,7 +1483,6 @@
     color: #00e5ff;
     filter: drop-shadow(0 0 4px rgba(0, 229, 255, 0.5));
   }
-
 
   /* Number Input with Cross-Browser Hidden Spinners */
   .number-input-wrap {
@@ -1562,7 +1690,9 @@
     border: 2px solid #0d1526;
     box-shadow: 0 0 8px #00e5ff;
     cursor: pointer;
-    transition: transform 0.1s ease, box-shadow 0.1s ease;
+    transition:
+      transform 0.1s ease,
+      box-shadow 0.1s ease;
   }
 
   .range-slider::-webkit-slider-thumb:hover {
@@ -1703,8 +1833,12 @@
     }
 
     .modal-card {
-      height: calc(100dvh - 0.6rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      max-height: calc(100dvh - 0.6rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(
+        100dvh - 0.6rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
+      max-height: calc(
+        100dvh - 0.6rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
       max-width: 100%;
     }
 

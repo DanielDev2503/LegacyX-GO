@@ -47,7 +47,10 @@ export class PresenceAndSocialService {
   private readonly friendsByUserId = new Map<string, Set<string>>();
   private readonly clubIdByUserId = new Map<string, string>();
 
-  public updatePresence(record: Omit<UserPresenceRecord, 'updatedAt'>, nowMs: number = Date.now()): UserPresenceRecord {
+  public updatePresence(
+    record: Omit<UserPresenceRecord, 'updatedAt'>,
+    nowMs: number = Date.now()
+  ): UserPresenceRecord {
     const clean: UserPresenceRecord = {
       userId: record.userId,
       username: record.username,
@@ -124,7 +127,9 @@ export class PresenceAndSocialService {
 
   public areFriends(userA: string, userB: string): boolean {
     if (!userA || !userB || userA === userB) return false;
-    return Boolean(this.friendsByUserId.get(userA)?.has(userB) || this.friendsByUserId.get(userB)?.has(userA));
+    return Boolean(
+      this.friendsByUserId.get(userA)?.has(userB) || this.friendsByUserId.get(userB)?.has(userA)
+    );
   }
 
   public setUserClub(userId: string, clubId: string | null | undefined): void {
@@ -166,7 +171,9 @@ export class PresenceAndSocialService {
   public canViewPresence(viewerUserId: string, subjectUserId: string): boolean {
     if (!viewerUserId || !subjectUserId || viewerUserId === subjectUserId) return false;
     if (this.isBlockedEitherWay(viewerUserId, subjectUserId)) return false;
-    return this.areFriends(viewerUserId, subjectUserId) || this.areClubmates(viewerUserId, subjectUserId);
+    return (
+      this.areFriends(viewerUserId, subjectUserId) || this.areClubmates(viewerUserId, subjectUserId)
+    );
   }
 
   public sanitizePresenceForViewer(
@@ -200,7 +207,11 @@ export class PresenceAndSocialService {
     const friends = this.friendsByUserId.get(cleanUserId);
     if (friends) {
       for (const friendId of friends) {
-        if (friendId && friendId !== cleanUserId && !this.isBlockedEitherWay(cleanUserId, friendId)) {
+        if (
+          friendId &&
+          friendId !== cleanUserId &&
+          !this.isBlockedEitherWay(cleanUserId, friendId)
+        ) {
           targets.add(friendId);
         }
       }
@@ -208,7 +219,11 @@ export class PresenceAndSocialService {
     const myClub = this.clubIdByUserId.get(cleanUserId);
     if (myClub) {
       for (const [uid, clubId] of this.clubIdByUserId.entries()) {
-        if (clubId === myClub && uid !== cleanUserId && !this.isBlockedEitherWay(cleanUserId, uid)) {
+        if (
+          clubId === myClub &&
+          uid !== cleanUserId &&
+          !this.isBlockedEitherWay(cleanUserId, uid)
+        ) {
           targets.add(uid);
         }
       }
@@ -258,9 +273,14 @@ export class PresenceAndSocialService {
     if (opts.receiverAllowDmFrom === 'friends' && !opts.areFriends) {
       return { ok: false, error: 'Este jugador solo recibe mensajes privados de amigos.' };
     }
-    const clean = String(opts.content ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+    const clean = String(opts.content ?? '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim();
     if (!clean || clean.length > MAX_SOCIAL_MESSAGE_LENGTH) {
-      return { ok: false, error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.` };
+      return {
+        ok: false,
+        error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.`
+      };
     }
     return { ok: true, cleanContent: clean };
   }
@@ -290,9 +310,14 @@ export class PresenceAndSocialService {
     if (!clubId || !sender.userId) {
       return { ok: false, error: 'Debes pertenecer a un club para usar el chat de club.' };
     }
-    const clean = String(rawContent ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+    const clean = String(rawContent ?? '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim();
     if (!clean || clean.length > MAX_SOCIAL_MESSAGE_LENGTH) {
-      return { ok: false, error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.` };
+      return {
+        ok: false,
+        error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.`
+      };
     }
     const msg: ClubChatMessageRecord = {
       id: randomUUID(),

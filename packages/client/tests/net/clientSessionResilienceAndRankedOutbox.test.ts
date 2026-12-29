@@ -227,7 +227,10 @@ describe('Client Session Resilience & Ranked Report Outbox', () => {
     wsOpen.simulateOpen();
     await p;
 
-    const createTimeoutPromise = appTimeout.createRoom({ name: 'Timeout Room', stadium: 'mediano' });
+    const createTimeoutPromise = appTimeout.createRoom({
+      name: 'Timeout Room',
+      stadium: 'mediano'
+    });
     await vi.advanceTimersByTimeAsync(4100);
     const okTimeout = await createTimeoutPromise;
     expect(okTimeout).toBe(false);

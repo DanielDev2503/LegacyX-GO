@@ -78,8 +78,12 @@ describe('Phase 3 Batch Fixes Verification', () => {
     expect(matchVol).toBeCloseTo(0.2, 3);
     expect(matchVol).toBeCloseTo(lobbyVol * 0.5, 3);
 
-    musicPlayer.lobbyTracks = [{ name: 'Lobby Track', title: 'Lobby Track', url: '/music/lobby.mp3' }];
-    musicPlayer.matchTracks = [{ name: 'Match Track', title: 'Match Track', url: '/music/match.mp3' }];
+    musicPlayer.lobbyTracks = [
+      { name: 'Lobby Track', title: 'Lobby Track', url: '/music/lobby.mp3' }
+    ];
+    musicPlayer.matchTracks = [
+      { name: 'Match Track', title: 'Match Track', url: '/music/match.mp3' }
+    ];
     await expect(musicPlayer.setPlaybackContext('match')).resolves.toBeUndefined();
     await expect(musicPlayer.setPlaybackContext('lobby')).resolves.toBeUndefined();
   });
@@ -91,8 +95,12 @@ describe('Phase 3 Batch Fixes Verification', () => {
   });
 
   it('maps string minimap sizes safely and copies VFX loadout in buildReplayPlayerInfos', () => {
-    expect(normalizeReplayMinimapSize('small', 190)).toBeLessThan(normalizeReplayMinimapSize('medium', 190));
-    expect(normalizeReplayMinimapSize('medium', 190)).toBeLessThan(normalizeReplayMinimapSize('large', 190));
+    expect(normalizeReplayMinimapSize('small', 190)).toBeLessThan(
+      normalizeReplayMinimapSize('medium', 190)
+    );
+    expect(normalizeReplayMinimapSize('medium', 190)).toBeLessThan(
+      normalizeReplayMinimapSize('large', 190)
+    );
 
     const infos = buildReplayPlayerInfos({
       magic: 'LXR1',

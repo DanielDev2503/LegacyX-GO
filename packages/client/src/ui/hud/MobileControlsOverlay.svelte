@@ -26,7 +26,10 @@
   let dragStartOffsetPx = $state<{ x: number; y: number }>({ x: 0, y: 0 });
 
   let isEditorActive = $derived(
-    Boolean(gameUI.isHudEditorOpen || (gameUI as unknown as { isEditingMobileHud?: boolean }).isEditingMobileHud)
+    Boolean(
+      gameUI.isHudEditorOpen ||
+      (gameUI as unknown as { isEditingMobileHud?: boolean }).isEditingMobileHud
+    )
   );
 
   let hudScale = $derived(
@@ -36,23 +39,52 @@
     Math.max(0.25, Math.min(1.0, Number(gameUI.settings.mobileHudOpacity) || 0.78))
   );
 
-  let viewportW = $derived(gameUI.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 844) || 844);
-  let viewportH = $derived(gameUI.viewportHeight || (typeof window !== 'undefined' ? window.innerHeight : 390) || 390);
+  let viewportW = $derived(
+    gameUI.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 844) || 844
+  );
+  let viewportH = $derived(
+    gameUI.viewportHeight || (typeof window !== 'undefined' ? window.innerHeight : 390) || 390
+  );
 
   let joystickOffset = $derived(
-    resolveMobileControlPixelOffset('joystick', viewportW, viewportH, gameUI.settings.mobileCustomLayout)
+    resolveMobileControlPixelOffset(
+      'joystick',
+      viewportW,
+      viewportH,
+      gameUI.settings.mobileCustomLayout
+    )
   );
   let kickClusterOffset = $derived(
-    resolveMobileControlPixelOffset('kickCluster', viewportW, viewportH, gameUI.settings.mobileCustomLayout)
+    resolveMobileControlPixelOffset(
+      'kickCluster',
+      viewportW,
+      viewportH,
+      gameUI.settings.mobileCustomLayout
+    )
   );
   let dashOffset = $derived(
-    resolveMobileControlPixelOffset('dash', viewportW, viewportH, gameUI.settings.mobileCustomLayout)
+    resolveMobileControlPixelOffset(
+      'dash',
+      viewportW,
+      viewportH,
+      gameUI.settings.mobileCustomLayout
+    )
   );
   let turboOffset = $derived(
-    resolveMobileControlPixelOffset('turbo', viewportW, viewportH, gameUI.settings.mobileCustomLayout)
+    resolveMobileControlPixelOffset(
+      'turbo',
+      viewportW,
+      viewportH,
+      gameUI.settings.mobileCustomLayout
+    )
   );
   let emotesOffset = $derived(
-    resolveMobileControlPixelOffset('emotes', viewportW, viewportH, gameUI.settings.mobileCustomLayout)
+    resolveMobileControlPixelOffset(
+      'emotes',
+      viewportW,
+      viewportH,
+      gameUI.settings.mobileCustomLayout
+    )
   );
 
   let joyState = $derived.by(() => {
@@ -103,19 +135,18 @@
   let staminaPct = $derived(Math.max(0, Math.min(100, Number(gameUI.localStamina ?? 100))));
   let dashCooldownSec = $derived(Math.max(0, Number(gameUI.localDashCooldown ?? 0)));
   let dashMaxCooldownSec = $derived(
-    Math.max(0.2, Number(gameUI.localDashMaxCooldown) || Number(gameUI.modifiers.dashCooldown) || 1.0)
+    Math.max(
+      0.2,
+      Number(gameUI.localDashMaxCooldown) || Number(gameUI.modifiers.dashCooldown) || 1.0
+    )
   );
-  let dashCooldownRatio = $derived(
-    Math.max(0, Math.min(1, dashCooldownSec / dashMaxCooldownSec))
-  );
+  let dashCooldownRatio = $derived(Math.max(0, Math.min(1, dashCooldownSec / dashMaxCooldownSec)));
 
   const RING_CIRCUMFERENCE = 2 * Math.PI * 28; // r = 28 -> ~175.93
   let dashRingOffset = $derived(RING_CIRCUMFERENCE * (1 - dashCooldownRatio));
   let staminaRingOffset = $derived(RING_CIRCUMFERENCE * (1 - staminaPct / 100));
 
-  let emoteItems = $derived(
-    (gameUI.settings.emoteTriggers || []).slice(0, 6)
-  );
+  let emoteItems = $derived((gameUI.settings.emoteTriggers || []).slice(0, 6));
 
   let minimapHitBox = $derived.by(() => {
     if (gameUI.isTutorialMode) {
@@ -435,7 +466,9 @@
       <div
         class="joystick-knob"
         class:is-engaged={joyState.active}
-        style="transform: translate3d({Math.round(joyState.knobX)}px, {Math.round(joyState.knobY)}px, 0);"
+        style="transform: translate3d({Math.round(joyState.knobX)}px, {Math.round(
+          joyState.knobY
+        )}px, 0);"
       >
         <span class="knob-core"></span>
       </div>
@@ -669,11 +702,7 @@
         >
           Restablecer al boceto original
         </button>
-        <button
-          type="button"
-          class="hud-editor-btn btn-save-layout"
-          onclick={handleSaveHudLayout}
-        >
+        <button type="button" class="hud-editor-btn btn-save-layout" onclick={handleSaveHudLayout}>
           Guardar
         </button>
       </div>
@@ -729,7 +758,9 @@
 
   .mobile-joystick-zone.is-active .joystick-base {
     border-color: #00e5ff;
-    box-shadow: 0 0 18px rgba(0, 229, 255, 0.35), inset 0 0 22px rgba(0, 229, 255, 0.2);
+    box-shadow:
+      0 0 18px rgba(0, 229, 255, 0.35),
+      inset 0 0 22px rgba(0, 229, 255, 0.2);
   }
 
   .joy-arrow {

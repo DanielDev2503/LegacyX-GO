@@ -5,14 +5,7 @@ import { userProfile } from '../ui/state/userProfile.svelte.js';
 export type LxrRoomType = 'casual' | 'ranked';
 
 export type LxrScoreboardDesign =
-  | 'original'
-  | 'champions'
-  | 'wc2006'
-  | 'wc2010'
-  | 'wc2014'
-  | 'wc2018'
-  | 'wc2022'
-  | 'wc2026';
+  'original' | 'champions' | 'wc2006' | 'wc2010' | 'wc2014' | 'wc2018' | 'wc2022' | 'wc2026';
 
 export type LxrBallSkin =
   | 'classic'
@@ -339,7 +332,9 @@ function defaultUiOverlay(partial?: Partial<LxrUiOverlayState> | null): LxrUiOve
   return {
     overlay: typeof partial?.overlay === 'string' && partial.overlay ? partial.overlay : 'NONE',
     activeSlide:
-      typeof partial?.activeSlide === 'string' && partial.activeSlide ? partial.activeSlide : 'NONE',
+      typeof partial?.activeSlide === 'string' && partial.activeSlide
+        ? partial.activeSlide
+        : 'NONE',
     isPaused: Boolean(partial?.isPaused),
     postMatchStats:
       partial?.postMatchStats && typeof partial.postMatchStats === 'object'
@@ -589,7 +584,12 @@ export function normalizeParsedReplay(parsed: Partial<LxrReplayFile>): LxrReplay
 
 export async function decompressReplayGzip(data: ArrayBuffer | Uint8Array): Promise<LxrReplayFile> {
   const uint8 = data instanceof Uint8Array ? data : new Uint8Array(data);
-  if (uint8.length >= 2 && uint8[0] === 0x1f && uint8[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
+  if (
+    uint8.length >= 2 &&
+    uint8[0] === 0x1f &&
+    uint8[1] === 0x8b &&
+    typeof DecompressionStream !== 'undefined'
+  ) {
     const ds = new DecompressionStream('gzip');
     const writer = ds.writable.getWriter();
     const payloadBytes = new Uint8Array(uint8);
@@ -655,13 +655,17 @@ export function buildUniqueRecordingName(
   now: Date = new Date()
 ): string {
   uniqueRecordingCounter = (uniqueRecordingCounter + 1) % 1000;
-  const base = (roomName || 'Partida LegacyX-GO').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Partida';
+  const base =
+    (roomName || 'Partida LegacyX-GO').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Partida';
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
   const mo = String(now.getMonth() + 1).padStart(2, '0');
-  return `${base} ${scoreRed}-${scoreBlue} · ${dd}/${mo} ${hh}:${mm}:${ss}.${uniqueRecordingCounter}`.slice(0, 60);
+  return `${base} ${scoreRed}-${scoreBlue} · ${dd}/${mo} ${hh}:${mm}:${ss}.${uniqueRecordingCounter}`.slice(
+    0,
+    60
+  );
 }
 
 class MatchRecorderStore {
@@ -798,13 +802,19 @@ class MatchRecorderStore {
       recordingPlayerId: meta?.recordingPlayerId ?? null,
       recordingPlayerName: meta?.recordingPlayerName ?? '',
       cameraZoom:
-        typeof meta?.cameraZoom === 'number' && Number.isFinite(meta.cameraZoom) && meta.cameraZoom > 0
+        typeof meta?.cameraZoom === 'number' &&
+        Number.isFinite(meta.cameraZoom) &&
+        meta.cameraZoom > 0
           ? meta.cameraZoom
           : 1,
       viewportWidth:
-        typeof meta?.viewportWidth === 'number' && meta.viewportWidth > 0 ? meta.viewportWidth : canvasW,
+        typeof meta?.viewportWidth === 'number' && meta.viewportWidth > 0
+          ? meta.viewportWidth
+          : canvasW,
       viewportHeight:
-        typeof meta?.viewportHeight === 'number' && meta.viewportHeight > 0 ? meta.viewportHeight : canvasH,
+        typeof meta?.viewportHeight === 'number' && meta.viewportHeight > 0
+          ? meta.viewportHeight
+          : canvasH,
       timeLimitSeconds:
         typeof meta?.timeLimitSeconds === 'number' && meta.timeLimitSeconds >= 0
           ? meta.timeLimitSeconds
@@ -878,7 +888,11 @@ class MatchRecorderStore {
     if (meta.recordingPlayerName !== undefined) {
       this.currentMeta.recordingPlayerName = meta.recordingPlayerName;
     }
-    if (typeof meta.cameraZoom === 'number' && Number.isFinite(meta.cameraZoom) && meta.cameraZoom > 0) {
+    if (
+      typeof meta.cameraZoom === 'number' &&
+      Number.isFinite(meta.cameraZoom) &&
+      meta.cameraZoom > 0
+    ) {
       this.currentMeta.cameraZoom = meta.cameraZoom;
     }
     if (typeof meta.viewportWidth === 'number' && meta.viewportWidth > 0) {
@@ -942,7 +956,11 @@ class MatchRecorderStore {
   ): void {
     if (!this.isRecording || !snapshot || !Array.isArray(snapshot.discs)) return;
     const now = this.nowMs();
-    if (minIntervalMs > 0 && now - this.lastRecordedFrameMs < minIntervalMs && this.framesBuffer.length > 0) {
+    if (
+      minIntervalMs > 0 &&
+      now - this.lastRecordedFrameMs < minIntervalMs &&
+      this.framesBuffer.length > 0
+    ) {
       return;
     }
     this.lastRecordedFrameMs = now;

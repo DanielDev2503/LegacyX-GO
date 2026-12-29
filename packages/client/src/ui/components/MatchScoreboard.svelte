@@ -65,76 +65,145 @@
   {#if activeDesign === 'wc2006'}
     <div class="sb-stack">
       <div class="sb-bar wc2006-pill" class:warning-active={isWarning30s}>
-        <KitPatternBadge kit={redKit} showLabel={false} shape="pill" {compact} fallbackColor="#e74c3c" />
+        <KitPatternBadge
+          kit={redKit}
+          showLabel={false}
+          shape="pill"
+          {compact}
+          fallbackColor="#e74c3c"
+        />
         <span class="sb-team-tag wc2006-tag">{redLabel}</span>
         <div class="wc2006-score-block">
-          <span class="sb-score wc2006-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+          <span class="sb-score wc2006-score" id={compact ? undefined : 'hud-score-red'}
+            >{redScore}</span
+          >
           <span class="wc2006-sep" aria-hidden="true"></span>
-          <span class="sb-score wc2006-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+          <span class="sb-score wc2006-score" id={compact ? undefined : 'hud-score-blue'}
+            >{blueScore}</span
+          >
         </div>
         <span class="sb-team-tag wc2006-tag">{blueLabel}</span>
-        <KitPatternBadge kit={blueKit} showLabel={false} shape="pill" {compact} fallbackColor="#00e5ff" />
+        <KitPatternBadge
+          kit={blueKit}
+          showLabel={false}
+          shape="pill"
+          {compact}
+          fallbackColor="#00e5ff"
+        />
       </div>
       <div class="wc2006-clock-tab">
-        <span class="sb-clock wc2006-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock wc2006-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span
+        >
       </div>
     </div>
   {:else if activeDesign === 'wc2010'}
     <div class="sb-stack">
       <div class="wc2010-clock-arch">
-        <span class="sb-clock wc2010-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock wc2010-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span
+        >
       </div>
       <div class="sb-bar wc2010-bar" class:warning-active={isWarning30s}>
-        <KitPatternBadge kit={redKit} showLabel={false} shape="angled" {compact} fallbackColor="#e74c3c" />
+        <KitPatternBadge
+          kit={redKit}
+          showLabel={false}
+          shape="angled"
+          {compact}
+          fallbackColor="#e74c3c"
+        />
         <span class="sb-team-tag wc2010-tag">{redLabel}</span>
         <div class="wc2010-score-block">
-          <span class="sb-score wc2010-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
-          <span class="sb-score wc2010-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+          <span class="sb-score wc2010-score" id={compact ? undefined : 'hud-score-red'}
+            >{redScore}</span
+          >
+          <span class="sb-score wc2010-score" id={compact ? undefined : 'hud-score-blue'}
+            >{blueScore}</span
+          >
         </div>
         <span class="sb-team-tag wc2010-tag">{blueLabel}</span>
-        <KitPatternBadge kit={blueKit} showLabel={false} shape="angled" {compact} fallbackColor="#00e5ff" />
+        <KitPatternBadge
+          kit={blueKit}
+          showLabel={false}
+          shape="angled"
+          {compact}
+          fallbackColor="#00e5ff"
+        />
       </div>
     </div>
   {:else if activeDesign === 'wc2014'}
     <div class="sb-stack">
       <div class="sb-bar wc2014-bar" class:warning-active={isWarning30s}>
-        <KitPatternBadge kit={redKit} showLabel={false} shape="rect" {compact} fallbackColor="#e74c3c" />
+        <KitPatternBadge
+          kit={redKit}
+          showLabel={false}
+          shape="rect"
+          {compact}
+          fallbackColor="#e74c3c"
+        />
         <span class="sb-team-tag wc2014-tag">{redLabel}</span>
         <div class="wc2014-score-block">
-          <span class="sb-score wc2014-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+          <span class="sb-score wc2014-score" id={compact ? undefined : 'hud-score-red'}
+            >{redScore}</span
+          >
           <span class="wc2014-sep" aria-hidden="true">-</span>
-          <span class="sb-score wc2014-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+          <span class="sb-score wc2014-score" id={compact ? undefined : 'hud-score-blue'}
+            >{blueScore}</span
+          >
         </div>
         <span class="sb-team-tag wc2014-tag">{blueLabel}</span>
-        <KitPatternBadge kit={blueKit} showLabel={false} shape="rect" {compact} fallbackColor="#00e5ff" />
+        <KitPatternBadge
+          kit={blueKit}
+          showLabel={false}
+          shape="rect"
+          {compact}
+          fallbackColor="#00e5ff"
+        />
       </div>
       <div class="wc2014-clock-pill">
-        <span class="sb-clock wc2014-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock wc2014-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span
+        >
       </div>
     </div>
   {:else if activeDesign === 'wc2018'}
     <div class="sb-bar wc2018-bar" class:warning-active={isWarning30s}>
       <div class="wc2018-wing wc2018-wing-left">
-        <KitPatternBadge kit={redKit} showLabel={false} shape="hex" {compact} fallbackColor="#e74c3c" />
+        <KitPatternBadge
+          kit={redKit}
+          showLabel={false}
+          shape="hex"
+          {compact}
+          fallbackColor="#e74c3c"
+        />
         <span class="sb-team-tag wc2018-tag">{redLabel}</span>
       </div>
       <div class="wc2018-score-block">
-        <span class="sb-score wc2018-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+        <span class="sb-score wc2018-score" id={compact ? undefined : 'hud-score-red'}
+          >{redScore}</span
+        >
         <span class="wc2018-diamond" aria-hidden="true"></span>
-        <span class="sb-score wc2018-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+        <span class="sb-score wc2018-score" id={compact ? undefined : 'hud-score-blue'}
+          >{blueScore}</span
+        >
       </div>
       <div class="wc2018-wing wc2018-wing-right">
         <span class="sb-team-tag wc2018-tag">{blueLabel}</span>
-        <KitPatternBadge kit={blueKit} showLabel={false} shape="hex" {compact} fallbackColor="#00e5ff" />
+        <KitPatternBadge
+          kit={blueKit}
+          showLabel={false}
+          shape="hex"
+          {compact}
+          fallbackColor="#00e5ff"
+        />
       </div>
       <div class="wc2018-clock-block">
-        <span class="sb-clock wc2018-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock wc2018-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span
+        >
       </div>
     </div>
   {:else if activeDesign === 'wc2022'}
     <div class="sb-bar wc2022-bar" class:warning-active={isWarning30s}>
       <div class="wc2022-clock-block">
-        <span class="sb-clock wc2022-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock wc2022-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span
+        >
       </div>
       <svg class="wc2022-zigzag" viewBox="0 0 8 36" preserveAspectRatio="none" aria-hidden="true">
         <polyline
@@ -146,24 +215,47 @@
         />
       </svg>
       <div class="wc2022-match-body">
-        <KitPatternBadge kit={redKit} showLabel={false} shape="rect" {compact} fallbackColor="#e74c3c" />
+        <KitPatternBadge
+          kit={redKit}
+          showLabel={false}
+          shape="rect"
+          {compact}
+          fallbackColor="#e74c3c"
+        />
         <span class="sb-team-tag wc2022-tag">{redLabel}</span>
-        <span class="sb-score wc2022-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+        <span class="sb-score wc2022-score" id={compact ? undefined : 'hud-score-red'}
+          >{redScore}</span
+        >
         <span class="wc2022-ornate-sep" aria-hidden="true">
           <span class="wc2022-lattice-diamond"></span>
         </span>
-        <span class="sb-score wc2022-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+        <span class="sb-score wc2022-score" id={compact ? undefined : 'hud-score-blue'}
+          >{blueScore}</span
+        >
         <span class="sb-team-tag wc2022-tag">{blueLabel}</span>
-        <KitPatternBadge kit={blueKit} showLabel={false} shape="rect" {compact} fallbackColor="#00e5ff" />
+        <KitPatternBadge
+          kit={blueKit}
+          showLabel={false}
+          shape="rect"
+          {compact}
+          fallbackColor="#00e5ff"
+        />
       </div>
     </div>
   {:else if activeDesign === 'wc2026'}
     <div class="sb-bar wc2026-pill" class:warning-active={isWarning30s}>
       <div class="wc2026-clock-block">
-        <span class="sb-clock wc2026-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock wc2026-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span
+        >
       </div>
       <div class="wc2026-wing">
-        <KitPatternBadge kit={redKit} showLabel={false} shape="rect" {compact} fallbackColor="#e74c3c" />
+        <KitPatternBadge
+          kit={redKit}
+          showLabel={false}
+          shape="rect"
+          {compact}
+          fallbackColor="#e74c3c"
+        />
         <span
           class="wc2026-team-dot"
           aria-hidden="true"
@@ -172,13 +264,17 @@
         ></span>
         <span class="sb-team-tag wc2026-tag">{redLabel}</span>
         <span class="wc2026-score-pill">
-          <span class="sb-score wc2026-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+          <span class="sb-score wc2026-score" id={compact ? undefined : 'hud-score-red'}
+            >{redScore}</span
+          >
         </span>
       </div>
       <span class="wc2026-emblem" aria-hidden="true">26</span>
       <div class="wc2026-wing">
         <span class="wc2026-score-pill">
-          <span class="sb-score wc2026-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+          <span class="sb-score wc2026-score" id={compact ? undefined : 'hud-score-blue'}
+            >{blueScore}</span
+          >
         </span>
         <span class="sb-team-tag wc2026-tag">{blueLabel}</span>
         <span
@@ -187,28 +283,52 @@
           style:background={bluePrimaryColor}
           style:box-shadow="0 0 6px {bluePrimaryColor}"
         ></span>
-        <KitPatternBadge kit={blueKit} showLabel={false} shape="rect" {compact} fallbackColor="#00e5ff" />
+        <KitPatternBadge
+          kit={blueKit}
+          showLabel={false}
+          shape="rect"
+          {compact}
+          fallbackColor="#00e5ff"
+        />
       </div>
     </div>
   {:else if activeDesign === 'champions'}
     <div class="sb-bar champions-bar" class:warning-active={isWarning30s}>
       <div class="champions-clock-wing">
         <span class="champions-star-emblem" aria-hidden="true">★</span>
-        <span class="sb-clock champions-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock champions-clock" id={compact ? undefined : 'hud-timer'}
+          >{clockText}</span
+        >
       </div>
       <div class="champions-teams-wrap">
         <div class="champions-side champions-side-red">
-          <KitPatternBadge kit={redKit} showLabel={false} shape="rect" {compact} fallbackColor="#e74c3c" />
+          <KitPatternBadge
+            kit={redKit}
+            showLabel={false}
+            shape="rect"
+            {compact}
+            fallbackColor="#e74c3c"
+          />
           <span class="sb-team-tag champions-tag">{redLabel}</span>
         </div>
         <div class="champions-score-box">
-          <span class="sb-score champions-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+          <span class="sb-score champions-score" id={compact ? undefined : 'hud-score-red'}
+            >{redScore}</span
+          >
           <span class="champions-score-sep" aria-hidden="true">-</span>
-          <span class="sb-score champions-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+          <span class="sb-score champions-score" id={compact ? undefined : 'hud-score-blue'}
+            >{blueScore}</span
+          >
         </div>
         <div class="champions-side champions-side-blue">
           <span class="sb-team-tag champions-tag">{blueLabel}</span>
-          <KitPatternBadge kit={blueKit} showLabel={false} shape="rect" {compact} fallbackColor="#00e5ff" />
+          <KitPatternBadge
+            kit={blueKit}
+            showLabel={false}
+            shape="rect"
+            {compact}
+            fallbackColor="#00e5ff"
+          />
         </div>
       </div>
     </div>
@@ -216,16 +336,29 @@
     <!-- 'original' Cyber-Pitch Scoreboard -->
     <div class="sb-bar original-card" class:warning-active={isWarning30s}>
       <KitPatternBadge kit={redKit} label={redLabel} {compact} fallbackColor="#e74c3c" />
-      <span class="sb-score original-score" id={compact ? undefined : 'hud-score-red'}>{redScore}</span>
+      <span class="sb-score original-score" id={compact ? undefined : 'hud-score-red'}
+        >{redScore}</span
+      >
       <div class="original-timer-block">
-        <svg class="timer-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <svg
+          class="timer-svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="13" r="8"></circle>
           <polyline points="12 9 12 13 14.5 14.5"></polyline>
           <line x1="9" y1="2" x2="15" y2="2"></line>
         </svg>
-        <span class="sb-clock original-clock" id={compact ? undefined : 'hud-timer'}>{clockText}</span>
+        <span class="sb-clock original-clock" id={compact ? undefined : 'hud-timer'}
+          >{clockText}</span
+        >
       </div>
-      <span class="sb-score original-score" id={compact ? undefined : 'hud-score-blue'}>{blueScore}</span>
+      <span class="sb-score original-score" id={compact ? undefined : 'hud-score-blue'}
+        >{blueScore}</span
+      >
       <KitPatternBadge kit={blueKit} label={blueLabel} {compact} fallbackColor="#00e5ff" />
     </div>
   {/if}
@@ -243,7 +376,8 @@
           <circle cx="14" cy="14" r="11.5"></circle>
         </clipPath>
       </defs>
-      <circle cx="14" cy="14" r="12" fill="url(#{goldGradId})" stroke="#854D0E" stroke-width="1"></circle>
+      <circle cx="14" cy="14" r="12" fill="url(#{goldGradId})" stroke="#854D0E" stroke-width="1"
+      ></circle>
       <g clip-path="url(#{goldClipId})">
         <path
           d="M14 9.8 L14 4.2 M18 12.7 L23.2 10.9 M16.5 17.4 L19.6 22 M11.5 17.4 L8.4 22 M10 12.7 L4.8 10.9"
@@ -286,7 +420,9 @@
     justify-content: center;
     gap: 0.55rem;
     box-sizing: border-box;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
   }
 
   .is-compact .sb-bar {
@@ -330,10 +466,14 @@
 
   @keyframes warningPulse30s {
     0% {
-      box-shadow: 0 0 14px rgba(239, 68, 68, 0.5), 0 4px 16px rgba(0, 0, 0, 0.55);
+      box-shadow:
+        0 0 14px rgba(239, 68, 68, 0.5),
+        0 4px 16px rgba(0, 0, 0, 0.55);
     }
     100% {
-      box-shadow: 0 0 26px rgba(245, 158, 11, 0.85), 0 4px 22px rgba(239, 68, 68, 0.6);
+      box-shadow:
+        0 0 26px rgba(245, 158, 11, 0.85),
+        0 4px 22px rgba(239, 68, 68, 0.6);
     }
   }
 
@@ -346,7 +486,8 @@
     width: 26px;
     height: 26px;
     overflow: visible;
-    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85)) drop-shadow(0 0 16px rgba(202, 138, 4, 0.5));
+    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85))
+      drop-shadow(0 0 16px rgba(202, 138, 4, 0.5));
     animation: goldenGoalGlow 1.5s ease-in-out infinite alternate;
   }
 
@@ -358,10 +499,12 @@
 
   @keyframes goldenGoalGlow {
     0% {
-      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6)) drop-shadow(0 0 12px rgba(202, 138, 4, 0.35));
+      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6))
+        drop-shadow(0 0 12px rgba(202, 138, 4, 0.35));
     }
     100% {
-      filter: drop-shadow(0 0 12px rgba(254, 249, 195, 0.95)) drop-shadow(0 0 22px rgba(250, 204, 21, 0.8));
+      filter: drop-shadow(0 0 12px rgba(254, 249, 195, 0.95))
+        drop-shadow(0 0 22px rgba(250, 204, 21, 0.8));
     }
   }
 
@@ -374,7 +517,9 @@
     border: 1px solid rgba(0, 229, 255, 0.25);
     border-top: none;
     border-radius: 0 0 8px 8px;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.18), 0 4px 20px rgba(0, 0, 0, 0.6);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.18),
+      0 4px 20px rgba(0, 0, 0, 0.6);
   }
 
   .is-compact .original-card {
@@ -484,7 +629,12 @@
   .wc2006-sep {
     width: 1.5px;
     height: 18px;
-    background: linear-gradient(180deg, rgba(226, 232, 240, 0.3), #e2e8f0 50%, rgba(226, 232, 240, 0.3));
+    background: linear-gradient(
+      180deg,
+      rgba(226, 232, 240, 0.3),
+      #e2e8f0 50%,
+      rgba(226, 232, 240, 0.3)
+    );
     flex-shrink: 0;
   }
 

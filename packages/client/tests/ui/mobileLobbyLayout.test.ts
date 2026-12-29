@@ -57,7 +57,9 @@ describe('Unified Lobby Redesign (Sketch-Faithful TopBar + Beveled BottomDock + 
 
     for (const rel of files) {
       const src = readClientFile(rel);
-      expect(src, `${rel} must not use backdrop-filter: blur`).not.toContain('backdrop-filter: blur');
+      expect(src, `${rel} must not use backdrop-filter: blur`).not.toContain(
+        'backdrop-filter: blur'
+      );
       const compiled = compile(src, {
         filename: rel,
         generate: 'client'

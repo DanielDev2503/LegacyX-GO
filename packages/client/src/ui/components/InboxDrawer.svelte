@@ -57,7 +57,8 @@
           <div class="inb-guest-card">
             <strong>Buzón exclusivo de cuentas oficiales</strong>
             <p>
-              Inicia sesión o regístrate para recibir invitaciones a clubes, solicitudes de amistad y avisos de progreso.
+              Inicia sesión o regístrate para recibir invitaciones a clubes, solicitudes de amistad
+              y avisos de progreso.
             </p>
             <button
               type="button"
@@ -122,7 +123,11 @@
                       class="inb-btn ok"
                       onclick={() => {
                         soundFX.playUIClick();
-                        void presenceStore.respondFriendRequest(req.friendshipId, 'accept', req.userId);
+                        void presenceStore.respondFriendRequest(
+                          req.friendshipId,
+                          'accept',
+                          req.userId
+                        );
                       }}
                     >
                       Aceptar
@@ -132,7 +137,11 @@
                       class="inb-btn"
                       onclick={() => {
                         soundFX.playUIClick();
-                        void presenceStore.respondFriendRequest(req.friendshipId, 'reject', req.userId);
+                        void presenceStore.respondFriendRequest(
+                          req.friendshipId,
+                          'reject',
+                          req.userId
+                        );
                       }}
                     >
                       Rechazar

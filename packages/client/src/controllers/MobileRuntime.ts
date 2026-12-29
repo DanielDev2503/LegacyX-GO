@@ -43,9 +43,13 @@ function readViewportSize(): { width: number; height: number } {
     return { width: 0, height: 0 };
   }
   const width =
-    window.innerWidth || (typeof document !== 'undefined' ? document.documentElement?.clientWidth : 0) || 0;
+    window.innerWidth ||
+    (typeof document !== 'undefined' ? document.documentElement?.clientWidth : 0) ||
+    0;
   const height =
-    window.innerHeight || (typeof document !== 'undefined' ? document.documentElement?.clientHeight : 0) || 0;
+    window.innerHeight ||
+    (typeof document !== 'undefined' ? document.documentElement?.clientHeight : 0) ||
+    0;
   return { width, height };
 }
 
@@ -73,7 +77,8 @@ export function detectMobileTouchEnvironment(viewportW?: number, viewportH?: num
   const ua = typeof nav?.userAgent === 'string' ? nav.userAgent : '';
   const platform = typeof nav?.platform === 'string' ? nav.platform : '';
   const isIpadDesktopUa = platform === 'MacIntel' && maxTouchPoints > 1;
-  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua) || isIpadDesktopUa;
+  const isMobileUa =
+    /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua) || isIpadDesktopUa;
   if (isMobileUa) return true;
 
   let anyCoarse = false;

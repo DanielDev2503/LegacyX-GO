@@ -21,10 +21,7 @@ function loadEnvDefaults(envFilePath) {
     if (eqIdx <= 0) continue;
     const key = line.slice(0, eqIdx).trim();
     let val = line.slice(eqIdx + 1).trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
     if (key) loaded[key] = val;
@@ -60,7 +57,8 @@ const fileEnv = loadEnvDefaults(path.join(CLIENT_DIR, '.env.production'));
 const buildEnv = {
   ...fileEnv,
   ...process.env,
-  VITE_SIGNALING_URL: process.env.VITE_SIGNALING_URL || fileEnv.VITE_SIGNALING_URL || 'wss://www.legacyxgo.com'
+  VITE_SIGNALING_URL:
+    process.env.VITE_SIGNALING_URL || fileEnv.VITE_SIGNALING_URL || 'wss://www.legacyxgo.com'
 };
 
 console.log(`[android:builds] Signaling URL embebida: ${buildEnv.VITE_SIGNALING_URL}`);
@@ -103,5 +101,7 @@ for (const item of artifacts) {
   fs.copyFileSync(item.src, item.dest);
   const stat = fs.statSync(item.dest);
   const sizeMb = (stat.size / (1024 * 1024)).toFixed(2);
-  console.log(`  - ${path.relative(ROOT_DIR, item.dest)} (${sizeMb} MB, ${stat.mtime.toISOString()})`);
+  console.log(
+    `  - ${path.relative(ROOT_DIR, item.dest)} (${sizeMb} MB, ${stat.mtime.toISOString()})`
+  );
 }

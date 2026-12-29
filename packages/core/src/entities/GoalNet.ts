@@ -1,5 +1,1 @@
-export {
-  GoalNet,
-  type GoalNetOptions,
-  type NetBall
-} from '../physics/GoalNet.js';
+export { GoalNet, type GoalNetOptions, type NetBall } from '../physics/GoalNet.js';

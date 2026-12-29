@@ -5,7 +5,11 @@ import { compile } from 'svelte/compiler';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DEFAULT_SETTINGS, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { SoundFX } from '../../src/audio/SoundFX.js';
-import { DiscRenderer, activePitchEmotes, clearPitchEmotes } from '../../src/renderer/DiscRenderer.js';
+import {
+  DiscRenderer,
+  activePitchEmotes,
+  clearPitchEmotes
+} from '../../src/renderer/DiscRenderer.js';
 
 function makeMemoryStorage() {
   const store = new Map<string, string>();
@@ -156,7 +160,10 @@ describe('Wave-4 UI & Client Features', () => {
       expect(result.js.code.length).toBeGreaterThan(100);
     }
 
-    const roomCreatorCode = readFileSync(resolve(clientSrc, 'ui/screens/RoomCreator.svelte'), 'utf8');
+    const roomCreatorCode = readFileSync(
+      resolve(clientSrc, 'ui/screens/RoomCreator.svelte'),
+      'utf8'
+    );
     expect(roomCreatorCode).toContain('google-recaptcha-widget');
     expect(roomCreatorCode).toContain('Más ajustes de sala');
 

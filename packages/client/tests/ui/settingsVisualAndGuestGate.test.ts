@@ -196,7 +196,12 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
         sender: 'Striker',
         text: 'Vamos!'
       });
-      gameUI.applyMatchBanner({ kind: 'GOAL', scoringTeam: 'red', scorerName: 'Striker', speedKmh: 112 });
+      gameUI.applyMatchBanner({
+        kind: 'GOAL',
+        scoringTeam: 'red',
+        scorerName: 'Striker',
+        speedKmh: 112
+      });
       gameUI.openModal('TEAM_MANAGEMENT');
       gameUI.activeSlide = 'STATS';
       gameUI.closeOverlay();
@@ -338,7 +343,9 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
       expect(modalSrc).toContain('Personalización del Balón');
       expect(modalSrc).toContain('Color sólido');
       expect(modalSrc).toContain('Personalización del Marcador');
-      expect(modalSrc).toContain("import MatchScoreboard from '../components/MatchScoreboard.svelte'");
+      expect(modalSrc).toContain(
+        "import MatchScoreboard from '../components/MatchScoreboard.svelte'"
+      );
       expect(modalSrc).toContain('<MatchScoreboard');
 
       const expectedSkins: BallSkinType[] = [
@@ -411,13 +418,17 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
         const secStart = modalSrc.indexOf(marker);
         expect(secStart).toBeGreaterThan(-1);
         const nextMarker = modalSrc.indexOf('{:else if activeTab ===', secStart + marker.length);
-        const secBody = nextMarker > -1 ? modalSrc.slice(secStart, nextMarker) : modalSrc.slice(secStart);
+        const secBody =
+          nextMarker > -1 ? modalSrc.slice(secStart, nextMarker) : modalSrc.slice(secStart);
         expect(secBody).toMatch(/userProfile\.isAuthenticated/);
         expect(secBody).toContain('guestLockCard(');
       }
 
       // Kit preview uses shared KitEditor backed by KitPatternBadge instead of gradient badge
-      const kitEditorSrc = readFileSync(resolve(__dirname, '../../src/ui/components/KitEditor.svelte'), 'utf8');
+      const kitEditorSrc = readFileSync(
+        resolve(__dirname, '../../src/ui/components/KitEditor.svelte'),
+        'utf8'
+      );
       expect(modalSrc).toContain("import KitEditor from '../components/KitEditor.svelte'");
       expect(modalSrc).toContain('<KitEditor');
       expect(kitEditorSrc).toContain("import KitPatternBadge from './KitPatternBadge.svelte'");
@@ -426,7 +437,10 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
     });
 
     it('renders locked guest state and unlocked authenticated state cleanly when components are present', async () => {
-      const scoreboardCompPath = resolve(__dirname, '../../src/ui/components/MatchScoreboard.svelte');
+      const scoreboardCompPath = resolve(
+        __dirname,
+        '../../src/ui/components/MatchScoreboard.svelte'
+      );
       const kitBadgeCompPath = resolve(__dirname, '../../src/ui/components/KitPatternBadge.svelte');
       if (!existsSync(scoreboardCompPath) || !existsSync(kitBadgeCompPath)) {
         // Components arrive on coordinator merge of visual-designs branch

@@ -1,4 +1,5 @@
 # TECHNICAL ARCHITECTURE SPECIFICATION — LEGACYX-GO
+
 **Versión:** 1.0.0-CANONICAL  
 **Estado:** VIGENTE / NORMA ARQUITECTÓNICA DE OBLIGADO CUMPLIMIENTO  
 **Ámbito:** Todo el Monorepo (`@legacyx/core`, `@legacyx/client`, `@legacyx/server`)
@@ -39,27 +40,30 @@ LegacyX-GO se cimenta sobre una estricta segregación de responsabilidades divid
 ---
 
 ### 1.1 Capa 1: Frontend Declarativo en Svelte 5 (`packages/client/src/ui/`)
-* **Paradigma Reactivo Moderno:** Uso obligatorio y exclusivo de las Runes de Svelte 5:
+
+- **Paradigma Reactivo Moderno:** Uso obligatorio y exclusivo de las Runes de Svelte 5:
   - `$state`: Para valores reactivos mutables locales o de componentes.
   - `$derived`: Para cálculos computados puros (evitar efectos colaterales).
   - `$props`: Para la interfaz de propiedades estrictamente tipadas en TypeScript.
   - `$effect`: Únicamente para sincronización con APIs externas (Web Audio, Canvas bindings, WebRTC events). Prohibido utilizar `$effect` para mutar otros estados reactivos.
   - **Prohibición:** Código legado de Svelte 3/4 (`export let`, reactividad `$:` o Svelte stores manuales innecesarios).
-* **Encapsulamiento Estricto de Estilos:** Todo el diseño e integración de pantallas procedentes de Google Stitch debe confinarse estrictamente dentro de la etiqueta `<style>` del componente. Prohibido inyectar selectores globales que contaminen o reseteen otras vistas de la aplicación.
+- **Encapsulamiento Estricto de Estilos:** Todo el diseño e integración de pantallas procedentes de Google Stitch debe confinarse estrictamente dentro de la etiqueta `<style>` del componente. Prohibido inyectar selectores globales que contaminen o reseteen otras vistas de la aplicación.
 
 ---
 
 ### 1.2 Capa 2: Motor Headless Isomórfico (`packages/core/`)
-* **Aislamiento Total:** El núcleo matemático no conoce la existencia del objeto `window`, `document`, `HTMLElement` ni ningún subsistema de renderizado.
-* **Isomorfismo Cliente-Servidor:**
-  - **En Cliente:** Se ejecuta dentro de un **Dedicated Web Worker** (`physics.worker.ts`). Esto garantiza que si la pestaña pierde el foco o el hilo principal de la UI/DOM se satura, el bucle físico a 60 Hz no sufre *throttling* ni desincronización.
+
+- **Aislamiento Total:** El núcleo matemático no conoce la existencia del objeto `window`, `document`, `HTMLElement` ni ningún subsistema de renderizado.
+- **Isomorfismo Cliente-Servidor:**
+  - **En Cliente:** Se ejecuta dentro de un **Dedicated Web Worker** (`physics.worker.ts`). Esto garantiza que si la pestaña pierde el foco o el hilo principal de la UI/DOM se satura, el bucle físico a 60 Hz no sufre _throttling_ ni desincronización.
   - **En Servidor:** Se ejecuta de forma nativa en Node.js para actuar como árbitro autoritativo en salas comunitarias headless 24/7 sin entorno gráfico.
 
 ---
 
 ### 1.3 Capa 3: Renderer Gráfico HTML5 Canvas 2D (`packages/client/src/renderer/`)
-* **Desacoplamiento Temporal e Interpolación (*Lerp*):**
-  El ciclo de renderizado corre libremente en `requestAnimationFrame` al refresco del monitor (60 Hz, 120 Hz, 144 Hz o 240 Hz). Para erradicar el *stuttering* y saltos de fotogramas, la posición visual de cada entidad se interpola entre el estado físico previo y el estado actual:
+
+- **Desacoplamiento Temporal e Interpolación (_Lerp_):**
+  El ciclo de renderizado corre libremente en `requestAnimationFrame` al refresco del monitor (60 Hz, 120 Hz, 144 Hz o 240 Hz). Para erradicar el _stuttering_ y saltos de fotogramas, la posición visual de cada entidad se interpola entre el estado físico previo y el estado actual:
 
   $$\vec{P}_{\text{render}} = \vec{P}_{\text{prev}} + (\vec{P}_{\text{curr}} - \vec{P}_{\text{prev}}) \cdot \alpha$$
 
@@ -81,6 +85,7 @@ flowchart TD
 ```
 
 ### Detalle de las Fases del Tick Físico:
+
 1. **Lectura y Normalización de Inputs:**
    - Consumo de paquetes de entrada del buffer (teclado, ratón o joystick virtual).
    - Normalización del vector de dirección ($\|\vec{v}_{\text{input}}\| \le 1.0$).
@@ -92,7 +97,7 @@ flowchart TD
      $$\vec{x}_{t+1} = \vec{x}_t + \vec{v}_{t+1} \cdot \Delta t$$
 3. **Continuous Collision Detection (CCD) y Substepping:**
    - Verificación de desplazamiento proyectado del balón $d = \|\vec{v}\| \cdot \Delta t$.
-   - Si $d > r_{\text{balón}}$, se subdivide el tick en $N = \lceil d / r_{\text{balón}} \rceil$ sub-pasos con colisiones de barrido (*swept circles* / *raycasts*) contra postes, vallas y discos de jugadores.
+   - Si $d > r_{\text{balón}}$, se subdivide el tick en $N = \lceil d / r_{\text{balón}} \rceil$ sub-pasos con colisiones de barrido (_swept circles_ / _raycasts_) contra postes, vallas y discos de jugadores.
 4. **Deformación y Resolución Elástica de Mallas de Arcos (`GoalNet`):**
    - Integración del sistema masa-resorte subamortiguado que conforma las redes de cada portería.
    - Amortiguamiento cinético del balón cuando penetra el volumen de la red.
@@ -125,18 +130,21 @@ Para asegurar 60-144 FPS estables en hardware modesto (tarjetas integradas Intel
 La suite de validación y pruebas automatizadas reside en `packages/core/tests/` ejecutada mediante `vitest`:
 
 ### 4.1 Benchmark de Invariabilidad Determinista (Golden Test)
-* **Requisito:** Una simulación continua de **3,600 ticks** (equivalente a 60 segundos de partido a 60 Hz) con una semilla pseudoaleatoria fija e inputs grabados debe arrojar exactamente el mismo hash binario (`SHA-256`) de estado en cualquier entorno (Node.js en CI, Linux, macOS o Windows).
-* Si una refactorización matemática altera el hash sin justificación técnica aprobada, la prueba falla y bloquea el merge.
+
+- **Requisito:** Una simulación continua de **3,600 ticks** (equivalente a 60 segundos de partido a 60 Hz) con una semilla pseudoaleatoria fija e inputs grabados debe arrojar exactamente el mismo hash binario (`SHA-256`) de estado en cualquier entorno (Node.js en CI, Linux, macOS o Windows).
+- Si una refactorización matemática altera el hash sin justificación técnica aprobada, la prueba falla y bloquea el merge.
 
 ### 4.2 Pruebas de Resiliencia del JitterBuffer y Red P2P
-* Validación de algoritmos de descarte, interpolación y compensación de latencia bajo perfiles adversos simulados:
+
+- Validación de algoritmos de descarte, interpolación y compensación de latencia bajo perfiles adversos simulados:
   - Latencia media: $120\text{ ms}$ (RTT de $240\text{ ms}$).
   - Pérdida de paquetes inducida: $5\%$.
   - Jitter aleatorio: $\pm 25\text{ ms}$.
 
 ### 4.3 Robustez del Hilo Físico ante Desconexión o Pérdida de Foco
-* Desconexión o reconexión en caliente de mandos/gamepads.
-* Cambio de pestaña activa (`document.hidden = true`): la ejecución en Web Worker asegura que el partido no se detenga para el resto de peers en la sala.
+
+- Desconexión o reconexión en caliente de mandos/gamepads.
+- Cambio de pestaña activa (`document.hidden = true`): la ejecución en Web Worker asegura que el partido no se detenga para el resto de peers en la sala.
 
 ---
 

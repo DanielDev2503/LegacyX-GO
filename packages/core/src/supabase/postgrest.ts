@@ -40,8 +40,7 @@ export interface PostgrestWriteOptions {
 export const PROFILE_EXTENDED_SELECT =
   'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
 
-export const PROFILE_BASE_SELECT =
-  'id,username,display_name,email,role,is_verified,name_changed';
+export const PROFILE_BASE_SELECT = 'id,username,display_name,email,role,is_verified,name_changed';
 
 export type ProfileBaseColumns = Pick<
   TableRow<'profiles'>,
@@ -84,9 +83,7 @@ function getFetch(config: PostgrestRequestConfig): PostgrestFetch {
   return config.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
 }
 
-async function parseResponseJson<T>(
-  res: Response
-): Promise<{ ok: boolean; data: T | null }> {
+async function parseResponseJson<T>(res: Response): Promise<{ ok: boolean; data: T | null }> {
   try {
     if (typeof res.text === 'function') {
       const text = await res.text();
@@ -157,10 +154,7 @@ export async function callTypedRpc<Fn extends RpcName>(
   };
 }
 
-export async function selectFromTable<
-  T extends TableName,
-  Row = TableRow<T>
->(
+export async function selectFromTable<T extends TableName, Row = TableRow<T>>(
   config: PostgrestRequestConfig,
   table: T,
   options?: PostgrestSelectOptions

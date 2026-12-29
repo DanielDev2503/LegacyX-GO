@@ -56,9 +56,7 @@ describe('Celebrations (3s/5s), Elastic GoalNet, Pause/Resume Countdown & Match 
     expect(p1.vel.x).toBeLessThan(0);
     p1.vel.set(0, 0);
     const p1StartX = p1.pos.x;
-    const moveInputs = new Map<number, PlayerInput>([
-      [1, { inputMask: INPUT_FLAG_RIGHT }]
-    ]);
+    const moveInputs = new Map<number, PlayerInput>([[1, { inputMask: INPUT_FLAG_RIGHT }]]);
     for (let i = 0; i < 20; i++) {
       // Force ball across goal line repeatedly to verify duplicate goal immunity
       engine.ball.pos.set(engine.stadium.halfWidth + 15, 0);

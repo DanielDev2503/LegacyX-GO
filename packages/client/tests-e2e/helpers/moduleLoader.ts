@@ -79,9 +79,7 @@ export function readClientFile(relPathFromClientRoot: string): string {
   const norm = normalizeClientRootRelPath(relPathFromClientRoot);
   const absPath = resolve(CLIENT_ROOT, norm);
   if (!existsSync(absPath)) {
-    throw new Error(
-      `Missing required client file "${norm}": expected at "${absPath}".`
-    );
+    throw new Error(`Missing required client file "${norm}": expected at "${absPath}".`);
   }
   return readFileSync(absPath, 'utf8');
 }

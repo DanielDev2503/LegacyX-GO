@@ -96,8 +96,7 @@ export function readAndroidManifest(): AndroidManifestInfo {
     activities,
     hasPermission(permission: string) {
       return (
-        permissions.includes(permission) ||
-        permissions.includes(`android.permission.${permission}`)
+        permissions.includes(permission) || permissions.includes(`android.permission.${permission}`)
       );
     },
     getMainActivity() {

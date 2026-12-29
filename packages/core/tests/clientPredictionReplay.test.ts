@@ -138,8 +138,14 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
   it('caps pending inputs to MAX_REPLAY_TICKS (5) during intermediate reconciliation', () => {
     const MAX_REPLAY_TICKS = 5;
     let inputBuffer = [
-      { tick: 105 }, { tick: 106 }, { tick: 107 }, { tick: 108 },
-      { tick: 109 }, { tick: 110 }, { tick: 111 }, { tick: 112 }
+      { tick: 105 },
+      { tick: 106 },
+      { tick: 107 },
+      { tick: 108 },
+      { tick: 109 },
+      { tick: 110 },
+      { tick: 111 },
+      { tick: 112 }
     ];
 
     expect(inputBuffer.length).toBe(8);
@@ -153,4 +159,3 @@ describe('Client Input Buffer & Prediction Replay Reconciliation', () => {
     expect(inputBuffer[inputBuffer.length - 1].tick).toBe(112);
   });
 });
-

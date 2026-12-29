@@ -38,7 +38,12 @@ function scanMediaDir(dir: string, exts: Set<string>, prefix: string) {
     .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
 
-function streamRangeFile(req: IncomingMessage, res: ServerResponse, baseDir: string, rel: string): boolean {
+function streamRangeFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  baseDir: string,
+  rel: string
+): boolean {
   if (!fs.existsSync(baseDir)) return false;
   let decoded = '';
   try {
@@ -49,12 +54,17 @@ function streamRangeFile(req: IncomingMessage, res: ServerResponse, baseDir: str
     return true;
   }
   const resolved = path.resolve(baseDir, decoded);
-  if (resolved === baseDir || !resolved.startsWith(baseDir + path.sep) || !fs.existsSync(resolved)) {
+  if (
+    resolved === baseDir ||
+    !resolved.startsWith(baseDir + path.sep) ||
+    !fs.existsSync(resolved)
+  ) {
     return false;
   }
   const stat = fs.statSync(resolved);
   if (!stat.isFile()) return false;
-  const contentType = MEDIA_MIME[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
+  const contentType =
+    MEDIA_MIME[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
   const range = req.headers.range;
   if (range) {
     const m = range.match(/bytes=(\d*)-(\d*)/);

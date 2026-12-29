@@ -292,7 +292,10 @@ class PresenceStore {
     }
   }
 
-  public async sendFriendRequest(targetUserId: string, targetUsername?: string): Promise<{ ok: boolean; error?: string }> {
+  public async sendFriendRequest(
+    targetUserId: string,
+    targetUsername?: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (userProfile.isGuest || !userProfile.isAuthenticated || !token) {
       return { ok: false, error: 'Inicia sesión con una cuenta verificada para añadir amigos.' };
@@ -310,7 +313,10 @@ class PresenceStore {
       if (!res.ok || !data?.success) {
         return { ok: false, error: data?.error || 'No se pudo enviar la solicitud.' };
       }
-      if (data.status === 'pending' && !this.outgoingRequests.some((r) => r.userId === targetUserId)) {
+      if (
+        data.status === 'pending' &&
+        !this.outgoingRequests.some((r) => r.userId === targetUserId)
+      ) {
         this.outgoingRequests = [
           ...this.outgoingRequests,
           {
@@ -377,7 +383,10 @@ class PresenceStore {
     }
   }
 
-  public async blockUser(targetUserId: string, username?: string): Promise<{ ok: boolean; error?: string }> {
+  public async blockUser(
+    targetUserId: string,
+    username?: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (userProfile.isGuest || !token) {
       return { ok: false, error: 'Requiere cuenta verificada.' };
@@ -392,9 +401,13 @@ class PresenceStore {
         body: JSON.stringify({ targetUserId })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error bloqueando usuario.' };
+      if (!res.ok || !data?.success)
+        return { ok: false, error: data?.error || 'Error bloqueando usuario.' };
       if (!this.blockedUsers.some((b) => b.userId === targetUserId)) {
-        this.blockedUsers = [...this.blockedUsers, { userId: targetUserId, username: username || 'Usuario' }];
+        this.blockedUsers = [
+          ...this.blockedUsers,
+          { userId: targetUserId, username: username || 'Usuario' }
+        ];
       }
       this.friends = this.friends.filter((f) => f.userId !== targetUserId);
       this.incomingRequests = this.incomingRequests.filter((r) => r.userId !== targetUserId);
@@ -428,17 +441,19 @@ class PresenceStore {
     }
   }
 
-  public async searchPlayers(query: string): Promise<Array<{
-    id: string;
-    username: string;
-    avatar_url: string | null;
-    avatar_preset_id: string;
-    equipped_frame_id: string;
-    equipped_tag_id: string | null;
-    level: number;
-    prestige: number;
-    elo: number;
-  }>> {
+  public async searchPlayers(query: string): Promise<
+    Array<{
+      id: string;
+      username: string;
+      avatar_url: string | null;
+      avatar_preset_id: string;
+      equipped_frame_id: string;
+      equipped_tag_id: string | null;
+      level: number;
+      prestige: number;
+      elo: number;
+    }>
+  > {
     const clean = query.trim();
     if (clean.length < 2 || typeof fetch !== 'function') return [];
     try {
@@ -451,7 +466,9 @@ class PresenceStore {
     }
   }
 
-  public async updateDmPrivacy(mode: 'all' | 'friends' | 'none'): Promise<{ ok: boolean; error?: string }> {
+  public async updateDmPrivacy(
+    mode: 'all' | 'friends' | 'none'
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (userProfile.isGuest || !token) return { ok: false, error: 'Requiere cuenta verificada.' };
     try {
@@ -464,7 +481,8 @@ class PresenceStore {
         body: JSON.stringify({ allowDmFrom: mode })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo guardar.' };
+      if (!res.ok || !data?.success)
+        return { ok: false, error: data?.error || 'No se pudo guardar.' };
       userProfile.allowDmFrom = mode;
       return { ok: true };
     } catch {

@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render } from 'svelte/server';
-import { gameUI, type PlayerStatEntry, type TeamKitConfig } from '../../src/ui/state/gameUI.svelte.js';
+import {
+  gameUI,
+  type PlayerStatEntry,
+  type TeamKitConfig
+} from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { getKitPatternCss, KIT_PATTERNS } from '../../src/ui/utils/kitPatterns.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
@@ -236,7 +240,16 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
 
   describe('4. Real Team Jersey Patterns Across VS Banner, PostMatchCarousel & TeamSelectModal', () => {
     it('eliminates blended two-color gradients and uses getKitPatternCss / KitPatternBadge across all 8 patterns', () => {
-      const patterns = ['solid', 'vertical', 'hoop', 'vertical_stripe', 'diagonal_right', 'diagonal_left', 'halves', 'checkerboard'] as const;
+      const patterns = [
+        'solid',
+        'vertical',
+        'hoop',
+        'vertical_stripe',
+        'diagonal_right',
+        'diagonal_left',
+        'halves',
+        'checkerboard'
+      ] as const;
       expect(KIT_PATTERNS.length).toBeGreaterThanOrEqual(8);
 
       for (const pattern of patterns) {
@@ -303,11 +316,16 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
       for (const file of files) {
         const src = readUiFile(file);
         expect(src, `${file} must import getKitPatternCss`).toContain('getKitPatternCss');
-        expect(src, `${file} must not keep old blended 25%/75% or 30%/70% team gradients`).not.toMatch(
-          /linear-gradient\([^)]*(25%|30%)[^)]*(70%|75%)/
+        expect(
+          src,
+          `${file} must not keep old blended 25%/75% or 30%/70% team gradients`
+        ).not.toMatch(/linear-gradient\([^)]*(25%|30%)[^)]*(70%|75%)/);
+        expect(src, `${file} must not use backdrop-filter: blur`).not.toMatch(
+          /backdrop-filter\s*:\s*blur/i
         );
-        expect(src, `${file} must not use backdrop-filter: blur`).not.toMatch(/backdrop-filter\s*:\s*blur/i);
-        expect(src, `${file} must not use legacy Svelte 3/4 export let`).not.toMatch(/\bexport\s+let\b/);
+        expect(src, `${file} must not use legacy Svelte 3/4 export let`).not.toMatch(
+          /\bexport\s+let\b/
+        );
       }
     });
   });

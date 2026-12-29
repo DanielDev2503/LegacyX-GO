@@ -3,10 +3,7 @@ import { resolve } from 'node:path';
 import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  PENDING_INVITE_STORAGE_KEY,
-  gameUI
-} from '../../src/ui/state/gameUI.svelte.js';
+import { PENDING_INVITE_STORAGE_KEY, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import Gatekeeper from '../../src/ui/screens/Gatekeeper.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
@@ -66,11 +63,21 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
   describe('1. Invite URL extraction edge cases', () => {
     it('extracts room ID from #room=XYZ, #/room/XYZ, #room/XYZ and ?room=XYZ', () => {
       expect(gameUI.extractRoomIdFromLocation({ hash: '#room=XYZ-01', search: '' })).toBe('XYZ-01');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe('ABC_99');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#/room/COPA2026', search: '' })).toBe('COPA2026');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#room/COPA2026?x=1', search: '' })).toBe('COPA2026');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?room=SALA_77' })).toBe('SALA_77');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?mode=fast&room=R-8821&ref=share' })).toBe('R-8821');
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe(
+        'ABC_99'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#/room/COPA2026', search: '' })).toBe(
+        'COPA2026'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#room/COPA2026?x=1', search: '' })).toBe(
+        'COPA2026'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?room=SALA_77' })).toBe(
+        'SALA_77'
+      );
+      expect(
+        gameUI.extractRoomIdFromLocation({ hash: '', search: '?mode=fast&room=R-8821&ref=share' })
+      ).toBe('R-8821');
     });
 
     it('ignores OAuth callback #access_token=... fragments and invalid room IDs', () => {
@@ -191,7 +198,9 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
       expect(inviteHtml).toContain('invite-context-banner');
       expect(inviteHtml).toContain('INVITACIÓN A SALA');
       expect(inviteHtml).toContain('#CUP-909');
-      expect(inviteHtml).toContain('Inicia sesión o elige un nickname de invitado para unirte automáticamente');
+      expect(inviteHtml).toContain(
+        'Inicia sesión o elige un nickname de invitado para unirte automáticamente'
+      );
     });
 
     it('persists pending invite room ID before Google OAuth redirect and keeps Svelte 5 runes + scoped styles', () => {
@@ -199,7 +208,9 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
       compile(src, { generate: 'client' });
 
       expect(src).toContain('function handleGoogleLogin()');
-      expect(src).toMatch(/handleGoogleLogin[\s\S]*?gameUI\.persistPendingInviteRoomId\(\)[\s\S]*?userProfile\.loginWithGoogle\(\)/);
+      expect(src).toMatch(
+        /handleGoogleLogin[\s\S]*?gameUI\.persistPendingInviteRoomId\(\)[\s\S]*?userProfile\.loginWithGoogle\(\)/
+      );
       expect(src).toContain('onclick={handleGoogleLogin}');
       expect(src).toContain("gameUI.navigateTo('LOBBY')");
 

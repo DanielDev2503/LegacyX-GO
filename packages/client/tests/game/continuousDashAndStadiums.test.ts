@@ -3,8 +3,20 @@ import { StadiumRegistry, createStadium } from '../../../core/src/stadiums/Stadi
 import { Camera } from '../../src/renderer/Camera';
 import { GameEngine } from '../../../core/src/game/GameEngine';
 import { MatchPhase } from '../../../core/src/game/GameFSM';
-import { Player, INPUT_UP, INPUT_RIGHT, INPUT_DASH, INPUT_MAGNUS_RIGHT } from '../../../core/src/game/Player';
-import { Disc, COLLISION_GROUP_BALL, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE, COLLISION_GROUP_WALL } from '../../../core/src/entities/Disc';
+import {
+  Player,
+  INPUT_UP,
+  INPUT_RIGHT,
+  INPUT_DASH,
+  INPUT_MAGNUS_RIGHT
+} from '../../../core/src/game/Player';
+import {
+  Disc,
+  COLLISION_GROUP_BALL,
+  COLLISION_GROUP_RED,
+  COLLISION_GROUP_BLUE,
+  COLLISION_GROUP_WALL
+} from '../../../core/src/entities/Disc';
 import { InputPacket } from '../../../core/src/protocol/InputPacket';
 
 describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & Magnus', () => {
@@ -33,16 +45,18 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
       expect(stadium.runOff).toBe(45);
 
       // Pitch segments (inner boundary) must only collide with ball
-      const pitchLineSegments = stadium.segments.filter(s => s.cGroup === COLLISION_GROUP_WALL && s.cMask === COLLISION_GROUP_BALL);
+      const pitchLineSegments = stadium.segments.filter(
+        (s) => s.cGroup === COLLISION_GROUP_WALL && s.cMask === COLLISION_GROUP_BALL
+      );
       expect(pitchLineSegments.length).toBeGreaterThan(0);
-      pitchLineSegments.forEach(s => {
+      pitchLineSegments.forEach((s) => {
         expect(s.visible).toBe(true);
       });
 
       // Outer perimeter segments (run-off boundary) must be invisible and only collide with players
-      const outerSegments = stadium.segments.filter(s => !s.visible);
+      const outerSegments = stadium.segments.filter((s) => !s.visible);
       expect(outerSegments.length).toBeGreaterThan(0);
-      outerSegments.forEach(s => {
+      outerSegments.forEach((s) => {
         expect(s.cMask).toBe(COLLISION_GROUP_RED | COLLISION_GROUP_BLUE);
       });
     });
@@ -177,7 +191,7 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
     it('clamps camera within outer stadium perimeter to prevent rendering empty void', () => {
       const camera = new Camera(800, 500);
       const wExt = 1200 + 45 * 2; // 1290
-      const hExt = 540 + 45 * 2;  // 630
+      const hExt = 540 + 45 * 2; // 630
       const vWidth = 800;
       const vHeight = 500;
 
@@ -252,7 +266,7 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
       expect(decoded!.triggerDash).toBe(true);
       expect(decoded!.curveInput).toBe(2);
       expect(decoded!.curveX).toBe(1);
-      expect((decoded!.inputMask & INPUT_MAGNUS_RIGHT)).not.toBe(0);
+      expect(decoded!.inputMask & INPUT_MAGNUS_RIGHT).not.toBe(0);
     });
   });
 });

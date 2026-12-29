@@ -120,7 +120,10 @@ export function applyCasualDailyCap(
     return { xp: 0, coins: 0, capped: true };
   }
   const xp = Math.min(reward.xp, Math.max(0, CASUAL_DAILY_CAPS.maxXp - usedToday.xpEarned));
-  const coins = Math.min(reward.coins, Math.max(0, CASUAL_DAILY_CAPS.maxCoins - usedToday.coinsEarned));
+  const coins = Math.min(
+    reward.coins,
+    Math.max(0, CASUAL_DAILY_CAPS.maxCoins - usedToday.coinsEarned)
+  );
   return {
     xp,
     coins,

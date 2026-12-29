@@ -98,15 +98,25 @@ describe('Phase 3 Server Security: Bots Room Limit, reCAPTCHA v2 & DM Account Is
       });
     });
 
-    ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Blocked Room', captchaToken: 'bad-token' }));
+    ws.send(
+      JSON.stringify({ type: 'CREATE_ROOM', name: 'Blocked Room', captchaToken: 'bad-token' })
+    );
     await vi.waitFor(() => {
       expect(messages.some((m) => m.type === 'ERROR' && m.code === 'CAPTCHA_INVALID')).toBe(true);
     });
     expect(sharedRegistry.getPublicRooms().some((r) => r.name === 'Blocked Room')).toBe(false);
 
-    ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Allowed Room', captchaToken: 'valid-recaptcha-tok' }));
+    ws.send(
+      JSON.stringify({
+        type: 'CREATE_ROOM',
+        name: 'Allowed Room',
+        captchaToken: 'valid-recaptcha-tok'
+      })
+    );
     await vi.waitFor(() => {
-      expect(messages.some((m) => m.type === 'ROOM_CREATED' && m.roomName === 'Allowed Room')).toBe(true);
+      expect(messages.some((m) => m.type === 'ROOM_CREATED' && m.roomName === 'Allowed Room')).toBe(
+        true
+      );
     });
     expect(sharedRegistry.getPublicRooms().some((r) => r.name === 'Allowed Room')).toBe(true);
   });

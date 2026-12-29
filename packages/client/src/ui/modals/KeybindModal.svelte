@@ -86,7 +86,9 @@
               if (listeningKey !== item.key) listeningKey = item.key;
             }}
           >
-            {listeningKey === item.key ? 'Tecla o Click...' : formatKeyCode(gameUI.keybinds[item.key])}
+            {listeningKey === item.key
+              ? 'Tecla o Click...'
+              : formatKeyCode(gameUI.keybinds[item.key])}
           </button>
         </div>
       {/each}
@@ -105,8 +107,21 @@
           <span class="kicker">CONTROLES PERSONALIZADOS</span>
           <h2>Mapeo de Teclas y Ratón</h2>
         </div>
-        <button type="button" class="close-btn" onclick={() => gameUI.closeModal()} aria-label="Cerrar">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <button
+          type="button"
+          class="close-btn"
+          onclick={() => gameUI.closeModal()}
+          aria-label="Cerrar"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -132,7 +147,9 @@
                 if (listeningKey !== item.key) listeningKey = item.key;
               }}
             >
-              {listeningKey === item.key ? 'Tecla o Click...' : formatKeyCode(gameUI.keybinds[item.key])}
+              {listeningKey === item.key
+                ? 'Tecla o Click...'
+                : formatKeyCode(gameUI.keybinds[item.key])}
             </button>
           </div>
         {/each}
@@ -168,7 +185,9 @@
     background: #0a101a;
     border: 1px solid rgba(0, 229, 255, 0.6);
     border-radius: 0.5rem;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.25), inset 0 0 12px rgba(0, 229, 255, 0.1);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.25),
+      inset 0 0 12px rgba(0, 229, 255, 0.1);
     padding: 1.4rem;
     color: #f0f8ff;
     display: flex;

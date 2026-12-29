@@ -115,7 +115,8 @@
     if (item.category === 'turbo') return userProfile.equippedTurboId === item.id;
     if (item.category === 'magnus') return userProfile.equippedMagnusId === item.id;
     if (item.category === 'goal_explosion') return userProfile.equippedExplosionId === item.id;
-    if (item.category === 'ball') return userProfile.equippedBallId === item.id.replace(/^ball_/, '');
+    if (item.category === 'ball')
+      return userProfile.equippedBallId === item.id.replace(/^ball_/, '');
     if (item.category === 'pitch') {
       return userProfile.equippedPitchId === item.id || gameUI.settings.pitchDesign === item.id;
     }
@@ -158,14 +159,22 @@
 
   function registerCardCanvas(
     node: HTMLCanvasElement,
-    params: { item: CosmeticItemDef; pitchSize: '1v1' | '3v3' | '7v7' | '11v11'; theme: 'dark' | 'light' }
+    params: {
+      item: CosmeticItemDef;
+      pitchSize: '1v1' | '3v3' | '7v7' | '11v11';
+      theme: 'dark' | 'light';
+    }
   ) {
     let current = params.item;
     cardCanvases.set(current.id, node);
     drawStaticCardThumbnail(node, current);
 
     return {
-      update(next: { item: CosmeticItemDef; pitchSize: '1v1' | '3v3' | '7v7' | '11v11'; theme: 'dark' | 'light' }) {
+      update(next: {
+        item: CosmeticItemDef;
+        pitchSize: '1v1' | '3v3' | '7v7' | '11v11';
+        theme: 'dark' | 'light';
+      }) {
         if (next.item.id !== current.id) {
           cardCanvases.delete(current.id);
           current = next.item;
@@ -193,14 +202,14 @@
           : cat === 'avatar_preset'
             ? AVATAR_SHOP_ITEMS[0]
             : cat === 'ball'
-              ? BALL_SHOP_CATALOG.find((b) => b.unlockSource === 'shop') ?? BALL_SHOP_CATALOG[0]
+              ? (BALL_SHOP_CATALOG.find((b) => b.unlockSource === 'shop') ?? BALL_SHOP_CATALOG[0])
               : cat === 'turbo'
-                ? TURBO_CATALOG[1] ?? TURBO_CATALOG[0]
+                ? (TURBO_CATALOG[1] ?? TURBO_CATALOG[0])
                 : cat === 'magnus'
-                  ? MAGNUS_CATALOG[1] ?? MAGNUS_CATALOG[0]
+                  ? (MAGNUS_CATALOG[1] ?? MAGNUS_CATALOG[0])
                   : cat === 'pitch'
-                    ? PITCH_CATALOG[1] ?? PITCH_CATALOG[0]
-                    : EXPLOSION_CATALOG[1] ?? EXPLOSION_CATALOG[0];
+                    ? (PITCH_CATALOG[1] ?? PITCH_CATALOG[0])
+                    : (EXPLOSION_CATALOG[1] ?? EXPLOSION_CATALOG[0]);
     selectedItemId = first?.id ?? '';
   }
 
@@ -350,8 +359,8 @@
               onclick={() => {
                 soundFX.playUIClick();
                 previewPitchSize = sz;
-              }}
-            >{sz.toUpperCase()}</button>
+              }}>{sz.toUpperCase()}</button
+            >
           {/each}
         </div>
       </div>
@@ -363,7 +372,12 @@
   {/if}
 
   <div class="shop-body">
-    <div class="shop-sidebar custom-scrollbar" role="tablist" aria-label="Categorías de tienda" aria-orientation="vertical">
+    <div
+      class="shop-sidebar custom-scrollbar"
+      role="tablist"
+      aria-label="Categorías de tienda"
+      aria-orientation="vertical"
+    >
       {#each CATEGORIES as cat (cat.id)}
         <button
           type="button"
@@ -429,7 +443,9 @@
               <div class="card-identity-stage">
                 <AvatarWithFrame
                   avatarUrl={item.category === 'avatar_preset' ? null : userProfile.avatarUrl}
-                  avatarPresetId={item.category === 'avatar_preset' ? item.id : userProfile.avatarPresetId}
+                  avatarPresetId={item.category === 'avatar_preset'
+                    ? item.id
+                    : userProfile.avatarPresetId}
                   fallbackText={userProfile.username || 'LX'}
                   frameId={item.category === 'frame' ? item.id : userProfile.equippedFrameId}
                   level={userProfile.level}
@@ -665,7 +681,10 @@
     font-size: 0.76rem;
     font-weight: 800;
     cursor: pointer;
-    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    transition:
+      border-color 0.14s ease,
+      color 0.14s ease,
+      background 0.14s ease;
   }
 
   .shop-cat-btn:hover {
@@ -718,7 +737,9 @@
     gap: 6px;
     cursor: pointer;
     min-width: 0;
-    transition: border-color 0.14s ease, transform 0.14s ease;
+    transition:
+      border-color 0.14s ease,
+      transform 0.14s ease;
   }
 
   .shop-inline-card:hover {

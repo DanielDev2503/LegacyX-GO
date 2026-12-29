@@ -126,7 +126,12 @@ export class StadiumSelectModal {
 
     // Estadios primarios del sistema
     const mapList = [
-      { id: 'AF 3v3 Official', label: 'AF 3v3 Official', sub: 'Estándar Competitivo', format: '3v3 Oficial' },
+      {
+        id: 'AF 3v3 Official',
+        label: 'AF 3v3 Official',
+        sub: 'Estándar Competitivo',
+        format: '3v3 Oficial'
+      },
       { id: 'classic', label: 'Classic Field', sub: 'Haxball Clásico', format: '2v2 / 3v3' },
       { id: 'big', label: 'Big Stadium', sub: 'Cancha Grande', format: '4v4 / 5v5' },
       { id: 'small', label: 'Small Arena', sub: 'Espacio Reducido', format: '1v1 / 2v2' }
@@ -134,7 +139,7 @@ export class StadiumSelectModal {
 
     // Incluir cualquier otro mapa que exista en StadiumRegistry
     for (const key of Object.keys(StadiumRegistry)) {
-      if (!mapList.some(m => m.id === key) && key !== 'af3v3') {
+      if (!mapList.some((m) => m.id === key) && key !== 'af3v3') {
         const p = StadiumRegistry[key];
         mapList.push({
           id: key,
@@ -172,7 +177,10 @@ export class StadiumSelectModal {
     this.selectedStadiumId = stadiumId;
 
     if (this.modalEl) {
-      const cards = typeof this.modalEl.querySelectorAll === 'function' ? this.modalEl.querySelectorAll('.stadium-card-item') : [];
+      const cards =
+        typeof this.modalEl.querySelectorAll === 'function'
+          ? this.modalEl.querySelectorAll('.stadium-card-item')
+          : [];
       cards.forEach((c) => {
         const id = c.getAttribute('data-stadium');
         const check = c.querySelector('.stadium-check') as HTMLElement | null;
@@ -209,14 +217,17 @@ export class StadiumSelectModal {
       else if (this.selectedStadiumId === 'classic') formatEl.textContent = '2v2 / 3v3 Clásico';
       else formatEl.textContent = '3v3 Competitivo Oficial';
     }
-    if (dimEl) dimEl.textContent = `${preset.width} x ${preset.height} px | Arcos: ${preset.goalWidth || preset.goalSize} px`;
+    if (dimEl)
+      dimEl.textContent = `${preset.width} x ${preset.height} px | Arcos: ${preset.goalWidth || preset.goalSize} px`;
     if (physEl) {
       const bCoef = preset.ballPhysics?.bCoef ?? 0.5;
       physEl.textContent = `Rebote bCoef: ${bCoef} | Red: Elástica Amortiguada`;
     }
 
     // Dibujar Preview Cenital 2D
-    const canvas = this.modalEl.querySelector('#stadiumPanoramicCanvas') as HTMLCanvasElement | null;
+    const canvas = this.modalEl.querySelector(
+      '#stadiumPanoramicCanvas'
+    ) as HTMLCanvasElement | null;
     if (canvas && typeof canvas.getContext === 'function') {
       const ctx = canvas.getContext('2d');
       if (ctx) {
@@ -225,7 +236,12 @@ export class StadiumSelectModal {
     }
   }
 
-  private drawPitchPreview(ctx: CanvasRenderingContext2D, width: number, height: number, preset: StadiumPreset): void {
+  private drawPitchPreview(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    preset: StadiumPreset
+  ): void {
     ctx.clearRect(0, 0, width, height);
 
     // Fondo césped
@@ -371,7 +387,9 @@ export class StadiumSelectModal {
     }
 
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('stadium:change', { detail: { stadiumId: this.selectedStadiumId } }));
+      window.dispatchEvent(
+        new CustomEvent('stadium:change', { detail: { stadiumId: this.selectedStadiumId } })
+      );
     }
 
     this.close();

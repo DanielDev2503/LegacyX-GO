@@ -19,9 +19,7 @@ export async function renderSvelteComponent(
   const mod = await requireClientModule<{ default: any }>(relSrcPath);
   const Component = mod.default;
   if (!Component) {
-    throw new Error(
-      `Svelte component "${relSrcPath}" did not export a default component.`
-    );
+    throw new Error(`Svelte component "${relSrcPath}" did not export a default component.`);
   }
   const output = render(Component, props ? { props } : undefined);
   return {

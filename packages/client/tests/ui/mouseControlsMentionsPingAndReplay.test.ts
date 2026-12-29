@@ -104,11 +104,10 @@ describe('Gate 6: Mouse Controls, Unique Keybinds, @Mentions, Floating Point Fil
       const applied = applyMentionCandidate(input, token!, 'CyberHost');
       expect(applied.nextText).toBe('Buen pase @CyberHost ');
 
-      const segsSelf = segmentChatMentions(
-        'Atención @CyberHost y @inv_Striker!',
+      const segsSelf = segmentChatMentions('Atención @CyberHost y @inv_Striker!', 'CyberHost', [
         'CyberHost',
-        ['CyberHost', 'inv_Striker']
-      );
+        'inv_Striker'
+      ]);
       const mentions = segsSelf.filter((s) => s.kind === 'mention');
       expect(mentions).toHaveLength(2);
       expect(mentions[0]).toMatchObject({ value: '@CyberHost', isSelf: true, isAll: false });

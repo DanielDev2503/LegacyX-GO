@@ -91,7 +91,10 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
   it('SettingsModal mounts shared KitEditor with 3 channel tabs + 28-color closed palette (no type="color"/hex input in Kits) and compiles with 0 warnings', () => {
     const filePath = path.resolve(process.cwd(), 'src/ui/modals/SettingsModal.svelte');
     const source = readFileSync(filePath, 'utf8');
-    const kitEditorSrc = readFileSync(path.resolve(process.cwd(), 'src/ui/components/KitEditor.svelte'), 'utf8');
+    const kitEditorSrc = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/components/KitEditor.svelte'),
+      'utf8'
+    );
 
     expect(source).not.toContain('id="kit-color-primary"');
     expect(source).not.toContain('hex-mini-input');
@@ -107,7 +110,13 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
   }, 15000);
 
   it('Gamepad detection ignores 0-button phantom devices, tracks activity, and toggles touch overlay visibility', () => {
-    const phantom = { connected: true, id: 'HID Sensor', mapping: '', buttons: [], axes: [] } as unknown as Gamepad;
+    const phantom = {
+      connected: true,
+      id: 'HID Sensor',
+      mapping: '',
+      buttons: [],
+      axes: []
+    } as unknown as Gamepad;
     const realPad = {
       connected: true,
       id: 'DualSense Wireless Controller',
@@ -141,7 +150,10 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
     gameUI.touchControlsHiddenByGamepad = false;
     expect(gameUI.shouldRenderMobileTouchControls).toBe(true);
 
-    const hudSource = readFileSync(path.resolve(process.cwd(), 'src/ui/hud/InGameHUD.svelte'), 'utf8');
+    const hudSource = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/hud/InGameHUD.svelte'),
+      'utf8'
+    );
     expect(hudSource).toContain('{#if gameUI.shouldRenderMobileTouchControls}');
   });
 
@@ -187,12 +199,20 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
     expect(userProfile.leaderboardCategory).toBe('saves');
     expect(userProfile.leaderboard[0]?.metricValue).toBe(77);
 
-    const lobbySource = readFileSync(path.resolve(process.cwd(), 'src/ui/screens/Lobby.svelte'), 'utf8');
-    const rankingSource = readFileSync(path.resolve(process.cwd(), 'src/ui/components/LobbyRankingView.svelte'), 'utf8');
+    const lobbySource = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/screens/Lobby.svelte'),
+      'utf8'
+    );
+    const rankingSource = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/components/LobbyRankingView.svelte'),
+      'utf8'
+    );
     expect(lobbySource).not.toContain('userProfile.prefetchAllLeaderboards');
     expect(lobbySource).not.toContain('userProfile.selectLeaderboardCategory');
     expect(rankingSource).toContain('onMount');
-    expect(rankingSource).toContain('userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory)');
+    expect(rankingSource).toContain(
+      'userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory)'
+    );
     expect(rankingSource).toContain('rank-skeleton-row');
   });
 });

@@ -235,12 +235,7 @@
     ctx.restore();
   }
 
-  function drawBall(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    glowColor?: string
-  ): void {
+  function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, glowColor?: string): void {
     ctx.save();
     if (glowColor) {
       ctx.shadowColor = glowColor;
@@ -419,7 +414,8 @@
     const p1y = 114;
 
     // Estela de trayectoria
-    ctx.strokeStyle = curvePhase || goalPhase ? 'rgba(0, 229, 255, 0.8)' : 'rgba(148, 163, 184, 0.28)';
+    ctx.strokeStyle =
+      curvePhase || goalPhase ? 'rgba(0, 229, 255, 0.8)' : 'rgba(148, 163, 184, 0.28)';
     ctx.lineWidth = curvePhase || goalPhase ? 3 : 1.5;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -430,13 +426,9 @@
 
     const u = clamp01((t - 0.18) / 0.52);
     const bx =
-      t < 0.18
-        ? strikerX + 20
-        : (1 - u) * (1 - u) * p0x + 2 * (1 - u) * u * cpx + u * u * p1x;
+      t < 0.18 ? strikerX + 20 : (1 - u) * (1 - u) * p0x + 2 * (1 - u) * u * cpx + u * u * p1x;
     const by =
-      t < 0.18
-        ? strikerY - 2
-        : (1 - u) * (1 - u) * p0y + 2 * (1 - u) * u * cpy + u * u * p1y;
+      t < 0.18 ? strikerY - 2 : (1 - u) * (1 - u) * p0y + 2 * (1 - u) * u * cpy + u * u * p1y;
 
     drawPlayerDisc(ctx, strikerX, strikerY, 'red', '9', { isKicking: kickPhase && t > 0.1 });
     drawPlayerDisc(ctx, VIRTUAL_W - 88, gkY, 'blue', '1');
@@ -465,9 +457,18 @@
       return 'Toca Patear y desliza hacia < o > (o tócalos en vuelo) para meter rosca';
     }
 
-    const kickLabel = controlMode === 'gamepad' ? (keys.gamepad.kick.keys[0] ?? 'A') : (keys.pc.kick.keys[0] ?? 'ESPACIO');
-    const curveL = controlMode === 'gamepad' ? (keys.gamepad.curveLeft.keys[0] ?? 'LB') : (keys.pc.curveLeft.keys[0] ?? '←');
-    const curveR = controlMode === 'gamepad' ? (keys.gamepad.curveRight.keys[0] ?? 'RB') : (keys.pc.curveRight.keys[0] ?? '→');
+    const kickLabel =
+      controlMode === 'gamepad'
+        ? (keys.gamepad.kick.keys[0] ?? 'A')
+        : (keys.pc.kick.keys[0] ?? 'ESPACIO');
+    const curveL =
+      controlMode === 'gamepad'
+        ? (keys.gamepad.curveLeft.keys[0] ?? 'LB')
+        : (keys.pc.curveLeft.keys[0] ?? '←');
+    const curveR =
+      controlMode === 'gamepad'
+        ? (keys.gamepad.curveRight.keys[0] ?? 'RB')
+        : (keys.pc.curveRight.keys[0] ?? '→');
 
     drawKeyBadge(ctx, 26, VIRTUAL_H - 50, 74, 24, kickLabel, kickPhase, '#f59e0b');
     drawKeyBadge(ctx, 108, VIRTUAL_H - 50, 48, 24, curveL, curvePhase, '#00e5ff');
@@ -536,8 +537,18 @@
       drawOverlayPill(ctx, 236, 34, 'RECUPERANDO ESTAMINA', '#10b981');
     }
 
-    const turboLbl = controlMode === 'mobile' ? 'Turbo' : controlMode === 'gamepad' ? (keys.gamepad.turbo.keys[0] ?? 'RT') : (keys.pc.turbo.keys[0] ?? 'SHIFT');
-    const dashLbl = controlMode === 'mobile' ? 'Dash' : controlMode === 'gamepad' ? (keys.gamepad.dash.keys[0] ?? 'B') : (keys.pc.dash.keys[0] ?? '↑');
+    const turboLbl =
+      controlMode === 'mobile'
+        ? 'Turbo'
+        : controlMode === 'gamepad'
+          ? (keys.gamepad.turbo.keys[0] ?? 'RT')
+          : (keys.pc.turbo.keys[0] ?? 'SHIFT');
+    const dashLbl =
+      controlMode === 'mobile'
+        ? 'Dash'
+        : controlMode === 'gamepad'
+          ? (keys.gamepad.dash.keys[0] ?? 'B')
+          : (keys.pc.dash.keys[0] ?? '↑');
     drawKeyBadge(ctx, 28, VIRTUAL_H - 50, 68, 24, turboLbl, turboActive, '#00e5ff');
     drawKeyBadge(ctx, 104, VIRTUAL_H - 50, 60, 24, dashLbl, dashBurst, '#10b981');
 
@@ -550,7 +561,9 @@
   function drawCameraScene(ctx: CanvasRenderingContext2D, t: number): string {
     const focusOn = t >= 0.25 && t < 0.74;
     const emoteOn = t >= 0.74;
-    const camPan = focusOn ? easeInOut(clamp01((t - 0.25) / 0.16)) * (1 - clamp01((t - 0.66) / 0.1)) : 0;
+    const camPan = focusOn
+      ? easeInOut(clamp01((t - 0.25) / 0.16)) * (1 - clamp01((t - 0.66) / 0.1))
+      : 0;
     const camOffset = camPan * 110;
 
     drawPitchBase(ctx, camOffset);
@@ -627,7 +640,10 @@
         : 'Mantén Emotes y desliza para lanzar un emote rápido en cancha';
     }
 
-    const focusKey = controlMode === 'gamepad' ? (keys.gamepad.focusBall.keys[0] ?? 'Y') : (keys.pc.focusBall.label || 'V / TAB');
+    const focusKey =
+      controlMode === 'gamepad'
+        ? (keys.gamepad.focusBall.keys[0] ?? 'Y')
+        : keys.pc.focusBall.label || 'V / TAB';
     drawKeyBadge(ctx, 24, VIRTUAL_H - 50, 96, 24, focusKey, focusOn, '#00e5ff');
     return `Mantén ${focusKey} para enfocar el balón en cualquier lugar de la cancha`;
   }
@@ -724,7 +740,8 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = typeof window !== 'undefined' ? Math.max(1, Math.min(2, window.devicePixelRatio || 1)) : 1;
+    const dpr =
+      typeof window !== 'undefined' ? Math.max(1, Math.min(2, window.devicePixelRatio || 1)) : 1;
     const targetW = Math.round(VIRTUAL_W * dpr);
     const targetH = Math.round(VIRTUAL_H * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {

@@ -98,11 +98,13 @@ const getSavedTheme = (): 'light' | 'dark' => {
 const initialTheme = getSavedTheme();
 
 export const $theme = atom<'light' | 'dark'>(initialTheme);
-export const $themeTokens = atom<ThemeTokens>(initialTheme === 'dark' ? DARK_THEME_TOKENS : LIGHT_THEME_TOKENS);
+export const $themeTokens = atom<ThemeTokens>(
+  initialTheme === 'dark' ? DARK_THEME_TOKENS : LIGHT_THEME_TOKENS
+);
 
 export function applyThemeToDOM(mode: 'light' | 'dark'): void {
   if (typeof document === 'undefined' || !document.documentElement) return;
-  
+
   const isDark = mode === 'dark';
   document.documentElement.setAttribute('data-theme', mode);
   document.documentElement.classList.toggle('dark', isDark);
@@ -145,4 +147,3 @@ if (typeof document !== 'undefined') {
     });
   }
 }
-

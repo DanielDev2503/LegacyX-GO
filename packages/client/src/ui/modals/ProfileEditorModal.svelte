@@ -206,19 +206,50 @@
             {#if userProfile.isGuest}
               Cuenta Invitada · Solo avatares predeterminados y disco en cancha
             {:else}
-              Nivel {userProfile.level} ({userProfile.levelProgress.xpInLevel}/{userProfile.levelProgress.xpForNextLevel} XP) · {userProfile.coins} Créditos Legacy
+              Nivel {userProfile.level} ({userProfile.levelProgress.xpInLevel}/{userProfile
+                .levelProgress.xpForNextLevel} XP) · {userProfile.coins} Créditos Legacy
             {/if}
           </p>
         </div>
       </div>
-      <button type="button" class="close-btn" aria-label="Cerrar editor de perfil" onclick={close}>✕</button>
+      <button type="button" class="close-btn" aria-label="Cerrar editor de perfil" onclick={close}
+        >✕</button
+      >
     </header>
 
     <div class="pe-tabs" role="tablist" aria-label="Secciones de perfil">
-      <button type="button" role="tab" aria-selected={activeTab === 'avatar'} class="pe-tab" class:is-active={activeTab === 'avatar'} onclick={() => (activeTab = 'avatar')}>Foto y Avatar</button>
-      <button type="button" role="tab" aria-selected={activeTab === 'frames'} class="pe-tab" class:is-active={activeTab === 'frames'} onclick={() => (activeTab = 'frames')}>Marcos</button>
-      <button type="button" role="tab" aria-selected={activeTab === 'tags'} class="pe-tab" class:is-active={activeTab === 'tags'} onclick={() => (activeTab = 'tags')}>Etiquetas</button>
-      <button type="button" role="tab" aria-selected={activeTab === 'pitch'} class="pe-tab" class:is-active={activeTab === 'pitch'} onclick={() => (activeTab = 'pitch')}>Disco en Cancha</button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'avatar'}
+        class="pe-tab"
+        class:is-active={activeTab === 'avatar'}
+        onclick={() => (activeTab = 'avatar')}>Foto y Avatar</button
+      >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'frames'}
+        class="pe-tab"
+        class:is-active={activeTab === 'frames'}
+        onclick={() => (activeTab = 'frames')}>Marcos</button
+      >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'tags'}
+        class="pe-tab"
+        class:is-active={activeTab === 'tags'}
+        onclick={() => (activeTab = 'tags')}>Etiquetas</button
+      >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'pitch'}
+        class="pe-tab"
+        class:is-active={activeTab === 'pitch'}
+        onclick={() => (activeTab = 'pitch')}>Disco en Cancha</button
+      >
     </div>
 
     {#if errorMsg}
@@ -262,10 +293,39 @@
             {#if loadedImage}
               <canvas bind:this={cropCanvas} width="256" height="256" class="crop-preview"></canvas>
               <div class="crop-controls">
-                <label>Zoom <input type="range" min="1" max="2.5" step="0.05" bind:value={cropZoom} /></label>
-                <label>Horizontal <input type="range" min="-1" max="1" step="0.05" bind:value={cropOffsetX} /></label>
-                <label>Vertical <input type="range" min="-1" max="1" step="0.05" bind:value={cropOffsetY} /></label>
-                <button type="button" class="primary-btn" disabled={isBusy} onclick={handleUploadPfp}>
+                <label
+                  >Zoom <input
+                    type="range"
+                    min="1"
+                    max="2.5"
+                    step="0.05"
+                    bind:value={cropZoom}
+                  /></label
+                >
+                <label
+                  >Horizontal <input
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.05"
+                    bind:value={cropOffsetX}
+                  /></label
+                >
+                <label
+                  >Vertical <input
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.05"
+                    bind:value={cropOffsetY}
+                  /></label
+                >
+                <button
+                  type="button"
+                  class="primary-btn"
+                  disabled={isBusy}
+                  onclick={handleUploadPfp}
+                >
                   {isBusy ? 'Subiendo...' : 'Recortar y Guardar WebP'}
                 </button>
                 {#if estimatedBytes !== null}
@@ -280,7 +340,8 @@
           <h4>Galería Predeterminada Cyber-Pitch (Gratis)</h4>
           <div class="presets-grid">
             {#each AVATAR_PRESETS as preset (preset.id)}
-              {@const isEquipped = !userProfile.avatarUrl && userProfile.avatarPresetId === preset.id}
+              {@const isEquipped =
+                !userProfile.avatarUrl && userProfile.avatarPresetId === preset.id}
               <button
                 type="button"
                 class="preset-card"
@@ -297,11 +358,18 @@
       {:else if activeTab === 'frames'}
         <div class="cosmetics-grid">
           {#each FRAME_CATALOG as frame (frame.id)}
-            {@const unlocked = userProfile.isGuest ? frame.unlockSource === 'free' : userProfile.unlockedCosmeticSet.has(frame.id)}
-            {@const equipped = (userProfile.isGuest ? 'frame_default' : userProfile.equippedFrameId) === frame.id}
+            {@const unlocked = userProfile.isGuest
+              ? frame.unlockSource === 'free'
+              : userProfile.unlockedCosmeticSet.has(frame.id)}
+            {@const equipped =
+              (userProfile.isGuest ? 'frame_default' : userProfile.equippedFrameId) === frame.id}
             {@const rarity = getRarityMeta(frame.rarity)}
             <div class="cosmetic-card" class:is-locked={!unlocked} class:is-equipped={equipped}>
-              <AvatarWithFrame avatarPresetId={userProfile.avatarPresetId} frameId={frame.id} size="md" />
+              <AvatarWithFrame
+                avatarPresetId={userProfile.avatarPresetId}
+                frameId={frame.id}
+                size="md"
+              />
               <div class="cosmetic-info">
                 <div class="cosmetic-title-row">
                   <strong>{frame.name}</strong>
@@ -312,7 +380,12 @@
                   {#if equipped}
                     <span class="equipped-pill">Equipado</span>
                   {:else if unlocked}
-                    <button type="button" class="equip-btn" disabled={isBusy} onclick={() => handleEquip(frame.id)}>Equipar</button>
+                    <button
+                      type="button"
+                      class="equip-btn"
+                      disabled={isBusy}
+                      onclick={() => handleEquip(frame.id)}>Equipar</button
+                    >
                   {:else}
                     <span class="req-pill">🔒 {frame.requirementLabel || 'Bloqueado'}</span>
                   {/if}
@@ -334,7 +407,9 @@
         </div>
         <div class="cosmetics-grid">
           {#each TAG_CATALOG as tag (tag.id)}
-            {@const unlocked = userProfile.isGuest ? false : userProfile.unlockedCosmeticSet.has(tag.id)}
+            {@const unlocked = userProfile.isGuest
+              ? false
+              : userProfile.unlockedCosmeticSet.has(tag.id)}
             {@const equipped = !userProfile.isGuest && userProfile.equippedTagId === tag.id}
             <div class="cosmetic-card" class:is-locked={!unlocked} class:is-equipped={equipped}>
               <div class="cosmetic-info">
@@ -346,9 +421,18 @@
                   {#if equipped}
                     <span class="equipped-pill">Equipada</span>
                   {:else if unlocked}
-                    <button type="button" class="equip-btn" disabled={isBusy} onclick={() => handleEquip(tag.id)}>Equipar</button>
+                    <button
+                      type="button"
+                      class="equip-btn"
+                      disabled={isBusy}
+                      onclick={() => handleEquip(tag.id)}>Equipar</button
+                    >
                   {:else}
-                    <span class="req-pill">🔒 {userProfile.isGuest ? 'Cuenta verificada' : (tag.requirementLabel || 'Bloqueada')}</span>
+                    <span class="req-pill"
+                      >🔒 {userProfile.isGuest
+                        ? 'Cuenta verificada'
+                        : tag.requirementLabel || 'Bloqueada'}</span
+                    >
                   {/if}
                 </div>
               </div>
@@ -358,16 +442,35 @@
       {:else}
         <section class="pe-section">
           <p class="pitch-note">
-            La foto de perfil se muestra en el Lobby, Rankings, Chat y Tarjeta de Jugador. En la cancha a 60–240 FPS tu disco mantiene una insignia ligera de 2 caracteres o emoji.
+            La foto de perfil se muestra en el Lobby, Rankings, Chat y Tarjeta de Jugador. En la
+            cancha a 60–240 FPS tu disco mantiene una insignia ligera de 2 caracteres o emoji.
           </p>
           <div class="disc-mode-row">
-            <button type="button" class="pe-tab" class:is-active={discMode === 'letters'} onclick={() => (discMode = 'letters')}>2 Letras / Número</button>
-            <button type="button" class="pe-tab" class:is-active={discMode === 'emoji'} onclick={() => (discMode = 'emoji')}>Emoji</button>
+            <button
+              type="button"
+              class="pe-tab"
+              class:is-active={discMode === 'letters'}
+              onclick={() => (discMode = 'letters')}>2 Letras / Número</button
+            >
+            <button
+              type="button"
+              class="pe-tab"
+              class:is-active={discMode === 'emoji'}
+              onclick={() => (discMode = 'emoji')}>Emoji</button
+            >
           </div>
           {#if discMode === 'letters'}
             <div class="disc-input-row">
-              <input type="text" maxlength="2" bind:value={discValue} placeholder="LX" class="disc-text-input" />
-              <button type="button" class="primary-btn" onclick={savePitchDisc}>Guardar en cancha</button>
+              <input
+                type="text"
+                maxlength="2"
+                bind:value={discValue}
+                placeholder="LX"
+                class="disc-text-input"
+              />
+              <button type="button" class="primary-btn" onclick={savePitchDisc}
+                >Guardar en cancha</button
+              >
             </div>
           {:else}
             <div class="emoji-grid">

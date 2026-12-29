@@ -10,7 +10,12 @@
   const h = $derived(Math.round(size * 0.72));
 </script>
 
-<span class="flag-wrap" title={`Región del Host: ${iso}`} style:width="{size}px" style:height="{h}px">
+<span
+  class="flag-wrap"
+  title={`Región del Host: ${iso}`}
+  style:width="{size}px"
+  style:height="{h}px"
+>
   {#if iso === 'CO'}
     <svg viewBox="0 0 24 16" class="flag-svg" aria-label="CO">
       <rect width="24" height="8" y="0" fill="#FCD116" />

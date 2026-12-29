@@ -7,7 +7,17 @@ export interface AvatarPresetDef {
   bgStart: string;
   bgEnd: string;
   badgeText: string;
-  motif: 'striker' | 'keeper' | 'captain' | 'wing' | 'droid' | 'volt' | 'phantom' | 'hawk' | 'nova' | 'legend';
+  motif:
+    | 'striker'
+    | 'keeper'
+    | 'captain'
+    | 'wing'
+    | 'droid'
+    | 'volt'
+    | 'phantom'
+    | 'hawk'
+    | 'nova'
+    | 'legend';
 }
 
 export const AVATAR_PRESETS: readonly AvatarPresetDef[] = [

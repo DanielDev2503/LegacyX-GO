@@ -28,11 +28,7 @@ import {
   readClientFile
 } from './helpers/moduleLoader';
 import { renderSvelteComponent, compileSvelteSource } from './helpers/svelteRender';
-import {
-  readAndroidManifest,
-  readCapacitorConfig,
-  readIndexHtml
-} from './helpers/manifestInspect';
+import { readAndroidManifest, readCapacitorConfig, readIndexHtml } from './helpers/manifestInspect';
 
 vi.mock('@capacitor/core', async () => {
   const { createCapacitorMockModules: createMocks } = await import('./helpers/capacitorMock');
@@ -344,7 +340,9 @@ describe('E2E Test Harness Smoke Suite', () => {
     setViewport(600, 700, false);
     expect(window.matchMedia('(max-width: 500px), (orientation: landscape)').matches).toBe(false);
     expect(window.matchMedia('(min-width: 768px) and (max-width: 1024px)').matches).toBe(false);
-    expect(window.matchMedia('screen and (pointer: fine) and (min-width: 500px)').matches).toBe(true);
+    expect(window.matchMedia('screen and (pointer: fine) and (min-width: 500px)').matches).toBe(
+      true
+    );
     expect(onchangeEvents).toEqual([
       { matches: true, media: '(pointer: coarse) and (orientation: landscape)' },
       { matches: false, media: '(pointer: coarse) and (orientation: landscape)' }
@@ -362,7 +360,8 @@ describe('E2E Test Harness Smoke Suite', () => {
     parent.appendChild(child);
     document.body.appendChild(parent);
 
-    const trace: Array<{ node: string; targetIsChild: boolean; currentTargetMatches: boolean }> = [];
+    const trace: Array<{ node: string; targetIsChild: boolean; currentTargetMatches: boolean }> =
+      [];
     const record = (name: string, expectedCurrent: unknown) => (ev: any) => {
       trace.push({
         node: name,
@@ -375,7 +374,10 @@ describe('E2E Test Harness Smoke Suite', () => {
     child.addEventListener('pointerdown', record('child', child));
     parent.addEventListener('pointerdown', record('parent', parent));
     document.body.addEventListener('pointerdown', record('body', document.body));
-    document.documentElement.addEventListener('pointerdown', record('html', document.documentElement));
+    document.documentElement.addEventListener(
+      'pointerdown',
+      record('html', document.documentElement)
+    );
     document.addEventListener('pointerdown', record('document', document));
     window.addEventListener('pointerdown', record('window', window));
 
@@ -721,9 +723,8 @@ describe('E2E Test Harness Smoke Suite', () => {
     });
 
     try {
-      const { readAndroidManifest: readMockManifest, readIndexHtml: readMockHtml } = await import(
-        './helpers/manifestInspect'
-      );
+      const { readAndroidManifest: readMockManifest, readIndexHtml: readMockHtml } =
+        await import('./helpers/manifestInspect');
       const manifest = readMockManifest();
       expect(manifest.hasPermission('CAMERA')).toBe(false);
       expect(manifest.hasPermission('VIBRATE')).toBe(true);
@@ -764,7 +765,9 @@ describe('E2E Test Harness Smoke Suite', () => {
     expect((await ScreenOrientation.orientation()).type).toBe('portrait-secondary');
 
     expect(clientSrcModuleExists('ui/state/gameUI.svelte')).toBe(true);
-    const mod = await requireClientModule<{ SETTINGS_STORAGE_KEY: string }>('ui/state/gameUI.svelte');
+    const mod = await requireClientModule<{ SETTINGS_STORAGE_KEY: string }>(
+      'ui/state/gameUI.svelte'
+    );
     expect(mod.SETTINGS_STORAGE_KEY).toBe('haxball_settings_v1');
   });
 });

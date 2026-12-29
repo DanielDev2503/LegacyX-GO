@@ -36,12 +36,16 @@ describe('ClubView roster Expulsar permission rules', () => {
         (myRole === 'captain' && target.role === 'member'));
 
     // President can kick captains and members, not self/president
-    expect(evaluateCanKick('president', 'u-pres', { userId: 'u-pres', role: 'president' })).toBe(false);
+    expect(evaluateCanKick('president', 'u-pres', { userId: 'u-pres', role: 'president' })).toBe(
+      false
+    );
     expect(evaluateCanKick('president', 'u-pres', { userId: 'u-cap', role: 'captain' })).toBe(true);
     expect(evaluateCanKick('president', 'u-pres', { userId: 'u-mem', role: 'member' })).toBe(true);
 
     // Captain can kick regular members only, never peer captains or president
-    expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-pres', role: 'president' })).toBe(false);
+    expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-pres', role: 'president' })).toBe(
+      false
+    );
     expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-cap1', role: 'captain' })).toBe(false);
     expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-cap2', role: 'captain' })).toBe(false);
     expect(evaluateCanKick('captain', 'u-cap1', { userId: 'u-mem', role: 'member' })).toBe(true);
@@ -49,6 +53,8 @@ describe('ClubView roster Expulsar permission rules', () => {
     // Regular member cannot kick anyone
     expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-mem2', role: 'member' })).toBe(false);
     expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-cap1', role: 'captain' })).toBe(false);
-    expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-pres', role: 'president' })).toBe(false);
+    expect(evaluateCanKick('member', 'u-mem1', { userId: 'u-pres', role: 'president' })).toBe(
+      false
+    );
   });
 });

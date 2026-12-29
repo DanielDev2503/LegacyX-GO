@@ -3,11 +3,7 @@
 </script>
 
 <script lang="ts">
-  import {
-    getKitPatternCss,
-    resolveKitStyle,
-    type KitPatternInput
-  } from '../utils/kitPatterns.js';
+  import { getKitPatternCss, resolveKitStyle, type KitPatternInput } from '../utils/kitPatterns.js';
 
   interface Props {
     kit?: KitPatternInput | null;

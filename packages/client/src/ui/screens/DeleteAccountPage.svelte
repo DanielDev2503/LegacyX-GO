@@ -15,13 +15,9 @@
   let deleteError = $state<string | null>(null);
   let deletedSuccess = $state(false);
 
-  const isOfficialAccount = $derived(
-    Boolean(userProfile.isAuthenticated && !userProfile.isGuest)
-  );
+  const isOfficialAccount = $derived(Boolean(userProfile.isAuthenticated && !userProfile.isGuest));
   const canConfirmDelete = $derived(
-    isOfficialAccount &&
-      confirmText.trim().toUpperCase() === 'ELIMINAR' &&
-      !isDeleting
+    isOfficialAccount && confirmText.trim().toUpperCase() === 'ELIMINAR' && !isDeleting
   );
 
   // Clear previous transient auth errors on mount so the standalone page starts clean
@@ -97,7 +93,13 @@
   <header class="delete-topbar">
     <div class="brand-area">
       <a href="/" class="brand-home-link">
-        <img src="/icons/logo-72.webp" alt="Logo de LegacyX-GO" width="32" height="32" decoding="async" />
+        <img
+          src="/icons/logo-72.webp"
+          alt="Logo de LegacyX-GO"
+          width="32"
+          height="32"
+          decoding="async"
+        />
         <span>LegacyX-GO</span>
       </a>
       <div class="brand-meta">
@@ -118,8 +120,8 @@
         <span class="badge-chip">AUTOGESTIÓN · GDPR / PLAY STORE / APP STORE</span>
         <h1>Eliminar mi cuenta de {LEGAL_OPERATOR.appName}</h1>
         <p class="card-lead">
-          Desde esta página puedes eliminar permanentemente tu cuenta oficial y todos los datos asociados en nuestros
-          servidores de forma inmediata.
+          Desde esta página puedes eliminar permanentemente tu cuenta oficial y todos los datos
+          asociados en nuestros servidores de forma inmediata.
         </p>
       </header>
 
@@ -131,23 +133,38 @@
             <li>Foto de perfil personalizada (PFP) y cosméticos equipados.</li>
             <li>Calificación ELO, estadísticas globales, historial de nivel, XP y prestigio.</li>
             <li>Inventario de artículos, Créditos Legacy, misiones y logros.</li>
-            <li>Replays guardados en la nube, relaciones sociales, mensajes y credencial de acceso en Auth.</li>
+            <li>
+              Replays guardados en la nube, relaciones sociales, mensajes y credencial de acceso en
+              Auth.
+            </li>
           </ul>
         </div>
 
         <div class="info-block">
           <h2>Notas importantes antes de confirmar</h2>
           <ul>
-            <li><strong>Acción irreversible:</strong> una vez eliminada la cuenta, no es posible recuperarla ni restaurar el ELO o cosméticos.</li>
-            <li><strong>Clubes:</strong> si eres presidente de un club con más integrantes, la presidencia se transferirá al capitán o miembro más antiguo; si eras el único miembro, el club se eliminará.</li>
-            <li><strong>Cuentas invitado (<code>inv_*</code>):</strong> no crean cuenta en servidor ni almacenan datos personales; basta con cerrar la sesión en tu navegador.</li>
+            <li>
+              <strong>Acción irreversible:</strong> una vez eliminada la cuenta, no es posible recuperarla
+              ni restaurar el ELO o cosméticos.
+            </li>
+            <li>
+              <strong>Clubes:</strong> si eres presidente de un club con más integrantes, la presidencia
+              se transferirá al capitán o miembro más antiguo; si eras el único miembro, el club se eliminará.
+            </li>
+            <li>
+              <strong>Cuentas invitado (<code>inv_*</code>):</strong> no crean cuenta en servidor ni almacenan
+              datos personales; basta con cerrar la sesión en tu navegador.
+            </li>
           </ul>
         </div>
       </div>
 
       <p class="support-fallback">
-        ¿Perdiste acceso a tu correo o necesitas asistencia manual? Escríbenos desde tu dirección registrada a
-        <a href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=${encodeURIComponent('Solicitud de Eliminación de Cuenta - LegacyX-GO')}`}>
+        ¿Perdiste acceso a tu correo o necesitas asistencia manual? Escríbenos desde tu dirección
+        registrada a
+        <a
+          href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=${encodeURIComponent('Solicitud de Eliminación de Cuenta - LegacyX-GO')}`}
+        >
           {LEGAL_OPERATOR.supportEmail}
         </a>.
       </p>
@@ -159,8 +176,8 @@
           <div class="status-pill is-ok">CUENTA ELIMINADA</div>
           <h2>Tu cuenta ha sido eliminada permanentemente.</h2>
           <p>
-            Hemos revocado tu sesión activa y borrado tu perfil, estadísticas, replays en la nube y credenciales de
-            acceso.
+            Hemos revocado tu sesión activa y borrado tu perfil, estadísticas, replays en la nube y
+            credenciales de acceso.
           </p>
           <div class="success-links">
             <a href="/" class="btn-secondary">Volver al inicio</a>
@@ -187,7 +204,12 @@
               <span class="user-label">Nivel</span>
               <span>Nivel {userProfile.level}</span>
             </div>
-            <button type="button" class="switch-account-btn" onclick={handleSwitchAccount} disabled={isDeleting}>
+            <button
+              type="button"
+              class="switch-account-btn"
+              onclick={handleSwitchAccount}
+              disabled={isDeleting}
+            >
               Cambiar de cuenta
             </button>
           </div>
@@ -201,7 +223,7 @@
               data-testid="delete-account-confirm-input"
               type="text"
               class="text-input is-danger"
-              placeholder='Escribe "ELIMINAR" para confirmar'
+              placeholder="Escribe &quot;ELIMINAR&quot; para confirmar"
               autocomplete="off"
               bind:value={confirmText}
               disabled={isDeleting}
@@ -217,7 +239,9 @@
               class="btn-danger"
               disabled={!canConfirmDelete}
             >
-              {isDeleting ? 'Eliminando cuenta permanentemente...' : 'Eliminar mi cuenta permanentemente'}
+              {isDeleting
+                ? 'Eliminando cuenta permanentemente...'
+                : 'Eliminar mi cuenta permanentemente'}
             </button>
           </form>
         </div>
@@ -226,7 +250,8 @@
           <div class="status-pill">VERIFICACIÓN DE IDENTIDAD</div>
           <h2>Inicia sesión con la cuenta que deseas eliminar</h2>
           <p class="login-desc">
-            Por seguridad, debes verificar que eres el titular de la cuenta antes de ejecutar el borrado permanente.
+            Por seguridad, debes verificar que eres el titular de la cuenta antes de ejecutar el
+            borrado permanente.
           </p>
 
           <form class="login-form" onsubmit={handleInlineLogin}>
@@ -308,9 +333,9 @@
     inset: 0;
     height: 100dvh;
     width: 100%;
-    background: radial-gradient(circle at 20% 0%, rgba(239, 68, 68, 0.08), transparent 45%),
-      radial-gradient(circle at 80% 0%, rgba(0, 229, 255, 0.08), transparent 45%),
-      #060b14;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(239, 68, 68, 0.08), transparent 45%),
+      radial-gradient(circle at 80% 0%, rgba(0, 229, 255, 0.08), transparent 45%), #060b14;
     color: #e2e8f0;
     font-family: 'Plus Jakarta Sans', 'Chivo', system-ui, sans-serif;
     display: flex;
@@ -662,7 +687,9 @@
     cursor: pointer;
     text-decoration: none;
     box-sizing: border-box;
-    transition: opacity 0.15s ease, transform 0.1s ease;
+    transition:
+      opacity 0.15s ease,
+      transform 0.1s ease;
   }
 
   .btn-primary {

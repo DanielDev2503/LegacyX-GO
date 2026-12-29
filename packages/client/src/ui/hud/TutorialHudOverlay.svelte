@@ -40,21 +40,42 @@
     }
     if (idx === 1) {
       return isTouch
-        ? [{ text: 'Acércate al balón' }, { text: 'Pulsa PATEAR', isKey: true }, { text: '→ Portería' }]
-        : [{ text: 'Acércate al balón' }, { text: controlSummary.pc.kick.label, isKey: true }, { text: '→ Portería' }];
+        ? [
+            { text: 'Acércate al balón' },
+            { text: 'Pulsa PATEAR', isKey: true },
+            { text: '→ Portería' }
+          ]
+        : [
+            { text: 'Acércate al balón' },
+            { text: controlSummary.pc.kick.label, isKey: true },
+            { text: '→ Portería' }
+          ];
     }
     if (idx === 2) {
       return isTouch
-        ? [{ text: 'Mantén TURBO + Joystick', isKey: true }, { text: 'Cruza META antes que el Bot' }]
-        : [{ text: 'Mantén ' + controlSummary.pc.turbo.label, isKey: true }, { text: '+ Mover → META antes que el Bot' }];
+        ? [
+            { text: 'Mantén TURBO + Joystick', isKey: true },
+            { text: 'Cruza META antes que el Bot' }
+          ]
+        : [
+            { text: 'Mantén ' + controlSummary.pc.turbo.label, isKey: true },
+            { text: '+ Mover → META antes que el Bot' }
+          ];
     }
     if (idx === 3) {
       return isTouch
         ? [{ text: 'Pulsa DASH', isKey: true }, { text: 'Desborda al Bot → META' }]
-        : [{ text: 'Pulsa ' + controlSummary.pc.dash.label, isKey: true }, { text: 'Desborda al Bot → META' }];
+        : [
+            { text: 'Pulsa ' + controlSummary.pc.dash.label, isKey: true },
+            { text: 'Desborda al Bot → META' }
+          ];
     }
     return isTouch
-      ? [{ text: 'Solo 1 toque' }, { text: '< / > + PATEAR', isKey: true }, { text: 'Rodea muro → Portería' }]
+      ? [
+          { text: 'Solo 1 toque' },
+          { text: '< / > + PATEAR', isKey: true },
+          { text: 'Rodea muro → Portería' }
+        ]
       : [
           { text: 'Solo 1 toque' },
           {
@@ -188,12 +209,28 @@
           <div><span>Turbo</span><kbd>Botón Turbo</kbd></div>
           <div><span>Dash</span><kbd>Botón Dash</kbd></div>
         {:else}
-          <div><span>Mover</span><kbd>{controlSummary.pc.up.label} {controlSummary.pc.left.label} {controlSummary.pc.down.label} {controlSummary.pc.right.label}</kbd></div>
+          <div>
+            <span>Mover</span><kbd
+              >{controlSummary.pc.up.label}
+              {controlSummary.pc.left.label}
+              {controlSummary.pc.down.label}
+              {controlSummary.pc.right.label}</kbd
+            >
+          </div>
           <div><span>Patear</span><kbd>{controlSummary.pc.kick.label}</kbd></div>
           <div><span>Turbo</span><kbd>{controlSummary.pc.turbo.label}</kbd></div>
           <div><span>Dash</span><kbd>{controlSummary.pc.dash.label}</kbd></div>
-          <div><span>Curva Magnus</span><kbd>{controlSummary.pc.curveLeft.label} / {controlSummary.pc.curveRight.label}</kbd></div>
-          <div><span>Mando</span><kbd>{controlSummary.gamepad.kick.label} · {controlSummary.gamepad.turbo.label} · {controlSummary.gamepad.dash.label}</kbd></div>
+          <div>
+            <span>Curva Magnus</span><kbd
+              >{controlSummary.pc.curveLeft.label} / {controlSummary.pc.curveRight.label}</kbd
+            >
+          </div>
+          <div>
+            <span>Mando</span><kbd
+              >{controlSummary.gamepad.kick.label} · {controlSummary.gamepad.turbo.label} · {controlSummary
+                .gamepad.dash.label}</kbd
+            >
+          </div>
         {/if}
       </div>
     </div>
@@ -206,12 +243,14 @@
         <h3>¡Dominas todas las mecánicas!</h3>
         <p>Ya estás listo para jugar Práctica Libre o competir en salas online.</p>
         <div class="fin-actions">
-          <button type="button" class="fin-btn sec" onclick={() => engineTutorialController.selectStage(0)}>
+          <button
+            type="button"
+            class="fin-btn sec"
+            onclick={() => engineTutorialController.selectStage(0)}
+          >
             Repetir Tutorial
           </button>
-          <button type="button" class="fin-btn sec" onclick={onExit}>
-            Volver al Lobby
-          </button>
+          <button type="button" class="fin-btn sec" onclick={onExit}> Volver al Lobby </button>
           <button type="button" class="fin-btn prim" onclick={onGoPractice}>
             Ir a Práctica Libre
           </button>

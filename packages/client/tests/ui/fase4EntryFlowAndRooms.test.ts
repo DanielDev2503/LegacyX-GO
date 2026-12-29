@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { NicknameGatekeeper, STORAGE_KEY_LEGACYX_NICKNAME, STORAGE_KEY_NICKNAME } from '../../src/controllers/components/NicknameGatekeeper';
+import {
+  NicknameGatekeeper,
+  STORAGE_KEY_LEGACYX_NICKNAME,
+  STORAGE_KEY_NICKNAME
+} from '../../src/controllers/components/NicknameGatekeeper';
 import { RoomLobby, RoomListItem } from '../../src/controllers/components/RoomLobby';
 import { CreateRoomModal } from '../../src/controllers/components/CreateRoomModal';
 
@@ -23,7 +27,10 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
       },
       set className(val: string) {
         classSet.clear();
-        (val || '').split(' ').filter(Boolean).forEach(c => classSet.add(c));
+        (val || '')
+          .split(' ')
+          .filter(Boolean)
+          .forEach((c) => classSet.add(c));
       },
       style: {} as Record<string, string>,
       children: [] as any[],
@@ -44,7 +51,10 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
         if (this.children.length > 0) {
           return this.children.map((c: any) => c.textContent).join(' ');
         }
-        return this._innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        return this._innerHTML
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
       },
       set textContent(val: string) {
         this._textContent = val;
@@ -121,11 +131,11 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
       }),
       classList: {
         add: (...cls: string[]) => {
-          cls.forEach(c => classSet.add(c));
+          cls.forEach((c) => classSet.add(c));
           el.className = Array.from(classSet).join(' ');
         },
         remove: (...cls: string[]) => {
-          cls.forEach(c => classSet.delete(c));
+          cls.forEach((c) => classSet.delete(c));
           el.className = Array.from(classSet).join(' ');
         },
         toggle: (c: string, force?: boolean) => {
@@ -158,14 +168,14 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
       },
       removeEventListener: (event: string, cb: Function) => {
         if (listeners[event]) {
-          listeners[event] = listeners[event].filter(fn => fn !== cb);
+          listeners[event] = listeners[event].filter((fn) => fn !== cb);
         }
       },
       dispatchEvent: (event: any) => {
         const eventType = typeof event === 'string' ? event : event?.type || 'click';
         const cbs = listeners[eventType] || [];
         const evtObj = typeof event === 'object' ? event : { type: eventType, target: el };
-        cbs.forEach(cb => cb(evtObj));
+        cbs.forEach((cb) => cb(evtObj));
         return true;
       },
       click: () => {
@@ -176,7 +186,7 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
           stopPropagation: vi.fn(),
           target: el
         };
-        cbs.forEach(cb => cb(evt));
+        cbs.forEach((cb) => cb(evt));
       },
       focus: vi.fn(),
       select: vi.fn(),
@@ -204,12 +214,12 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
           }
           const clsM = target.match(/\.([a-zA-Z0-9\-_]+)/g);
           if (clsM) {
-            cls = clsM.map(c => c.substring(1));
+            cls = clsM.map((c) => c.substring(1));
           }
 
           if (tag && node.tagName !== tag) return false;
           if (id && node.id !== id) return false;
-          if (cls.length > 0 && !cls.every(c => node.classList?.contains?.(c))) return false;
+          if (cls.length > 0 && !cls.every((c) => node.classList?.contains?.(c))) return false;
           return true;
         };
 
@@ -257,18 +267,38 @@ describe('FASE 4: Flujo de Entrada, Explorador de Salas y Creador de Salas (I, L
     const docEl = createMockElement('html');
 
     // Elementos base requeridos por los componentes
-    const nickModal = createMockElement('div', 'nicknameGatekeeperModal', 'modal-overlay modal-backdrop modal-nickname u-hidden');
-    const nickCard = createMockElement('div', 'gatekeeperModalContent', 'gatekeeper-card modal-content');
+    const nickModal = createMockElement(
+      'div',
+      'nicknameGatekeeperModal',
+      'modal-overlay modal-backdrop modal-nickname u-hidden'
+    );
+    const nickCard = createMockElement(
+      'div',
+      'gatekeeperModalContent',
+      'gatekeeper-card modal-content'
+    );
     nickModal.appendChild(nickCard);
     bodyEl.appendChild(nickModal);
 
-    const lobbyModal = createMockElement('div', 'lobbyModal', 'modal-overlay modal-backdrop lobby-container room-lobby-container u-hidden');
+    const lobbyModal = createMockElement(
+      'div',
+      'lobbyModal',
+      'modal-overlay modal-backdrop lobby-container room-lobby-container u-hidden'
+    );
     const lobbyBrowser = createMockElement('div', '', 'lobby-browser-container');
     lobbyModal.appendChild(lobbyBrowser);
     bodyEl.appendChild(lobbyModal);
 
-    const createModal = createMockElement('div', 'createRoomModal', 'modal-overlay modal-backdrop u-hidden');
-    const createCard = createMockElement('div', 'createRoomCard', 'create-room-card modal-container');
+    const createModal = createMockElement(
+      'div',
+      'createRoomModal',
+      'modal-overlay modal-backdrop u-hidden'
+    );
+    const createCard = createMockElement(
+      'div',
+      'createRoomCard',
+      'create-room-card modal-container'
+    );
     createModal.appendChild(createCard);
     bodyEl.appendChild(createModal);
 

@@ -58,8 +58,8 @@ describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
         expect(netRight.nodeCount).toBe(15);
 
         // Find reference goal post positions
-        const redGoal = stadium.goals.find(g => g.team === 'red') || stadium.goals[0];
-        const blueGoal = stadium.goals.find(g => g.team === 'blue') || stadium.goals[1];
+        const redGoal = stadium.goals.find((g) => g.team === 'red') || stadium.goals[0];
+        const blueGoal = stadium.goals.find((g) => g.team === 'blue') || stadium.goals[1];
 
         const leftPostX = redGoal.p0.x;
         const rightPostX = blueGoal.p0.x;
@@ -102,7 +102,7 @@ describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
       expect(net.invMass[12]).toBe(0); // Bottom rear corner anchor
 
       for (let i = 1; i <= 11; i++) {
-        expect(net.invMass[i]).toBeCloseTo(1 / 0.40, 2); // Mobile nodes
+        expect(net.invMass[i]).toBeCloseTo(1 / 0.4, 2); // Mobile nodes
       }
 
       // Rest positions check: curtain spans from S_top to S_bottom
@@ -131,7 +131,7 @@ describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
 
       const ball = {
         pos: { x: -435, y: 0 },
-        vel: { x: -30, y: 0 },  // High velocity shot into net
+        vel: { x: -30, y: 0 }, // High velocity shot into net
         radius: 5.8,
         isBall: true
       };
@@ -191,7 +191,9 @@ describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
 
       // Add dummy players using Player class
       engine.addPlayer(new Player({ id: 'host_1', name: 'HostPlayer', team: 'red', isHost: true }));
-      engine.addPlayer(new Player({ id: 'client_admin', name: 'AdminPlayer', team: 'blue', isAdmin: true }));
+      engine.addPlayer(
+        new Player({ id: 'client_admin', name: 'AdminPlayer', team: 'blue', isAdmin: true })
+      );
 
       // Start match
       engine.startMatch();
@@ -203,4 +205,3 @@ describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
     });
   });
 });
-

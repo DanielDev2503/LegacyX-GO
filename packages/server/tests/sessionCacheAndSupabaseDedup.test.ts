@@ -122,7 +122,19 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
         return jsonResponse([makeProfileRow()]);
       }
       if (url.includes('/rest/v1/player_rankings?')) {
-        return jsonResponse([{ elo: 1450, matches_played: 25, wins: 18, losses: 5, draws: 2, goals: 40, assists: 15, saves: 9, mvp_count: 6 }]);
+        return jsonResponse([
+          {
+            elo: 1450,
+            matches_played: 25,
+            wins: 18,
+            losses: 5,
+            draws: 2,
+            goals: 40,
+            assists: 15,
+            saves: 9,
+            mvp_count: 6
+          }
+        ]);
       }
       return jsonResponse([], 404);
     });
@@ -237,10 +249,20 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       const url = String(input);
       urls.push(url);
       if (url.includes('/rest/v1/rpc/resolve_login_identifier')) {
-        return jsonResponse({ found: true, id: 'user-login', username: 'StrikerPro', email: 'striker@example.com', is_verified: true });
+        return jsonResponse({
+          found: true,
+          id: 'user-login',
+          username: 'StrikerPro',
+          email: 'striker@example.com',
+          is_verified: true
+        });
       }
       if (url.includes('/auth/v1/token')) {
-        return jsonResponse({ access_token: loginToken, refresh_token: 'ref-1', user: { id: 'user-login' } });
+        return jsonResponse({
+          access_token: loginToken,
+          refresh_token: 'ref-1',
+          user: { id: 'user-login' }
+        });
       }
       if (url.includes('/rest/v1/profiles?')) {
         return jsonResponse([makeProfileRow({ id: 'user-login' })]);
@@ -349,7 +371,15 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
         if (summaryStarted) bothInFlightSimultaneously = true;
         await lbGate;
         return jsonResponse([
-          { position: 1, player_id: 'p1', username: 'Top1', metric_value: 1800, elo: 1800, season_id: 's1', season_name: 'S1' }
+          {
+            position: 1,
+            player_id: 'p1',
+            username: 'Top1',
+            metric_value: 1800,
+            elo: 1800,
+            season_id: 's1',
+            season_name: 'S1'
+          }
         ]);
       }
       if (url.includes('/rest/v1/rpc/get_player_rank_summary_v3')) {
@@ -357,7 +387,15 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
         if (lbStarted) bothInFlightSimultaneously = true;
         await summaryGate;
         return jsonResponse([
-          { position: 12, player_id: 'p2', username: 'Me', metric_value: 1400, elo: 1400, season_id: 's1', season_name: 'S1' }
+          {
+            position: 12,
+            player_id: 'p2',
+            username: 'Me',
+            metric_value: 1400,
+            elo: 1400,
+            season_id: 's1',
+            season_name: 'S1'
+          }
         ]);
       }
       return jsonResponse([], 404);
@@ -396,7 +434,8 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       const url = String(input);
       urls.push(url);
       if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'user-inv' });
-      if (url.includes('/rest/v1/profiles?')) return jsonResponse([makeProfileRow({ id: 'user-inv' })]);
+      if (url.includes('/rest/v1/profiles?'))
+        return jsonResponse([makeProfileRow({ id: 'user-inv' })]);
       if (url.includes('/rest/v1/player_rankings?')) return jsonResponse([]);
       if (url.includes('/rest/v1/club_invites?')) {
         invitesStarted = true;
@@ -418,11 +457,46 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       }
       if (url.includes('/rest/v1/clubs?id=in.(')) {
         return jsonResponse([
-          { id: 'club-1', name: 'Club 1', acronym: 'C1', crest_id: 'c', primary_color: '#fff', accent_color: '#000' },
-          { id: 'club-2', name: 'Club 2', acronym: 'C2', crest_id: 'c', primary_color: '#fff', accent_color: '#000' },
-          { id: 'club-3', name: 'Club 3', acronym: 'C3', crest_id: 'c', primary_color: '#fff', accent_color: '#000' },
-          { id: 'club-4', name: 'Club 4', acronym: 'C4', crest_id: 'c', primary_color: '#fff', accent_color: '#000' },
-          { id: 'club-5', name: 'Club 5', acronym: 'C5', crest_id: 'c', primary_color: '#fff', accent_color: '#000' }
+          {
+            id: 'club-1',
+            name: 'Club 1',
+            acronym: 'C1',
+            crest_id: 'c',
+            primary_color: '#fff',
+            accent_color: '#000'
+          },
+          {
+            id: 'club-2',
+            name: 'Club 2',
+            acronym: 'C2',
+            crest_id: 'c',
+            primary_color: '#fff',
+            accent_color: '#000'
+          },
+          {
+            id: 'club-3',
+            name: 'Club 3',
+            acronym: 'C3',
+            crest_id: 'c',
+            primary_color: '#fff',
+            accent_color: '#000'
+          },
+          {
+            id: 'club-4',
+            name: 'Club 4',
+            acronym: 'C4',
+            crest_id: 'c',
+            primary_color: '#fff',
+            accent_color: '#000'
+          },
+          {
+            id: 'club-5',
+            name: 'Club 5',
+            acronym: 'C5',
+            crest_id: 'c',
+            primary_color: '#fff',
+            accent_color: '#000'
+          }
         ]);
       }
       return jsonResponse([], 404);
@@ -440,7 +514,13 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     expect(state.success).toBe(true);
     expect(state.club).toBeNull();
     expect(state.invites).toHaveLength(5);
-    expect(state.invites.map((i) => i.club?.name)).toEqual(['Club 1', 'Club 2', 'Club 3', 'Club 4', 'Club 5']);
+    expect(state.invites.map((i) => i.club?.name)).toEqual([
+      'Club 1',
+      'Club 2',
+      'Club 3',
+      'Club 4',
+      'Club 5'
+    ]);
 
     // Regression guard: exactly 1 batched clubs?id=in.(...) query, 0 per-invite clubs?id=eq. queries
     const batchedClubCalls = urls.filter((u) => u.includes('/rest/v1/clubs?id=in.('));
@@ -460,7 +540,8 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       calls.push({ url, method });
 
       if (url.includes('/auth/v1/user')) return jsonResponse({ id: 'cap-1' });
-      if (url.includes('/rest/v1/profiles?')) return jsonResponse([makeProfileRow({ id: 'cap-1', username: 'CapOne' })]);
+      if (url.includes('/rest/v1/profiles?'))
+        return jsonResponse([makeProfileRow({ id: 'cap-1', username: 'CapOne' })]);
       if (url.includes('/rest/v1/player_rankings?')) return jsonResponse([]);
       if (url.includes('/rest/v1/club_members?user_id=eq.cap-1&select=club_id,role&limit=1')) {
         return jsonResponse([{ club_id: 'club-99', role: 'captain' }]);
@@ -476,8 +557,12 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
 
     expect(calls.filter((c) => c.url.includes('/auth/v1/user'))).toHaveLength(1);
     expect(calls.filter((c) => c.url.includes('/rest/v1/club_invites'))).toHaveLength(0);
-    expect(calls.filter((c) => c.url.includes('/rest/v1/club_announcements') && c.method === 'GET')).toHaveLength(0);
-    expect(calls.filter((c) => c.url.includes('/rest/v1/club_announcements') && c.method === 'POST')).toHaveLength(1);
+    expect(
+      calls.filter((c) => c.url.includes('/rest/v1/club_announcements') && c.method === 'GET')
+    ).toHaveLength(0);
+    expect(
+      calls.filter((c) => c.url.includes('/rest/v1/club_announcements') && c.method === 'POST')
+    ).toHaveLength(1);
 
     // Second announcement on cached auth + cached membership: only 1 POST request total!
     const countBeforeSecond = calls.length;
@@ -513,7 +598,9 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
         ]);
       }
       if (url.includes('/rest/v1/player_rankings?')) return jsonResponse([]);
-      if (url.includes('/rest/v1/club_members?user_id=eq.club-sender-1&select=club_id,role&limit=1')) {
+      if (
+        url.includes('/rest/v1/club_members?user_id=eq.club-sender-1&select=club_id,role&limit=1')
+      ) {
         return jsonResponse([{ club_id: 'club-77', role: 'president' }]);
       }
       if (url.includes('/rest/v1/rpc/post_club_chat_message')) {
@@ -547,7 +634,11 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     );
 
     await vi.waitFor(() => {
-      expect(conn.messages.some((m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'Hola equipo!')).toBe(true);
+      expect(
+        conn.messages.some(
+          (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'Hola equipo!'
+        )
+      ).toBe(true);
     });
 
     const clubMsg = conn.messages.find((m) => m.type === 'CLUB_CHAT_MSG')?.message;
@@ -570,8 +661,12 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
 
     const newUrlsAfterFirstSend = urls.slice(urlsBeforeSend);
     expect(newUrlsAfterFirstSend.filter((u) => u.includes('/auth/v1/user'))).toHaveLength(0);
-    expect(newUrlsAfterFirstSend.filter((u) => u.includes('/rest/v1/club_invites'))).toHaveLength(0);
-    expect(newUrlsAfterFirstSend.filter((u) => u.includes('/rest/v1/club_members'))).toHaveLength(1);
+    expect(newUrlsAfterFirstSend.filter((u) => u.includes('/rest/v1/club_invites'))).toHaveLength(
+      0
+    );
+    expect(newUrlsAfterFirstSend.filter((u) => u.includes('/rest/v1/club_members'))).toHaveLength(
+      1
+    );
 
     // Second message hits both session cache and club membership cache -> 0 auth & 0 membership fetches
     const urlsBeforeSecond = urls.length;
@@ -584,7 +679,9 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     );
     await vi.waitFor(() => {
       expect(
-        conn.messages.some((m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'Segundo mensaje cacheado!')
+        conn.messages.some(
+          (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'Segundo mensaje cacheado!'
+        )
       ).toBe(true);
     });
     const newUrlsAfterSecond = urls.slice(urlsBeforeSecond);
@@ -596,7 +693,10 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     const srv = await startWsTestServer();
     cleanups.push(srv.close);
 
-    const playerToken = makeFakeJwt({ sub: 'gc-player-1', exp: Math.floor(Date.now() / 1000) + 300 });
+    const playerToken = makeFakeJwt({
+      sub: 'gc-player-1',
+      exp: Math.floor(Date.now() / 1000) + 300
+    });
     const modToken = makeFakeJwt({ sub: 'gc-mod-1', exp: Math.floor(Date.now() / 1000) + 300 });
 
     let muteCheckFetches = 0;
@@ -627,7 +727,9 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
           ]);
         }
         if (url.includes('gc-mod-1')) {
-          return jsonResponse([makeProfileRow({ id: 'gc-mod-1', username: 'ModBoss', role: 'superadmin' })]);
+          return jsonResponse([
+            makeProfileRow({ id: 'gc-mod-1', username: 'ModBoss', role: 'superadmin' })
+          ]);
         }
         if (url.includes('username=ilike.GlobalPlayer')) {
           return jsonResponse([{ id: 'gc-player-1' }]);
@@ -637,7 +739,9 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       if (url.includes('/rest/v1/user_mutes?')) {
         muteCheckFetches++;
         if (isPlayerMutedInDb) {
-          return jsonResponse([{ expires_at: new Date(Date.now() + 600_000).toISOString(), reason: 'spam' }]);
+          return jsonResponse([
+            { expires_at: new Date(Date.now() + 600_000).toISOString(), reason: 'spam' }
+          ]);
         }
         return jsonResponse([]);
       }
@@ -711,7 +815,9 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       })
     );
     await vi.waitFor(() => {
-      expect(modConn.messages.some((m) => m.type === 'GLOBAL_CHAT_MUTE_RESULT' && m.success === true)).toBe(true);
+      expect(
+        modConn.messages.some((m) => m.type === 'GLOBAL_CHAT_MUTE_RESULT' && m.success === true)
+      ).toBe(true);
     });
 
     // checkGlobalMute must immediately observe the new mute (negative cache was cleared)
@@ -729,7 +835,9 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       })
     );
     await vi.waitFor(() => {
-      expect(playerConn.messages.some((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'MUTED')).toBe(true);
+      expect(
+        playerConn.messages.some((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'MUTED')
+      ).toBe(true);
     });
   });
 
@@ -757,10 +865,17 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
       }
       if (url.includes('/rest/v1/profiles?')) {
         if (url.includes('admin-1')) {
-          return jsonResponse([makeProfileRow({ id: 'admin-1', username: 'AdminRoot', role: 'superadmin' })]);
+          return jsonResponse([
+            makeProfileRow({ id: 'admin-1', username: 'AdminRoot', role: 'superadmin' })
+          ]);
         }
         return jsonResponse([
-          makeProfileRow({ id: 'target-1', username: 'TargetPlayer', role: targetRole, coins: targetCoins })
+          makeProfileRow({
+            id: 'target-1',
+            username: 'TargetPlayer',
+            role: targetRole,
+            coins: targetCoins
+          })
         ]);
       }
       if (url.includes('/rest/v1/player_rankings?')) return jsonResponse([]);
@@ -787,7 +902,10 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
         targetInClub = false;
         return jsonResponse({ success: true });
       }
-      if (url.includes('/rest/v1/rpc/create_club') || url.includes('/rest/v1/rpc/respond_club_invite')) {
+      if (
+        url.includes('/rest/v1/rpc/create_club') ||
+        url.includes('/rest/v1/rpc/respond_club_invite')
+      ) {
         targetInClub = true;
         targetClubRole = 'president';
         return jsonResponse({ success: true });
@@ -801,7 +919,15 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     expect(authUserFetches).toBe(2);
 
     // 2. setUserRole invalidates target's session cache
-    expect((await svc.setUserRole({ accessToken: adminToken, targetUsername: 'TargetPlayer', newRole: 'representante' })).success).toBe(true);
+    expect(
+      (
+        await svc.setUserRole({
+          accessToken: adminToken,
+          targetUsername: 'TargetPlayer',
+          newRole: 'representante'
+        })
+      ).success
+    ).toBe(true);
     const afterRoleChange = await svc.verifySession(targetToken);
     expect(afterRoleChange?.role).toBe('representante');
     expect(authUserFetches).toBe(3);
@@ -813,12 +939,21 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     expect(authUserFetches).toBe(4);
 
     // 4. Club membership cache & invalidation on promoteClubMember, leaveOrKickClubMember, createClub, respondClubInvite
-    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({ clubId: 'club-55', role: 'member' });
-    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({ clubId: 'club-55', role: 'member' });
+    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({
+      clubId: 'club-55',
+      role: 'member'
+    });
+    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({
+      clubId: 'club-55',
+      role: 'member'
+    });
     expect(clubMemberFetches).toBe(1);
 
     await svc.promoteClubMember(adminToken, 'target-1', 'captain');
-    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({ clubId: 'club-55', role: 'captain' });
+    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({
+      clubId: 'club-55',
+      role: 'captain'
+    });
     expect(clubMemberFetches).toBe(2);
 
     await svc.leaveOrKickClubMember(targetToken, null);
@@ -826,11 +961,17 @@ describe('Bounded Session Cache, In-Flight Deduplication & Supabase Query Optimi
     expect(clubMemberFetches).toBe(3);
 
     await svc.createClub(targetToken, { name: 'New Club', acronym: 'NEW' });
-    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({ clubId: 'club-55', role: 'president' });
+    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({
+      clubId: 'club-55',
+      role: 'president'
+    });
     expect(clubMemberFetches).toBe(4);
 
     await svc.respondClubInvite(targetToken, 'inv-1', true);
-    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({ clubId: 'club-55', role: 'president' });
+    expect(await svc.fetchUserClubMembership('target-1', targetToken)).toEqual({
+      clubId: 'club-55',
+      role: 'president'
+    });
     expect(clubMemberFetches).toBe(5);
 
     // 5. deleteAccount invalidates session & club membership caches

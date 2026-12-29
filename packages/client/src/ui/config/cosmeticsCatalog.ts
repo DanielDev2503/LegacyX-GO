@@ -1,15 +1,9 @@
 export type CosmeticCategory =
-  | 'avatar_preset'
-  | 'frame'
-  | 'tag'
-  | 'ball'
-  | 'turbo'
-  | 'magnus'
-  | 'goal_explosion'
-  | 'pitch';
+  'avatar_preset' | 'frame' | 'tag' | 'ball' | 'turbo' | 'magnus' | 'goal_explosion' | 'pitch';
 
 export type CosmeticRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'event';
-export type CosmeticUnlockSource = 'free' | 'shop' | 'level' | 'achievement' | 'event' | 'story' | 'career';
+export type CosmeticUnlockSource =
+  'free' | 'shop' | 'level' | 'achievement' | 'event' | 'story' | 'career';
 
 export interface CosmeticItemDef {
   id: string;
@@ -29,7 +23,10 @@ export interface CosmeticItemDef {
   author?: string;
 }
 
-export const RARITY_META: Record<CosmeticRarity, { label: string; color: string; bg: string; border: string }> = {
+export const RARITY_META: Record<
+  CosmeticRarity,
+  { label: string; color: string; bg: string; border: string }
+> = {
   common: {
     label: 'Común',
     color: '#cbd5e1',
@@ -560,22 +557,182 @@ export const EXPLOSION_CATALOG: readonly CosmeticItemDef[] = [
 ];
 
 export const BALL_SHOP_CATALOG: readonly CosmeticItemDef[] = [
-  { id: 'ball_classic', category: 'ball', name: 'Clásico', description: 'Balón clásico LegacyX.', rarity: 'common', priceCoins: 0, unlockSource: 'free', accentColor: '#00e5ff', ballSkin: 'classic' },
-  { id: 'ball_retro', category: 'ball', name: 'Retro', description: 'Balón clásico vintage.', rarity: 'common', priceCoins: 0, unlockSource: 'free', accentColor: '#92400e', ballSkin: 'retro' },
-  { id: 'ball_neon', category: 'ball', name: 'Neón', description: 'Balón neón Cyber-Pitch.', rarity: 'common', priceCoins: 0, unlockSource: 'free', accentColor: '#f97316', ballSkin: 'neon' },
-  { id: 'ball_cyber', category: 'ball', name: 'Cyber', description: 'Circuito esmeralda.', rarity: 'common', priceCoins: 0, unlockSource: 'free', accentColor: '#22c55e', ballSkin: 'cyber' },
-  { id: 'ball_gold', category: 'ball', name: 'Oro', description: 'Balón dorado.', rarity: 'rare', priceCoins: 0, unlockSource: 'free', accentColor: '#ffd700', ballSkin: 'gold' },
-  { id: 'ball_champions', category: 'ball', name: 'Champions', description: 'Estrella continental.', rarity: 'epic', priceCoins: 0, unlockSource: 'free', accentColor: '#3b82f6', ballSkin: 'champions' },
-  { id: 'ball_wc2006', category: 'ball', name: 'Teamgeist 2006', description: 'Edición Alemania 2006.', rarity: 'rare', priceCoins: 0, unlockSource: 'free', accentColor: '#d4af37', ballSkin: 'wc2006' },
-  { id: 'ball_wc2010', category: 'ball', name: 'Jabulani 2010', description: 'Edición Sudáfrica 2010.', rarity: 'rare', priceCoins: 0, unlockSource: 'free', accentColor: '#16a34a', ballSkin: 'wc2010' },
-  { id: 'ball_wc2014', category: 'ball', name: 'Brazuca 2014', description: 'Edición Brasil 2014.', rarity: 'rare', priceCoins: 0, unlockSource: 'free', accentColor: '#0284c7', ballSkin: 'wc2014' },
-  { id: 'ball_wc2018', category: 'ball', name: 'Telstar 2018', description: 'Edición Rusia 2018.', rarity: 'rare', priceCoins: 0, unlockSource: 'free', accentColor: '#94a3b8', ballSkin: 'wc2018' },
-  { id: 'ball_wc2022', category: 'ball', name: 'Al Rihla 2022', description: 'Edición Catar 2022.', rarity: 'rare', priceCoins: 0, unlockSource: 'free', accentColor: '#e11d48', ballSkin: 'wc2022' },
-  { id: 'ball_wc2026', category: 'ball', name: 'Trionda 2026', description: 'Edición Norteamérica 2026.', rarity: 'epic', priceCoins: 0, unlockSource: 'free', accentColor: '#2563eb', ballSkin: 'wc2026' },
-  { id: 'ball_plasma_orb', category: 'ball', name: 'Orbe de Plasma', description: 'Esfera energética cian-púrpura de tienda.', rarity: 'rare', priceCoins: 260, unlockSource: 'shop', accentColor: '#a855f7', ballSkin: 'plasma_orb' },
-  { id: 'ball_obsidian_pro', category: 'ball', name: 'Obsidiana Pro', description: 'Cuero negro mate con costuras doradas.', rarity: 'epic', priceCoins: 400, unlockSource: 'shop', accentColor: '#ffd700', ballSkin: 'obsidian_pro' },
-  { id: 'ball_solar_core', category: 'ball', name: 'Núcleo Solar', description: 'Bandas incandescentes de magma estelar.', rarity: 'epic', priceCoins: 420, unlockSource: 'shop', accentColor: '#f97316', ballSkin: 'solar_core' },
-  { id: 'ball_prismatic_star', category: 'ball', name: 'Estrella Prismática', description: 'Geometría holográfica edición Tienda.', rarity: 'legendary', priceCoins: 620, unlockSource: 'shop', accentColor: '#ec4899', ballSkin: 'prismatic_star' }
+  {
+    id: 'ball_classic',
+    category: 'ball',
+    name: 'Clásico',
+    description: 'Balón clásico LegacyX.',
+    rarity: 'common',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#00e5ff',
+    ballSkin: 'classic'
+  },
+  {
+    id: 'ball_retro',
+    category: 'ball',
+    name: 'Retro',
+    description: 'Balón clásico vintage.',
+    rarity: 'common',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#92400e',
+    ballSkin: 'retro'
+  },
+  {
+    id: 'ball_neon',
+    category: 'ball',
+    name: 'Neón',
+    description: 'Balón neón Cyber-Pitch.',
+    rarity: 'common',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#f97316',
+    ballSkin: 'neon'
+  },
+  {
+    id: 'ball_cyber',
+    category: 'ball',
+    name: 'Cyber',
+    description: 'Circuito esmeralda.',
+    rarity: 'common',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#22c55e',
+    ballSkin: 'cyber'
+  },
+  {
+    id: 'ball_gold',
+    category: 'ball',
+    name: 'Oro',
+    description: 'Balón dorado.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#ffd700',
+    ballSkin: 'gold'
+  },
+  {
+    id: 'ball_champions',
+    category: 'ball',
+    name: 'Champions',
+    description: 'Estrella continental.',
+    rarity: 'epic',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#3b82f6',
+    ballSkin: 'champions'
+  },
+  {
+    id: 'ball_wc2006',
+    category: 'ball',
+    name: 'Teamgeist 2006',
+    description: 'Edición Alemania 2006.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#d4af37',
+    ballSkin: 'wc2006'
+  },
+  {
+    id: 'ball_wc2010',
+    category: 'ball',
+    name: 'Jabulani 2010',
+    description: 'Edición Sudáfrica 2010.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#16a34a',
+    ballSkin: 'wc2010'
+  },
+  {
+    id: 'ball_wc2014',
+    category: 'ball',
+    name: 'Brazuca 2014',
+    description: 'Edición Brasil 2014.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#0284c7',
+    ballSkin: 'wc2014'
+  },
+  {
+    id: 'ball_wc2018',
+    category: 'ball',
+    name: 'Telstar 2018',
+    description: 'Edición Rusia 2018.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#94a3b8',
+    ballSkin: 'wc2018'
+  },
+  {
+    id: 'ball_wc2022',
+    category: 'ball',
+    name: 'Al Rihla 2022',
+    description: 'Edición Catar 2022.',
+    rarity: 'rare',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#e11d48',
+    ballSkin: 'wc2022'
+  },
+  {
+    id: 'ball_wc2026',
+    category: 'ball',
+    name: 'Trionda 2026',
+    description: 'Edición Norteamérica 2026.',
+    rarity: 'epic',
+    priceCoins: 0,
+    unlockSource: 'free',
+    accentColor: '#2563eb',
+    ballSkin: 'wc2026'
+  },
+  {
+    id: 'ball_plasma_orb',
+    category: 'ball',
+    name: 'Orbe de Plasma',
+    description: 'Esfera energética cian-púrpura de tienda.',
+    rarity: 'rare',
+    priceCoins: 260,
+    unlockSource: 'shop',
+    accentColor: '#a855f7',
+    ballSkin: 'plasma_orb'
+  },
+  {
+    id: 'ball_obsidian_pro',
+    category: 'ball',
+    name: 'Obsidiana Pro',
+    description: 'Cuero negro mate con costuras doradas.',
+    rarity: 'epic',
+    priceCoins: 400,
+    unlockSource: 'shop',
+    accentColor: '#ffd700',
+    ballSkin: 'obsidian_pro'
+  },
+  {
+    id: 'ball_solar_core',
+    category: 'ball',
+    name: 'Núcleo Solar',
+    description: 'Bandas incandescentes de magma estelar.',
+    rarity: 'epic',
+    priceCoins: 420,
+    unlockSource: 'shop',
+    accentColor: '#f97316',
+    ballSkin: 'solar_core'
+  },
+  {
+    id: 'ball_prismatic_star',
+    category: 'ball',
+    name: 'Estrella Prismática',
+    description: 'Geometría holográfica edición Tienda.',
+    rarity: 'legendary',
+    priceCoins: 620,
+    unlockSource: 'shop',
+    accentColor: '#ec4899',
+    ballSkin: 'prismatic_star'
+  }
 ];
 
 export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
@@ -583,7 +740,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_cyber_default',
     category: 'pitch',
     name: 'Cyber-Pitch Clásico',
-    description: 'Superficie táctica nocturna con cuadrícula Cyber-Aero y marcaje holográfico cian.',
+    description:
+      'Superficie táctica nocturna con cuadrícula Cyber-Aero y marcaje holográfico cian.',
     rarity: 'common',
     priceCoins: 0,
     unlockSource: 'free',
@@ -593,7 +751,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_botanical_garden',
     category: 'pitch',
     name: 'Jardín Botánico',
-    description: 'Césped diagonal esmeralda con arbustos en flor en las esquinas, matas silvestres y redes blancas.',
+    description:
+      'Césped diagonal esmeralda con arbustos en flor en las esquinas, matas silvestres y redes blancas.',
     rarity: 'rare',
     priceCoins: 0,
     unlockSource: 'free',
@@ -605,7 +764,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_urban_street',
     category: 'pitch',
     name: 'Cancha Callejera Urbana',
-    description: 'Asfalto urbano con alcantarillas metálicas, aceras de concreto, zonas pintadas y esténcil LX.',
+    description:
+      'Asfalto urbano con alcantarillas metálicas, aceras de concreto, zonas pintadas y esténcil LX.',
     rarity: 'rare',
     priceCoins: 280,
     unlockSource: 'shop',
@@ -616,7 +776,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_world_stadium',
     category: 'pitch',
     name: 'Estadio Mundialista Pro',
-    description: 'Césped bicromático de campeonato, pista olímpica, vallas LED, banquillos y reflectores.',
+    description:
+      'Césped bicromático de campeonato, pista olímpica, vallas LED, banquillos y reflectores.',
     rarity: 'rare',
     priceCoins: 340,
     unlockSource: 'shop',
@@ -627,7 +788,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_arctic_ice',
     category: 'pitch',
     name: 'Palacio de Hielo Ártico',
-    description: 'Glaciar pulido con reflejos diagonales, mandala de copo central y cristales hexagonales.',
+    description:
+      'Glaciar pulido con reflejos diagonales, mandala de copo central y cristales hexagonales.',
     rarity: 'epic',
     priceCoins: 440,
     unlockSource: 'shop',
@@ -638,7 +800,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_volcanic_magma',
     category: 'pitch',
     name: 'Arena Volcánica Magma',
-    description: 'Caldera de basalto oscuro con pozos de magma en esquinas, fisuras ardientes y trazos incandescentes.',
+    description:
+      'Caldera de basalto oscuro con pozos de magma en esquinas, fisuras ardientes y trazos incandescentes.',
     rarity: 'epic',
     priceCoins: 480,
     unlockSource: 'shop',
@@ -649,7 +812,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_imperial_gold',
     category: 'pitch',
     name: 'Coliseo Dorado Imperial',
-    description: 'Mármol esmeralda-obsidiana con filigrana Art Déco áurea, corona de laurel y joyas en esquina.',
+    description:
+      'Mármol esmeralda-obsidiana con filigrana Art Déco áurea, corona de laurel y joyas en esquina.',
     rarity: 'legendary',
     priceCoins: 640,
     unlockSource: 'shop',
@@ -660,7 +824,8 @@ export const PITCH_CATALOG: readonly CosmeticItemDef[] = [
     id: 'pitch_cosmic_galaxy',
     category: 'pitch',
     name: 'Galaxia Nebulosa Espacial',
-    description: 'Cancha astral suspendida en el vacío con nebulosas vibrantes, estrellas, constelaciones y planetas.',
+    description:
+      'Cancha astral suspendida en el vacío con nebulosas vibrantes, estrellas, constelaciones y planetas.',
     rarity: 'legendary',
     priceCoins: 720,
     unlockSource: 'shop',
@@ -808,7 +973,9 @@ export function getPitchById(id?: string | null): CosmeticItemDef {
   return PITCH_CATALOG[0]!;
 }
 
-export function getExplosionPhysicsById(id?: string | null): 'radial_push' | 'black_hole' | 'seismic_pulse' {
+export function getExplosionPhysicsById(
+  id?: string | null
+): 'radial_push' | 'black_hole' | 'seismic_pulse' {
   if (id && EXPLOSION_MAP.has(id)) {
     return EXPLOSION_MAP.get(id)!.explosionPhysics ?? 'radial_push';
   }
