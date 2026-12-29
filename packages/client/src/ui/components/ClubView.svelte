@@ -339,7 +339,10 @@
 
         {#each clubStore.members as m (m.userId)}
           {@const canEditRole = clubStore.myRole === 'president' && m.role !== 'president'}
-          {@const canKick = clubStore.canManageClub && m.userId !== userProfile.id && m.role !== 'president'}
+          {@const canKick =
+            m.userId !== userProfile.id &&
+            ((clubStore.myRole === 'president' && m.role !== 'president') ||
+              (clubStore.myRole === 'captain' && m.role === 'member'))}
           <div class="club-member-item">
             <div class="club-row">
               <AvatarWithFrame

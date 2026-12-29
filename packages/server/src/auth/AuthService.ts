@@ -360,12 +360,29 @@ export function calculateEloDelta(
   return Math.round(kFactor * (actual - expected));
 }
 
+export interface SupabaseHealthCheckResult {
+  ok: boolean;
+  cached: boolean;
+  checkedAt: number;
+  latencyMs: number;
+  status?: number;
+  error?: string;
+}
+
+const DEFAULT_SUPABASE_HEALTH_CACHE_TTL_MS = 20_000;
+const MIN_SUPABASE_HEALTH_CACHE_TTL_MS = 15_000;
+const MAX_SUPABASE_HEALTH_CACHE_TTL_MS = 30_000;
+const DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS = 2_000;
+
 export class AuthService {
   private readonly supabaseUrl: string;
   private readonly apiKey: string;
   private readonly serviceRoleKey: string;
   private readonly tokenSecret: string;
   private readonly superadminIdentifiers: Set<string>;
+  private cachedHealthResult: SupabaseHealthCheckResult | null = null;
+  private cachedHealthExpiresAt: number = 0;
+  private inFlightHealthCheck: Promise<SupabaseHealthCheckResult> | null = null;
 
   constructor() {
     this.supabaseUrl = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
@@ -381,6 +398,109 @@ export class AuthService {
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean)
     );
+  }
+
+  public resetHealthCheckCache(): void {
+    this.cachedHealthResult = null;
+    this.cachedHealthExpiresAt = 0;
+    this.inFlightHealthCheck = null;
+  }
+
+  public async checkSupabaseHealth(options?: {
+    force?: boolean;
+    timeoutMs?: number;
+    cacheTtlMs?: number;
+  }): Promise<SupabaseHealthCheckResult> {
+    const now = Date.now();
+    if (!options?.force && this.cachedHealthResult && now < this.cachedHealthExpiresAt) {
+      return {
+        ...this.cachedHealthResult,
+        cached: true
+      };
+    }
+
+    if (this.inFlightHealthCheck) {
+      return this.inFlightHealthCheck;
+    }
+
+    const envTtl = Number(process.env.SUPABASE_HEALTH_CACHE_TTL_MS);
+    const rawTtl =
+      options?.cacheTtlMs !== undefined
+        ? options.cacheTtlMs
+        : Number.isFinite(envTtl) && envTtl > 0
+          ? envTtl
+          : DEFAULT_SUPABASE_HEALTH_CACHE_TTL_MS;
+    const cacheTtlMs =
+      options?.cacheTtlMs !== undefined
+        ? Math.max(0, Math.floor(rawTtl))
+        : Math.min(MAX_SUPABASE_HEALTH_CACHE_TTL_MS, Math.max(MIN_SUPABASE_HEALTH_CACHE_TTL_MS, Math.floor(rawTtl)));
+
+    const envTimeout = Number(process.env.SUPABASE_HEALTH_TIMEOUT_MS);
+    const timeoutMs = Math.max(
+      100,
+      Math.floor(
+        options?.timeoutMs !== undefined
+          ? options.timeoutMs
+          : Number.isFinite(envTimeout) && envTimeout > 0
+            ? envTimeout
+            : DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS
+      )
+    );
+
+    const task = (async (): Promise<SupabaseHealthCheckResult> => {
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(`${this.supabaseUrl}/auth/v1/health`, {
+          method: 'GET',
+          headers: {
+            apikey: this.apiKey,
+            Accept: 'application/json'
+          },
+          signal: controller.signal
+        });
+        const checkedAt = Date.now();
+        const result: SupabaseHealthCheckResult = res.ok
+          ? {
+              ok: true,
+              cached: false,
+              checkedAt,
+              latencyMs: Math.max(0, checkedAt - startedAt),
+              status: res.status
+            }
+          : {
+              ok: false,
+              cached: false,
+              checkedAt,
+              latencyMs: Math.max(0, checkedAt - startedAt),
+              status: res.status,
+              error: `Supabase health returned HTTP ${res.status}`
+            };
+        this.cachedHealthResult = result;
+        this.cachedHealthExpiresAt = checkedAt + cacheTtlMs;
+        return result;
+      } catch (err: any) {
+        const checkedAt = Date.now();
+        const isAbort = err?.name === 'AbortError';
+        const result: SupabaseHealthCheckResult = {
+          ok: false,
+          cached: false,
+          checkedAt,
+          latencyMs: Math.max(0, checkedAt - startedAt),
+          error: isAbort ? `Supabase health check timed out after ${timeoutMs}ms` : (err?.message || 'Supabase unreachable')
+        };
+        this.cachedHealthResult = result;
+        this.cachedHealthExpiresAt = checkedAt + cacheTtlMs;
+        return result;
+      } finally {
+        clearTimeout(timer);
+        this.inFlightHealthCheck = null;
+      }
+    })();
+
+    this.inFlightHealthCheck = task;
+    return task;
   }
 
   private buildHeaders(bearerToken?: string, useServiceRole: boolean = false): Record<string, string> {
@@ -1890,21 +2010,35 @@ export class AuthService {
     const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey && !accessToken));
     const uid = encodeURIComponent(profile.id);
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/friendships?or=(requester_id.eq.${uid},addressee_id.eq.${uid})&select=id,requester_id,addressee_id,status,created_at`,
-        { headers },
-        getUpstreamHttpTimeoutMs()
-      );
-      if (!res.ok) {
+      const [res, blocksRes] = await Promise.all([
+        fetchWithTimeout(
+          `${this.supabaseUrl}/rest/v1/friendships?or=(requester_id.eq.${uid},addressee_id.eq.${uid})&select=id,requester_id,addressee_id,status,created_at`,
+          { headers },
+          getUpstreamHttpTimeoutMs()
+        ),
+        fetchWithTimeout(
+          `${this.supabaseUrl}/rest/v1/user_blocks?blocker_id=eq.${uid}&select=blocked_id,created_at`,
+          { headers },
+          getUpstreamHttpTimeoutMs()
+        )
+      ]);
+      if (!res.ok || !blocksRes.ok) {
         return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No disponible.' };
       }
-      const parsedRows = await safeParseJson<Array<{ id: string; requester_id: string; addressee_id: string; status: string }>>(res);
-      if (!parsedRows.ok || !Array.isArray(parsedRows.data)) {
+      const [parsedRows, parsedBlocks] = await Promise.all([
+        safeParseJson<Array<{ id: string; requester_id: string; addressee_id: string; status: string }>>(res),
+        safeParseJson<Array<{ blocked_id: string; created_at?: string }>>(blocksRes)
+      ]);
+      if (!parsedRows.ok || !Array.isArray(parsedRows.data) || !parsedBlocks.ok || !Array.isArray(parsedBlocks.data)) {
         return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'Respuesta inválida del servicio social.' };
       }
       const rows = parsedRows.data;
+      const blockRows = parsedBlocks.data;
       const otherIds = Array.from(
-        new Set(rows.map((r) => (r.requester_id === profile.id ? r.addressee_id : r.requester_id)))
+        new Set([
+          ...rows.map((r) => (r.requester_id === profile.id ? r.addressee_id : r.requester_id)),
+          ...blockRows.map((b) => b.blocked_id)
+        ])
       );
       const profileMap = new Map<string, any>();
       if (otherIds.length > 0) {
@@ -1954,9 +2088,13 @@ export class AuthService {
           } else {
             outgoingRequests.push({ friendshipId: r.id, userId: otherId, username });
           }
-        } else if (r.status === 'blocked' && r.requester_id === profile.id) {
-          blockedUsers.push({ userId: otherId, username });
         }
+      }
+
+      for (const b of blockRows) {
+        const p = profileMap.get(b.blocked_id);
+        const username = p?.username || 'Jugador';
+        blockedUsers.push({ userId: b.blocked_id, username });
       }
 
       return { success: true, friends, incomingRequests, outgoingRequests, blockedUsers };
@@ -2042,7 +2180,7 @@ export class AuthService {
     if (!prof) return { success: false, error: 'No autenticado.' };
     try {
       const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/friendships?requester_id=eq.${encodeURIComponent(prof.id)}&addressee_id=eq.${encodeURIComponent(targetUserId)}&status=eq.blocked`,
+        `${this.supabaseUrl}/rest/v1/user_blocks?blocker_id=eq.${encodeURIComponent(prof.id)}&blocked_id=eq.${encodeURIComponent(targetUserId)}`,
         {
           method: 'DELETE',
           headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))

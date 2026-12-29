@@ -173,31 +173,47 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
     });
   });
 
-  describe('Item 5: Kickoff Barriers Isolated Exclusively to Practice Mode', () => {
-    it('PhysicsWorld.shouldBypassKickoffBarrier returns true ONLY when isPracticeMode is true', () => {
+  describe('Item 5: Kickoff Barriers & Empty-Team Reconciliation', () => {
+    it('PhysicsWorld.shouldBypassKickoffBarrier returns true for practice mode or empty possessing team, and false when possessing team has players', () => {
       const world = new PhysicsWorld({ fixedDt: CORE_DT, isPracticeMode: false });
-      expect(world.shouldBypassKickoffBarrier('blue', 0)).toBe(false);
-      expect(world.shouldBypassKickoffBarrier('red', 0)).toBe(false);
+      expect(world.shouldBypassKickoffBarrier('blue', 1)).toBe(false);
+      expect(world.shouldBypassKickoffBarrier('red', 2)).toBe(false);
+      expect(world.shouldBypassKickoffBarrier(null, 0)).toBe(false);
+      expect(world.shouldBypassKickoffBarrier('blue', 0)).toBe(true);
+      expect(world.shouldBypassKickoffBarrier('red', 0)).toBe(true);
 
       world.isPracticeMode = true;
-      expect(world.shouldBypassKickoffBarrier('blue', 0)).toBe(true);
+      expect(world.shouldBypassKickoffBarrier('blue', 1)).toBe(true);
+      expect(world.shouldBypassKickoffBarrier(null, 1)).toBe(true);
     });
 
-    it('GameEngine.shouldBypassKickoffBarriers does NOT bypass 1v0 when isPracticeMode is false', () => {
+    it('GameEngine.shouldBypassKickoffBarriers enforces 1v1+ barriers, bypasses empty possessing team, and always bypasses practice mode', () => {
       const ge = new GameEngine('classic');
       ge.isPracticeMode = false;
-      ge.addPlayer(new Player({ id: 'r1', name: 'Solo', team: 'red', isHost: true }));
+      ge.addPlayer(new Player({ id: 'r1', name: 'Red1', team: 'red', isHost: true }));
+      ge.addPlayer(new Player({ id: 'b1', name: 'Blue1', team: 'blue' }));
       ge.kickoffState = { active: true, mode: 'TEAM_KICKOFF', possessingTeam: 'blue' };
       expect(ge.shouldBypassKickoffBarriers()).toBe(false);
 
+      // Practice mode bypasses even in 1v1
       ge.isPracticeMode = true;
+      expect(ge.shouldBypassKickoffBarriers()).toBe(true);
+
+      // Non-practice bypasses when possessing team has 0 active players
+      ge.isPracticeMode = false;
+      ge.removePlayer('b1');
+      // removePlayer reconciles TEAM_KICKOFF -> NEUTRAL; test direct TEAM_KICKOFF check as well
+      expect(ge.kickoffState.mode).toBe('NEUTRAL');
+      expect(ge.kickoffState.possessingTeam).toBeNull();
+      ge.kickoffState = { active: true, mode: 'TEAM_KICKOFF', possessingTeam: 'blue' };
       expect(ge.shouldBypassKickoffBarriers()).toBe(true);
     });
 
-    it('EngineInstance blocks 1v0 kickoff barrier bypass in non-practice mode and bypasses in practice mode', () => {
+    it('EngineInstance enforces 1v1 non-practice barriers, bypasses in practice mode, and unblocks 1v0 after goals or disconnects', () => {
       const engine = new EngineInstance('classic');
       engine.isPracticeMode = false;
       engine.addPlayer(1, 'red');
+      engine.addPlayer(2, 'blue');
       engine.startMatch(false);
       engine.isNeutralKickoff = false;
       engine.kickoffPossessingTeam = 'blue';
@@ -213,7 +229,7 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       const centerR = engine.stadium.centerRadius ?? 80;
       expect(Math.hypot(red.pos.x, red.pos.y)).toBeGreaterThanOrEqual(centerR + red.radius - 0.5);
 
-      // Practice mode explicitly bypasses (offset slightly in Y to avoid colliding head-on with heavy center ball)
+      // Practice mode explicitly bypasses even in 1v1 (offset slightly in Y to avoid colliding head-on with heavy center ball)
       engine.isPracticeMode = true;
       expect(engine.shouldBypassKickoffBarriers()).toBe(true);
       red.pos.set(-60, 45);
@@ -221,6 +237,59 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
         engine.step(new Map([[1, { inputMask: INPUT_RIGHT }]]));
       }
       expect(red.pos.x).toBeGreaterThan(-red.radius);
+
+      // Non-practice disconnect of possessing team (Blue) reconciles to neutral kickoff and unblocks Red
+      engine.isPracticeMode = false;
+      engine.isNeutralKickoff = false;
+      engine.kickoffPossessingTeam = 'blue';
+      engine.fsm.currentState = MatchPhase.KICKOFF;
+      engine.removePlayer(2);
+      expect(engine.isNeutralKickoff).toBe(true);
+      expect(engine.world.kickoffContext).toBeNull();
+      expect(engine.getState().isNeutralKickoff).toBe(true);
+
+      // Red can reach the ball at (0, 0) and start PLAYING
+      engine.ball.pos.set(0, 0);
+      engine.ball.vel.set(0, 0);
+      red.pos.set(-120, 0);
+      red.vel.set(0, 0);
+      for (let i = 0; i < 90 && engine.fsm.state === MatchPhase.KICKOFF; i++) {
+        engine.step(new Map([[1, { inputMask: INPUT_RIGHT }]]));
+      }
+      expect(engine.fsm.state).toBe(MatchPhase.PLAYING);
+
+      // Scoring in 1v0 reconciles post-goal kickoff to neutral so Red is never trapped
+      engine.handleGoalScored('red');
+      expect(engine.isNeutralKickoff).toBe(true);
+      expect(engine.getState().isNeutralKickoff).toBe(true);
+    });
+
+    it('EngineInstance exits KICKOFF to PLAYING and advances match clock when both teams are empty (0v0), respecting timeLimit=0', () => {
+      const timed = new EngineInstance('classic');
+      timed.setTimeLimit(120);
+      timed.addPlayer(1, 'red');
+      timed.startMatch(false);
+      expect(timed.fsm.state).toBe(MatchPhase.KICKOFF);
+      expect(timed.fsm.matchTicksElapsed).toBe(0);
+
+      // Last player disconnects during KICKOFF -> transitions to PLAYING and clock advances
+      timed.removePlayer(1);
+      expect(timed.fsm.state).toBe(MatchPhase.PLAYING);
+      for (let i = 0; i < 60; i++) {
+        timed.step(new Map());
+      }
+      expect(timed.fsm.matchTicksElapsed).toBe(60);
+
+      // 0v0 room with timeLimit=0 advances ticks without concluding match
+      const unlimited = new EngineInstance('classic');
+      unlimited.setTimeLimit(0);
+      unlimited.startMatch(false);
+      expect(unlimited.fsm.state).toBe(MatchPhase.PLAYING);
+      for (let i = 0; i < 120; i++) {
+        unlimited.step(new Map());
+      }
+      expect(unlimited.fsm.matchTicksElapsed).toBe(120);
+      expect(unlimited.fsm.state).toBe(MatchPhase.PLAYING);
     });
   });
 
