@@ -242,11 +242,13 @@ export class SignalingClient {
   public iceConfigReady!: Promise<RTCIceServer[]>;
   private resolveIceConfig!: (servers: RTCIceServer[]) => void;
   public isIceReady: boolean = false;
+  private hasAdoptedServerPeerId: boolean = false;
 
   constructor(url?: string, autoConnect: boolean = true) {
     this.url = url || getDefaultSignalingUrl();
     this.clientSessionId = getOrCreateClientSessionId();
     this.userId = readStoredUserId();
+    this.accessToken = readStoredAccessToken();
     this.resetIcePromise();
     if (autoConnect && typeof window !== 'undefined') {
       Promise.resolve().then(() => {
@@ -265,26 +267,27 @@ export class SignalingClient {
   public setUserId(userId: string | null, accessToken?: string | null): void {
     const normalized = typeof userId === 'string' && userId.trim().length > 0 ? userId.trim() : null;
     this.userId = normalized;
-    if (normalized && typeof accessToken === 'string' && accessToken.trim()) {
-      this.accessToken = accessToken.trim();
-    } else if (!normalized) {
-      this.accessToken = null;
-    }
+    const resolvedToken = normalized
+      ? typeof accessToken === 'string' && accessToken.trim()
+        ? accessToken.trim()
+        : (this.accessToken ?? readStoredAccessToken())
+      : null;
+    this.accessToken = resolvedToken;
     if (normalized) {
       this.sessionReplaced = false;
     }
     if (this.isOpen()) {
-      this.identify(normalized, this.accessToken ?? readStoredAccessToken());
+      this.identify(normalized, resolvedToken);
       if (normalized) {
-        this.send({
-          type: 'AUTH_SESSION',
-          userId: normalized,
-          clientSessionId: this.clientSessionId,
-          singleSession: true,
-          ...((this.accessToken ?? readStoredAccessToken())
-            ? { accessToken: this.accessToken ?? readStoredAccessToken() }
-            : {})
-        });
+        if (resolvedToken) {
+          this.send({
+            type: 'AUTH_SESSION',
+            userId: normalized,
+            clientSessionId: this.clientSessionId,
+            singleSession: true,
+            accessToken: resolvedToken
+          });
+        }
       } else {
         this.send({
           type: 'AUTH_LOGOUT',
@@ -687,6 +690,9 @@ export class SignalingClient {
     if (!roomId || !this.isOpen()) return;
     const token = reclaimToken ?? this.activeHostedRoom?.reclaimToken;
     const activeToken = this.accessToken ?? readStoredAccessToken();
+    if (activeToken) {
+      this.accessToken = activeToken;
+    }
     this.send({
       type: 'RECLAIM_ROOM',
       roomId,
@@ -731,19 +737,23 @@ export class SignalingClient {
           if (this.ws !== socket) return;
           this.isConnected = true;
           this.sessionReplaced = false;
+          this.hasAdoptedServerPeerId = false;
           this.reconnectAttempt = 0;
           this.clearReconnectTimer();
           this.startPingLoop();
           const activeId = this.userId ?? readStoredUserId();
           const activeToken = this.accessToken ?? readStoredAccessToken();
+          if (activeToken) {
+            this.accessToken = activeToken;
+          }
           this.identify(activeId, activeToken);
-          if (activeId) {
+          if (activeId && activeToken) {
             this.send({
               type: 'AUTH_SESSION',
               userId: activeId,
               clientSessionId: this.clientSessionId,
               singleSession: true,
-              ...(activeToken ? { accessToken: activeToken } : {})
+              accessToken: activeToken
             });
           }
           if (this.activeHostedRoom) {
@@ -766,6 +776,14 @@ export class SignalingClient {
                 this.setActiveHostedRoom(msg.roomId, msg.reclaimToken);
               }
             } else if (msg.type === 'ROOM_RECLAIMED' && typeof msg.roomId === 'string') {
+              if (
+                !this.hasAdoptedServerPeerId &&
+                typeof msg.hostPeerId === 'string' &&
+                msg.hostPeerId.trim()
+              ) {
+                this.peerId = msg.hostPeerId.trim();
+                this.hasAdoptedServerPeerId = true;
+              }
               this.setActiveHostedRoom(msg.roomId, typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined);
             }
             if (typeof msg.onlineCount === 'number') {
@@ -869,8 +887,14 @@ export class SignalingClient {
                 this.onRoomPingResult?.(roomId, resolvedMs);
               }
             }
-            if (msg.type === 'WELCOME' && typeof msg.recaptchaSiteKey === 'string') {
-              this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
+            if (msg.type === 'WELCOME') {
+              if (!this.hasAdoptedServerPeerId && typeof msg.peerId === 'string' && msg.peerId.trim()) {
+                this.peerId = msg.peerId.trim();
+                this.hasAdoptedServerPeerId = true;
+              }
+              if (typeof msg.recaptchaSiteKey === 'string') {
+                this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
+              }
             }
             if ((msg.type === 'ice_config' || msg.type === 'WELCOME') && Array.isArray(msg.iceServers)) {
               console.log('[WebRTC] Servidores ICE recibidos de señalización:', msg.iceServers);
