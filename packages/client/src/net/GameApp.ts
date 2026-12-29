@@ -156,7 +156,7 @@ export class GameApp {
 
   constructor(signaling: SignalingClient = sharedSignaling) {
     this.signaling = signaling;
-    this.signaling.setUserId(userProfile.id ?? null);
+    this.signaling.setUserId(userProfile.id ?? null, userProfile.jwt ?? null);
 
     gameUI.onLeaveRoom = () => this.leaveCurrentRoom();
     gameUI.onRoomConfigChanged = (patch: RoomConfigPatch) => this.updateRoomConfig(patch);
@@ -688,7 +688,7 @@ export class GameApp {
     gameUI.isPracticeMode = false;
     this.lastJoinError = null;
     gameUI.lobbyError = null;
-    this.signaling.setUserId(userProfile.id ?? null);
+    this.signaling.setUserId(userProfile.id ?? null, userProfile.jwt ?? null);
     await this.signaling.ensureConnected();
 
     return new Promise<boolean>((resolve) => {
@@ -1140,7 +1140,7 @@ export class GameApp {
     this.lastJoinError = null;
     this.lastJoinErrorCode = null;
     gameUI.lobbyError = null;
-    this.signaling.setUserId(userProfile.id ?? null);
+    this.signaling.setUserId(userProfile.id ?? null, userProfile.jwt ?? null);
     await this.signaling.ensureConnected();
 
     const joinedViaSignaling = await new Promise<boolean>((resolve) => {

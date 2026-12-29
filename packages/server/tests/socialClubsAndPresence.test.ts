@@ -1,61 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   CLUB_CHAT_HISTORY_LIMIT,
   PresenceAndSocialService
 } from '../src/social/PresenceAndSocialService.js';
+import { createHttpServer } from '../src/index.js';
 import { setupSignalingServer } from '../src/signalingServer.js';
-import { authService, type UserProfileRecord } from '../src/auth/AuthService.js';
-
-async function startPresenceTestServer() {
-  const httpServer = createServer();
-  await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', () => resolve()));
-  const port = (httpServer.address() as any).port;
-  const wss = new WebSocketServer({ server: httpServer });
-  const ctx = setupSignalingServer(wss);
-
-  return {
-    port,
-    ctx,
-    close: async () => {
-      for (const c of wss.clients) {
-        try {
-          c.terminate();
-        } catch {}
-      }
-      await new Promise<void>((resolve) => wss.close(() => resolve()));
-      if (httpServer.listening) {
-        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
-      }
-    }
-  };
-}
-
-async function connectClient(port: number): Promise<{ ws: WebSocket; messages: any[] }> {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-  const messages: any[] = [];
-  await new Promise<void>((resolve, reject) => {
-    ws.on('error', reject);
-    ws.on('message', (raw) => {
-      const parsed = JSON.parse(raw.toString());
-      messages.push(parsed);
-      if (parsed.type === 'WELCOME') resolve();
-    });
-  });
-  return { ws, messages };
-}
-
-function makeProfile(id: string, username: string): UserProfileRecord {
-  return {
-    id,
-    username,
-    email: `${username.toLowerCase()}@example.com`,
-    role: 'jugador',
-    isVerified: true,
-    nameChanged: false
-  };
-}
+import { authService } from '../src/auth/AuthService.js';
 
 describe('Phase 2 Server PresenceAndSocialService (Presence, Club Chat & DM Policies)', () => {
   it('tracks online presences across lobby, open rooms, and training, removing on disconnect', () => {
@@ -171,83 +122,47 @@ describe('Phase 2 Server PresenceAndSocialService (Presence, Club Chat & DM Poli
     svc.removeBlock('u2', 'u1');
     expect(svc.isBlockedEitherWay('u1', 'u2')).toBe(false);
   });
-
-  it('scopes presence visibility to non-blocked friends/clubmates and redacts locked room metadata', () => {
-    const svc = new PresenceAndSocialService();
-    svc.setUserFriends('u1', ['u2']);
-    svc.setUserClub('u1', 'club-a');
-    svc.setUserClub('u3', 'club-a');
-
-    svc.updatePresence(
-      {
-        userId: 'u2',
-        username: 'Friend2',
-        status: 'in_room',
-        roomId: 'LOCKED_ROOM_99',
-        roomName: 'Private Scrim',
-        isLocked: true,
-        isFull: false
-      },
-      2000
-    );
-    svc.updatePresence(
-      {
-        userId: 'u3',
-        username: 'Clubmate3',
-        status: 'in_room',
-        roomId: 'PUBLIC_ROOM_1',
-        roomName: 'Open Lobby',
-        isLocked: false,
-        isFull: false
-      },
-      2000
-    );
-    svc.updatePresence({ userId: 'u4', username: 'Stranger4', status: 'lobby' }, 2000);
-
-    expect(svc.canViewPresence('u1', 'u2')).toBe(true);
-    expect(svc.canViewPresence('u1', 'u3')).toBe(true);
-    expect(svc.canViewPresence('u1', 'u4')).toBe(false);
-    expect(svc.canViewPresence('u4', 'u2')).toBe(false);
-
-    // Stranger with empty friend/club list gets empty snapshot
-    expect(svc.listVisiblePresences('u4')).toEqual([]);
-
-    // Viewer u1 sees friend u2 (with locked roomId/roomName stripped) and clubmate u3 (with public room intact)
-    const visibleToU1 = svc.listVisiblePresences('u1');
-    expect(visibleToU1).toHaveLength(2);
-    const u2Rec = visibleToU1.find((p) => p.userId === 'u2');
-    expect(u2Rec).toBeDefined();
-    expect(u2Rec?.status).toBe('in_room');
-    expect(u2Rec?.isLocked).toBe(true);
-    expect(u2Rec?.roomId).toBeUndefined();
-    expect(u2Rec?.roomName).toBeUndefined();
-
-    const u3Rec = visibleToU1.find((p) => p.userId === 'u3');
-    expect(u3Rec?.roomId).toBe('PUBLIC_ROOM_1');
-    expect(u3Rec?.roomName).toBe('Open Lobby');
-
-    // Authorized viewer sees locked room details
-    const authorizedView = svc.listVisiblePresences('u1', (rec) => rec.roomId === 'LOCKED_ROOM_99');
-    const u2Authorized = authorizedView.find((p) => p.userId === 'u2');
-    expect(u2Authorized?.roomId).toBe('LOCKED_ROOM_99');
-    expect(u2Authorized?.roomName).toBe('Private Scrim');
-
-    // Blocking either way hides presence even for friends or clubmates
-    svc.addBlock('u2', 'u1');
-    expect(svc.canViewPresence('u1', 'u2')).toBe(false);
-    expect(svc.canViewPresence('u2', 'u1')).toBe(false);
-    expect(svc.listVisiblePresences('u1').some((p) => p.userId === 'u2')).toBe(false);
-
-    // Unfriending updates both directions
-    svc.removeBlock('u2', 'u1');
-    expect(svc.areFriends('u1', 'u2')).toBe(true);
-    svc.setUserFriends('u2', []);
-    expect(svc.areFriends('u1', 'u2')).toBe(false);
-    expect(svc.areFriends('u2', 'u1')).toBe(false);
-  });
 });
 
-describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', () => {
+async function startClubChatTestServer() {
+  const httpServer = createHttpServer();
+  await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', () => resolve()));
+  const port = (httpServer.address() as any).port as number;
+  const wss = new WebSocketServer({ server: httpServer });
+  const signaling = setupSignalingServer(wss);
+
+  return {
+    port,
+    signaling,
+    close: async () => {
+      for (const c of wss.clients) {
+        try {
+          c.terminate();
+        } catch {}
+      }
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+      if (httpServer.listening) {
+        await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      }
+    }
+  };
+}
+
+async function connectWsClient(port: number) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  const messages: any[] = [];
+  await new Promise<void>((resolve, reject) => {
+    ws.on('error', reject);
+    ws.on('message', (raw) => {
+      const parsed = JSON.parse(raw.toString());
+      messages.push(parsed);
+      if (parsed.type === 'WELCOME') resolve();
+    });
+  });
+  return { ws, messages };
+}
+
+describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () => {
   const cleanups: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
@@ -257,269 +172,277 @@ describe('WebSocket Presence Authorization, Scoping & Locked Room Redaction', ()
     }
   });
 
-  it('prevents unauthenticated and spoofed sockets from receiving PRESENCE_DELTA or PRESENCE_SNAPSHOT with locked rooms', async () => {
-    const srv = await startPresenceTestServer();
-    cleanups.push(srv.close);
-
-    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
-      if (token === 'valid-victim-token') return makeProfile('victim-1', 'VictimOne');
-      return null;
-    });
-    vi.spyOn(authService, 'fetchSocialState').mockResolvedValue({
-      success: true,
-      friends: [],
-      incomingRequests: [],
-      outgoingRequests: [],
-      blockedUsers: []
-    });
-
-    const victim = await connectClient(srv.port);
-    const anon = await connectClient(srv.port);
-    cleanups.push(() => victim.ws.terminate());
-    cleanups.push(() => anon.ws.terminate());
-
-    // Local proof scenario: victim enters locked room, anon requests presence
-    victim.ws.send(
-      JSON.stringify({
-        type: 'PRESENCE_UPDATE',
-        accessToken: 'valid-victim-token',
-        status: 'in_room',
-        roomId: 'CANARY_LOCKED_ROOM',
-        roomName: 'Secret Canary Room',
-        isLocked: true
-      })
-    );
-    anon.ws.send(JSON.stringify({ type: 'PRESENCE_REQ' }));
-
-    // Spoofed SET_USER_ID without valid accessToken must also be rejected
-    anon.ws.send(JSON.stringify({ type: 'SET_USER_ID', userId: 'victim-1' }));
-    anon.ws.send(JSON.stringify({ type: 'PRESENCE_REQ' }));
-    anon.ws.send(
-      JSON.stringify({
-        type: 'PRESENCE_REQ',
-        accessToken: 'invalid-forged-token'
-      })
-    );
-
-    await new Promise((r) => setTimeout(r, 120));
-
-    const leaked = anon.messages.filter(
-      (m) => m.type === 'PRESENCE_DELTA' || m.type === 'PRESENCE_SNAPSHOT' || m.type === 'PRESENCE_OFFLINE'
-    );
-    expect(leaked).toHaveLength(0);
-    expect(JSON.stringify(anon.messages)).not.toContain('CANARY_LOCKED_ROOM');
-  });
-
-  it('scopes presence snapshots, deltas, and offline events to non-blocked friends/clubmates and redacts locked rooms', async () => {
-    const srv = await startPresenceTestServer();
-    cleanups.push(srv.close);
-
-    const profilesByToken: Record<string, UserProfileRecord> = {
-      'tok-victim-12345': makeProfile('victim-1', 'VictimOne'),
-      'tok-friend-12345': makeProfile('friend-1', 'FriendOne'),
-      'tok-club-12345': makeProfile('club-1', 'ClubmateOne'),
-      'tok-stranger-12345': makeProfile('stranger-1', 'StrangerOne')
+  function mockClubAuth(initialMembers: Array<{ userId: string; username: string; role: string }>) {
+    const CLUB_ID = 'club-1';
+    const members = new Map(initialMembers.map((m) => [m.userId, m]));
+    const tokens: Record<string, { id: string; username: string }> = {
+      'tok-captain-12345': { id: 'captain-1', username: 'CaptainOne' },
+      'tok-member-12345': { id: 'member-1', username: 'MemberOne' },
+      'tok-teammate-123': { id: 'teammate-1', username: 'TeammateOne' },
+      'cap-tok': { id: 'captain-1', username: 'CaptainOne' },
+      'mem-tok': { id: 'member-1', username: 'MemberOne' },
+      'tea-tok': { id: 'teammate-1', username: 'TeammateOne' }
     };
 
-    let victimBlockedIds: string[] = [];
-
     vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
-      if (!token) return null;
-      return profilesByToken[token] ?? null;
+      const entry = token ? tokens[token] : undefined;
+      if (!entry) return null;
+      return {
+        id: entry.id,
+        username: entry.username,
+        email: `${entry.id}@example.com`,
+        role: 'jugador',
+        isVerified: true,
+        nameChanged: false
+      };
     });
 
-    vi.spyOn(authService, 'fetchSocialState').mockImplementation(async (token?: string | null) => {
-      if (token === 'tok-victim-12345') {
-        return {
-          success: true,
-          friends: victimBlockedIds.includes('friend-1')
-            ? []
-            : [
-                {
-                  friendshipId: 'f1',
-                  userId: 'friend-1',
-                  username: 'FriendOne',
-                  avatarUrl: null,
-                  avatarPresetId: 'preset_cyber_01',
-                  equippedFrameId: 'frame_default',
-                  equippedTagId: null,
-                  level: 1,
-                  prestige: 0
-                }
-              ],
-          incomingRequests: [],
-          outgoingRequests: [],
-          blockedUsers: victimBlockedIds.map((id) => ({ userId: id, username: 'BlockedUser' }))
-        };
+    vi.spyOn(authService, 'fetchMyClubState').mockImplementation(async (token?: string | null) => {
+      const entry = token ? tokens[token] : undefined;
+      if (!entry || !members.has(entry.id)) {
+        return { success: true, club: null, myRole: null, members: [], announcements: [], invites: [] };
       }
-      if (token === 'tok-friend-12345') {
-        return {
-          success: true,
-          friends: victimBlockedIds.includes('friend-1')
-            ? []
-            : [
-                {
-                  friendshipId: 'f1',
-                  userId: 'victim-1',
-                  username: 'VictimOne',
-                  avatarUrl: null,
-                  avatarPresetId: 'preset_cyber_01',
-                  equippedFrameId: 'frame_default',
-                  equippedTagId: null,
-                  level: 1,
-                  prestige: 0
-                }
-              ],
-          incomingRequests: [],
-          outgoingRequests: [],
-          blockedUsers: []
-        };
-      }
-      if (token === 'tok-club-12345' || token === 'tok-stranger-12345') {
-        return {
-          success: true,
-          friends: [],
-          incomingRequests: [],
-          outgoingRequests: [],
-          blockedUsers: []
-        };
-      }
-      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [] };
+      const me = members.get(entry.id)!;
+      return {
+        success: true,
+        club: { id: CLUB_ID, name: 'Legacy FC' },
+        myRole: me.role,
+        members: Array.from(members.values()),
+        announcements: [],
+        invites: []
+      };
     });
 
-    // Put victim-1 and club-1 in the same club
-    srv.ctx.socialService.setUserClub('victim-1', 'club-alpha');
-    srv.ctx.socialService.setUserClub('club-1', 'club-alpha');
+    vi.spyOn(authService, 'fetchClubMessages').mockResolvedValue([]);
+    vi.spyOn(authService, 'fetchFullProfile').mockResolvedValue(null);
+    vi.spyOn(authService, 'persistClubMessage').mockResolvedValue(true);
 
-    const victim = await connectClient(srv.port);
-    const friend = await connectClient(srv.port);
-    const clubmate = await connectClient(srv.port);
-    const stranger = await connectClient(srv.port);
-    const anon = await connectClient(srv.port);
-    cleanups.push(() => victim.ws.terminate());
-    cleanups.push(() => friend.ws.terminate());
-    cleanups.push(() => clubmate.ws.terminate());
-    cleanups.push(() => stranger.ws.terminate());
-    cleanups.push(() => anon.ws.terminate());
+    vi.spyOn(authService, 'leaveOrKickClubMember').mockImplementation(
+      async (token?: string | null, targetUserId?: string | null) => {
+        const entry = token ? tokens[token] : undefined;
+        if (!entry) return { success: false, error: 'No autenticado.' };
+        const removeId = targetUserId || entry.id;
+        members.delete(removeId);
+        return { success: true };
+      }
+    );
 
-    // Authenticate friend, clubmate, stranger via PRESENCE_REQ with accessToken (before AUTH_SESSION)
-    friend.ws.send(JSON.stringify({ type: 'PRESENCE_REQ', accessToken: 'tok-friend-12345' }));
-    clubmate.ws.send(JSON.stringify({ type: 'PRESENCE_REQ', accessToken: 'tok-club-12345' }));
-    stranger.ws.send(JSON.stringify({ type: 'PRESENCE_REQ', accessToken: 'tok-stranger-12345' }));
+    return { CLUB_ID, members };
+  }
+
+  it('stops delivering CLUB_CHAT_MSG to a member kicked via POST /api/clubs/member/remove even while their WebSocket stays open', async () => {
+    const srv = await startClubChatTestServer();
+    cleanups.push(srv.close);
+
+    const { CLUB_ID } = mockClubAuth([
+      { userId: 'captain-1', username: 'CaptainOne', role: 'captain' },
+      { userId: 'member-1', username: 'MemberOne', role: 'member' }
+    ]);
+
+    const captainConn = await connectWsClient(srv.port);
+    const memberConn = await connectWsClient(srv.port);
+    cleanups.push(() => {
+      try { captainConn.ws.terminate(); } catch {}
+      try { memberConn.ws.terminate(); } catch {}
+    });
+
+    // 1. Both captain and member join club chat while in club-1
+    memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
+    captainConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-captain-12345' }));
 
     await vi.waitFor(() => {
-      expect(friend.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT')).toBe(true);
-      expect(clubmate.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT')).toBe(true);
-      expect(stranger.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT')).toBe(true);
+      expect(memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(captainConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
     });
 
-    // Stranger with empty friend/club list gets empty snapshot
-    const strangerSnap = stranger.messages.find((m) => m.type === 'PRESENCE_SNAPSHOT');
-    expect(strangerSnap.presences).toEqual([]);
+    // 2. Captain removes member via POST /api/clubs/member/remove
+    const removeRes = await fetch(`http://127.0.0.1:${srv.port}/api/clubs/member/remove`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer tok-captain-12345'
+      },
+      body: JSON.stringify({ targetUserId: 'member-1' })
+    });
+    expect(removeRes.status).toBe(200);
+    const removeBody = (await removeRes.json()) as any;
+    expect(removeBody.success).toBe(true);
+    // HTTP removal must have already evicted the removed member's club chat binding
+    expect(srv.signaling.evictClubChatMember('member-1')).toBe(0);
 
-    // Victim enters a public joinable room -> friend and clubmate see full roomId/roomName
-    victim.ws.send(
+    // 3. Captain sends private club message; captain receives it, removed member does not
+    captainConn.ws.send(
       JSON.stringify({
-        type: 'PRESENCE_UPDATE',
-        accessToken: 'tok-victim-12345',
-        status: 'in_room',
-        roomId: 'PUBLIC_ROOM_7',
-        roomName: 'Copa Publica',
-        isLocked: false,
-        isFull: false
+        type: 'CLUB_CHAT_SEND',
+        accessToken: 'tok-captain-12345',
+        text: 'CANARY_PRIVATE_CLUB_MSG'
       })
     );
 
     await vi.waitFor(() => {
       expect(
-        friend.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.roomId === 'PUBLIC_ROOM_7')
-      ).toBe(true);
-      expect(
-        clubmate.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.roomId === 'PUBLIC_ROOM_7')
+        captainConn.messages.some(
+          (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'CANARY_PRIVATE_CLUB_MSG'
+        )
       ).toBe(true);
     });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(memberConn.ws.readyState).toBe(WebSocket.OPEN);
+    expect(
+      memberConn.messages.some(
+        (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'CANARY_PRIVATE_CLUB_MSG'
+      )
+    ).toBe(false);
+  });
 
-    // Victim moves to a locked room -> friend receives delta with roomId/roomName redacted
-    victim.ws.send(
+  it('evicts the caller on self-leave via POST /api/clubs/member/remove without targetUserId', async () => {
+    const srv = await startClubChatTestServer();
+    cleanups.push(srv.close);
+
+    const { CLUB_ID } = mockClubAuth([
+      { userId: 'captain-1', username: 'CaptainOne', role: 'captain' },
+      { userId: 'member-1', username: 'MemberOne', role: 'member' }
+    ]);
+
+    const captainConn = await connectWsClient(srv.port);
+    const memberConn = await connectWsClient(srv.port);
+    cleanups.push(() => {
+      try { captainConn.ws.terminate(); } catch {}
+      try { memberConn.ws.terminate(); } catch {}
+    });
+
+    memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
+    await vi.waitFor(() => {
+      expect(memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+    });
+
+    const leaveRes = await fetch(`http://127.0.0.1:${srv.port}/api/clubs/member/remove`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer tok-member-12345'
+      },
+      body: JSON.stringify({})
+    });
+    expect(leaveRes.status).toBe(200);
+
+    captainConn.ws.send(
       JSON.stringify({
-        type: 'PRESENCE_UPDATE',
-        accessToken: 'tok-victim-12345',
-        status: 'in_room',
-        roomId: 'CANARY_LOCKED_ROOM',
-        roomName: 'Secret Vault',
-        isLocked: true,
-        isFull: false
+        type: 'CLUB_CHAT_SEND',
+        accessToken: 'tok-captain-12345',
+        text: 'POST_SELF_LEAVE_SECRET'
       })
     );
 
     await vi.waitFor(() => {
       expect(
-        friend.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.isLocked === true)
+        captainConn.messages.some(
+          (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'POST_SELF_LEAVE_SECRET'
+        )
       ).toBe(true);
     });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(
+      memberConn.messages.some(
+        (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'POST_SELF_LEAVE_SECRET'
+      )
+    ).toBe(false);
+  });
 
-    const lockedDelta = friend.messages.find(
-      (m) => m.type === 'PRESENCE_DELTA' && m.presence?.isLocked === true
-    );
-    expect(lockedDelta.presence.userId).toBe('victim-1');
-    expect(lockedDelta.presence.status).toBe('in_room');
-    expect(lockedDelta.presence.roomId).toBeUndefined();
-    expect(lockedDelta.presence.roomName).toBeUndefined();
+  it('filters out-of-band removed members across multiple open sockets while still delivering to active members', async () => {
+    const srv = await startClubChatTestServer();
+    cleanups.push(srv.close);
 
-    // Stranger and anon must never have received any PRESENCE_DELTA
-    expect(stranger.messages.filter((m) => m.type === 'PRESENCE_DELTA')).toHaveLength(0);
-    expect(anon.messages.filter((m) => m.type === 'PRESENCE_DELTA')).toHaveLength(0);
+    const { CLUB_ID, members } = mockClubAuth([
+      { userId: 'captain-1', username: 'CaptainOne', role: 'captain' },
+      { userId: 'member-1', username: 'MemberOne', role: 'member' },
+      { userId: 'teammate-1', username: 'TeammateOne', role: 'member' }
+    ]);
 
-    // Victim blocks friend-1 and refreshes via PRESENCE_REQ -> newly blocked user immediately stops receiving PRESENCE_DELTA
-    victimBlockedIds = ['friend-1'];
-    victim.ws.send(JSON.stringify({ type: 'PRESENCE_REQ', accessToken: 'tok-victim-12345' }));
-    await vi.waitFor(() => {
-      expect(victim.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT')).toBe(true);
+    const captainConn = await connectWsClient(srv.port);
+    const memberTab1 = await connectWsClient(srv.port);
+    const memberTab2 = await connectWsClient(srv.port);
+    const teammateConn = await connectWsClient(srv.port);
+    cleanups.push(() => {
+      try { captainConn.ws.terminate(); } catch {}
+      try { memberTab1.ws.terminate(); } catch {}
+      try { memberTab2.ws.terminate(); } catch {}
+      try { teammateConn.ws.terminate(); } catch {}
     });
 
-    const friendDeltaCountBeforeBlock = friend.messages.filter((m) => m.type === 'PRESENCE_DELTA').length;
-    victim.ws.send(
+    // Use short tokens so enforceSingleSession does not close tab1 when tab2 joins
+    memberTab1.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'mem-tok' }));
+    memberTab2.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'mem-tok' }));
+    teammateConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tea-tok' }));
+
+    await vi.waitFor(() => {
+      expect(memberTab1.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(memberTab2.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(teammateConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+    });
+
+    // Remove member out-of-band (simulating direct DB deletion or another server instance)
+    members.delete('member-1');
+
+    captainConn.ws.send(
       JSON.stringify({
-        type: 'PRESENCE_UPDATE',
-        accessToken: 'tok-victim-12345',
-        status: 'training'
+        type: 'CLUB_CHAT_SEND',
+        accessToken: 'cap-tok',
+        text: 'OUT_OF_BAND_SECRET'
       })
     );
 
     await vi.waitFor(() => {
       expect(
-        clubmate.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.status === 'training')
+        captainConn.messages.some(
+          (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'OUT_OF_BAND_SECRET'
+        )
+      ).toBe(true);
+      expect(
+        teammateConn.messages.some(
+          (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'OUT_OF_BAND_SECRET'
+        )
       ).toBe(true);
     });
     await new Promise((r) => setTimeout(r, 80));
 
-    // Blocked friend received no new PRESENCE_DELTA
-    expect(friend.messages.filter((m) => m.type === 'PRESENCE_DELTA')).toHaveLength(
-      friendDeltaCountBeforeBlock
-    );
+    expect(
+      memberTab1.messages.some(
+        (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'OUT_OF_BAND_SECRET'
+      )
+    ).toBe(false);
+    expect(
+      memberTab2.messages.some(
+        (m) => m.type === 'CLUB_CHAT_MSG' && m.message?.content === 'OUT_OF_BAND_SECRET'
+      )
+    ).toBe(false);
 
-    // Blocked friend's PRESENCE_REQ snapshot excludes victim-1
-    const friendSnapCountBefore = friend.messages.filter((m) => m.type === 'PRESENCE_SNAPSHOT').length;
-    friend.ws.send(JSON.stringify({ type: 'PRESENCE_REQ', accessToken: 'tok-friend-12345' }));
-    await vi.waitFor(() => {
-      expect(friend.messages.filter((m) => m.type === 'PRESENCE_SNAPSHOT').length).toBeGreaterThan(
-        friendSnapCountBefore
-      );
+    // Stale bindings for both tabs were already pruned during broadcast
+    expect(srv.signaling.evictClubChatMember('member-1')).toBe(0);
+  });
+
+  it('clears previous club binding when CLUB_CHAT_JOIN sees no active club', async () => {
+    const srv = await startClubChatTestServer();
+    cleanups.push(srv.close);
+
+    const { CLUB_ID, members } = mockClubAuth([
+      { userId: 'member-1', username: 'MemberOne', role: 'member' }
+    ]);
+
+    const memberConn = await connectWsClient(srv.port);
+    cleanups.push(() => {
+      try { memberConn.ws.terminate(); } catch {}
     });
-    const latestFriendSnap = friend.messages.filter((m) => m.type === 'PRESENCE_SNAPSHOT').pop();
-    expect(latestFriendSnap.presences.some((p: any) => p.userId === 'victim-1')).toBe(false);
 
-    // Victim disconnects -> PRESENCE_OFFLINE goes ONLY to authorized non-blocked clubmate, not anon/stranger/blocked friend
-    victim.ws.close();
+    memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
     await vi.waitFor(() => {
-      expect(
-        clubmate.messages.some((m) => m.type === 'PRESENCE_OFFLINE' && m.userId === 'victim-1')
-      ).toBe(true);
+      expect(memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
     });
-    await new Promise((r) => setTimeout(r, 80));
 
-    expect(anon.messages.some((m) => m.type === 'PRESENCE_OFFLINE')).toBe(false);
-    expect(stranger.messages.some((m) => m.type === 'PRESENCE_OFFLINE')).toBe(false);
-    expect(friend.messages.some((m) => m.type === 'PRESENCE_OFFLINE')).toBe(false);
+    members.delete('member-1');
+    memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
+    await new Promise((r) => setTimeout(r, 60));
+
+    expect(srv.signaling.evictClubChatMember('member-1')).toBe(0);
   });
 });

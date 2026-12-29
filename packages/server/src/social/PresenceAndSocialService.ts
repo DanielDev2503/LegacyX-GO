@@ -85,6 +85,7 @@ export class PresenceAndSocialService {
   public setUserFriends(userId: string, friendIds: string[]): void {
     const cleanUserId = String(userId || '').trim();
     if (!cleanUserId) return;
+    const prev = this.friendsByUserId.get(cleanUserId);
     const next = new Set<string>();
     for (const rawId of friendIds) {
       const cleanId = String(rawId || '').trim();
@@ -92,15 +93,33 @@ export class PresenceAndSocialService {
         next.add(cleanId);
       }
     }
-    for (const [otherUserId, otherSet] of this.friendsByUserId.entries()) {
-      if (otherUserId === cleanUserId) continue;
-      if (next.has(otherUserId)) {
-        otherSet.add(cleanUserId);
-      } else {
-        otherSet.delete(cleanUserId);
+    // Only remove the reciprocal edge for friends that this user explicitly dropped
+    if (prev) {
+      for (const oldFriendId of prev) {
+        if (!next.has(oldFriendId)) {
+          const otherSet = this.friendsByUserId.get(oldFriendId);
+          if (otherSet) {
+            otherSet.delete(cleanUserId);
+            if (otherSet.size === 0) {
+              this.friendsByUserId.delete(oldFriendId);
+            }
+          }
+        }
       }
     }
-    this.friendsByUserId.set(cleanUserId, next);
+    for (const friendId of next) {
+      let otherSet = this.friendsByUserId.get(friendId);
+      if (!otherSet) {
+        otherSet = new Set<string>();
+        this.friendsByUserId.set(friendId, otherSet);
+      }
+      otherSet.add(cleanUserId);
+    }
+    if (next.size === 0) {
+      this.friendsByUserId.delete(cleanUserId);
+    } else {
+      this.friendsByUserId.set(cleanUserId, next);
+    }
   }
 
   public areFriends(userA: string, userB: string): boolean {
@@ -116,6 +135,24 @@ export class PresenceAndSocialService {
       this.clubIdByUserId.set(cleanUserId, cleanClubId);
     } else {
       this.clubIdByUserId.delete(cleanUserId);
+    }
+  }
+
+  public syncClubMembers(clubId: string, activeMemberIds: Iterable<string>): void {
+    const cleanClubId = String(clubId || '').trim();
+    if (!cleanClubId) return;
+    const activeSet = new Set<string>();
+    for (const rawId of activeMemberIds) {
+      const cleanId = String(rawId || '').trim();
+      if (cleanId) {
+        activeSet.add(cleanId);
+        this.clubIdByUserId.set(cleanId, cleanClubId);
+      }
+    }
+    for (const [uid, mappedClubId] of this.clubIdByUserId.entries()) {
+      if (mappedClubId === cleanClubId && !activeSet.has(uid)) {
+        this.clubIdByUserId.delete(uid);
+      }
     }
   }
 

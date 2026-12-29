@@ -170,7 +170,13 @@ describe('NetworkHost Chat Cooldown & Emote Guardrails', () => {
 
     for (const spec of specs) {
       const expectedCount = mockPcList.length + 1;
-      ws.simulateMessage({ type: 'PEER_JOINED', peerId: spec.peerId, nickname: spec.nickname });
+      ws.simulateMessage({
+        type: 'PEER_JOINED',
+        peerId: spec.peerId,
+        nickname: spec.nickname,
+        userId: spec.userId,
+        isGuest: spec.isGuest
+      });
       await vi.waitFor(() => expect(mockPcList.length).toBe(expectedCount));
 
       const pc = mockPcList[mockPcList.length - 1]!;
