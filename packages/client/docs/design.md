@@ -151,7 +151,7 @@ spacing:
 
 This design system establishes a high-performance, dark sports HUD built for high-stakes 2D multiplayer soccer esports. It bridges competitive gaming precision with live broadcast graphics: technical, high-contrast, razor-sharp, and hyper-focused.
 
-The visual tone draws from glassmorphism, sci-fi military HUDs, and tactical telemetric interfaces. Crucially, backdrop blurs are eliminated to maintain real-time visibility of the underlying pitch and ball trajectories. Surfaces rely on ultra-dark, tinted semi-translucent backplates, luminous electric neon borders, and precise directional glow lines to structure information without obscuring the match canvas.
+The visual tone draws from glassmorphism, sci-fi military HUDs, and tactical telemetric interfaces. Crucially, `backdrop-filter: blur(...)` is strictly prohibited on in-match HUD overlays and modals rendered over the active `<canvas>` (and avoided across non-match landing, editorial, and menu screens as enforced by client UI tests) to maintain 60–144 FPS GPU performance and real-time visibility of the underlying pitch and ball trajectories. Surfaces rely on ultra-dark, tinted semi-translucent backplates, luminous electric neon borders, and precise directional glow lines to structure information without obscuring the match canvas.
 
 ## Colors
 
@@ -190,7 +190,7 @@ The layout is structured around an absolute viewport safe-zone framework to supp
 
 ## Elevation & Depth
 
-To guarantee pitch visibility, traditional blurred backdrop-filters are banned. Depth is established through edge luminescence, border opacities, and optical glow layers:
+To guarantee pitch visibility and 60–144 FPS performance on modest GPUs, `backdrop-filter: blur(...)` is **strictly banned** on all in-match HUD overlays, scoreboards, and modals rendered over the active `<canvas>`. Non-match landing, editorial, and menu screens (`LandingPage.svelte`, `SeoGuidePage.svelte`, `DevlogPage.svelte`, `TrustPage.svelte`) follow the same zero-blur policy enforced by client tests, establishing depth through opaque/semi-translucent dark backplates, edge luminescence, border opacities, and optical glow layers:
 
 - **Level 0 (Pitch Field):** Native rendering surface with zero overlay.
 - **Level 1 (Passive HUD Panels / Rosters):** `background: rgba(10, 16, 26, 0.95);` paired with a single-pixel outline `border: 1px solid rgba(0, 229, 255, 0.2);`.
@@ -199,9 +199,9 @@ To guarantee pitch visibility, traditional blurred backdrop-filters are banned. 
 
 ## Shapes
 
-The HUD uses a tactical, moderate-radius architectural form factor (`roundedness: 2`). Elements have a clean, technical corner radius of `0.5rem`, reinforced with structural outlines to maintain the telemetry cockpit feel while offering a slightly softer interface geometry than base sharp layouts. 
+The HUD uses a tactical, moderate-radius architectural form factor (`roundedness: 2`). Primary HUD panels, modals, cards, and structural containers use clean technical corner radii (`0.5rem` / `rounded.DEFAULT` or `0.75rem` / `rounded.md`), reinforced with structural outlines to maintain the telemetry cockpit feel.
 
-Pill shapes are explicitly avoided in favor of crisp rectangular cartridges and containers.
+Pill radii (`border-radius: 999px` / `9999px`, token `rounded.full`) are **explicitly permitted** for compact status badges, mode/guide tags, scoreboard pills, filter chips, and rounded CTA or navigation buttons (as used across `LandingPage.svelte`, `Lobby.svelte`, `RoomCreator.svelte`, `MatchScoreboard.svelte`, and editorial screens), while avoiding pill shapes on full-size structural containers and modal shells.
 
 ## Components
 

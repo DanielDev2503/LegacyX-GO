@@ -1,3 +1,6 @@
+> [!NOTE]
+> **ARCHIVED / HISTORICAL RECORD (DEPRECATED):** This implementation plan is a historical record preserved for reference only. Do not follow its skill mandates or architecture notes for new work; refer to `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/GDD.md`, and `packages/client/docs/design.md` as the canonical specifications.
+
 # LegacyX-GO 7-Item Fixes & Host/Non-Host Parity Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `native_swarm` (`swarm`) to execute Tasks 1–6 in parallel across non-overlapping file ownership boundaries (`workspace: "share"` for authors, `"inherit"` for verifiers), followed by Task 7 verification and live browser E2E testing (`browser` subagent with `Model: "flash"`).
