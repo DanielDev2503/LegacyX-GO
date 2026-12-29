@@ -19,6 +19,15 @@ export interface CollisionEvent {
   preBallVy?: number | undefined;
 }
 
+const scratchCollisionEvent: CollisionEvent = {
+  type: 'disc-disc',
+  discA: null as unknown as Disc,
+  discB: undefined,
+  segment: undefined,
+  preBallVx: undefined,
+  preBallVy: undefined
+};
+
 /**
  * Resolves collision between two circular discs using analytical impulse resolution
  * and inverse mass positional correction to prevent overlap and tunneling.
@@ -103,7 +112,13 @@ export function resolveDiscDiscCollision(
   }
 
   if (onCollision) {
-    onCollision({ type: 'disc-disc', discA: d1, discB: d2, preBallVx, preBallVy });
+    scratchCollisionEvent.type = 'disc-disc';
+    scratchCollisionEvent.discA = d1;
+    scratchCollisionEvent.discB = d2;
+    scratchCollisionEvent.segment = undefined;
+    scratchCollisionEvent.preBallVx = preBallVx;
+    scratchCollisionEvent.preBallVy = preBallVy;
+    onCollision(scratchCollisionEvent);
   }
 
   return true;
@@ -183,7 +198,13 @@ export function resolveDiscSegmentCollision(
   }
 
   if (onCollision) {
-    onCollision({ type: 'disc-segment', discA: disc, segment: seg });
+    scratchCollisionEvent.type = 'disc-segment';
+    scratchCollisionEvent.discA = disc;
+    scratchCollisionEvent.discB = undefined;
+    scratchCollisionEvent.segment = seg;
+    scratchCollisionEvent.preBallVx = undefined;
+    scratchCollisionEvent.preBallVy = undefined;
+    onCollision(scratchCollisionEvent);
   }
 
   return true;
