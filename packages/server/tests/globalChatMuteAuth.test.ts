@@ -55,7 +55,11 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
     const svc = new AuthService();
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-      jsonResponse({ success: true, user_id: 'target-uuid', expires_at: new Date(Date.now() + 600_000).toISOString() })
+      jsonResponse({
+        success: true,
+        user_id: 'target-uuid',
+        expires_at: new Date(Date.now() + 600_000).toISOString()
+      })
     );
 
     const missingRes = await svc.muteUserGlobal({
@@ -91,56 +95,58 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
     let tokenRevoked = false;
     const muteRpcCalls: Array<{ url: string; headers: Record<string, string>; body: any }> = [];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const headers = (init?.headers ?? {}) as Record<string, string>;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const headers = (init?.headers ?? {}) as Record<string, string>;
 
-      if (url.includes('/auth/v1/user')) {
-        if (tokenRevoked || headers.Authorization !== 'Bearer valid-rep-token-12345') {
-          return jsonResponse({ message: 'Invalid JWT' }, 401);
-        }
-        return jsonResponse({ id: 'mod-user-1' }, 200);
-      }
-
-      if (url.includes('/rest/v1/profiles') && url.includes('id=eq.mod-user-1')) {
-        return jsonResponse([
-          {
-            id: 'mod-user-1',
-            username: 'ModRep',
-            display_name: 'ModRep',
-            email: 'mod@example.com',
-            role: moderatorRole,
-            is_verified: true,
-            name_changed: false,
-            level: 10,
-            prestige: 0
+        if (url.includes('/auth/v1/user')) {
+          if (tokenRevoked || headers.Authorization !== 'Bearer valid-rep-token-12345') {
+            return jsonResponse({ message: 'Invalid JWT' }, 401);
           }
-        ]);
-      }
+          return jsonResponse({ id: 'mod-user-1' }, 200);
+        }
 
-      if (url.includes('/rest/v1/profiles') && url.includes('username=ilike.canary_user')) {
-        return jsonResponse([{ id: 'canary-user-1' }]);
-      }
+        if (url.includes('/rest/v1/profiles') && url.includes('id=eq.mod-user-1')) {
+          return jsonResponse([
+            {
+              id: 'mod-user-1',
+              username: 'ModRep',
+              display_name: 'ModRep',
+              email: 'mod@example.com',
+              role: moderatorRole,
+              is_verified: true,
+              name_changed: false,
+              level: 10,
+              prestige: 0
+            }
+          ]);
+        }
 
-      if (url.includes('/rest/v1/player_rankings')) {
-        return jsonResponse([{ elo: 1200 }]);
-      }
+        if (url.includes('/rest/v1/profiles') && url.includes('username=ilike.canary_user')) {
+          return jsonResponse([{ id: 'canary-user-1' }]);
+        }
 
-      if (url.includes('/rest/v1/rpc/mute_user_global')) {
-        muteRpcCalls.push({
-          url,
-          headers,
-          body: init?.body ? JSON.parse(String(init.body)) : null
-        });
-        return jsonResponse({
-          success: true,
-          user_id: 'canary-user-1',
-          expires_at: new Date(Date.now() + 600_000).toISOString()
-        });
-      }
+        if (url.includes('/rest/v1/player_rankings')) {
+          return jsonResponse([{ elo: 1200 }]);
+        }
 
-      return jsonResponse([]);
-    });
+        if (url.includes('/rest/v1/rpc/mute_user_global')) {
+          muteRpcCalls.push({
+            url,
+            headers,
+            body: init?.body ? JSON.parse(String(init.body)) : null
+          });
+          return jsonResponse({
+            success: true,
+            user_id: 'canary-user-1',
+            expires_at: new Date(Date.now() + 600_000).toISOString()
+          });
+        }
+
+        return jsonResponse([]);
+      }
+    );
 
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}`);
     cleanups.push(() => {
@@ -176,7 +182,9 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')).toHaveLength(1);
+      expect(
+        messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')
+      ).toHaveLength(1);
     });
     expect(muteRpcCalls).toHaveLength(0);
 
@@ -189,7 +197,9 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')).toHaveLength(2);
+      expect(
+        messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')
+      ).toHaveLength(2);
     });
     expect(muteRpcCalls).toHaveLength(0);
 
@@ -204,7 +214,9 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')).toHaveLength(3);
+      expect(
+        messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')
+      ).toHaveLength(3);
     });
     expect(muteRpcCalls).toHaveLength(0);
 
@@ -219,7 +231,9 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')).toHaveLength(4);
+      expect(
+        messages.filter((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')
+      ).toHaveLength(4);
     });
     expect(muteRpcCalls).toHaveLength(0);
   });
@@ -231,77 +245,79 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
     let rpcShouldFail = true;
     const muteRpcAuthHeaders: string[] = [];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const headers = (init?.headers ?? {}) as Record<string, string>;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const headers = (init?.headers ?? {}) as Record<string, string>;
 
-      if (url.includes('/auth/v1/user')) {
-        if (headers.Authorization === 'Bearer valid-rep-token-12345') {
-          return jsonResponse({ id: 'mod-user-2' }, 200);
-        }
-        if (headers.Authorization === 'Bearer valid-target-token-999') {
-          return jsonResponse({ id: 'canary-user-2' }, 200);
-        }
-        return jsonResponse({ message: 'Invalid JWT' }, 401);
-      }
-
-      if (url.includes('/rest/v1/profiles') && url.includes('id=eq.mod-user-2')) {
-        return jsonResponse([
-          {
-            id: 'mod-user-2',
-            username: 'ActiveRep',
-            display_name: 'ActiveRep',
-            email: 'rep@example.com',
-            role: 'representante',
-            is_verified: true,
-            name_changed: false,
-            level: 10,
-            prestige: 0
+        if (url.includes('/auth/v1/user')) {
+          if (headers.Authorization === 'Bearer valid-rep-token-12345') {
+            return jsonResponse({ id: 'mod-user-2' }, 200);
           }
-        ]);
-      }
-
-      if (url.includes('/rest/v1/profiles') && url.includes('id=eq.canary-user-2')) {
-        return jsonResponse([
-          {
-            id: 'canary-user-2',
-            username: 'canary_user_2',
-            display_name: 'canary_user_2',
-            email: 'canary2@example.com',
-            role: 'jugador',
-            is_verified: true,
-            name_changed: false,
-            level: 5,
-            prestige: 0
+          if (headers.Authorization === 'Bearer valid-target-token-999') {
+            return jsonResponse({ id: 'canary-user-2' }, 200);
           }
-        ]);
-      }
+          return jsonResponse({ message: 'Invalid JWT' }, 401);
+        }
 
-      if (url.includes('/rest/v1/profiles') && url.includes('username=ilike.canary_user_2')) {
-        return jsonResponse([{ id: 'canary-user-2' }]);
-      }
+        if (url.includes('/rest/v1/profiles') && url.includes('id=eq.mod-user-2')) {
+          return jsonResponse([
+            {
+              id: 'mod-user-2',
+              username: 'ActiveRep',
+              display_name: 'ActiveRep',
+              email: 'rep@example.com',
+              role: 'representante',
+              is_verified: true,
+              name_changed: false,
+              level: 10,
+              prestige: 0
+            }
+          ]);
+        }
 
-      if (url.includes('/rest/v1/player_rankings')) {
-        return jsonResponse([{ elo: 1100 }]);
-      }
+        if (url.includes('/rest/v1/profiles') && url.includes('id=eq.canary-user-2')) {
+          return jsonResponse([
+            {
+              id: 'canary-user-2',
+              username: 'canary_user_2',
+              display_name: 'canary_user_2',
+              email: 'canary2@example.com',
+              role: 'jugador',
+              is_verified: true,
+              name_changed: false,
+              level: 5,
+              prestige: 0
+            }
+          ]);
+        }
 
-      if (url.includes('/rest/v1/rpc/mute_user_global')) {
-        muteRpcAuthHeaders.push(headers.Authorization || '');
-        if (rpcShouldFail) {
+        if (url.includes('/rest/v1/profiles') && url.includes('username=ilike.canary_user_2')) {
+          return jsonResponse([{ id: 'canary-user-2' }]);
+        }
+
+        if (url.includes('/rest/v1/player_rankings')) {
+          return jsonResponse([{ elo: 1100 }]);
+        }
+
+        if (url.includes('/rest/v1/rpc/mute_user_global')) {
+          muteRpcAuthHeaders.push(headers.Authorization || '');
+          if (rpcShouldFail) {
+            return jsonResponse({
+              success: false,
+              error: 'Solo superadmin o representante puede mutear en Chat Global.'
+            });
+          }
           return jsonResponse({
-            success: false,
-            error: 'Solo superadmin o representante puede mutear en Chat Global.'
+            success: true,
+            user_id: 'canary-user-2',
+            expires_at: new Date(Date.now() + 600_000).toISOString()
           });
         }
-        return jsonResponse({
-          success: true,
-          user_id: 'canary-user-2',
-          expires_at: new Date(Date.now() + 600_000).toISOString()
-        });
-      }
 
-      return jsonResponse([]);
-    });
+        return jsonResponse([]);
+      }
+    );
 
     const wsMod = new WebSocket(`ws://127.0.0.1:${srv.port}`);
     const wsTarget = new WebSocket(`ws://127.0.0.1:${srv.port}`);
@@ -350,7 +366,9 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(modMsgs.some((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')).toBe(true);
+      expect(modMsgs.some((m) => m.type === 'GLOBAL_CHAT_ERROR' && m.code === 'FORBIDDEN')).toBe(
+        true
+      );
     });
     expect(modMsgs.some((m) => m.type === 'GLOBAL_CHAT_MUTE_RESULT')).toBe(false);
     expect(targetMsgs.some((m) => m.type === 'GLOBAL_CHAT_MUTE_NOTICE')).toBe(false);
@@ -365,9 +383,11 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(targetMsgs.some((m) => m.type === 'GLOBAL_CHAT_MSG' && m.message?.content === 'Todavia puedo hablar')).toBe(
-        true
-      );
+      expect(
+        targetMsgs.some(
+          (m) => m.type === 'GLOBAL_CHAT_MSG' && m.message?.content === 'Todavia puedo hablar'
+        )
+      ).toBe(true);
     });
 
     // Case 2: RPC succeeds -> mod receives GLOBAL_CHAT_MUTE_RESULT, target receives GLOBAL_CHAT_MUTE_NOTICE
@@ -382,9 +402,14 @@ describe('Global Chat Mute Fresh Token Verification & No Service-Role Fallback',
       })
     );
     await vi.waitFor(() => {
-      expect(modMsgs.some((m) => m.type === 'GLOBAL_CHAT_MUTE_RESULT' && m.success === true)).toBe(true);
+      expect(modMsgs.some((m) => m.type === 'GLOBAL_CHAT_MUTE_RESULT' && m.success === true)).toBe(
+        true
+      );
       expect(targetMsgs.some((m) => m.type === 'GLOBAL_CHAT_MUTE_NOTICE')).toBe(true);
     });
-    expect(muteRpcAuthHeaders).toEqual(['Bearer valid-rep-token-12345', 'Bearer valid-rep-token-12345']);
+    expect(muteRpcAuthHeaders).toEqual([
+      'Bearer valid-rep-token-12345',
+      'Bearer valid-rep-token-12345'
+    ]);
   });
 });

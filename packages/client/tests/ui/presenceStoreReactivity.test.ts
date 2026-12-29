@@ -206,9 +206,7 @@ describe('Client PresenceStore SvelteMap Reactivity & Interest-Set Sync', () => 
     } as any);
 
     const getSentPresenceReqs = () =>
-      sendSpy.mock.calls
-        .map((c: any[]) => c[0])
-        .filter((msg: any) => msg?.type === 'PRESENCE_REQ');
+      sendSpy.mock.calls.map((c: any[]) => c[0]).filter((msg: any) => msg?.type === 'PRESENCE_REQ');
 
     // 1. loadSocialState resolves -> sends PRESENCE_REQ with friend-1
     await presenceStore.loadSocialState();
@@ -224,9 +222,16 @@ describe('Client PresenceStore SvelteMap Reactivity & Interest-Set Sync', () => 
     });
 
     // 3. PlayerCardPopover opened for non-friend -> includes inspected accountId
-    await playerCardStore.open({ accountId: 'card-target-9', nickname: 'CardTarget' }, { x: 100, y: 100 });
+    await playerCardStore.open(
+      { accountId: 'card-target-9', nickname: 'CardTarget' },
+      { x: 100, y: 100 }
+    );
     await vi.waitFor(() => {
-      expect(getSentPresenceReqs().at(-1).userIds.sort()).toEqual(['card-target-9', 'dm-peer-1', 'friend-1']);
+      expect(getSentPresenceReqs().at(-1).userIds.sort()).toEqual([
+        'card-target-9',
+        'dm-peer-1',
+        'friend-1'
+      ]);
     });
 
     // 4. PlayerCardPopover closed -> removes inspected accountId

@@ -4,8 +4,35 @@
  * y el selector de disparadores de emotes rápidos.
  */
 export const EMOJI_CATALOG = [
-  '⚽', '🔥', '⚡', '👑', '🎯', '🚀', '🤝', '😮', '🏆', '⭐',
-  '🧤', '✋', '🙌', '👟', '🥅', '🟨', '🟥', '⏱️', '🛡️', '💨',
-  '🌀', '💪', '🐐', '🥶', '😤', '👏', '👀', '🤫', '😂', '💔'
+  '⚽',
+  '🔥',
+  '⚡',
+  '👑',
+  '🎯',
+  '🚀',
+  '🤝',
+  '😮',
+  '🏆',
+  '⭐',
+  '🧤',
+  '✋',
+  '🙌',
+  '👟',
+  '🥅',
+  '🟨',
+  '🟥',
+  '⏱️',
+  '🛡️',
+  '💨',
+  '🌀',
+  '💪',
+  '🐐',
+  '🥶',
+  '😤',
+  '👏',
+  '👀',
+  '🤫',
+  '😂',
+  '💔'
 ] as const;
-export type CatalogEmoji = typeof EMOJI_CATALOG[number];
+export type CatalogEmoji = (typeof EMOJI_CATALOG)[number];

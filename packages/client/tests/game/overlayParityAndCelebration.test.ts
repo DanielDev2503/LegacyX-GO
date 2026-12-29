@@ -49,7 +49,9 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
 
     // Encode via SnapshotPacket
     const buffer = SnapshotPacket.encode(hostSnapshot);
-    expect(buffer.byteLength).toBe(SnapshotPacket.HEADER_LENGTH + hostSnapshot.discs.length * SnapshotPacket.DISC_LENGTH);
+    expect(buffer.byteLength).toBe(
+      SnapshotPacket.HEADER_LENGTH + hostSnapshot.discs.length * SnapshotPacket.DISC_LENGTH
+    );
 
     // Decode on simulated client
     const clientSnapshot = SnapshotPacket.decode(buffer);

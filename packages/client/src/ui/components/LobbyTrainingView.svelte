@@ -12,7 +12,7 @@
     onOpenTutorial?: () => void;
   }
 
-  let { onOpenTutorial }: Props = $props();
+  const { onOpenTutorial }: Props = $props();
 
   type TrainingViewMode = 'hub' | 'practice_config';
 
@@ -433,7 +433,10 @@
     background: linear-gradient(155deg, rgba(14, 24, 40, 0.96), rgba(9, 15, 25, 0.98));
     color: #f8fafc;
     cursor: pointer;
-    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    transition:
+      transform 0.14s ease,
+      border-color 0.14s ease,
+      background 0.14s ease;
   }
 
   .hub-card.is-tutorial {
@@ -589,7 +592,10 @@
     font-size: 0.76rem;
     font-weight: 800;
     cursor: pointer;
-    transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    transition:
+      border-color 0.12s ease,
+      background 0.12s ease,
+      color 0.12s ease;
   }
 
   .cfg-chip small {

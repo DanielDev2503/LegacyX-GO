@@ -22,55 +22,166 @@
       </div>
       <h3>Modo Historia · Camino al Estrellato</h3>
       <p>
-        Campaña narrativa por temporadas: entrena atributos, firma contratos, gestiona energía y supera desafíos en cancha.
+        Campaña narrativa por temporadas: entrena atributos, firma contratos, gestiona energía y
+        supera desafíos en cancha.
       </p>
       <div class="campaign-artwork" aria-hidden="true">
-        <svg viewBox="0 0 360 116" class="campaign-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg
+          viewBox="0 0 360 116"
+          class="campaign-svg"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
           <defs>
-            <linearGradient id="storyArc" x1="24" y1="74" x2="328" y2="26" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="storyArc"
+              x1="24"
+              y1="74"
+              x2="328"
+              y2="26"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop offset="0%" stop-color="#38bdf8" />
               <stop offset="60%" stop-color="#00e5ff" />
               <stop offset="100%" stop-color="#34d399" />
             </linearGradient>
           </defs>
-          <rect x="2" y="2" width="356" height="112" rx="8" fill="#07111e" stroke="#16324f" stroke-width="1" />
+          <rect
+            x="2"
+            y="2"
+            width="356"
+            height="112"
+            rx="8"
+            fill="#07111e"
+            stroke="#16324f"
+            stroke-width="1"
+          />
           <line x1="2" y1="36" x2="358" y2="36" stroke="#12263f" stroke-width="1" />
           <line x1="2" y1="72" x2="358" y2="72" stroke="#12263f" stroke-width="1" />
           <line x1="90" y1="2" x2="90" y2="114" stroke="#12263f" stroke-width="1" />
           <line x1="180" y1="2" x2="180" y2="114" stroke="#12263f" stroke-width="1" />
           <line x1="270" y1="2" x2="270" y2="114" stroke="#12263f" stroke-width="1" />
           <!-- Trajectory path -->
-          <path d="M 38 66 C 92 64, 108 42, 136 42 C 168 42, 198 54, 232 34 C 266 16, 294 24, 326 22" stroke="url(#storyArc)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round" />
+          <path
+            d="M 38 66 C 92 64, 108 42, 136 42 C 168 42, 198 54, 232 34 C 266 16, 294 24, 326 22"
+            stroke="url(#storyArc)"
+            stroke-width="2.5"
+            stroke-dasharray="5 4"
+            stroke-linecap="round"
+          />
           <!-- Milestone nodes -->
           <circle cx="38" cy="66" r="11" fill="#0d233a" stroke="#38bdf8" stroke-width="2" />
           <circle cx="38" cy="66" r="4" fill="#00e5ff" />
-          <text x="38" y="88" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700" font-family="system-ui, sans-serif">JUVENIL</text>
+          <text
+            x="38"
+            y="88"
+            text-anchor="middle"
+            fill="#94a3b8"
+            font-size="8.5"
+            font-weight="700"
+            font-family="system-ui, sans-serif">JUVENIL</text
+          >
 
           <circle cx="136" cy="42" r="7" fill="#0d233a" stroke="#38bdf8" stroke-width="2" />
           <circle cx="136" cy="42" r="2.5" fill="#7dd3fc" />
-          <text x="136" y="61" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700" font-family="system-ui, sans-serif">PRO</text>
+          <text
+            x="136"
+            y="61"
+            text-anchor="middle"
+            fill="#94a3b8"
+            font-size="8.5"
+            font-weight="700"
+            font-family="system-ui, sans-serif">PRO</text
+          >
 
           <circle cx="232" cy="34" r="7" fill="#0d233a" stroke="#2dd4bf" stroke-width="2" />
           <circle cx="232" cy="34" r="2.5" fill="#5eead4" />
-          <text x="232" y="53" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="700" font-family="system-ui, sans-serif">SELECCIÓN</text>
+          <text
+            x="232"
+            y="53"
+            text-anchor="middle"
+            fill="#94a3b8"
+            font-size="8.5"
+            font-weight="700"
+            font-family="system-ui, sans-serif">SELECCIÓN</text
+          >
 
           <circle cx="326" cy="22" r="9" fill="#0c2b29" stroke="#34d399" stroke-width="2" />
-          <path d="M326 16L327.8 20.1L332 20.6L328.9 23.4L329.7 27.5L326 25.4L322.3 27.5L323.1 23.4L320 20.6L324.2 20.1Z" fill="#34d399" />
-          <text x="326" y="42" text-anchor="middle" fill="#34d399" font-size="8.5" font-weight="800" font-family="system-ui, sans-serif">LEYENDA</text>
+          <path
+            d="M326 16L327.8 20.1L332 20.6L328.9 23.4L329.7 27.5L326 25.4L322.3 27.5L323.1 23.4L320 20.6L324.2 20.1Z"
+            fill="#34d399"
+          />
+          <text
+            x="326"
+            y="42"
+            text-anchor="middle"
+            fill="#34d399"
+            font-size="8.5"
+            font-weight="800"
+            font-family="system-ui, sans-serif">LEYENDA</text
+          >
 
           <!-- Compact attribute bars -->
-          <rect x="14" y="96" width="102" height="12" rx="4" fill="#0b1728" stroke="#1e3a5f" stroke-width="1" />
-          <text x="20" y="105" fill="#7dd3fc" font-size="7.5" font-weight="800" font-family="system-ui, sans-serif">TIRO</text>
+          <rect
+            x="14"
+            y="96"
+            width="102"
+            height="12"
+            rx="4"
+            fill="#0b1728"
+            stroke="#1e3a5f"
+            stroke-width="1"
+          />
+          <text
+            x="20"
+            y="105"
+            fill="#7dd3fc"
+            font-size="7.5"
+            font-weight="800"
+            font-family="system-ui, sans-serif">TIRO</text
+          >
           <rect x="46" y="100" width="62" height="4" rx="2" fill="#172b45" />
           <rect x="46" y="100" width="48" height="4" rx="2" fill="#00e5ff" />
 
-          <rect x="129" y="96" width="102" height="12" rx="4" fill="#0b1728" stroke="#1e3a5f" stroke-width="1" />
-          <text x="135" y="105" fill="#5eead4" font-size="7.5" font-weight="800" font-family="system-ui, sans-serif">CURVA</text>
+          <rect
+            x="129"
+            y="96"
+            width="102"
+            height="12"
+            rx="4"
+            fill="#0b1728"
+            stroke="#1e3a5f"
+            stroke-width="1"
+          />
+          <text
+            x="135"
+            y="105"
+            fill="#5eead4"
+            font-size="7.5"
+            font-weight="800"
+            font-family="system-ui, sans-serif">CURVA</text
+          >
           <rect x="167" y="100" width="56" height="4" rx="2" fill="#172b45" />
           <rect x="167" y="100" width="46" height="4" rx="2" fill="#2dd4bf" />
 
-          <rect x="244" y="96" width="102" height="12" rx="4" fill="#0b1728" stroke="#1e3a5f" stroke-width="1" />
-          <text x="250" y="105" fill="#6ee7b7" font-size="7.5" font-weight="800" font-family="system-ui, sans-serif">RITMO</text>
+          <rect
+            x="244"
+            y="96"
+            width="102"
+            height="12"
+            rx="4"
+            fill="#0b1728"
+            stroke="#1e3a5f"
+            stroke-width="1"
+          />
+          <text
+            x="250"
+            y="105"
+            fill="#6ee7b7"
+            font-size="7.5"
+            font-weight="800"
+            font-family="system-ui, sans-serif">RITMO</text
+          >
           <rect x="282" y="100" width="56" height="4" rx="2" fill="#172b45" />
           <rect x="282" y="100" width="42" height="4" rx="2" fill="#34d399" />
         </svg>
@@ -97,20 +208,58 @@
       </div>
       <h3>Modo Carrera · Mánager de Club</h3>
       <p>
-        Dirige tu club desde divisiones inferiores: ficha refuerzos, organiza formaciones y conquista copas de temporada.
+        Dirige tu club desde divisiones inferiores: ficha refuerzos, organiza formaciones y
+        conquista copas de temporada.
       </p>
       <div class="campaign-artwork" aria-hidden="true">
-        <svg viewBox="0 0 360 116" class="campaign-svg" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect x="2" y="2" width="356" height="112" rx="8" fill="#0a101d" stroke="#443014" stroke-width="1" />
+        <svg
+          viewBox="0 0 360 116"
+          class="campaign-svg"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            x="2"
+            y="2"
+            width="356"
+            height="112"
+            rx="8"
+            fill="#0a101d"
+            stroke="#443014"
+            stroke-width="1"
+          />
           <!-- Tactical pitch schematic -->
-          <rect x="16" y="12" width="196" height="92" rx="5" fill="#07131d" stroke="#2c445c" stroke-width="1.3" />
+          <rect
+            x="16"
+            y="12"
+            width="196"
+            height="92"
+            rx="5"
+            fill="#07131d"
+            stroke="#2c445c"
+            stroke-width="1.3"
+          />
           <line x1="114" y1="12" x2="114" y2="104" stroke="#253b52" stroke-width="1.2" />
           <circle cx="114" cy="58" r="18" stroke="#253b52" stroke-width="1.2" />
           <rect x="16" y="34" width="24" height="48" stroke="#253b52" stroke-width="1.1" />
           <rect x="188" y="34" width="24" height="48" stroke="#253b52" stroke-width="1.1" />
           <!-- 1-2-1 Tactical links -->
-          <path d="M 46 58 L 96 32 L 154 58 L 96 84 Z" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 3" />
-          <line x1="96" y1="32" x2="96" y2="84" stroke="#f59e0b" stroke-opacity="0.3" stroke-width="1.2" />
+          <path
+            d="M 46 58 L 96 32 L 154 58 L 96 84 Z"
+            stroke="#f59e0b"
+            stroke-opacity="0.45"
+            stroke-width="1.5"
+            stroke-dasharray="4 3"
+          />
+          <line
+            x1="96"
+            y1="32"
+            x2="96"
+            y2="84"
+            stroke="#f59e0b"
+            stroke-opacity="0.3"
+            stroke-width="1.2"
+          />
           <!-- 1-2-1 Player discs -->
           <circle cx="46" cy="58" r="7.5" fill="#172554" stroke="#60a5fa" stroke-width="2" />
           <circle cx="96" cy="32" r="7.5" fill="#451a03" stroke="#fbbf24" stroke-width="2" />
@@ -119,11 +268,42 @@
           <circle cx="192" cy="58" r="4" fill="#f8fafc" />
 
           <!-- Club crest emblem + division ladder -->
-          <path d="M286 16L312 24V46C312 62 300 73 286 79C272 73 260 62 260 46V24L286 16Z" fill="#1a160c" stroke="#f59e0b" stroke-width="2" />
-          <path d="M286 24L302 29V45C302 55 294 63 286 67C278 63 270 55 270 45V29L286 24Z" fill="#2a1d09" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1" />
-          <path d="M286 35L288.6 41.2L295.2 41.8L290.2 46.2L291.7 52.6L286 49.2L280.3 52.6L281.8 46.2L276.8 41.8L283.4 41.2Z" fill="#fbbf24" />
-          <rect x="228" y="88" width="116" height="16" rx="5" fill="#19130a" stroke="#784b14" stroke-width="1" />
-          <text x="286" y="99" text-anchor="middle" fill="#fbbf24" font-size="8.2" font-weight="800" font-family="system-ui, sans-serif">DIV 3 → DIV 1 · COPA</text>
+          <path
+            d="M286 16L312 24V46C312 62 300 73 286 79C272 73 260 62 260 46V24L286 16Z"
+            fill="#1a160c"
+            stroke="#f59e0b"
+            stroke-width="2"
+          />
+          <path
+            d="M286 24L302 29V45C302 55 294 63 286 67C278 63 270 55 270 45V29L286 24Z"
+            fill="#2a1d09"
+            stroke="#fbbf24"
+            stroke-opacity="0.45"
+            stroke-width="1"
+          />
+          <path
+            d="M286 35L288.6 41.2L295.2 41.8L290.2 46.2L291.7 52.6L286 49.2L280.3 52.6L281.8 46.2L276.8 41.8L283.4 41.2Z"
+            fill="#fbbf24"
+          />
+          <rect
+            x="228"
+            y="88"
+            width="116"
+            height="16"
+            rx="5"
+            fill="#19130a"
+            stroke="#784b14"
+            stroke-width="1"
+          />
+          <text
+            x="286"
+            y="99"
+            text-anchor="middle"
+            fill="#fbbf24"
+            font-size="8.2"
+            font-weight="800"
+            font-family="system-ui, sans-serif">DIV 3 → DIV 1 · COPA</text
+          >
         </svg>
       </div>
       <ul class="campaign-bullets">
@@ -322,7 +502,9 @@
     cursor: not-allowed;
   }
 
-  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
     .campaign-view {
       gap: 6px;
     }

@@ -274,8 +274,11 @@ describe('Runtime Guards and Bounded Replay Buffer', () => {
       const { resolve } = await import('node:path');
       const { compile } = await import('svelte/compiler');
 
-      const appRootSource = readFileSync(resolve(process.cwd(), 'src/AppRoot.svelte'), 'utf8');
-      const mainSource = readFileSync(resolve(process.cwd(), 'src/main.ts'), 'utf8');
+      const appRootSource = readFileSync(
+        resolve(import.meta.dirname, '../../src/AppRoot.svelte'),
+        'utf8'
+      );
+      const mainSource = readFileSync(resolve(import.meta.dirname, '../../src/main.ts'), 'utf8');
 
       expect(mainSource).toContain('registerGlobalErrorHandlers()');
       expect(mainSource).toContain('mount(AppRoot');

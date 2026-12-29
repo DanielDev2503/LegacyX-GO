@@ -219,8 +219,10 @@ export const StadiumRegistry: StadiumRegistryMap = Object.defineProperty(
   STADIUM_PRESETS as StadiumRegistryMap,
   'getStadium',
   {
-    value: (id: StadiumId | string = defaultStadium, customOptions?: Partial<StadiumOptions>): Stadium =>
-      createStadium(id, customOptions),
+    value: (
+      id: StadiumId | string = defaultStadium,
+      customOptions?: Partial<StadiumOptions>
+    ): Stadium => createStadium(id, customOptions),
     enumerable: false,
     configurable: true,
     writable: false
@@ -229,20 +231,32 @@ export const StadiumRegistry: StadiumRegistryMap = Object.defineProperty(
 
 export const DEFAULT_STADIUM_ID: StadiumId = 'mediano';
 
-export function createStadium(id: StadiumId | string = defaultStadium, customOptions?: Partial<StadiumOptions>): Stadium {
+export function createStadium(
+  id: StadiumId | string = defaultStadium,
+  customOptions?: Partial<StadiumOptions>
+): Stadium {
   let preset: StadiumPreset;
   if (id === 'individual' || id === '1v1' || id === 'Individual' || id === 'Individual (1v1)') {
     preset = STADIUM_INDIVIDUAL;
-  } else if (
-    id === 'AF 3v3' ||
-    id === 'AF 3v3 Official' ||
-    id === 'af_3v3' ||
-    id === 'af3v3'
-  ) {
+  } else if (id === 'AF 3v3' || id === 'AF 3v3 Official' || id === 'af_3v3' || id === 'af3v3') {
     preset = STADIUM_AF_3V3;
-  } else if (id === 'small' || id === '2v2' || id === 'Small' || id === 'Pequeño' || id === 'Pequeño (2v2)' || id === 'Small Arena') {
+  } else if (
+    id === 'small' ||
+    id === '2v2' ||
+    id === 'Small' ||
+    id === 'Pequeño' ||
+    id === 'Pequeño (2v2)' ||
+    id === 'Small Arena'
+  ) {
     preset = STADIUM_SMALL;
-  } else if (id === 'big' || id === '4v4' || id === 'Big' || id === 'Grande' || id === 'Grande (4v4)' || id === 'Big Stadium') {
+  } else if (
+    id === 'big' ||
+    id === '4v4' ||
+    id === 'Big' ||
+    id === 'Grande' ||
+    id === 'Grande (4v4)' ||
+    id === 'Big Stadium'
+  ) {
     preset = STADIUM_BIG;
   } else if (
     id === '7v7' ||
@@ -272,9 +286,8 @@ export function createStadium(id: StadiumId | string = defaultStadium, customOpt
   ) {
     preset = STADIUM_CLASSIC;
   } else {
-    const presetKey = (id in STADIUM_PRESETS)
-      ? id
-      : (defaultStadium in STADIUM_PRESETS ? defaultStadium : 'mediano');
+    const presetKey =
+      id in STADIUM_PRESETS ? id : defaultStadium in STADIUM_PRESETS ? defaultStadium : 'mediano';
     preset = STADIUM_PRESETS[presetKey];
   }
 

@@ -38,7 +38,12 @@ function scanMediaDir(dir: string, exts: Set<string>, prefix: string) {
     .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
 
-function streamRangeFile(req: IncomingMessage, res: ServerResponse, baseDir: string, rel: string): boolean {
+function streamRangeFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  baseDir: string,
+  rel: string
+): boolean {
   if (!fs.existsSync(baseDir)) return false;
   let decoded = '';
   try {
@@ -49,12 +54,17 @@ function streamRangeFile(req: IncomingMessage, res: ServerResponse, baseDir: str
     return true;
   }
   const resolved = path.resolve(baseDir, decoded);
-  if (resolved === baseDir || !resolved.startsWith(baseDir + path.sep) || !fs.existsSync(resolved)) {
+  if (
+    resolved === baseDir ||
+    !resolved.startsWith(baseDir + path.sep) ||
+    !fs.existsSync(resolved)
+  ) {
     return false;
   }
   const stat = fs.statSync(resolved);
   if (!stat.isFile()) return false;
-  const contentType = MEDIA_MIME[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
+  const contentType =
+    MEDIA_MIME[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
   const range = req.headers.range;
   if (range) {
     const m = range.match(/bytes=(\d*)-(\d*)/);
@@ -87,14 +97,41 @@ function copyDirFiles(srcDir: string, destDir: string, exts: Set<string>): void 
   fs.mkdirSync(destDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (entry.isFile() && exts.has(path.extname(entry.name).toLowerCase())) {
-      fs.copyFileSync(path.join(srcDir, entry.name), path.join(destDir, entry.name));
+      const srcPath = path.join(srcDir, entry.name);
+      const destPath = path.join(destDir, entry.name);
+      const srcStat = fs.statSync(srcPath);
+      if (fs.existsSync(destPath)) {
+        const destStat = fs.statSync(destPath);
+        if (destStat.size === srcStat.size && Math.abs(destStat.mtimeMs - srcStat.mtimeMs) < 2) {
+          continue;
+        }
+      }
+      fs.copyFileSync(srcPath, destPath);
+      fs.utimesSync(destPath, srcStat.atime, srcStat.mtime);
     }
   }
 }
 
+function cleanDistPreservingMedia(distDir: string): void {
+  if (!fs.existsSync(distDir)) return;
+  for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
+    if (entry.name === 'media') continue;
+    fs.rmSync(path.join(distDir, entry.name), { recursive: true, force: true });
+  }
+}
+
 function legacyMediaPlugin(): Plugin {
+  let isProdBuild = false;
   return {
     name: 'legacyx-media-plugin',
+    configResolved(config) {
+      isProdBuild = config.command === 'build' && !process.env.VITEST;
+    },
+    buildStart() {
+      if (isProdBuild) {
+        cleanDistPreservingMedia(path.resolve(import.meta.dirname, 'dist'));
+      }
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const pathname = (req.url || '').split('?')[0];
@@ -147,6 +184,9 @@ export default defineConfig({
     }
   },
   plugins: [svelte(), legacyMediaPlugin()],
+  build: {
+    emptyOutDir: false
+  },
   server: {
     proxy: {
       '/api': {

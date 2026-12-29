@@ -55,10 +55,18 @@ describe('playGames native bridge', () => {
 
     await playGamesMod.syncPlayGamesProgress({ elo: 1120, goals: 3, wins: 1, hasClub: true });
 
-    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({ id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.FIRST_GOAL });
-    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({ id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.FIRST_VICTORY });
-    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({ id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.CLUB_SPIRIT });
-    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({ id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.RANKED_COMPETITOR });
+    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({
+      id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.FIRST_GOAL
+    });
+    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({
+      id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.FIRST_VICTORY
+    });
+    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({
+      id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.CLUB_SPIRIT
+    });
+    expect(mockPlugin.unlockAchievement).toHaveBeenCalledWith({
+      id: playGamesMod.PLAY_GAMES_ACHIEVEMENTS.RANKED_COMPETITOR
+    });
     expect(mockPlugin.submitScore).toHaveBeenCalledWith({
       leaderboardId: playGamesMod.PLAY_GAMES_LEADERBOARDS.GLOBAL_ELO,
       score: 1120
@@ -105,4 +113,3 @@ describe('playGames native bridge', () => {
     expect(mockPlugin.showLeaderboards).toHaveBeenCalledTimes(1);
   });
 });
-

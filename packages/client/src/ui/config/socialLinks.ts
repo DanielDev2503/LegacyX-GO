@@ -19,7 +19,8 @@ export const SOCIAL_LINKS: readonly SocialLinkEntry[] = [
   {
     id: 'discord',
     label: 'Discord Oficial',
-    description: 'Torneos, novedades, soporte directo, búsqueda de equipo y reportes de la comunidad.',
+    description:
+      'Torneos, novedades, soporte directo, búsqueda de equipo y reportes de la comunidad.',
     cta: 'Unirse al servidor',
     badge: 'Activo',
     url: 'https://discord.gg/VBg4fqdY4N',

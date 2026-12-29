@@ -240,7 +240,7 @@ describe('Goal Replay (4s = 3s pre-goal + 1s post-goal), Skip Auth, Predictive S
     const localDisc = { x: 10, y: 0, vx: 80, vy: 0, radius: 15 };
     const otherDiscs = [
       { id: 0, team: 0, x: 25, y: 0, vx: 0, vy: 0, radius: 10 }, // overlaps by 10 px
-      { id: 2, team: 2, x: -5, y: 0, vx: 0, vy: 0, radius: 15 }  // remote player stays immutable
+      { id: 2, team: 2, x: -5, y: 0, vx: 0, vy: 0, radius: 15 } // remote player stays immutable
     ];
     const origRemote = { ...otherDiscs[1]! };
 

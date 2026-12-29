@@ -9,7 +9,10 @@ import DeleteAccountPage from '../../src/ui/screens/DeleteAccountPage.svelte';
 describe('Landing & /play routing', () => {
   it('resolves web, deep-link, legal, unknown, and embedded routes accurately', () => {
     expect(resolveAppRoute('/', '', '', false)).toEqual({ view: 'landing', redirectTo: null });
-    expect(resolveAppRoute('/', '', '#about', false)).toEqual({ view: 'landing', redirectTo: null });
+    expect(resolveAppRoute('/', '', '#about', false)).toEqual({
+      view: 'landing',
+      redirectTo: null
+    });
 
     expect(resolveAppRoute('/', '', '#room=ABC', false)).toEqual({
       view: 'play',
@@ -42,18 +45,42 @@ describe('Landing & /play routing', () => {
 
     expect(resolveAppRoute('/play', '', '', false)).toEqual({ view: 'play', redirectTo: null });
     expect(resolveAppRoute('/play/', '', '', false)).toEqual({ view: 'play', redirectTo: null });
-    expect(resolveAppRoute('/room/ABC123', '', '', false)).toEqual({ view: 'play', redirectTo: null });
-    expect(resolveAppRoute('/legal/terms', '', '', false)).toEqual({ view: 'legal', redirectTo: null });
-    expect(resolveAppRoute('/delete-account', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
-    expect(resolveAppRoute('/delete-account/', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
-    expect(resolveAppRoute('/eliminar-cuenta', '', '', false)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/room/ABC123', '', '', false)).toEqual({
+      view: 'play',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/legal/terms', '', '', false)).toEqual({
+      view: 'legal',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/delete-account', '', '', false)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/delete-account/', '', '', false)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/eliminar-cuenta', '', '', false)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
     expect(resolveAppRoute('/nope', '', '', false)).toEqual({ view: 'notFound', redirectTo: null });
 
     expect(resolveAppRoute('/', '', '', true)).toEqual({ view: 'play', redirectTo: null });
-    expect(resolveAppRoute('/C:/x/index.html', '', '', true)).toEqual({ view: 'play', redirectTo: null });
+    expect(resolveAppRoute('/C:/x/index.html', '', '', true)).toEqual({
+      view: 'play',
+      redirectTo: null
+    });
     expect(resolveAppRoute('/legal', '', '', true)).toEqual({ view: 'legal', redirectTo: null });
-    expect(resolveAppRoute('/delete-account', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
-    expect(resolveAppRoute('/eliminar-cuenta', '', '', true)).toEqual({ view: 'deleteAccount', redirectTo: null });
+    expect(resolveAppRoute('/delete-account', '', '', true)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/eliminar-cuenta', '', '', true)).toEqual({
+      view: 'deleteAccount',
+      redirectTo: null
+    });
   });
 
   it('renders LandingPage with brand heading, /play CTA, visible #about Google disclosure, and legal links', () => {
@@ -91,13 +118,17 @@ describe('Landing & /play routing', () => {
     expect(container.querySelector('#delete-login-password')).not.toBeNull();
     expect(getByTestId('delete-google-login-btn')).toBeInTheDocument();
     expect(container.textContent).toContain('soporte@legacyxgo.com');
-    const deleteHrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    const deleteHrefs = Array.from(container.querySelectorAll('a')).map((a) =>
+      a.getAttribute('href')
+    );
     expect(deleteHrefs).toContain('/');
     expect(deleteHrefs).toContain('/play');
     unmount();
 
     const rightsPage = render(LegalPage, { props: { initialDoc: 'rights' } });
-    const rightsHrefs = Array.from(rightsPage.container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    const rightsHrefs = Array.from(rightsPage.container.querySelectorAll('a')).map((a) =>
+      a.getAttribute('href')
+    );
     expect(rightsHrefs).toContain('/delete-account');
   });
 });

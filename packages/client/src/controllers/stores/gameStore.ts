@@ -6,6 +6,7 @@ export interface WritableAtom<T> {
   set(val: T): void;
   subscribe(cb: (val: T) => void): () => void;
   listen(cb: (val: T) => void): () => void;
+  clearSubscribers(): void;
 }
 
 export function atom<T>(initial: T): WritableAtom<T> {
@@ -29,6 +30,9 @@ export function atom<T>(initial: T): WritableAtom<T> {
       return () => {
         subs.delete(cb);
       };
+    },
+    clearSubscribers: () => {
+      subs.clear();
     }
   };
 }
@@ -98,11 +102,13 @@ const getSavedTheme = (): 'light' | 'dark' => {
 const initialTheme = getSavedTheme();
 
 export const $theme = atom<'light' | 'dark'>(initialTheme);
-export const $themeTokens = atom<ThemeTokens>(initialTheme === 'dark' ? DARK_THEME_TOKENS : LIGHT_THEME_TOKENS);
+export const $themeTokens = atom<ThemeTokens>(
+  initialTheme === 'dark' ? DARK_THEME_TOKENS : LIGHT_THEME_TOKENS
+);
 
 export function applyThemeToDOM(mode: 'light' | 'dark'): void {
   if (typeof document === 'undefined' || !document.documentElement) return;
-  
+
   const isDark = mode === 'dark';
   document.documentElement.setAttribute('data-theme', mode);
   document.documentElement.classList.toggle('dark', isDark);
@@ -145,4 +151,3 @@ if (typeof document !== 'undefined') {
     });
   }
 }
-

@@ -5,14 +5,49 @@ import {
   fetchProfileRowWithFallback,
   insertIntoTable,
   selectFromTable,
+  type ClubAnnouncementEntry,
+  type ClubInviteEntry,
+  type ClubLeaderboardEntry,
+  type ClubMemberEntry,
+  type ClubRecord,
+  type ClubRole,
+  type GlobalChatMessage,
   type Json,
+  type LeaderboardCategory,
+  type LeaderboardEntry,
+  type MatchProgressionParticipant,
+  type PersonalRankEntry,
+  type PlayerCardClubSummary,
+  type PlayerCardRecord,
+  type PlayerSearchEntry,
   type PostgrestRequestConfig,
   type RankedParticipantStat,
   type RpcArgs,
   type RpcName,
   type RpcReturns,
-  type TableRow
+  type TableRow,
+  type UserProfileRecord,
+  type UserRole
 } from '@legacyx/core';
+
+export type {
+  ClubAnnouncementEntry,
+  ClubInviteEntry,
+  ClubLeaderboardEntry,
+  ClubMemberEntry,
+  ClubRecord,
+  ClubRole,
+  LeaderboardCategory,
+  LeaderboardEntry,
+  MatchProgressionParticipant,
+  PersonalRankEntry,
+  PlayerCardClubSummary,
+  PlayerCardRecord,
+  PlayerSearchEntry,
+  UserProfileRecord,
+  UserRole
+};
+import { isPlaceholderEnvValue, validateServerEnv } from '../envValidation.js';
 import {
   fetchWithTimeout,
   getEmailHttpTimeoutMs,
@@ -69,44 +104,9 @@ interface GoTrueUserResponse {
   id?: string;
 }
 
-export interface GlobalChatHistoryEntry {
-  id: string;
-  region: 'canal_1' | 'canal_2' | 'canal_3';
-  senderId: string;
-  senderUsername: string;
-  senderLevel: number;
-  senderPrestige: number;
-  senderRole: UserRole;
-  senderAvatarUrl: string | null;
-  senderAvatarPresetId: string;
-  senderFrameId: string;
-  senderTagId: string | null;
-  content: string;
-  createdAt: number;
-}
-
-export interface ClubMemberWithProfile {
-  userId: string;
-  role: string;
-  joinedAt: string;
-  username: string;
-  avatarUrl: string | null;
-  avatarPresetId: string;
-  equippedFrameId: string;
-  equippedTagId: string | null;
-  level: number;
-  prestige: number;
-}
-
-export interface ClubInviteWithClub {
-  id: string;
-  club_id: string;
-  created_at: string;
-  club: Pick<
-    TableRow<'clubs'>,
-    'id' | 'name' | 'acronym' | 'crest_id' | 'primary_color' | 'accent_color'
-  > | null;
-}
+export type GlobalChatHistoryEntry = GlobalChatMessage;
+export type ClubMemberWithProfile = ClubMemberEntry;
+export type ClubInviteWithClub = ClubInviteEntry;
 
 export interface DirectMessageEntry {
   id: string;
@@ -118,9 +118,6 @@ export interface DirectMessageEntry {
   senderUsername: string;
 }
 
-export type UserRole = 'superadmin' | 'representante' | 'jugador';
-export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
-
 const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
 
 export function isValidUserRole(role: unknown): role is UserRole {
@@ -129,92 +126,6 @@ export function isValidUserRole(role: unknown): role is UserRole {
 
 export const RANKED_GUEST_REJECT_MESSAGE =
   'Esta sala es Clasificatoria. Debes iniciar sesión con una cuenta verificada para entrar.';
-
-export const DEFAULT_SUPABASE_URL = 'https://jeopwutoxmaagxlebpsl.supabase.co';
-export const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_YLPCQO9kz0l9oFkuEPIXow_uRebEaEf';
-
-export interface UserProfileRecord {
-  id: string;
-  username: string;
-  displayName: string;
-  email: string;
-  role: UserRole;
-  isVerified: boolean;
-  nameChanged: boolean;
-  elo: number;
-  matchesPlayed: number;
-  wins: number;
-  losses: number;
-  draws: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  mvpCount: number;
-  avatarUrl?: string | null;
-  avatarPresetId?: string;
-  avatarUpdatedAt?: string | null;
-  xp?: number;
-  level?: number;
-  prestige?: number;
-  coins?: number;
-  equippedFrameId?: string;
-  equippedTagId?: string | null;
-  equippedTurboId?: string;
-  equippedMagnusId?: string;
-  equippedExplosionId?: string;
-  equippedBallId?: string;
-  equippedPitchId?: string;
-  allowDmFrom?: 'all' | 'friends' | 'none';
-  localKit?: Record<string, unknown> | null;
-  visitorKit?: Record<string, unknown> | null;
-}
-
-export interface PlayerCardRecord {
-  found: boolean;
-  id: string;
-  username: string;
-  displayName: string;
-  role: UserRole;
-  isVerified: boolean;
-  avatarUrl: string | null;
-  avatarPresetId: string;
-  xp: number;
-  level: number;
-  prestige: number;
-  equippedFrameId: string;
-  equippedTagId: string | null;
-  allowDmFrom: 'all' | 'friends' | 'none';
-  club: {
-    id: string;
-    name: string;
-    acronym: string;
-    crest_id: string;
-    primary_color: string;
-    accent_color: string;
-    role: string;
-  } | null;
-  elo: number;
-  matchesPlayed: number;
-  wins: number;
-  losses: number;
-  draws: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  mvpCount: number;
-  achievements: string[];
-  createdAt?: string | null;
-}
-
-export interface MatchProgressionParticipant {
-  playerId: string;
-  won: boolean;
-  draw: boolean;
-  goals: number;
-  assists: number;
-  saves: number;
-  isMvp: boolean;
-}
 
 export interface RankedMatchReportInput {
   matchToken: string;
@@ -243,7 +154,7 @@ let devFallbackMatchTokenSecret: string | null = null;
 
 function resolveMatchTokenSecret(): string {
   const configured = (process.env.MATCH_TOKEN_SECRET || '').trim();
-  if (configured) {
+  if (configured && !(process.env.NODE_ENV === 'production' && isPlaceholderEnvValue(configured))) {
     return configured;
   }
   if (process.env.NODE_ENV === 'production') {
@@ -267,7 +178,10 @@ export function validateRankedMatchReport(
   }
   if (options && 'expectedMatchToken' in options) {
     if (!options.expectedMatchToken || report.matchToken !== options.expectedMatchToken) {
-      return { valid: false, error: 'MatchToken no corresponde a una partida clasificatoria activa.' };
+      return {
+        valid: false,
+        error: 'MatchToken no corresponde a una partida clasificatoria activa.'
+      };
     }
   }
 
@@ -322,7 +236,10 @@ export function validateRankedMatchReport(
     report.participants.length < 2 ||
     report.participants.length > MAX_RANKED_PARTICIPANTS
   ) {
-    return { valid: false, error: 'La partida clasificatoria requiere al menos un jugador por equipo.' };
+    return {
+      valid: false,
+      error: 'La partida clasificatoria requiere al menos un jugador por equipo.'
+    };
   }
 
   const seenUsers = new Set<string>();
@@ -365,7 +282,10 @@ export function validateRankedMatchReport(
       return { valid: false, error: 'Estadísticas individuales negativas o fuera de rango.' };
     }
 
-    if (p.elo !== undefined && (typeof p.elo !== 'number' || !Number.isFinite(p.elo) || p.elo < 0 || p.elo > 10000)) {
+    if (
+      p.elo !== undefined &&
+      (typeof p.elo !== 'number' || !Number.isFinite(p.elo) || p.elo < 0 || p.elo > 10000)
+    ) {
       return { valid: false, error: 'ELO de participante inválido.' };
     }
 
@@ -397,18 +317,108 @@ export function validateRankedMatchReport(
   return { valid: true };
 }
 
-export interface LeaderboardEntry {
-  position: number;
-  player_id: string;
-  username: string;
-  metric_value: number;
-  elo: number;
+interface RawLeaderboardRpcRow {
+  position?: number;
+  rank_position?: number;
+  player_id?: string;
+  playerId?: string;
+  username?: string;
+  metric_value?: number;
+  metricValue?: number;
+  elo?: number;
+  goals?: number;
+  assists?: number;
+  saves?: number;
+  matches_played?: number;
+  matchesPlayed?: number;
   avatar_url?: string | null;
+  avatarUrl?: string | null;
   avatar_preset_id?: string;
+  avatarPresetId?: string;
   equipped_frame_id?: string;
+  equippedFrameId?: string;
   equipped_tag_id?: string | null;
+  equippedTagId?: string | null;
   level?: number;
   prestige?: number;
+  season_id?: string;
+  seasonId?: string;
+  season_name?: string;
+  seasonName?: string;
+}
+
+function toCanonicalLeaderboardEntry(row: RawLeaderboardRpcRow): LeaderboardEntry {
+  return {
+    position: Number(row.position ?? row.rank_position ?? 0),
+    playerId: String(row.playerId ?? row.player_id ?? ''),
+    username: String(row.username ?? ''),
+    metricValue: Number(row.metricValue ?? row.metric_value ?? 0),
+    elo: Number(row.elo ?? 1000),
+    avatarUrl: row.avatarUrl !== undefined ? row.avatarUrl : (row.avatar_url ?? null),
+    avatarPresetId: row.avatarPresetId ?? row.avatar_preset_id ?? 'preset_cyber_01',
+    equippedFrameId: row.equippedFrameId ?? row.equipped_frame_id ?? 'frame_default',
+    equippedTagId:
+      row.equippedTagId !== undefined ? row.equippedTagId : (row.equipped_tag_id ?? null),
+    level: row.level !== undefined ? Math.max(1, Number(row.level)) : 1,
+    prestige: row.prestige !== undefined ? Math.max(0, Number(row.prestige)) : 0
+  };
+}
+
+function toCanonicalPersonalRankEntry(
+  row: RawLeaderboardRpcRow | null | undefined
+): PersonalRankEntry | null {
+  if (!row || typeof row !== 'object') return null;
+  const playerId = row.playerId ?? row.player_id;
+  const matchesPlayed = row.matchesPlayed ?? row.matches_played;
+  const seasonId = row.seasonId ?? row.season_id;
+  const seasonName = row.seasonName ?? row.season_name;
+  const metricValue = row.metricValue ?? row.metric_value;
+  return {
+    position: Number(row.position ?? row.rank_position ?? 0),
+    ...(playerId !== undefined ? { playerId: String(playerId) } : {}),
+    ...(row.username !== undefined ? { username: String(row.username) } : {}),
+    ...(metricValue !== undefined ? { metricValue: Number(metricValue) } : {}),
+    elo: Number(row.elo ?? 1000),
+    goals: Number(row.goals ?? 0),
+    assists: Number(row.assists ?? 0),
+    saves: Number(row.saves ?? 0),
+    ...(matchesPlayed !== undefined ? { matchesPlayed: Number(matchesPlayed) } : {}),
+    ...(seasonId !== undefined ? { seasonId: String(seasonId) } : {}),
+    ...(seasonName !== undefined ? { seasonName: String(seasonName) } : {})
+  };
+}
+
+function toCanonicalPlayerCardClub(raw: unknown): PlayerCardClubSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const c = raw as Record<string, unknown>;
+  if (typeof c.id !== 'string' || !c.id) return null;
+  const crestId =
+    typeof c.crestId === 'string'
+      ? c.crestId
+      : typeof c.crest_id === 'string'
+        ? c.crest_id
+        : undefined;
+  const primaryColor =
+    typeof c.primaryColor === 'string'
+      ? c.primaryColor
+      : typeof c.primary_color === 'string'
+        ? c.primary_color
+        : undefined;
+  const accentColor =
+    typeof c.accentColor === 'string'
+      ? c.accentColor
+      : typeof c.accent_color === 'string'
+        ? c.accent_color
+        : undefined;
+  return {
+    id: c.id,
+    name: String(c.name ?? ''),
+    acronym: String(c.acronym ?? ''),
+    ...(crestId !== undefined ? { crestId } : {}),
+    ...(primaryColor !== undefined ? { primaryColor } : {}),
+    ...(accentColor !== undefined ? { accentColor } : {}),
+    ...(typeof c.role === 'string' ? { role: c.role } : {})
+  };
 }
 
 export interface SignedMatchTokenPayload {
@@ -447,7 +457,10 @@ export function validateRegistrationUsername(username: string): { valid: boolean
   return { valid: true };
 }
 
-export function canCreateRankedRoom(role?: UserRole | string | null, isGuest: boolean = false): boolean {
+export function canCreateRankedRoom(
+  role?: UserRole | string | null,
+  isGuest: boolean = false
+): boolean {
   if (isGuest) return false;
   return role === 'representante' || role === 'superadmin';
 }
@@ -493,7 +506,7 @@ const DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS = 2_000;
 const DEFAULT_LEADERBOARD_CACHE_TTL_MS = 20_000;
 
 interface CachedLeaderboardSlice {
-  entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }>;
+  entries: LeaderboardEntry[];
   seasonId: string;
   seasonName: string;
   expiresAt: number;
@@ -539,17 +552,24 @@ export class AuthService {
   private cachedHealthExpiresAt: number = 0;
   private inFlightHealthCheck: Promise<SupabaseHealthCheckResult> | null = null;
   private readonly sessionCache = new Map<string, SessionCacheEntry>();
-  private readonly inFlightSessionVerifications = new Map<string, Promise<UserProfileRecord | null>>();
+  private readonly inFlightSessionVerifications = new Map<
+    string,
+    Promise<UserProfileRecord | null>
+  >();
   private readonly clubMembershipCache = new Map<string, ClubMembershipCacheEntry>();
   private readonly inFlightClubMembership = new Map<string, Promise<UserClubMembership | null>>();
   private readonly globalMuteNegativeCache = new Map<string, MuteNegativeCacheEntry>();
 
   constructor(options?: { leaderboardCacheTtlMs?: number }) {
-    this.supabaseUrl = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
-    this.apiKey =
+    if (process.env.NODE_ENV === 'production') {
+      validateServerEnv(process.env, { throwOnProductionError: true });
+    }
+    this.supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    this.apiKey = (
       process.env.SUPABASE_PUBLISHABLE_KEY ||
       process.env.SUPABASE_ANON_KEY ||
-      DEFAULT_SUPABASE_PUBLISHABLE_KEY;
+      ''
+    ).trim();
     this.serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     this.tokenSecret = resolveMatchTokenSecret();
     this.superadminIdentifiers = new Set(
@@ -605,7 +625,8 @@ export class AuthService {
         typeof payload.exp === 'number' && Number.isFinite(payload.exp)
           ? payload.exp * 1000
           : undefined;
-      const sub = typeof payload.sub === 'string' && payload.sub.trim() ? payload.sub.trim() : undefined;
+      const sub =
+        typeof payload.sub === 'string' && payload.sub.trim() ? payload.sub.trim() : undefined;
       return { expMs, sub };
     } catch {
       return {};
@@ -632,7 +653,10 @@ export class AuthService {
     if (expMs !== undefined && expMs <= now) {
       return;
     }
-    const expiresAt = expMs !== undefined ? Math.min(now + SESSION_CACHE_TTL_MS, expMs) : now + SESSION_CACHE_TTL_MS;
+    const expiresAt =
+      expMs !== undefined
+        ? Math.min(now + SESSION_CACHE_TTL_MS, expMs)
+        : now + SESSION_CACHE_TTL_MS;
     if (expiresAt <= now) return;
     const tokenKey = this.hashAccessToken(cleanToken);
     this.setBoundedCacheEntry(
@@ -665,7 +689,9 @@ export class AuthService {
   }
 
   private invalidateSessionCacheForUsername(username?: string | null): void {
-    const cleanLower = String(username ?? '').trim().toLowerCase();
+    const cleanLower = String(username ?? '')
+      .trim()
+      .toLowerCase();
     if (!cleanLower) return;
     for (const [key, entry] of this.sessionCache.entries()) {
       if (entry.profile.username.toLowerCase() === cleanLower) {
@@ -731,7 +757,10 @@ export class AuthService {
     const cacheTtlMs =
       options?.cacheTtlMs !== undefined
         ? Math.max(0, Math.floor(rawTtl))
-        : Math.min(MAX_SUPABASE_HEALTH_CACHE_TTL_MS, Math.max(MIN_SUPABASE_HEALTH_CACHE_TTL_MS, Math.floor(rawTtl)));
+        : Math.min(
+            MAX_SUPABASE_HEALTH_CACHE_TTL_MS,
+            Math.max(MIN_SUPABASE_HEALTH_CACHE_TTL_MS, Math.floor(rawTtl))
+          );
 
     const envTimeout = Number(process.env.SUPABASE_HEALTH_TIMEOUT_MS);
     const timeoutMs = Math.max(
@@ -803,9 +832,13 @@ export class AuthService {
     return task;
   }
 
-  private buildHeaders(bearerToken?: string, useServiceRole: boolean = false): Record<string, string> {
+  private buildHeaders(
+    bearerToken?: string,
+    useServiceRole: boolean = false
+  ): Record<string, string> {
     const cleanBearer = typeof bearerToken === 'string' ? bearerToken.trim() : undefined;
-    const allowServiceFallback = bearerToken === undefined && useServiceRole && Boolean(this.serviceRoleKey);
+    const allowServiceFallback =
+      bearerToken === undefined && useServiceRole && Boolean(this.serviceRoleKey);
     const key = useServiceRole && this.serviceRoleKey ? this.serviceRoleKey : this.apiKey;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -859,7 +892,11 @@ export class AuthService {
     return result.data as RpcReturns<Fn>;
   }
 
-  private async maybeSendVerificationEmail(email: string, username: string, code: string): Promise<boolean> {
+  private async maybeSendVerificationEmail(
+    email: string,
+    username: string,
+    code: string
+  ): Promise<boolean> {
     const brevoApiKey = (process.env.BREVO_API_KEY || '').trim();
     const resendKey = (process.env.RESEND_API_KEY || '').trim();
     const from = process.env.VERIFICATION_FROM_EMAIL || 'LegacyX-GO <noreply@legacyx-go.gg>';
@@ -897,7 +934,9 @@ export class AuthService {
           getEmailHttpTimeoutMs()
         );
         if (res.ok) {
-          console.info(`[AuthService] Código de verificación enviado con éxito vía Brevo a ${email}`);
+          console.info(
+            `[AuthService] Código de verificación enviado con éxito vía Brevo a ${email}`
+          );
           return true;
         } else {
           const errText = await readResponseTextSafe(res).catch(() => '');
@@ -929,7 +968,9 @@ export class AuthService {
           getEmailHttpTimeoutMs()
         );
         if (res.ok) {
-          console.info(`[AuthService] Código de verificación enviado con éxito vía Resend a ${email}`);
+          console.info(
+            `[AuthService] Código de verificación enviado con éxito vía Resend a ${email}`
+          );
           return true;
         }
       } catch (err) {
@@ -937,11 +978,16 @@ export class AuthService {
       }
     }
 
-    console.warn(`[AuthService] No se pudo enviar el código de verificación a ${email}: proveedor de correo no configurado o no disponible.`);
+    console.warn(
+      `[AuthService] No se pudo enviar el código de verificación a ${email}: proveedor de correo no configurado o no disponible.`
+    );
     return false;
   }
 
-  public async fetchFullProfile(userId: string, bearerToken?: string): Promise<UserProfileRecord | null> {
+  public async fetchFullProfile(
+    userId: string,
+    bearerToken?: string
+  ): Promise<UserProfileRecord | null> {
     const cleanBearer = this.normalizeBearer(bearerToken);
     try {
       const encodedUserId = encodeURIComponent(userId);
@@ -976,7 +1022,7 @@ export class AuthService {
       return {
         id: p.id,
         username: p.username,
-        displayName: nameChanged ? p.username : (p.display_name || p.username),
+        displayName: nameChanged ? p.username : p.display_name || p.username,
         email: p.email,
         role: (p.role as UserRole) || 'jugador',
         isVerified: Boolean(p.is_verified),
@@ -1004,11 +1050,14 @@ export class AuthService {
         equippedExplosionId: p.equipped_explosion_id || 'explosion_cyber_wave',
         equippedBallId: p.equipped_ball_id || 'classic',
         equippedPitchId: p.equipped_pitch_id || 'pitch_cyber_default',
-        allowDmFrom: p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends',
+        allowDmFrom:
+          p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends',
         localKit: (p.local_kit && typeof p.local_kit === 'object' && !Array.isArray(p.local_kit)
           ? p.local_kit
           : null) as Record<string, unknown> | null,
-        visitorKit: (p.visitor_kit && typeof p.visitor_kit === 'object' && !Array.isArray(p.visitor_kit)
+        visitorKit: (p.visitor_kit &&
+        typeof p.visitor_kit === 'object' &&
+        !Array.isArray(p.visitor_kit)
           ? p.visitor_kit
           : null) as Record<string, unknown> | null
       };
@@ -1018,11 +1067,7 @@ export class AuthService {
     }
   }
 
-  public async register(params: {
-    username: string;
-    email: string;
-    password: string;
-  }): Promise<{
+  public async register(params: { username: string; email: string; password: string }): Promise<{
     success: boolean;
     requiresVerification?: boolean;
     email?: string;
@@ -1031,7 +1076,9 @@ export class AuthService {
     error?: string;
   }> {
     const cleanUsername = String(params.username ?? '').trim();
-    const cleanEmail = String(params.email ?? '').trim().toLowerCase();
+    const cleanEmail = String(params.email ?? '')
+      .trim()
+      .toLowerCase();
     const password = String(params.password ?? '');
 
     const uCheck = validateRegistrationUsername(cleanUsername);
@@ -1103,7 +1150,9 @@ export class AuthService {
           ? signupBody.msg || signupBody.error_description || signupBody.message
           : '') || '';
       const isSmtpErr =
-        rawErr.toLowerCase().includes('mail') || rawErr.toLowerCase().includes('smtp') || signupRes.status >= 500;
+        rawErr.toLowerCase().includes('mail') ||
+        rawErr.toLowerCase().includes('smtp') ||
+        signupRes.status >= 500;
       return {
         success: false,
         error: isSmtpErr
@@ -1146,18 +1195,16 @@ export class AuthService {
     };
   }
 
-  public async verifyCode(params: {
-    email: string;
-    code: string;
-    password?: string;
-  }): Promise<{
+  public async verifyCode(params: { email: string; code: string; password?: string }): Promise<{
     success: boolean;
     accessToken?: string;
     refreshToken?: string;
     profile?: UserProfileRecord;
     error?: string;
   }> {
-    const cleanEmail = String(params.email ?? '').trim().toLowerCase();
+    const cleanEmail = String(params.email ?? '')
+      .trim()
+      .toLowerCase();
     const cleanCode = String(params.code ?? '').trim();
 
     // Intentar primero validación contra Supabase Auth OTP si el código proviene del correo GoTrue
@@ -1232,7 +1279,9 @@ export class AuthService {
     emailDelivered?: boolean;
     error?: string;
   }> {
-    const cleanEmail = String(email ?? '').trim().toLowerCase();
+    const cleanEmail = String(email ?? '')
+      .trim()
+      .toLowerCase();
 
     // Notificar a Supabase Auth para que envíe el correo vía SMTP configurado (Brevo)
     try {
@@ -1270,17 +1319,18 @@ export class AuthService {
     if (!rpcRes?.success) {
       return { success: false, error: rpcRes?.error || 'No se pudo regenerar el código.' };
     }
-    const delivered = await this.maybeSendVerificationEmail(cleanEmail, cleanEmail.split('@')[0] || 'Jugador', newCode);
+    const delivered = await this.maybeSendVerificationEmail(
+      cleanEmail,
+      cleanEmail.split('@')[0] || 'Jugador',
+      newCode
+    );
     return {
       success: true,
       emailDelivered: delivered
     };
   }
 
-  public async login(params: {
-    identifier: string;
-    password: string;
-  }): Promise<{
+  public async login(params: { identifier: string; password: string }): Promise<{
     success: boolean;
     requiresVerification?: boolean;
     email?: string;
@@ -1338,7 +1388,8 @@ export class AuthService {
       if (!tokenRes.ok && tokenRes.status >= 500) {
         return {
           success: false,
-          error: 'El servicio de autenticación no está disponible temporalmente. Inténtalo nuevamente.'
+          error:
+            'El servicio de autenticación no está disponible temporalmente. Inténtalo nuevamente.'
         };
       }
       if (tokenRes.ok && !parsedToken.ok) {
@@ -1348,13 +1399,18 @@ export class AuthService {
         };
       }
       const rawErr = String(
-        tokenBody?.error_code || tokenBody?.error_description || tokenBody?.msg || tokenBody?.message || ''
+        tokenBody?.error_code ||
+          tokenBody?.error_description ||
+          tokenBody?.msg ||
+          tokenBody?.message ||
+          ''
       ).toLowerCase();
       if (rawErr.includes('email_not_confirmed') || rawErr.includes('email not confirmed')) {
         return {
           success: false,
           requiresVerification: true,
-          error: 'Tu cuenta aún no está verificada. Revisa tu correo electrónico para ingresar el código de verificación o solicita un reenvío.'
+          error:
+            'Tu cuenta aún no está verificada. Revisa tu correo electrónico para ingresar el código de verificación o solicita un reenvío.'
         };
       }
       return {
@@ -1502,37 +1558,39 @@ export class AuthService {
 
     const generation = this.leaderboardCacheGeneration;
     const task = (async (): Promise<CachedLeaderboardSlice> => {
-      let entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }> = [];
+      let rawEntries: RawLeaderboardRpcRow[] = [];
       try {
-        entries = await this.callRpc('get_leaderboard_v3', {
+        rawEntries = (await this.callRpc('get_leaderboard_v3', {
           p_category: safeCategory,
           p_scope: safeScope,
           p_season_id: normalizedSeasonId,
           p_limit: clampedLimit
-        });
+        })) as RawLeaderboardRpcRow[];
       } catch {
         try {
-          entries = await this.callRpc('get_leaderboard_v2', {
+          rawEntries = (await this.callRpc('get_leaderboard_v2', {
             category: safeCategory,
             limit_count: clampedLimit
-          });
+          })) as RawLeaderboardRpcRow[];
         } catch {
-          entries = await this.callRpc('get_leaderboard', {
+          rawEntries = (await this.callRpc('get_leaderboard', {
             category: safeCategory,
             limit_count: clampedLimit
-          });
+          })) as RawLeaderboardRpcRow[];
         }
       }
 
-      const safeEntries = Array.isArray(entries) ? entries : [];
+      const safeRawEntries = Array.isArray(rawEntries) ? rawEntries : [];
       const slice: CachedLeaderboardSlice = {
-        entries: safeEntries,
+        entries: safeRawEntries.map(toCanonicalLeaderboardEntry),
         seasonId: String(
-          safeEntries[0]?.season_id ||
+          safeRawEntries[0]?.seasonId ||
+            safeRawEntries[0]?.season_id ||
             (safeScope === 'all_time' ? 'all_time' : normalizedSeasonId || 'preseason')
         ),
         seasonName: String(
-          safeEntries[0]?.season_name ||
+          safeRawEntries[0]?.seasonName ||
+            safeRawEntries[0]?.season_name ||
             (safeScope === 'all_time' ? 'ALL-TIME' : 'PRE-TEMPORADA')
         ),
         expiresAt: Date.now() + this.leaderboardCacheTtlMs
@@ -1561,8 +1619,8 @@ export class AuthService {
     scope: 'season' | 'all_time' = 'season',
     seasonId?: string
   ): Promise<{
-    entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }>;
-    personalRank: (LeaderboardEntry & { matches_played?: number; season_id?: string; season_name?: string }) | null;
+    entries: LeaderboardEntry[];
+    personalRank: PersonalRankEntry | null;
     scope: 'season' | 'all_time';
     seasonId: string;
     seasonName: string;
@@ -1584,28 +1642,26 @@ export class AuthService {
       clampedLimit
     );
 
-    const personalRankPromise: Promise<
-      (LeaderboardEntry & { matches_played?: number; season_id?: string; season_name?: string }) | null
-    > = normalizedPlayerId
+    const personalRankPromise: Promise<PersonalRankEntry | null> = normalizedPlayerId
       ? (async () => {
           try {
-            const summaryV3 = await this.callRpc('get_player_rank_summary_v3', {
+            const summaryV3 = (await this.callRpc('get_player_rank_summary_v3', {
               p_target_player_id: normalizedPlayerId,
               p_category: safeCategory,
               p_scope: safeScope,
               p_season_id: normalizedSeasonId
-            });
+            })) as RawLeaderboardRpcRow[];
             if (Array.isArray(summaryV3) && summaryV3.length > 0) {
-              return summaryV3[0] ?? null;
+              return toCanonicalPersonalRankEntry(summaryV3[0]);
             }
             return null;
           } catch {
-            const summary = await this.callRpc('get_player_rank_summary', {
+            const summary = (await this.callRpc('get_player_rank_summary', {
               target_player_id: normalizedPlayerId,
               category: safeCategory
-            });
+            })) as RawLeaderboardRpcRow[];
             if (Array.isArray(summary) && summary.length > 0) {
-              return summary[0] ?? null;
+              return toCanonicalPersonalRankEntry(summary[0]);
             }
             return null;
           }
@@ -1614,14 +1670,8 @@ export class AuthService {
 
     const [slice, personalRank] = await Promise.all([slicePromise, personalRankPromise]);
 
-    const resolvedSeasonId =
-      slice.entries[0]?.season_id ||
-      personalRank?.season_id ||
-      slice.seasonId;
-    const resolvedSeasonName =
-      slice.entries[0]?.season_name ||
-      personalRank?.season_name ||
-      slice.seasonName;
+    const resolvedSeasonId = personalRank?.seasonId || slice.seasonId;
+    const resolvedSeasonName = personalRank?.seasonName || slice.seasonName;
 
     return {
       entries: [...slice.entries],
@@ -1662,8 +1712,11 @@ export class AuthService {
       return null;
     }
     try {
-      const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SignedMatchTokenPayload;
-      if (!parsed.roomId || !parsed.hostUserId || !Array.isArray(parsed.participantUserIds)) return null;
+      const parsed = JSON.parse(
+        Buffer.from(encoded, 'base64url').toString('utf8')
+      ) as SignedMatchTokenPayload;
+      if (!parsed.roomId || !parsed.hostUserId || !Array.isArray(parsed.participantUserIds))
+        return null;
       if (typeof parsed.issuedAt !== 'number' || !Number.isFinite(parsed.issuedAt)) return null;
       const now = Date.now();
       if (parsed.issuedAt > now || now - parsed.issuedAt > MATCH_TOKEN_MAX_AGE_MS) {
@@ -1765,7 +1818,9 @@ export class AuthService {
         }
       }
 
-      const activeParticipants = params.participants.filter((p) => Boolean(p && typeof p.userId === 'string'));
+      const activeParticipants = params.participants.filter((p) =>
+        Boolean(p && typeof p.userId === 'string')
+      );
       for (const p of params.participants) {
         const uid = typeof p?.userId === 'string' ? p.userId.trim() : '';
         if (!uid || !allowedParticipantIds.has(uid)) {
@@ -1777,7 +1832,10 @@ export class AuthService {
       }
 
       const participantIds = activeParticipants.map((p) => p.userId.trim()).filter(Boolean);
-      const authoritativeElos = await this.fetchAuthoritativeElos(participantIds, params.accessToken);
+      const authoritativeElos = await this.fetchAuthoritativeElos(
+        participantIds,
+        params.accessToken
+      );
       if (!authoritativeElos) {
         return {
           success: false,
@@ -1891,7 +1949,8 @@ export class AuthService {
       return { success: false, error: 'Token de sesión requerido.' };
     }
 
-    const cleanUsername = typeof params.targetUsername === 'string' ? params.targetUsername.trim() : '';
+    const cleanUsername =
+      typeof params.targetUsername === 'string' ? params.targetUsername.trim() : '';
     if (!cleanUsername) {
       return { success: false, error: 'Nombre de usuario objetivo requerido.' };
     }
@@ -1930,7 +1989,9 @@ export class AuthService {
     }
   }
 
-  public async deleteAccount(accessToken?: string | null): Promise<{ success: boolean; error?: string }> {
+  public async deleteAccount(
+    accessToken?: string | null
+  ): Promise<{ success: boolean; error?: string }> {
     const cleanToken = String(accessToken ?? '').trim();
     if (!cleanToken) {
       return { success: false, error: 'Token de sesión requerido para eliminar la cuenta.' };
@@ -1952,12 +2013,7 @@ export class AuthService {
         return { success: false, error: 'No se pudo verificar la identidad del usuario.' };
       }
 
-      const rpcRes = await this.callRpc(
-        'delete_own_account',
-        {},
-        cleanToken,
-        false
-      );
+      const rpcRes = await this.callRpc('delete_own_account', {}, cleanToken, false);
       if (rpcRes?.success) {
         this.invalidateSessionCacheForToken(cleanToken);
         this.invalidateSessionCacheForUser(user.id);
@@ -1986,9 +2042,15 @@ export class AuthService {
         }
       }
 
-      return { success: false, error: rpcRes?.error || 'No se pudo completar la eliminación de la cuenta.' };
+      return {
+        success: false,
+        error: rpcRes?.error || 'No se pudo completar la eliminación de la cuenta.'
+      };
     } catch (err: unknown) {
-      return { success: false, error: getErrorMessage(err) || 'Error interno al eliminar la cuenta.' };
+      return {
+        success: false,
+        error: getErrorMessage(err) || 'Error interno al eliminar la cuenta.'
+      };
     }
   }
 
@@ -2013,8 +2075,11 @@ export class AuthService {
           prestige: Math.max(0, Number(rpc.prestige ?? 0)),
           equippedFrameId: rpc.equipped_frame_id || 'frame_default',
           equippedTagId: rpc.equipped_tag_id ?? null,
-          allowDmFrom: rpc.allow_dm_from === 'all' || rpc.allow_dm_from === 'none' ? rpc.allow_dm_from : 'friends',
-          club: rpc.club ?? null,
+          allowDmFrom:
+            rpc.allow_dm_from === 'all' || rpc.allow_dm_from === 'none'
+              ? rpc.allow_dm_from
+              : 'friends',
+          club: toCanonicalPlayerCardClub(rpc.club),
           elo: Number(rpc.elo ?? 1000),
           matchesPlayed: Number(rpc.matches_played ?? 0),
           wins: Number(rpc.wins ?? 0),
@@ -2079,9 +2144,18 @@ export class AuthService {
   ): Promise<{ success: boolean; error?: string }> {
     const profile = await this.verifySession(accessToken);
     if (!profile) {
-      return { success: false, error: 'Debes iniciar sesión con una cuenta verificada para enviar reportes.' };
+      return {
+        success: false,
+        error: 'Debes iniciar sesión con una cuenta verificada para enviar reportes.'
+      };
     }
-    const validReasons = new Set(['toxic_chat', 'offensive_avatar', 'cheating', 'griefing_afk', 'other']);
+    const validReasons = new Set([
+      'toxic_chat',
+      'offensive_avatar',
+      'cheating',
+      'griefing_afk',
+      'other'
+    ]);
     if (!validReasons.has(payload.reason)) {
       return { success: false, error: 'Motivo de reporte inválido.' };
     }
@@ -2095,7 +2169,9 @@ export class AuthService {
         {
           reporter_id: profile.id,
           reported_id: payload.reportedId || null,
-          reported_nickname: payload.reportedNickname ? String(payload.reportedNickname).slice(0, 30) : null,
+          reported_nickname: payload.reportedNickname
+            ? String(payload.reportedNickname).slice(0, 30)
+            : null,
           room_id: payload.roomId ? String(payload.roomId).slice(0, 32) : null,
           reason: payload.reason,
           details: payload.details ? String(payload.details).trim().slice(0, 500) : null
@@ -2107,7 +2183,10 @@ export class AuthService {
       }
       return { success: true };
     } catch (err: unknown) {
-      return { success: false, error: getErrorMessage(err) || 'Error de red al enviar el reporte.' };
+      return {
+        success: false,
+        error: getErrorMessage(err) || 'Error de red al enviar el reporte.'
+      };
     }
   }
 
@@ -2164,7 +2243,10 @@ export class AuthService {
         return { success: false, error: 'Participante inválido en el reporte de progresión.' };
       }
       if (!allowedParticipantIds.has(pid)) {
-        return { success: false, error: 'Uno o más participantes no pertenecen a la sala verificada.' };
+        return {
+          success: false,
+          error: 'Uno o más participantes no pertenecen a la sala verificada.'
+        };
       }
       if (seenPlayerIds.has(pid)) {
         continue;
@@ -2173,7 +2255,10 @@ export class AuthService {
       dedupedParticipants.push({ ...p, playerId: pid });
     }
     if (dedupedParticipants.length < 2) {
-      return { success: false, error: 'Se requieren al menos 2 participantes verificados distintos.' };
+      return {
+        success: false,
+        error: 'Se requieren al menos 2 participantes verificados distintos.'
+      };
     }
     if (!this.serviceRoleKey) {
       return { success: false, error: 'SUPABASE_SERVICE_ROLE_KEY no configurada en el servidor.' };
@@ -2225,7 +2310,9 @@ export class AuthService {
     }
   }
 
-  public async checkGlobalMute(userId: string): Promise<{ muted: boolean; expiresAtMs?: number; reason?: string }> {
+  public async checkGlobalMute(
+    userId: string
+  ): Promise<{ muted: boolean; expiresAtMs?: number; reason?: string }> {
     const cleanUserId = String(userId || '').trim();
     if (!cleanUserId) return { muted: false };
 
@@ -2245,16 +2332,12 @@ export class AuthService {
       const res = await selectFromTable<
         'user_mutes',
         Pick<TableRow<'user_mutes'>, 'expires_at' | 'reason'>
-      >(
-        this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
-        'user_mutes',
-        {
-          filter: `user_id=eq.${encodeURIComponent(cleanUserId)}&expires_at=gt.${encodeURIComponent(nowIso)}`,
-          select: 'expires_at,reason',
-          order: 'expires_at.desc',
-          limit: 1
-        }
-      );
+      >(this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)), 'user_mutes', {
+        filter: `user_id=eq.${encodeURIComponent(cleanUserId)}&expires_at=gt.${encodeURIComponent(nowIso)}`,
+        select: 'expires_at,reason',
+        order: 'expires_at.desc',
+        limit: 1
+      });
       if (!res.ok || !Array.isArray(res.data)) return { muted: false };
       const row = res.data[0];
       if (!row?.expires_at) {
@@ -2359,8 +2442,13 @@ export class AuthService {
     }
   }
 
-  public async fetchGlobalChatHistory(region: string, limit: number = 50): Promise<GlobalChatHistoryEntry[]> {
-    const raw = String(region || 'canal_1').trim().toLowerCase();
+  public async fetchGlobalChatHistory(
+    region: string,
+    limit: number = 50
+  ): Promise<GlobalChatHistoryEntry[]> {
+    const raw = String(region || 'canal_1')
+      .trim()
+      .toLowerCase();
     const safeChannel =
       raw === 'canal_2' || raw === '2' || raw === 'na'
         ? 'canal_2'
@@ -2435,14 +2523,27 @@ export class AuthService {
       level: number;
       prestige: number;
     }>;
-    incomingRequests: Array<{ friendshipId: string; userId: string; username: string; avatarPresetId: string; level: number }>;
+    incomingRequests: Array<{
+      friendshipId: string;
+      userId: string;
+      username: string;
+      avatarPresetId: string;
+      level: number;
+    }>;
     outgoingRequests: Array<{ friendshipId: string; userId: string; username: string }>;
     blockedUsers: Array<{ userId: string; username: string }>;
     error?: string;
   }> {
     const profile = await this.verifySession(accessToken);
     if (!profile) {
-      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No autenticado.' };
+      return {
+        success: false,
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        blockedUsers: [],
+        error: 'No autenticado.'
+      };
     }
     const socialConfig = this.getPostgrestConfig(
       accessToken ?? undefined,
@@ -2453,24 +2554,47 @@ export class AuthService {
       const [res, blocksRes] = await Promise.all([
         selectFromTable<
           'friendships',
-          Pick<TableRow<'friendships'>, 'id' | 'requester_id' | 'addressee_id' | 'status' | 'created_at'>
+          Pick<
+            TableRow<'friendships'>,
+            'id' | 'requester_id' | 'addressee_id' | 'status' | 'created_at'
+          >
         >(socialConfig, 'friendships', {
           filter: `or=(requester_id.eq.${uid},addressee_id.eq.${uid})`,
           select: 'id,requester_id,addressee_id,status,created_at'
         }),
-        selectFromTable<
+        selectFromTable<'user_blocks', Pick<TableRow<'user_blocks'>, 'blocked_id' | 'created_at'>>(
+          socialConfig,
           'user_blocks',
-          Pick<TableRow<'user_blocks'>, 'blocked_id' | 'created_at'>
-        >(socialConfig, 'user_blocks', {
-          filter: `blocker_id=eq.${uid}`,
-          select: 'blocked_id,created_at'
-        })
+          {
+            filter: `blocker_id=eq.${uid}`,
+            select: 'blocked_id,created_at'
+          }
+        )
       ]);
       if (!res.ok || !blocksRes.ok) {
-        return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No disponible.' };
+        return {
+          success: false,
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+          blockedUsers: [],
+          error: 'No disponible.'
+        };
       }
-      if (!res.jsonValid || !Array.isArray(res.data) || !blocksRes.jsonValid || !Array.isArray(blocksRes.data)) {
-        return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'Respuesta inválida del servicio social.' };
+      if (
+        !res.jsonValid ||
+        !Array.isArray(res.data) ||
+        !blocksRes.jsonValid ||
+        !Array.isArray(blocksRes.data)
+      ) {
+        return {
+          success: false,
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+          blockedUsers: [],
+          error: 'Respuesta inválida del servicio social.'
+        };
       }
       const rows = res.data;
       const blockRows = blocksRes.data;
@@ -2482,7 +2606,14 @@ export class AuthService {
       );
       type SocialProfileProjection = Pick<
         TableRow<'profiles'>,
-        'id' | 'username' | 'avatar_url' | 'avatar_preset_id' | 'equipped_frame_id' | 'equipped_tag_id' | 'level' | 'prestige'
+        | 'id'
+        | 'username'
+        | 'avatar_url'
+        | 'avatar_preset_id'
+        | 'equipped_frame_id'
+        | 'equipped_tag_id'
+        | 'level'
+        | 'prestige'
       >;
       const profileMap = new Map<string, SocialProfileProjection>();
       if (otherIds.length > 0) {
@@ -2492,7 +2623,8 @@ export class AuthService {
           'profiles',
           {
             filter: `id=in.(${inClause})`,
-            select: 'id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige'
+            select:
+              'id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige'
           }
         );
         if (pRes.ok && Array.isArray(pRes.data)) {
@@ -2518,7 +2650,8 @@ export class AuthService {
         avatarPresetId: string;
         level: number;
       }> = [];
-      const outgoingRequests: Array<{ friendshipId: string; userId: string; username: string }> = [];
+      const outgoingRequests: Array<{ friendshipId: string; userId: string; username: string }> =
+        [];
       const blockedUsers: Array<{ userId: string; username: string }> = [];
 
       for (const r of rows) {
@@ -2560,7 +2693,14 @@ export class AuthService {
 
       return { success: true, friends, incomingRequests, outgoingRequests, blockedUsers };
     } catch (err: unknown) {
-      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: getErrorMessage(err) };
+      return {
+        success: false,
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        blockedUsers: [],
+        error: getErrorMessage(err)
+      };
     }
   }
 
@@ -2594,7 +2734,11 @@ export class AuthService {
       'REMOVE_FRIEND_RPC_FAILED'
     );
     if (rpcRes?.success) return rpcRes;
-    if (!accessToken || rpcRes?.error !== 'REMOVE_FRIEND_RPC_FAILED' && !String(rpcRes?.error || '').includes('Could not find the function')) {
+    if (
+      !accessToken ||
+      (rpcRes?.error !== 'REMOVE_FRIEND_RPC_FAILED' &&
+        !String(rpcRes?.error || '').includes('Could not find the function'))
+    ) {
       return rpcRes;
     }
     // RLS-protected REST fallback when remove_friend RPC is absent
@@ -2608,7 +2752,9 @@ export class AuthService {
         'friendships',
         `status=in.(accepted,pending)&or=(and(requester_id.eq.${a},addressee_id.eq.${b}),and(requester_id.eq.${b},addressee_id.eq.${a}))`
       );
-      return res.ok ? { success: true } : { success: false, error: 'No se pudo eliminar la amistad.' };
+      return res.ok
+        ? { success: true }
+        : { success: false, error: 'No se pudo eliminar la amistad.' };
     } catch (err: unknown) {
       return { success: false, error: getErrorMessage(err) || 'Error eliminando amistad.' };
     }
@@ -2631,7 +2777,11 @@ export class AuthService {
       'UNBLOCK_RPC_FAILED'
     );
     if (rpcRes?.success) return rpcRes;
-    if (!accessToken || (rpcRes?.error !== 'UNBLOCK_RPC_FAILED' && !String(rpcRes?.error || '').includes('Could not find the function'))) {
+    if (
+      !accessToken ||
+      (rpcRes?.error !== 'UNBLOCK_RPC_FAILED' &&
+        !String(rpcRes?.error || '').includes('Could not find the function'))
+    ) {
       return rpcRes;
     }
     const prof = await this.verifySession(accessToken);
@@ -2648,7 +2798,7 @@ export class AuthService {
     }
   }
 
-  public async searchPlayers(query: string, limit: number = 15): Promise<RpcReturns<'search_players_by_username'>> {
+  public async searchPlayers(query: string, limit: number = 15): Promise<PlayerSearchEntry[]> {
     const clean = String(query || '').trim();
     if (clean.length < 2) return [];
     try {
@@ -2656,7 +2806,7 @@ export class AuthService {
         p_query: clean,
         p_limit: Math.max(1, Math.min(25, limit))
       });
-      return Array.isArray(res) ? res : [];
+      return Array.isArray(res) ? (res as PlayerSearchEntry[]) : [];
     } catch {
       return [];
     }
@@ -2674,62 +2824,32 @@ export class AuthService {
     );
   }
 
-  public async getClubLeaderboard(limit: number = 50): Promise<RpcReturns<'get_club_leaderboard'>> {
+  public async getClubLeaderboard(limit: number = 50): Promise<ClubLeaderboardEntry[]> {
     try {
       const res = await this.callRpc('get_club_leaderboard', { p_limit: limit });
-      return Array.isArray(res) ? res : [];
+      return Array.isArray(res) ? (res as ClubLeaderboardEntry[]) : [];
     } catch {
       return [];
     }
   }
 
-  public async fetchClubsDirectory(
-    query?: string
-  ): Promise<
-    Array<
-      Pick<
-        TableRow<'clubs'>,
-        | 'id'
-        | 'name'
-        | 'acronym'
-        | 'crest_id'
-        | 'primary_color'
-        | 'secondary_color'
-        | 'accent_color'
-        | 'description'
-        | 'club_elo'
-        | 'matches_played'
-        | 'wins'
-      >
-    >
-  > {
+  public async fetchClubsDirectory(query?: string): Promise<ClubRecord[]> {
     try {
       const filter =
         query && query.trim()
           ? `or=(name.ilike.${encodeURIComponent(`%${query.trim()}%`)},acronym.ilike.${encodeURIComponent(`%${query.trim()}%`)})`
           : undefined;
-      const res = await selectFromTable<
+      const res = await selectFromTable<'clubs', ClubRecord>(
+        this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
         'clubs',
-        Pick<
-          TableRow<'clubs'>,
-          | 'id'
-          | 'name'
-          | 'acronym'
-          | 'crest_id'
-          | 'primary_color'
-          | 'secondary_color'
-          | 'accent_color'
-          | 'description'
-          | 'club_elo'
-          | 'matches_played'
-          | 'wins'
-        >
-      >(this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)), 'clubs', {
-        select: 'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
-        order: 'club_elo.desc',
-        limit: 50,
-        filter
-      });
+        {
+          select:
+            'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
+          order: 'club_elo.desc',
+          limit: 50,
+          filter
+        }
+      );
       return res.ok && Array.isArray(res.data) ? res.data : [];
     } catch {
       return [];
@@ -2799,17 +2919,27 @@ export class AuthService {
 
   public async fetchMyClubState(accessToken: string | null | undefined): Promise<{
     success: boolean;
-    club: TableRow<'clubs'> | null;
-    myRole: string | null;
-    members: ClubMemberWithProfile[];
-    announcements: Array<TableRow<'club_announcements'>>;
-    invites: ClubInviteWithClub[];
+    club: ClubRecord | null;
+    myRole: ClubRole | null;
+    members: ClubMemberEntry[];
+    announcements: ClubAnnouncementEntry[];
+    invites: ClubInviteEntry[];
   }> {
     const profile = await this.verifySession(accessToken);
     if (!profile) {
-      return { success: false, club: null, myRole: null, members: [], announcements: [], invites: [] };
+      return {
+        success: false,
+        club: null,
+        myRole: null,
+        members: [],
+        announcements: [],
+        invites: []
+      };
     }
-    const clubConfig = this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+    const clubConfig = this.getPostgrestConfig(
+      accessToken ?? undefined,
+      Boolean(this.serviceRoleKey)
+    );
     const uid = encodeURIComponent(profile.id);
     try {
       type PendingInviteRow = Pick<TableRow<'club_invites'>, 'id' | 'club_id' | 'created_at'>;
@@ -2821,7 +2951,14 @@ export class AuthService {
       type ClubMemberRow = Pick<TableRow<'club_members'>, 'user_id' | 'role' | 'joined_at'>;
       type MemberProfileRow = Pick<
         TableRow<'profiles'>,
-        'id' | 'username' | 'avatar_url' | 'avatar_preset_id' | 'equipped_frame_id' | 'equipped_tag_id' | 'level' | 'prestige'
+        | 'id'
+        | 'username'
+        | 'avatar_url'
+        | 'avatar_preset_id'
+        | 'equipped_frame_id'
+        | 'equipped_tag_id'
+        | 'level'
+        | 'prestige'
       >;
 
       const [invRes, memRes] = await Promise.all([
@@ -2881,7 +3018,9 @@ export class AuthService {
       }
 
       const clubId = myMemRows[0].club_id;
-      const myRole = myMemRows[0].role;
+      const rawRole = myMemRows[0].role;
+      const myRole: ClubRole =
+        rawRole === 'president' || rawRole === 'captain' ? rawRole : 'member';
 
       const [inviteClubMap, clubRes, membersRes, annRes] = await Promise.all([
         fetchInviteClubsTask(),
@@ -2918,7 +3057,8 @@ export class AuthService {
           'profiles',
           {
             filter: `id=in.(${memberIds.map(encodeURIComponent).join(',')})`,
-            select: 'id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige'
+            select:
+              'id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige'
           }
         );
         if (pRes.ok && Array.isArray(pRes.data)) {
@@ -2942,9 +3082,39 @@ export class AuthService {
         };
       });
 
-      return { success: true, club: clubRows[0] ?? null, myRole, members, announcements, invites };
+      const clubRow = clubRows[0];
+      const club: ClubRecord | null = clubRow
+        ? {
+            id: clubRow.id,
+            name: clubRow.name,
+            acronym: clubRow.acronym,
+            crest_id: clubRow.crest_id,
+            primary_color: clubRow.primary_color,
+            secondary_color: clubRow.secondary_color,
+            accent_color: clubRow.accent_color,
+            ...(clubRow.outline_color !== undefined
+              ? { outline_color: clubRow.outline_color ?? undefined }
+              : {}),
+            kit_home: (clubRow.kit_home as ClubRecord['kit_home']) ?? null,
+            kit_away: (clubRow.kit_away as ClubRecord['kit_away']) ?? null,
+            description: clubRow.description,
+            president_id: clubRow.president_id,
+            club_elo: clubRow.club_elo,
+            matches_played: clubRow.matches_played,
+            wins: clubRow.wins
+          }
+        : null;
+
+      return { success: true, club, myRole, members, announcements, invites };
     } catch {
-      return { success: false, club: null, myRole: null, members: [], announcements: [], invites: [] };
+      return {
+        success: false,
+        club: null,
+        myRole: null,
+        members: [],
+        announcements: [],
+        invites: []
+      };
     }
   }
 
@@ -2981,10 +3151,19 @@ export class AuthService {
   }
 
   public async inviteToClub(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callSafeRpc('invite_to_club', { p_target_user_id: targetUserId }, accessToken, 'No se pudo invitar.');
+    return this.callSafeRpc(
+      'invite_to_club',
+      { p_target_user_id: targetUserId },
+      accessToken,
+      'No se pudo invitar.'
+    );
   }
 
-  public async respondClubInvite(accessToken: string | null | undefined, inviteId: string, accept: boolean) {
+  public async respondClubInvite(
+    accessToken: string | null | undefined,
+    inviteId: string,
+    accept: boolean
+  ) {
     const res = await this.callSafeRpc(
       'respond_club_invite',
       { p_invite_id: inviteId, p_accept: accept },
@@ -3137,12 +3316,18 @@ export class AuthService {
         {
           club_id: membership.clubId,
           author_id: profile.id,
-          title: String(title || '').trim().slice(0, 80),
-          content: String(content || '').trim().slice(0, 400),
+          title: String(title || '')
+            .trim()
+            .slice(0, 80),
+          content: String(content || '')
+            .trim()
+            .slice(0, 400),
           pinned: true
         }
       );
-      return res.ok ? { success: true } : { success: false, error: 'No se pudo publicar el anuncio.' };
+      return res.ok
+        ? { success: true }
+        : { success: false, error: 'No se pudo publicar el anuncio.' };
     } catch (err: unknown) {
       return { success: false, error: getErrorMessage(err) || 'Error publicando anuncio.' };
     }
@@ -3255,7 +3440,17 @@ export class AuthService {
 
   public async fetchDirectMessageConversations(accessToken: string | null | undefined): Promise<{
     success: boolean;
-    threadsByPeerId: Record<string, Array<{ id: string; senderId: string; senderUsername: string; receiverId: string; content: string; createdAt: number }>>;
+    threadsByPeerId: Record<
+      string,
+      Array<{
+        id: string;
+        senderId: string;
+        senderUsername: string;
+        receiverId: string;
+        content: string;
+        createdAt: number;
+      }>
+    >;
     usernamesById: Record<string, string>;
   }> {
     const profile = await this.verifySession(accessToken);
@@ -3264,7 +3459,10 @@ export class AuthService {
     }
     try {
       const uid = encodeURIComponent(profile.id);
-      const dmConfig = this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+      const dmConfig = this.getPostgrestConfig(
+        accessToken ?? undefined,
+        Boolean(this.serviceRoleKey)
+      );
       const res = await selectFromTable(dmConfig, 'direct_messages', {
         filter: `or=(sender_id.eq.${uid},receiver_id.eq.${uid})`,
         order: 'created_at.desc',
@@ -3275,18 +3473,21 @@ export class AuthService {
       }
       const rows = [...res.data].reverse();
       const peerIds = Array.from(
-        new Set(rows.map((r) => (String(r.sender_id) === profile.id ? String(r.receiver_id) : String(r.sender_id))))
+        new Set(
+          rows.map((r) =>
+            String(r.sender_id) === profile.id ? String(r.receiver_id) : String(r.sender_id)
+          )
+        )
       );
       const usernamesById: Record<string, string> = {};
       if (peerIds.length > 0) {
-        const pRes = await selectFromTable<'profiles', Pick<TableRow<'profiles'>, 'id' | 'username'>>(
-          dmConfig,
+        const pRes = await selectFromTable<
           'profiles',
-          {
-            filter: `id=in.(${peerIds.map(encodeURIComponent).join(',')})`,
-            select: 'id,username'
-          }
-        );
+          Pick<TableRow<'profiles'>, 'id' | 'username'>
+        >(dmConfig, 'profiles', {
+          filter: `id=in.(${peerIds.map(encodeURIComponent).join(',')})`,
+          select: 'id,username'
+        });
         if (pRes.ok && Array.isArray(pRes.data)) {
           for (const pr of pRes.data) {
             usernamesById[String(pr.id)] = String(pr.username || 'Jugador');
@@ -3295,7 +3496,14 @@ export class AuthService {
       }
       const threadsByPeerId: Record<
         string,
-        Array<{ id: string; senderId: string; senderUsername: string; receiverId: string; content: string; createdAt: number }>
+        Array<{
+          id: string;
+          senderId: string;
+          senderUsername: string;
+          receiverId: string;
+          content: string;
+          createdAt: number;
+        }>
       > = {};
       for (const r of rows) {
         const senderId = String(r.sender_id);
@@ -3305,7 +3513,8 @@ export class AuthService {
         threadsByPeerId[peerId]!.push({
           id: String(r.id),
           senderId,
-          senderUsername: senderId === profile.id ? profile.username : (usernamesById[peerId] || 'Jugador'),
+          senderUsername:
+            senderId === profile.id ? profile.username : usernamesById[peerId] || 'Jugador',
           receiverId,
           content: String(r.content || ''),
           createdAt: Date.parse(r.created_at) || Date.now()

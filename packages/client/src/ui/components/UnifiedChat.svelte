@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { chatStore, GLOBAL_CHAT_CHANNELS, type GlobalChatRegion } from '../state/ChatStore.svelte.js';
+  import {
+    chatStore,
+    GLOBAL_CHAT_CHANNELS,
+    type GlobalChatRegion
+  } from '../state/ChatStore.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
@@ -14,7 +18,7 @@
     channelOverride?: 'global' | 'club' | 'dm';
   }
 
-  let { hideChannelTabs = false, channelOverride }: Props = $props();
+  const { hideChannelTabs = false, channelOverride }: Props = $props();
 
   const activeChannel = $derived(channelOverride ?? chatStore.activeLobbyChannel);
 
@@ -74,10 +78,8 @@
 
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
-    const res = chatStore.dispatchMultichannelInput(
-      draft,
-      activeChannel,
-      (txt) => chatStore.sendGlobalMessage(txt)
+    const res = chatStore.dispatchMultichannelInput(draft, activeChannel, (txt) =>
+      chatStore.sendGlobalMessage(txt)
     );
     if (res.ok) {
       draft = '';
@@ -173,15 +175,17 @@
             onclick={() => {
               soundFX.playUIClick();
               chatStore.setGlobalRegion(reg);
-            }}
-          >{CHANNEL_LABELS[reg]}</button>
+            }}>{CHANNEL_LABELS[reg]}</button
+          >
         {/each}
       </div>
     </div>
 
     <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
       {#if chatStore.currentGlobalMessages.length === 0}
-        <div class="uc-empty">Canal Global {chatStore.globalRegion} listo. Sé respetuoso con la comunidad.</div>
+        <div class="uc-empty">
+          Canal Global {chatStore.globalRegion} listo. Sé respetuoso con la comunidad.
+        </div>
       {:else}
         {#each chatStore.currentGlobalMessages as msg (msg.id)}
           {#if msg.isSystem}
@@ -259,7 +263,9 @@
         maxlength="240"
         bind:value={draft}
         disabled={!chatStore.canWriteGlobal}
-        placeholder={chatStore.canWriteGlobal ? `Mensaje en ${chatStore.globalRegion}...` : 'Solo lectura'}
+        placeholder={chatStore.canWriteGlobal
+          ? `Mensaje en ${chatStore.globalRegion}...`
+          : 'Solo lectura'}
       />
       <button type="submit" disabled={!chatStore.canWriteGlobal || slowCooldownSec > 0}>
         {slowCooldownSec > 0 ? `${slowCooldownSec}s` : 'Enviar'}
@@ -364,14 +370,18 @@
 
       <div class="uc-dm-thread-col">
         <div class="uc-dm-thread-head">
-          <strong class="uc-dm-active-name">{chatStore.activeDmPeerName || 'Selecciona un jugador'}</strong>
+          <strong class="uc-dm-active-name"
+            >{chatStore.activeDmPeerName || 'Selecciona un jugador'}</strong
+          >
         </div>
 
         <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
           {#if !chatStore.activeDmPeerId}
             <div class="uc-empty">Elige una conversación de la lista o usa /w nick mensaje.</div>
           {:else if chatStore.activeDmMessages.length === 0}
-            <div class="uc-empty">Inicia una conversación privada con {chatStore.activeDmPeerName}.</div>
+            <div class="uc-empty">
+              Inicia una conversación privada con {chatStore.activeDmPeerName}.
+            </div>
           {:else}
             {#each chatStore.activeDmMessages as dm (dm.id)}
               {@const isMine = dm.senderId === userProfile.id}
@@ -394,7 +404,9 @@
             maxlength="400"
             bind:value={draft}
             disabled={userProfile.isGuest || !userProfile.isAuthenticated}
-            placeholder={userProfile.isGuest ? 'Cuenta verificada requerida' : `Mensaje privado... (/r)`}
+            placeholder={userProfile.isGuest
+              ? 'Cuenta verificada requerida'
+              : `Mensaje privado... (/r)`}
           />
           <button
             type="submit"

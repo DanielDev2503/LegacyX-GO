@@ -195,7 +195,12 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
         sender: 'Striker',
         text: 'Vamos!'
       });
-      gameUI.applyMatchBanner({ kind: 'GOAL', scoringTeam: 'red', scorerName: 'Striker', speedKmh: 112 });
+      gameUI.applyMatchBanner({
+        kind: 'GOAL',
+        scoringTeam: 'red',
+        scorerName: 'Striker',
+        speedKmh: 112
+      });
       gameUI.openModal('TEAM_MANAGEMENT');
       gameUI.activeSlide = 'STATS';
       gameUI.closeOverlay();
@@ -350,7 +355,19 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
       }
 
       // All 11 classic + World Cup ball skin labels appear in the ball grid
-      for (const label of ['Clásico', 'Retro', 'Neón', 'Cyber', 'Oro', '2006', '2010', '2014', '2018', '2022', '2026']) {
+      for (const label of [
+        'Clásico',
+        'Retro',
+        'Neón',
+        'Cyber',
+        'Oro',
+        '2006',
+        '2010',
+        '2014',
+        '2018',
+        '2022',
+        '2026'
+      ]) {
         expect(container.textContent).toContain(label);
       }
     });
@@ -363,13 +380,20 @@ describe('Task: Visual Settings, Auto-Extrapolation, HUD Hooks & Guest Gating', 
       const { getByRole, getByText, queryByText } = render(SettingsModal);
       const nav = getByRole('navigation');
 
-      const restrictedPatterns = [/^Personalización visual/i, /^Equipaciones/i, /^Avatar y emotes/i, /^Cuenta/i];
+      const restrictedPatterns = [
+        /^Personalización visual/i,
+        /^Equipaciones/i,
+        /^Avatar y emotes/i,
+        /^Cuenta/i
+      ];
       for (const pattern of restrictedPatterns) {
         const tabBtn = within(nav).getByRole('button', { name: pattern });
         expect(tabBtn.classList.contains('locked')).toBe(true);
         await fireEvent.click(tabBtn);
         expect(getByText('Exclusivo para cuentas registradas')).toBeInTheDocument();
-        expect(getByRole('button', { name: /Iniciar sesión \/ Crear cuenta/i })).toBeInTheDocument();
+        expect(
+          getByRole('button', { name: /Iniciar sesión \/ Crear cuenta/i })
+        ).toBeInTheDocument();
       }
 
       const openPatterns = [/^Controles/i, /^Sonido/i, /^Video y gráficos/i];

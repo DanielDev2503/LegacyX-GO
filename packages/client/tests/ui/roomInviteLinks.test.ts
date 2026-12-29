@@ -1,10 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  PENDING_INVITE_STORAGE_KEY,
-  gameUI
-} from '../../src/ui/state/gameUI.svelte.js';
+import { PENDING_INVITE_STORAGE_KEY, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import Gatekeeper from '../../src/ui/screens/Gatekeeper.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
@@ -58,11 +55,21 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
   describe('1. Invite URL extraction edge cases', () => {
     it('extracts room ID from #room=XYZ, #/room/XYZ, #room/XYZ and ?room=XYZ', () => {
       expect(gameUI.extractRoomIdFromLocation({ hash: '#room=XYZ-01', search: '' })).toBe('XYZ-01');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe('ABC_99');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#/room/COPA2026', search: '' })).toBe('COPA2026');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#room/COPA2026?x=1', search: '' })).toBe('COPA2026');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?room=SALA_77' })).toBe('SALA_77');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?mode=fast&room=R-8821&ref=share' })).toBe('R-8821');
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe(
+        'ABC_99'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#/room/COPA2026', search: '' })).toBe(
+        'COPA2026'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#room/COPA2026?x=1', search: '' })).toBe(
+        'COPA2026'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?room=SALA_77' })).toBe(
+        'SALA_77'
+      );
+      expect(
+        gameUI.extractRoomIdFromLocation({ hash: '', search: '?mode=fast&room=R-8821&ref=share' })
+      ).toBe('R-8821');
     });
 
     it('ignores OAuth callback #access_token=... fragments and invalid room IDs', () => {
@@ -184,7 +191,7 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
       expect(inviteView.container.querySelector('.invite-context-banner')).not.toBeNull();
       expect(inviteView.container.textContent).toContain('INVITACIÓN A SALA');
       expect(inviteView.container.textContent).toContain('#CUP-909');
-      expect(inviteView.container.textContent).toContain(
+      expect((inviteView.container.textContent ?? '').replace(/\s+/g, ' ')).toContain(
         'Inicia sesión o elige un nickname de invitado para unirte automáticamente'
       );
       inviteView.unmount();
@@ -194,7 +201,9 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
       gameUI.pendingInviteRoomId = 'CUP-777';
       userProfile.gatekeeperTab = 'login';
       const persistSpy = vi.spyOn(gameUI, 'persistPendingInviteRoomId');
-      const googleSpy = vi.spyOn(userProfile, 'loginWithGoogle').mockResolvedValue(undefined as any);
+      const googleSpy = vi
+        .spyOn(userProfile, 'loginWithGoogle')
+        .mockResolvedValue(undefined as any);
 
       const { getByRole } = render(Gatekeeper);
       const googleBtn = getByRole('button', { name: /Google/i });

@@ -12,10 +12,7 @@ describe('Phase 2 Server PresenceAndSocialService (Presence, Club Chat & DM Poli
   it('tracks online presences across lobby, open rooms, and training, removing on disconnect', () => {
     const svc = new PresenceAndSocialService();
 
-    svc.updatePresence(
-      { userId: 'u1', username: 'Capitan1', status: 'lobby' },
-      1000
-    );
+    svc.updatePresence({ userId: 'u1', username: 'Capitan1', status: 'lobby' }, 1000);
     svc.updatePresence(
       {
         userId: 'u2',
@@ -46,11 +43,20 @@ describe('Phase 2 Server PresenceAndSocialService (Presence, Club Chat & DM Poli
     const emptyRes = svc.publishClubMessage('club-1', { userId: 'u1', username: 'A' }, '   ');
     expect(emptyRes.ok).toBe(false);
 
-    const tooLong = svc.publishClubMessage('club-1', { userId: 'u1', username: 'A' }, 'x'.repeat(401));
+    const tooLong = svc.publishClubMessage(
+      'club-1',
+      { userId: 'u1', username: 'A' },
+      'x'.repeat(401)
+    );
     expect(tooLong.ok).toBe(false);
 
     for (let i = 1; i <= 165; i++) {
-      const res = svc.publishClubMessage('club-1', { userId: 'u1', username: 'A' }, `msg-${i}`, 1000 + i);
+      const res = svc.publishClubMessage(
+        'club-1',
+        { userId: 'u1', username: 'A' },
+        `msg-${i}`,
+        1000 + i
+      );
       expect(res.ok).toBe(true);
     }
 
@@ -210,7 +216,14 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
     vi.spyOn(authService, 'fetchMyClubState').mockImplementation(async (token?: string | null) => {
       const entry = token ? tokens[token] : undefined;
       if (!entry || !members.has(entry.id)) {
-        return { success: true, club: null, myRole: null, members: [], announcements: [], invites: [] };
+        return {
+          success: true,
+          club: null,
+          myRole: null,
+          members: [],
+          announcements: [],
+          invites: []
+        };
       }
       const me = members.get(entry.id)!;
       return {
@@ -233,10 +246,10 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
           wins: 0,
           created_at: '2026-01-01T00:00:00.000Z'
         },
-        myRole: me.role,
+        myRole: me.role as 'president' | 'captain' | 'member',
         members: Array.from(members.values()).map((m) => ({
           userId: m.userId,
-          role: m.role,
+          role: m.role as 'president' | 'captain' | 'member',
           joinedAt: '2026-01-01T00:00:00.000Z',
           username: m.username,
           avatarUrl: null,
@@ -286,17 +299,27 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
     const captainConn = await connectWsClient(srv.port);
     const memberConn = await connectWsClient(srv.port);
     cleanups.push(() => {
-      try { captainConn.ws.terminate(); } catch {}
-      try { memberConn.ws.terminate(); } catch {}
+      try {
+        captainConn.ws.terminate();
+      } catch {}
+      try {
+        memberConn.ws.terminate();
+      } catch {}
     });
 
     // 1. Both captain and member join club chat while in club-1
     memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
-    captainConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-captain-12345' }));
+    captainConn.ws.send(
+      JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-captain-12345' })
+    );
 
     await vi.waitFor(() => {
-      expect(memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
-      expect(captainConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(
+        memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
+      expect(
+        captainConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
     });
 
     // 2. Captain removes member via POST /api/clubs/member/remove
@@ -351,13 +374,19 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
     const captainConn = await connectWsClient(srv.port);
     const memberConn = await connectWsClient(srv.port);
     cleanups.push(() => {
-      try { captainConn.ws.terminate(); } catch {}
-      try { memberConn.ws.terminate(); } catch {}
+      try {
+        captainConn.ws.terminate();
+      } catch {}
+      try {
+        memberConn.ws.terminate();
+      } catch {}
     });
 
     memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
     await vi.waitFor(() => {
-      expect(memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(
+        memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
     });
 
     const leaveRes = await fetch(`http://127.0.0.1:${srv.port}/api/clubs/member/remove`, {
@@ -408,10 +437,18 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
     const memberTab2 = await connectWsClient(srv.port);
     const teammateConn = await connectWsClient(srv.port);
     cleanups.push(() => {
-      try { captainConn.ws.terminate(); } catch {}
-      try { memberTab1.ws.terminate(); } catch {}
-      try { memberTab2.ws.terminate(); } catch {}
-      try { teammateConn.ws.terminate(); } catch {}
+      try {
+        captainConn.ws.terminate();
+      } catch {}
+      try {
+        memberTab1.ws.terminate();
+      } catch {}
+      try {
+        memberTab2.ws.terminate();
+      } catch {}
+      try {
+        teammateConn.ws.terminate();
+      } catch {}
     });
 
     // Use short tokens so enforceSingleSession does not close tab1 when tab2 joins
@@ -420,9 +457,15 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
     teammateConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tea-tok' }));
 
     await vi.waitFor(() => {
-      expect(memberTab1.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
-      expect(memberTab2.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
-      expect(teammateConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(
+        memberTab1.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
+      expect(
+        memberTab2.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
+      expect(
+        teammateConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
     });
 
     // Remove member out-of-band (simulating direct DB deletion or another server instance)
@@ -431,7 +474,9 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
     // Captain syncs club chat roster on join, pruning stale bindings for out-of-band removed members
     captainConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'cap-tok' }));
     await vi.waitFor(() => {
-      expect(captainConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(
+        captainConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
     });
 
     captainConn.ws.send(
@@ -481,12 +526,16 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
 
     const memberConn = await connectWsClient(srv.port);
     cleanups.push(() => {
-      try { memberConn.ws.terminate(); } catch {}
+      try {
+        memberConn.ws.terminate();
+      } catch {}
     });
 
     memberConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'tok-member-12345' }));
     await vi.waitFor(() => {
-      expect(memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+      expect(
+        memberConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)
+      ).toBe(true);
     });
 
     members.delete('member-1');

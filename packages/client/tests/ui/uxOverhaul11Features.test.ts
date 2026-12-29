@@ -110,7 +110,13 @@ describe('UX Overhaul Verification Suite (TeamSelect, Kits, Gamepad, Rankings, M
   });
 
   it('Gamepad detection ignores 0-button phantom devices, tracks activity, and toggles touch overlay visibility', () => {
-    const phantom = { connected: true, id: 'HID Sensor', mapping: '', buttons: [], axes: [] } as unknown as Gamepad;
+    const phantom = {
+      connected: true,
+      id: 'HID Sensor',
+      mapping: '',
+      buttons: [],
+      axes: []
+    } as unknown as Gamepad;
     const realPad = {
       connected: true,
       id: 'DualSense Wireless Controller',

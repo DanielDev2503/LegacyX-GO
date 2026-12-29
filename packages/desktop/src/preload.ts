@@ -12,10 +12,9 @@ export interface DesktopAPI {
 
 // Inyección segura en el contexto del navegador
 try {
-  // @ts-ignore
-  const { contextBridge, ipcRenderer } = require('electron');
+  const { contextBridge, ipcRenderer } = require('electron') as typeof import('electron');
 
-  const isSteamDeck = process.env.SteamAppId !== undefined || process.platform === 'linux';
+  const isSteamDeck = process.env.SteamAppId !== undefined || process.env.SteamDeck === '1';
 
   contextBridge.exposeInMainWorld('desktopAPI', {
     platform: process.platform,
@@ -23,6 +22,6 @@ try {
     getSteamInfo: () => ipcRenderer.invoke('steam:getInfo'),
     unlockAchievement: (name: string) => ipcRenderer.invoke('steam:unlockAchievement', name)
   });
-} catch {
-  // Contexto no-electron (ej. test o build)
+} catch (err) {
+  console.error('[Desktop Preload] Failed to expose desktopAPI:', err);
 }

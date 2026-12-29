@@ -86,7 +86,16 @@ describe('Lobby Redesign V2 — Sketch Layout, Practice Selector, Inventory, Inb
     expect(dockHtml).toContain('Entrenamiento');
     expect(dockHtml).toContain('Campaña');
     expect(dockHtml).toContain('Jugar');
-    for (const tabId of ['training', 'replays', 'shop', 'missions', 'ranking', 'club', 'campaign', 'play']) {
+    for (const tabId of [
+      'training',
+      'replays',
+      'shop',
+      'missions',
+      'ranking',
+      'club',
+      'campaign',
+      'play'
+    ]) {
       expect(dockHtml).toContain(`data-testid="dock-tab-${tabId}"`);
     }
 
@@ -121,17 +130,36 @@ describe('Lobby Redesign V2 — Sketch Layout, Practice Selector, Inventory, Inb
 
   it('5. InboxDrawer unifies notifications, friend requests, and club invites', () => {
     userProfile.notifications = [
-      { id: 'n-1', title: '¡Subiste a Nv.12!', body: 'Has desbloqueado progreso.', createdAt: 1, read: false }
+      {
+        id: 'n-1',
+        title: '¡Subiste a Nv.12!',
+        body: 'Has desbloqueado progreso.',
+        createdAt: 1,
+        read: false
+      }
     ];
     presenceStore.incomingRequests = [
-      { friendshipId: 'f-1', userId: 'u-friend', username: 'AmigoPro', level: 8, avatarPresetId: 'preset_cyber_01' }
+      {
+        friendshipId: 'f-1',
+        userId: 'u-friend',
+        username: 'AmigoPro',
+        level: 8,
+        avatarPresetId: 'preset_cyber_01'
+      }
     ];
     clubStore.pendingInvites = [
       {
         id: 'ci-1',
         club_id: 'c-1',
         created_at: '2026-12-14T00:00:00Z',
-        club: { id: 'c-1', name: 'FC Cyber', acronym: 'CYB', crest_id: 'crest_shield', primary_color: '#00f5ff', accent_color: '#0f172a' }
+        club: {
+          id: 'c-1',
+          name: 'FC Cyber',
+          acronym: 'CYB',
+          crest_id: 'crest_shield',
+          primary_color: '#00f5ff',
+          accent_color: '#0f172a'
+        }
       }
     ];
 

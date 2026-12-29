@@ -180,7 +180,15 @@ describe('Match Progression Authentication & Claim Validation', () => {
         durationSeconds: 90,
         participants: [
           validParticipants[0],
-          { playerId: intruderId, won: false, draw: false, goals: 0, assists: 0, saves: 0, isMvp: false }
+          {
+            playerId: intruderId,
+            won: false,
+            draw: false,
+            goals: 0,
+            assists: 0,
+            saves: 0,
+            isMvp: false
+          }
         ]
       });
       expect(intruderRes.success).toBe(false);
@@ -238,9 +246,15 @@ describe('Match Progression Authentication & Claim Validation', () => {
       const created = await attacker.waitFor((m) => m.type === 'ROOM_CREATED');
 
       attacker.ws.send(
-        JSON.stringify({ type: 'START_MATCH_TOKEN', roomId: created.roomId, participantUserIds: [] })
+        JSON.stringify({
+          type: 'START_MATCH_TOKEN',
+          roomId: created.roomId,
+          participantUserIds: []
+        })
       );
-      const denied = await attacker.waitFor((m) => m.type === 'ERROR' && m.code === 'MATCH_TOKEN_DENIED');
+      const denied = await attacker.waitFor(
+        (m) => m.type === 'ERROR' && m.code === 'MATCH_TOKEN_DENIED'
+      );
       expect(denied.code).toBe('MATCH_TOKEN_DENIED');
 
       // Even if attacker tries REPORT_MATCH_PROGRESSION with a bogus token, it is rejected
@@ -323,7 +337,9 @@ describe('Match Progression Authentication & Claim Validation', () => {
           participantUserIds: [hostId, 'bbbb2222-2222-2222-2222-222222222222']
         })
       );
-      const denied = await host.waitFor((m) => m.type === 'ERROR' && m.code === 'MATCH_TOKEN_DENIED');
+      const denied = await host.waitFor(
+        (m) => m.type === 'ERROR' && m.code === 'MATCH_TOKEN_DENIED'
+      );
       expect(denied.code).toBe('MATCH_TOKEN_DENIED');
     });
 
@@ -341,9 +357,10 @@ describe('Match Progression Authentication & Claim Validation', () => {
         return null;
       });
 
-      const rpcSpy = vi
-        .spyOn(authService as any, 'callRpc')
-        .mockResolvedValue({ success: true, players: [{ player_id: hostId }, { player_id: guestId }] });
+      const rpcSpy = vi.spyOn(authService as any, 'callRpc').mockResolvedValue({
+        success: true,
+        players: [{ player_id: hostId }, { player_id: guestId }]
+      });
 
       // Ensure serviceRoleKey is set on singleton for the final legitimate call
       const origSingletonKey = (authService as any).serviceRoleKey;
@@ -401,8 +418,24 @@ describe('Match Progression Authentication & Claim Validation', () => {
           isPracticeMode: false,
           durationSeconds: 120,
           participants: [
-            { playerId: hostId, won: true, draw: false, goals: 2, assists: 0, saves: 0, isMvp: true },
-            { playerId: guestId, won: false, draw: false, goals: 0, assists: 0, saves: 0, isMvp: false }
+            {
+              playerId: hostId,
+              won: true,
+              draw: false,
+              goals: 2,
+              assists: 0,
+              saves: 0,
+              isMvp: true
+            },
+            {
+              playerId: guestId,
+              won: false,
+              draw: false,
+              goals: 0,
+              assists: 0,
+              saves: 0,
+              isMvp: false
+            }
           ]
         })
       );
@@ -430,8 +463,24 @@ describe('Match Progression Authentication & Claim Validation', () => {
           isPracticeMode: false,
           durationSeconds: 75,
           participants: [
-            { playerId: hostId, won: true, draw: false, goals: 2, assists: 0, saves: 0, isMvp: true },
-            { playerId: outsiderId, won: false, draw: false, goals: 0, assists: 0, saves: 0, isMvp: false }
+            {
+              playerId: hostId,
+              won: true,
+              draw: false,
+              goals: 2,
+              assists: 0,
+              saves: 0,
+              isMvp: true
+            },
+            {
+              playerId: outsiderId,
+              won: false,
+              draw: false,
+              goals: 0,
+              assists: 0,
+              saves: 0,
+              isMvp: false
+            }
           ]
         })
       );
@@ -464,8 +513,24 @@ describe('Match Progression Authentication & Claim Validation', () => {
           isPracticeMode: false,
           durationSeconds: 300,
           participants: [
-            { playerId: hostId, won: true, draw: false, goals: 3, assists: 1, saves: 1, isMvp: true },
-            { playerId: guestId, won: false, draw: false, goals: 1, assists: 0, saves: 2, isMvp: false }
+            {
+              playerId: hostId,
+              won: true,
+              draw: false,
+              goals: 3,
+              assists: 1,
+              saves: 1,
+              isMvp: true
+            },
+            {
+              playerId: guestId,
+              won: false,
+              draw: false,
+              goals: 1,
+              assists: 0,
+              saves: 2,
+              isMvp: false
+            }
           ]
         })
       );

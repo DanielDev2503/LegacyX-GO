@@ -4,15 +4,20 @@
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -b tsconfig.build.json",
-    "check": "tsc --noEmit",
+    "build": "tsc -b tsconfig.build.json && tsc -p tsconfig.preload.json && node scripts/emit-preload-cjs.mjs",
+    "check": "tsc --noEmit && tsc -p tsconfig.preload.json --noEmit",
+    "test": "vitest run",
     "start": "electron dist/main.js"
   },
   "dependencies": {
     "@legacyx/core": "*"
   },
+  "optionalDependencies": {
+    "steamworks.js": "^0.4.0"
+  },
   "devDependencies": {
     "@types/node": "^20.11.0",
+    "electron": "^45.8.2",
     "typescript": "^5.4.0"
   }
 }

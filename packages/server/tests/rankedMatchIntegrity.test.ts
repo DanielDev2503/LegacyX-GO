@@ -73,7 +73,10 @@ async function connectClient(url: string): Promise<TestClient> {
       return Promise.resolve(existing);
     }
     return new Promise<any>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('Timeout waiting for WS message')), timeoutMs);
+      const timer = setTimeout(
+        () => reject(new Error('Timeout waiting for WS message')),
+        timeoutMs
+      );
       waiters.push({
         predicate,
         resolve: (m) => {
@@ -90,7 +93,9 @@ async function connectClient(url: string): Promise<TestClient> {
   return { ws, messages, waitFor };
 }
 
-function makeProfile(overrides: Partial<UserProfileRecord> & { id: string; username: string }): UserProfileRecord {
+function makeProfile(
+  overrides: Partial<UserProfileRecord> & { id: string; username: string }
+): UserProfileRecord {
   return {
     id: overrides.id,
     username: overrides.username,
@@ -221,7 +226,15 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
       status: 'COMPLETED',
       participants: [
         { userId: 'host-1', team: 'red', elo: 0, goals: 2, assists: 0, saves: 0, isMvp: true },
-        { userId: 'victim-not-in-match', team: 'blue', elo: 10000, goals: 0, assists: 0, saves: 0, isMvp: false }
+        {
+          userId: 'victim-not-in-match',
+          team: 'blue',
+          elo: 10000,
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          isMvp: false
+        }
       ]
     });
 
@@ -248,7 +261,9 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
       }
       if (url.includes('/rest/v1/rpc/report_ranked_match')) {
         capturedRpcBody = JSON.parse(String(init?.body || '{}'));
-        return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+        return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), {
+          status: 200
+        });
       }
       return new Response(JSON.stringify({}), { status: 404 });
     });
@@ -265,7 +280,15 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
       status: 'COMPLETED',
       participants: [
         { userId: 'host-1', team: 'red', elo: 0, goals: 3, assists: 0, saves: 1, isMvp: true },
-        { userId: 'new-player', team: 'blue', elo: 10000, goals: 1, assists: 0, saves: 2, isMvp: false }
+        {
+          userId: 'new-player',
+          team: 'blue',
+          elo: 10000,
+          goals: 1,
+          assists: 0,
+          saves: 2,
+          isMvp: false
+        }
       ]
     });
 
@@ -274,7 +297,9 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
     expect(capturedRpcBody).toBeTruthy();
 
     const hostUpdate = capturedRpcBody.p_player_updates.find((u: any) => u.player_id === 'host-1');
-    const newPlayerUpdate = capturedRpcBody.p_player_updates.find((u: any) => u.player_id === 'new-player');
+    const newPlayerUpdate = capturedRpcBody.p_player_updates.find(
+      (u: any) => u.player_id === 'new-player'
+    );
 
     // Authoritative: 1400 vs 1000 (host win => +3, new-player loss => -3), NOT forged 0 vs 10000 (+32 / -32)
     expect(hostUpdate.elo_delta).toBe(calculateEloDelta(1400, 1000, 'win'));
@@ -329,7 +354,11 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
 
     vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'canary-host-token') {
-        return makeProfile({ id: 'canary-host-user', username: 'CanaryHost', role: 'representante' });
+        return makeProfile({
+          id: 'canary-host-user',
+          username: 'CanaryHost',
+          role: 'representante'
+        });
       }
       return null;
     });
@@ -389,8 +418,24 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
         winner: 'red',
         status: 'COMPLETED',
         participants: [
-          { userId: 'canary-host-user', team: 'red', elo: 0, goals: 1, assists: 0, saves: 0, isMvp: true },
-          { userId: 'canary-victim-not-in-room', team: 'blue', elo: 10000, goals: 0, assists: 0, saves: 0, isMvp: false }
+          {
+            userId: 'canary-host-user',
+            team: 'red',
+            elo: 0,
+            goals: 1,
+            assists: 0,
+            saves: 0,
+            isMvp: true
+          },
+          {
+            userId: 'canary-victim-not-in-room',
+            team: 'blue',
+            elo: 10000,
+            goals: 0,
+            assists: 0,
+            saves: 0,
+            isMvp: false
+          }
         ]
       })
     );
@@ -405,10 +450,20 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
 
     vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'host-token-legit') {
-        return makeProfile({ id: 'host-legit', username: 'LegitHost', role: 'representante', elo: 1200 });
+        return makeProfile({
+          id: 'host-legit',
+          username: 'LegitHost',
+          role: 'representante',
+          elo: 1200
+        });
       }
       if (token === 'guest-token-legit') {
-        return makeProfile({ id: 'guest-legit', username: 'LegitGuest', role: 'jugador', elo: 1100 });
+        return makeProfile({
+          id: 'guest-legit',
+          username: 'LegitGuest',
+          role: 'jugador',
+          elo: 1100
+        });
       }
       return null;
     });
@@ -427,7 +482,9 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
       }
       if (url.includes('/rest/v1/rpc/report_ranked_match')) {
         capturedRpcBody = JSON.parse(String(init?.body || '{}'));
-        return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+        return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), {
+          status: 200
+        });
       }
       return new Response(JSON.stringify({ success: true }), { status: 200 });
     });
@@ -490,8 +547,24 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
         winner: 'red',
         status: 'COMPLETED',
         participants: [
-          { userId: 'host-legit', team: 'red', elo: 0, goals: 2, assists: 0, saves: 1, isMvp: true },
-          { userId: 'guest-legit', team: 'blue', elo: 9999, goals: 1, assists: 0, saves: 0, isMvp: false }
+          {
+            userId: 'host-legit',
+            team: 'red',
+            elo: 0,
+            goals: 2,
+            assists: 0,
+            saves: 1,
+            isMvp: true
+          },
+          {
+            userId: 'guest-legit',
+            team: 'blue',
+            elo: 9999,
+            goals: 1,
+            assists: 0,
+            saves: 0,
+            isMvp: false
+          }
         ]
       })
     );
@@ -500,8 +573,12 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
     expect(res.success).toBe(true);
     expect(capturedRpcBody).toBeTruthy();
 
-    const hostUpdate = capturedRpcBody.p_player_updates.find((u: any) => u.player_id === 'host-legit');
-    const guestUpdate = capturedRpcBody.p_player_updates.find((u: any) => u.player_id === 'guest-legit');
+    const hostUpdate = capturedRpcBody.p_player_updates.find(
+      (u: any) => u.player_id === 'host-legit'
+    );
+    const guestUpdate = capturedRpcBody.p_player_updates.find(
+      (u: any) => u.player_id === 'guest-legit'
+    );
     expect(hostUpdate.elo_delta).toBe(calculateEloDelta(1200, 1100, 'win'));
     expect(guestUpdate.elo_delta).toBe(calculateEloDelta(1100, 1200, 'loss'));
   });
@@ -512,7 +589,12 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
 
     vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'host-tok-kick') {
-        return makeProfile({ id: 'host-kick', username: 'HostKick', role: 'representante', elo: 1200 });
+        return makeProfile({
+          id: 'host-kick',
+          username: 'HostKick',
+          role: 'representante',
+          elo: 1200
+        });
       }
       if (token === 'guest-tok-kick') {
         return makeProfile({ id: 'guest-kick', username: 'GuestKick', role: 'jugador', elo: 1100 });
@@ -524,7 +606,10 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
 
     const host = await connectClient(server.url);
     const guest = await connectClient(server.url);
-    cleanups.push(() => host.ws.close(), () => guest.ws.close());
+    cleanups.push(
+      () => host.ws.close(),
+      () => guest.ws.close()
+    );
 
     host.ws.send(
       JSON.stringify({

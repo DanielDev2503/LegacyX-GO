@@ -35,8 +35,14 @@ export class MatchStatsPanel {
 
   private getTrack(): HTMLElement | null {
     if (typeof document === 'undefined') return null;
-    return (typeof document.getElementById === 'function' ? document.getElementById('carouselTrack') : null) ||
-           (typeof document.querySelector === 'function' ? document.querySelector('.carousel-track') : null) as HTMLElement | null;
+    return (
+      (typeof document.getElementById === 'function'
+        ? document.getElementById('carouselTrack')
+        : null) ||
+      ((typeof document.querySelector === 'function'
+        ? document.querySelector('.carousel-track')
+        : null) as HTMLElement | null)
+    );
   }
 
   private buildDOM(): void {
@@ -58,7 +64,10 @@ export class MatchStatsPanel {
         slideStats.appendChild(dummyOverlay);
       }
     } else {
-      let existingOverlay = document.getElementById('match-stats-overlay') || document.getElementById('matchStatsModal') || document.getElementById('match-stats-panel');
+      let existingOverlay =
+        document.getElementById('match-stats-overlay') ||
+        document.getElementById('matchStatsModal') ||
+        document.getElementById('match-stats-panel');
       if (!existingOverlay) {
         existingOverlay = document.createElement('div');
         existingOverlay.id = 'match-stats-overlay';
@@ -79,7 +88,11 @@ export class MatchStatsPanel {
     this.overlayEl = overlay;
     this.element = overlay;
 
-    let wrapper = (typeof overlay.querySelector === 'function' ? overlay.querySelector('.match-stats-wrapper') : null) as HTMLElement | null;
+    let wrapper = (
+      typeof overlay.querySelector === 'function'
+        ? overlay.querySelector('.match-stats-wrapper')
+        : null
+    ) as HTMLElement | null;
     if (!wrapper) {
       wrapper = document.createElement('div');
       wrapper.className = 'match-stats-wrapper stats-slide-wrapper';
@@ -93,7 +106,11 @@ export class MatchStatsPanel {
     }
     this.wrapperEl = wrapper;
 
-    let content = (typeof wrapper.querySelector === 'function' ? wrapper.querySelector('.stats-card, .match-stats-card') : null) as HTMLElement | null;
+    let content = (
+      typeof wrapper.querySelector === 'function'
+        ? wrapper.querySelector('.stats-card, .match-stats-card')
+        : null
+    ) as HTMLElement | null;
     if (!content) {
       content = document.createElement('div');
       content.className = 'stats-card match-stats-card';
@@ -101,7 +118,11 @@ export class MatchStatsPanel {
     }
     this.containerEl = content;
 
-    let statsBtn = (typeof wrapper.querySelector === 'function' ? wrapper.querySelector('#stats-to-menu-btn') : null) as HTMLButtonElement | null;
+    let statsBtn = (
+      typeof wrapper.querySelector === 'function'
+        ? wrapper.querySelector('#stats-to-menu-btn')
+        : null
+    ) as HTMLButtonElement | null;
     if (!statsBtn) {
       statsBtn = document.createElement('button') as HTMLButtonElement;
       statsBtn.id = 'stats-to-menu-btn';
@@ -120,7 +141,10 @@ export class MatchStatsPanel {
         if (track) {
           track.style.transform = 'translateX(-100vw)';
         }
-        if (typeof window !== 'undefined' && typeof (window as any).scoreboardHUD?.showLobbySlide === 'function') {
+        if (
+          typeof window !== 'undefined' &&
+          typeof (window as any).scoreboardHUD?.showLobbySlide === 'function'
+        ) {
           (window as any).scoreboardHUD.showLobbySlide();
         }
 
@@ -151,7 +175,10 @@ export class MatchStatsPanel {
           if (track) {
             track.style.transform = 'translateX(-100vw)';
           }
-          if (typeof window !== 'undefined' && typeof (window as any).scoreboardHUD?.showLobbySlide === 'function') {
+          if (
+            typeof window !== 'undefined' &&
+            typeof (window as any).scoreboardHUD?.showLobbySlide === 'function'
+          ) {
             (window as any).scoreboardHUD.showLobbySlide();
           }
 
@@ -171,10 +198,16 @@ export class MatchStatsPanel {
         }
 
         // 2. Manejo de acordeón para desglose de puntos (botón ▼/▲ o click en fila)
-        const toggleBtn = (typeof target.closest === 'function' ? target.closest('.btn-toggle-breakdown, .accordion-toggle-btn') : null) as HTMLElement | null;
+        const toggleBtn = (
+          typeof target.closest === 'function'
+            ? target.closest('.btn-toggle-breakdown, .accordion-toggle-btn')
+            : null
+        ) as HTMLElement | null;
         if (toggleBtn) {
           const playerId = toggleBtn.getAttribute('data-player-id');
-          const breakdownRow = this.element?.querySelector(`.breakdown-row[data-player-id="${playerId}"]`) as HTMLElement | null;
+          const breakdownRow = this.element?.querySelector(
+            `.breakdown-row[data-player-id="${playerId}"]`
+          ) as HTMLElement | null;
           if (breakdownRow) {
             const isExpanded = breakdownRow.classList.toggle('active');
             breakdownRow.style.display = isExpanded ? 'table-row' : 'none';
@@ -188,12 +221,18 @@ export class MatchStatsPanel {
           return;
         }
 
-        const playerRow = (typeof target.closest === 'function' ? target.closest('tr:not(.breakdown-row)') : null) as HTMLElement | null;
+        const playerRow = (
+          typeof target.closest === 'function' ? target.closest('tr:not(.breakdown-row)') : null
+        ) as HTMLElement | null;
         if (playerRow) {
-          const btn = playerRow.querySelector('.btn-toggle-breakdown, .accordion-toggle-btn') as HTMLElement | null;
+          const btn = playerRow.querySelector(
+            '.btn-toggle-breakdown, .accordion-toggle-btn'
+          ) as HTMLElement | null;
           const playerId = btn?.getAttribute('data-player-id');
           if (playerId) {
-            const breakdownRow = this.element?.querySelector(`.breakdown-row[data-player-id="${playerId}"]`) as HTMLElement | null;
+            const breakdownRow = this.element?.querySelector(
+              `.breakdown-row[data-player-id="${playerId}"]`
+            ) as HTMLElement | null;
             if (breakdownRow) {
               const isExpanded = breakdownRow.classList.toggle('active');
               breakdownRow.style.display = isExpanded ? 'table-row' : 'none';
@@ -247,7 +286,10 @@ export class MatchStatsPanel {
     if (track) {
       track.style.transform = 'translateX(0vw)';
     }
-    if (typeof window !== 'undefined' && typeof (window as any).scoreboardHUD?.showStatsSlide === 'function') {
+    if (
+      typeof window !== 'undefined' &&
+      typeof (window as any).scoreboardHUD?.showStatsSlide === 'function'
+    ) {
       (window as any).scoreboardHUD.showStatsSlide();
     }
 
@@ -284,8 +326,11 @@ export class MatchStatsPanel {
     if (!this.containerEl) return;
 
     const stats = this.currentStats;
-    const sortedStats = [...stats].sort((a, b) => (b.totalPoints ?? b.points) - (a.totalPoints ?? a.points));
-    const calculatedMvpId = this.currentMvpId ?? (sortedStats.length > 0 ? sortedStats[0].playerId : null);
+    const sortedStats = [...stats].sort(
+      (a, b) => (b.totalPoints ?? b.points) - (a.totalPoints ?? a.points)
+    );
+    const calculatedMvpId =
+      this.currentMvpId ?? (sortedStats.length > 0 ? sortedStats[0].playerId : null);
     const mvpPlayer = sortedStats.find((s) => s.playerId === calculatedMvpId);
 
     const redPlayers = sortedStats.filter((p) => p.team === 'red' || (p.team as any) === 1);
@@ -299,11 +344,11 @@ export class MatchStatsPanel {
       const totalPointsVal = p.totalPoints ?? p.points;
       const isExpanded = this.expandedPlayerIds.has(p.playerId);
 
-      const rowBg = isMvp
-        ? 'rgba(234, 179, 8, 0.14)'
-        : 'rgba(30, 41, 59, 0.3)';
+      const rowBg = isMvp ? 'rgba(234, 179, 8, 0.14)' : 'rgba(30, 41, 59, 0.3)';
 
-      const borderStyle = isMvp ? 'border-left: 3px solid #ffd700;' : 'border-left: 3px solid transparent;';
+      const borderStyle = isMvp
+        ? 'border-left: 3px solid #ffd700;'
+        : 'border-left: 3px solid transparent;';
 
       const touchesPts = (p.touches || 0) * 2;
       const passesPts = (p.passes || 0) * 10;
@@ -320,7 +365,17 @@ export class MatchStatsPanel {
       const ownGoals = (p as any).ownGoals || 0;
       const ownGoalsPts = ownGoals * -50;
       const hattrickPts = p.hasHattrickBonus ? 100 : 0;
-      const exactCalcTotal = touchesPts + passesPts + shotsNormPts + shotsCurvePts + assistsNormPts + assistsCurvePts + savesPts + goalsPts + ownGoalsPts + hattrickPts;
+      const exactCalcTotal =
+        touchesPts +
+        passesPts +
+        shotsNormPts +
+        shotsCurvePts +
+        assistsNormPts +
+        assistsCurvePts +
+        savesPts +
+        goalsPts +
+        ownGoalsPts +
+        hattrickPts;
 
       return `
         <tr style="background: ${rowBg}; ${borderStyle} transition: background 0.15s ease;" class="${isMvp ? 'mvp-row' : ''}">
@@ -372,11 +427,15 @@ export class MatchStatsPanel {
       `;
     };
 
-    const emptyRow = '<tr><td colspan="7" style="text-align: center; padding: 14px; color: #94A3B8; font-size: 0.8rem;">Sin jugadores</td></tr>';
+    const emptyRow =
+      '<tr><td colspan="7" style="text-align: center; padding: 14px; color: #94A3B8; font-size: 0.8rem;">Sin jugadores</td></tr>';
     const redRowsHtml = redPlayers.length > 0 ? redPlayers.map(renderPlayerRow).join('') : emptyRow;
-    const blueRowsHtml = bluePlayers.length > 0 ? bluePlayers.map(renderPlayerRow).join('') : emptyRow;
+    const blueRowsHtml =
+      bluePlayers.length > 0 ? bluePlayers.map(renderPlayerRow).join('') : emptyRow;
 
-    const mvpDisplayName = mvpPlayer ? (mvpPlayer.playerName || mvpPlayer.nickname || 'Jugador') : 'Sin MVP';
+    const mvpDisplayName = mvpPlayer
+      ? mvpPlayer.playerName || mvpPlayer.nickname || 'Jugador'
+      : 'Sin MVP';
     const mvpPoints = mvpPlayer ? (mvpPlayer.totalPoints ?? mvpPlayer.points) : 0;
 
     this.containerEl.innerHTML = `
@@ -458,7 +517,11 @@ export class MatchStatsPanel {
 
   public renderStatsToMenuButton(): void {
     if (!this.wrapperEl) return;
-    let statsBtn = (typeof this.wrapperEl.querySelector === 'function' ? this.wrapperEl.querySelector('#stats-to-menu-btn') : null) as HTMLButtonElement | null;
+    let statsBtn = (
+      typeof this.wrapperEl.querySelector === 'function'
+        ? this.wrapperEl.querySelector('#stats-to-menu-btn')
+        : null
+    ) as HTMLButtonElement | null;
     if (!statsBtn && typeof document !== 'undefined') {
       statsBtn = document.createElement('button') as HTMLButtonElement;
       statsBtn.id = 'stats-to-menu-btn';

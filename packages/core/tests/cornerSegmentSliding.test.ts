@@ -126,4 +126,3 @@ describe('Corner Segment Sliding and Endpoint Collision Resolution', () => {
     expect(disc.vel.y).toBeGreaterThan(0);
   });
 });
-

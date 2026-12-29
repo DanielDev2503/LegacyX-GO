@@ -140,4 +140,3 @@ describe('Golden Goal (Sudden Death) Overtime Mechanics', () => {
     expect(engine.isGoldenGoal).toBe(false);
   });
 });
-

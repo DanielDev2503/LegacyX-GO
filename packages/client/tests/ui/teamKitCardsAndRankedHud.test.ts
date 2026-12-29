@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { gameUI, type PlayerStatEntry, type TeamKitConfig } from '../../src/ui/state/gameUI.svelte.js';
+import {
+  gameUI,
+  type PlayerStatEntry,
+  type TeamKitConfig
+} from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { getKitPatternCss, KIT_PATTERNS } from '../../src/ui/utils/kitPatterns.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
@@ -222,7 +226,16 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
 
   describe('4. Real Team Jersey Patterns Across VS Banner, PostMatchCarousel & TeamSelectModal', () => {
     it('renders getKitPatternCss / KitPatternBadge across all 8 patterns in InGameHUD, PostMatchCarousel, and TeamSelectModal', () => {
-      const patterns = ['solid', 'vertical', 'hoop', 'vertical_stripe', 'diagonal_right', 'diagonal_left', 'halves', 'checkerboard'] as const;
+      const patterns = [
+        'solid',
+        'vertical',
+        'hoop',
+        'vertical_stripe',
+        'diagonal_right',
+        'diagonal_left',
+        'halves',
+        'checkerboard'
+      ] as const;
       expect(KIT_PATTERNS.length).toBeGreaterThanOrEqual(8);
 
       for (const pattern of patterns) {

@@ -12,7 +12,7 @@
     onClose: () => void;
   }
 
-  let { isOpen = false, onClose }: Props = $props();
+  const { isOpen = false, onClose }: Props = $props();
 
   const PLAYABLE_DRILLS = [
     { id: 'move', shortLabel: 'Mover', title: 'Control y Desplazamiento' },
@@ -33,22 +33,18 @@
   let wasOpen = false;
   let autoAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let activeDrill = $derived(PLAYABLE_DRILLS[currentDrill] ?? PLAYABLE_DRILLS[0]!);
-  let controlSummary = $derived(
+  const activeDrill = $derived(PLAYABLE_DRILLS[currentDrill] ?? PLAYABLE_DRILLS[0]!);
+  const controlSummary = $derived(
     buildTutorialControlSummary(gameUI.keybinds, gameUI.settings.gamepadBinds)
   );
-  let isMobileView = $derived(gameUI.isMobileLayout || controlMode === 'mobile');
+  const isMobileView = $derived(gameUI.isMobileLayout || controlMode === 'mobile');
 
   $effect(() => {
     if (isOpen && !wasOpen) {
       currentDrill = 0;
       completedDrills = [false, false, false, false, false];
       showControlsSheet = false;
-      controlMode = gameUI.isGamepadActive
-        ? 'gamepad'
-        : gameUI.isMobileLayout
-          ? 'mobile'
-          : 'pc';
+      controlMode = gameUI.isGamepadActive ? 'gamepad' : gameUI.isMobileLayout ? 'mobile' : 'pc';
     }
     wasOpen = isOpen;
     return () => {
@@ -151,7 +147,9 @@
       <header class="tutorial-header">
         <div class="tutorial-title-wrap">
           <div class="tutorial-meta-row">
-            <span class="tutorial-badge">PRÁCTICA EN CANCHA · {currentDrill + 1}/{TOTAL_DRILLS}</span>
+            <span class="tutorial-badge"
+              >PRÁCTICA EN CANCHA · {currentDrill + 1}/{TOTAL_DRILLS}</span
+            >
             {#if isMobileView}
               <span class="tutorial-device-pill">MÓVIL</span>
             {/if}
@@ -248,13 +246,37 @@
             <div class="sheet-card">
               <h3 class="sheet-title">Teclado (PC)</h3>
               <div class="sheet-rows">
-                <div class="sheet-row"><span>Mover</span><kbd>{controlSummary.pc.up.label} {controlSummary.pc.left.label} {controlSummary.pc.down.label} {controlSummary.pc.right.label}</kbd></div>
-                <div class="sheet-row"><span>Patear</span><kbd>{controlSummary.pc.kick.label}</kbd></div>
-                <div class="sheet-row"><span>Turbo · Estamina</span><kbd>{controlSummary.pc.turbo.label}</kbd></div>
-                <div class="sheet-row"><span>Dash · Impulso</span><kbd>{controlSummary.pc.dash.label}</kbd></div>
-                <div class="sheet-row"><span>Curva Magnus</span><kbd>{controlSummary.pc.curveLeft.label} / {controlSummary.pc.curveRight.label}</kbd></div>
-                <div class="sheet-row"><span>Cámara al Balón</span><kbd>{controlSummary.pc.focusBall.label}</kbd></div>
-                <div class="sheet-row"><span>Pausa · Menú · Chat</span><kbd>{controlSummary.pc.pause.label} · {controlSummary.pc.menu.label} · {controlSummary.pc.chat.label}</kbd></div>
+                <div class="sheet-row">
+                  <span>Mover</span><kbd
+                    >{controlSummary.pc.up.label}
+                    {controlSummary.pc.left.label}
+                    {controlSummary.pc.down.label}
+                    {controlSummary.pc.right.label}</kbd
+                  >
+                </div>
+                <div class="sheet-row">
+                  <span>Patear</span><kbd>{controlSummary.pc.kick.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Turbo · Estamina</span><kbd>{controlSummary.pc.turbo.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Dash · Impulso</span><kbd>{controlSummary.pc.dash.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Curva Magnus</span><kbd
+                    >{controlSummary.pc.curveLeft.label} / {controlSummary.pc.curveRight.label}</kbd
+                  >
+                </div>
+                <div class="sheet-row">
+                  <span>Cámara al Balón</span><kbd>{controlSummary.pc.focusBall.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Pausa · Menú · Chat</span><kbd
+                    >{controlSummary.pc.pause.label} · {controlSummary.pc.menu.label} · {controlSummary
+                      .pc.chat.label}</kbd
+                  >
+                </div>
               </div>
             </div>
 
@@ -262,11 +284,24 @@
               <h3 class="sheet-title">{controlMode === 'gamepad' ? 'Mando' : 'Móvil y Mando'}</h3>
               <div class="sheet-rows">
                 <div class="sheet-row"><span>Joystick Izquierdo 360°</span><kbd>Mover</kbd></div>
-                <div class="sheet-row"><span>Patear</span><kbd>{controlSummary.gamepad.kick.label}</kbd></div>
-                <div class="sheet-row"><span>Turbo · Estamina</span><kbd>{controlSummary.gamepad.turbo.label}</kbd></div>
-                <div class="sheet-row"><span>Dash · Impulso</span><kbd>{controlSummary.gamepad.dash.label}</kbd></div>
-                <div class="sheet-row"><span>Curva Magnus</span><kbd>{controlSummary.gamepad.curveLeft.label} / {controlSummary.gamepad.curveRight.label}</kbd></div>
-                <div class="sheet-row"><span>Cámara al Balón</span><kbd>{controlSummary.gamepad.focusBall.label}</kbd></div>
+                <div class="sheet-row">
+                  <span>Patear</span><kbd>{controlSummary.gamepad.kick.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Turbo · Estamina</span><kbd>{controlSummary.gamepad.turbo.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Dash · Impulso</span><kbd>{controlSummary.gamepad.dash.label}</kbd>
+                </div>
+                <div class="sheet-row">
+                  <span>Curva Magnus</span><kbd
+                    >{controlSummary.gamepad.curveLeft.label} / {controlSummary.gamepad.curveRight
+                      .label}</kbd
+                  >
+                </div>
+                <div class="sheet-row">
+                  <span>Cámara al Balón</span><kbd>{controlSummary.gamepad.focusBall.label}</kbd>
+                </div>
               </div>
             </div>
           </div>
@@ -274,9 +309,7 @@
       </div>
 
       <footer class="tutorial-footer">
-        <button type="button" class="tut-btn-ghost" onclick={handleFinish}>
-          Saltar
-        </button>
+        <button type="button" class="tut-btn-ghost" onclick={handleFinish}> Saltar </button>
 
         <div class="tut-nav-group">
           {#if !showControlsSheet && currentDrill > 0}
@@ -309,10 +342,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: max(0.5rem, env(safe-area-inset-top))
-      max(0.5rem, env(safe-area-inset-right))
-      max(0.5rem, env(safe-area-inset-bottom))
-      max(0.5rem, env(safe-area-inset-left));
+    padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
     box-sizing: border-box;
     overflow: hidden;
   }

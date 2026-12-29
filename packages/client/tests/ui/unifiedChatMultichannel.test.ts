@@ -88,7 +88,11 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
 
     // /s -> room callback (even if currently on global)
     chatStore.selectInGameChannel('global');
-    const rS = chatStore.dispatchMultichannelInput('/s !gg buena', chatStore.activeInGameChannel, sendRoomFn);
+    const rS = chatStore.dispatchMultichannelInput(
+      '/s !gg buena',
+      chatStore.activeInGameChannel,
+      sendRoomFn
+    );
     expect(rS).toEqual({ ok: true, routedChannel: 'room' });
     expect(roomSent).toEqual(['!gg buena']);
 
@@ -101,7 +105,11 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     expect(rG).toEqual({ ok: true, routedChannel: 'global' });
 
     // /w <nick> <msg> -> DM resolved by friend nickname
-    const rW = chatStore.dispatchMultichannelInput('/w AmigoPro entras a sala?', 'room', sendRoomFn);
+    const rW = chatStore.dispatchMultichannelInput(
+      '/w AmigoPro entras a sala?',
+      'room',
+      sendRoomFn
+    );
     expect(rW).toEqual({ ok: true, routedChannel: 'dm' });
     expect(chatStore.activeDmPeerId).toBe('user-friend');
 
@@ -126,7 +134,11 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
       expect.objectContaining({ type: 'GLOBAL_CHAT_SEND', text: 'buscando amistoso' })
     );
     expect(sharedSignaling.send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'DM_SEND', receiverId: 'user-friend', text: 'entras a sala?' })
+      expect.objectContaining({
+        type: 'DM_SEND',
+        receiverId: 'user-friend',
+        text: 'entras a sala?'
+      })
     );
     expect(sharedSignaling.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'DM_SEND', receiverId: 'user-rival', text: 'dale!' })

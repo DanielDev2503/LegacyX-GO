@@ -202,9 +202,7 @@ function makeSampleV3Replay(overrides?: Partial<LxrReplayV3>): LxrReplayV3 {
     minimapOpacity: 0.72,
     minimapSize: 220,
     minimapCameraFrustum: false,
-    initialChatMessages: [
-      { t: 0, kind: 'system', sender: 'Sistema', text: 'Inicio de Ranked' }
-    ],
+    initialChatMessages: [{ t: 0, kind: 'system', sender: 'Sistema', text: 'Inicio de Ranked' }],
     initialUiOverlay: {
       overlay: 'NONE',
       activeSlide: 'GAME',
@@ -233,7 +231,11 @@ function makeSampleV3Replay(overrides?: Partial<LxrReplayV3>): LxrReplayV3 {
     hudEvents: [
       { t: 0.05, type: 'banner', payload: { kind: 'VS', label: 'ROJ VS AZU', durationMs: 200 } },
       { t: 0.1, type: 'telemetry', payload: { pingMs: 28, fps: 144 } },
-      { t: 0.15, type: 'chat', payload: { kind: 'chat', sender: 'Ace', senderTeam: 'RED', text: 'Buen pase!' } },
+      {
+        t: 0.15,
+        type: 'chat',
+        payload: { kind: 'chat', sender: 'Ace', senderTeam: 'RED', text: 'Buen pase!' }
+      },
       {
         t: 0.2,
         type: 'score_event',
@@ -253,7 +255,11 @@ function makeSampleV3Replay(overrides?: Partial<LxrReplayV3>): LxrReplayV3 {
           }
         }
       },
-      { t: 0.3, type: 'banner', payload: { kind: 'GOAL_REPLAY', label: 'REPETICIÓN DEL GOL', scorerName: 'Ace' } },
+      {
+        t: 0.3,
+        type: 'banner',
+        payload: { kind: 'GOAL_REPLAY', label: 'REPETICIÓN DEL GOL', scorerName: 'Ace' }
+      },
       {
         t: 0.4,
         type: 'ui_overlay',
@@ -271,7 +277,10 @@ function makeSampleV3Replay(overrides?: Partial<LxrReplayV3>): LxrReplayV3 {
     frames: [
       { t: 0, snapshot: makeSnapshot({ matchTimer: 95, redScore: 1, blueScore: 1 }) },
       { t: 0.25, snapshot: makeSnapshot({ matchTimer: 94.75, redScore: 2, blueScore: 1 }) },
-      { t: 0.45, snapshot: makeSnapshot({ phase: 3.5, matchTimer: 94.55, redScore: 2, blueScore: 1 }) }
+      {
+        t: 0.45,
+        snapshot: makeSnapshot({ phase: 3.5, matchTimer: 94.55, redScore: 2, blueScore: 1 })
+      }
     ],
     ...overrides
   };
@@ -326,7 +335,12 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
       minimapSize: 215,
       minimapCameraFrustum: false,
       initialChatMessages: [{ t: 0, kind: 'system', sender: 'Sala', text: 'Pre-partido' }],
-      initialUiOverlay: { overlay: 'NONE', activeSlide: 'GAME', isPaused: false, postMatchStats: null },
+      initialUiOverlay: {
+        overlay: 'NONE',
+        activeSlide: 'GAME',
+        isPaused: false,
+        postMatchStats: null
+      },
       players: [{ id: 1, nickname: 'Capt', team: 'red', number: 10 }]
     });
     expect(started).toBe(true);
@@ -340,14 +354,29 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     nowMs = 1200;
     matchRecorder.recordTelemetry(34, 120);
     nowMs = 1250;
-    matchRecorder.recordScoreEvent({ kind: 'GOAL', points: 100, label: 'GOLAZO', playerName: 'Capt', team: 'red' });
+    matchRecorder.recordScoreEvent({
+      kind: 'GOAL',
+      points: 100,
+      label: 'GOLAZO',
+      playerName: 'Capt',
+      team: 'red'
+    });
     nowMs = 1300;
     matchRecorder.recordChat({ kind: 'chat', sender: 'Capt', senderTeam: 'RED', text: 'Vamos!' });
     nowMs = 1350;
-    matchRecorder.recordBanner({ kind: 'GOAL_REPLAY' as any, label: 'REPETICIÓN DEL GOL', scorerName: 'Capt' });
+    matchRecorder.recordBanner({
+      kind: 'GOAL_REPLAY' as any,
+      label: 'REPETICIÓN DEL GOL',
+      scorerName: 'Capt'
+    });
     nowMs = 1400;
     matchRecorder.updateMetadata({
-      redKit: { tag: 'NEW', primaryColor: '#10b981', secondaryColor: '#000', pattern: 'checkerboard' }
+      redKit: {
+        tag: 'NEW',
+        primaryColor: '#10b981',
+        secondaryColor: '#000',
+        pattern: 'checkerboard'
+      }
     });
     nowMs = 1450;
     matchRecorder.recordUiOverlay({
@@ -372,7 +401,14 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     expect(recorded.initialChatMessages).toHaveLength(1);
 
     const eventTypes = recorded.hudEvents.map((e) => e.type);
-    expect(eventTypes).toEqual(['telemetry', 'score_event', 'chat', 'banner', 'kits_updated', 'ui_overlay']);
+    expect(eventTypes).toEqual([
+      'telemetry',
+      'score_event',
+      'chat',
+      'banner',
+      'kits_updated',
+      'ui_overlay'
+    ]);
 
     const gz = await compressReplayGzip(recorded);
     const decoded = await decompressReplayGzip(gz);
@@ -537,7 +573,10 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
 
     let capturedOptions: Record<string, unknown> | undefined;
     const origSetTheme = GameRenderer.prototype.setTheme;
-    const setThemeSpy = vi.spyOn(GameRenderer.prototype, 'setTheme').mockImplementation(function (this: GameRenderer, theme) {
+    const setThemeSpy = vi.spyOn(GameRenderer.prototype, 'setTheme').mockImplementation(function (
+      this: GameRenderer,
+      theme
+    ) {
       callOrder.push(`setTheme:${theme}`);
       return origSetTheme.call(this, theme);
     });
@@ -622,7 +661,7 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     );
     expect(modalSrc).toContain('<MatchScoreboard');
     expect(modalSrc).toContain('<KitPatternBadge');
-    expect(modalSrc).toContain('class:is-ranked={hudRoomType === \'ranked\'}');
+    expect(modalSrc).toContain("class:is-ranked={hudRoomType === 'ranked'}");
     expect(modalSrc).toContain('hud-top-right-card');
     expect(modalSrc).toContain('hud-telemetry-corner');
     expect(modalSrc).toContain('hud-sliding-event-container');
@@ -635,13 +674,46 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
   });
 
   it('prevents stuck MENÚ DE SALA when overlay is NONE even if activeSlide is MENU, keeps long-lived chat, and syncs phase transitions', () => {
-    expect(resolveReplayOverlayView({ overlay: 'NONE', activeSlide: 'MENU', isPaused: false, postMatchStats: null })).toBe('NONE');
-    expect(resolveReplayOverlayView({ overlay: 'TEAM_MANAGEMENT', activeSlide: 'MENU', isPaused: false, postMatchStats: null })).toBe('MENU');
-    expect(resolveReplayOverlayView({ overlay: 'TEAM_MANAGEMENT', activeSlide: 'STATS', isPaused: false, postMatchStats: null })).toBe('STATS');
-    expect(resolveReplayOverlayView({ overlay: 'STATS', activeSlide: 'MENU', isPaused: false, postMatchStats: null })).toBe('STATS');
+    expect(
+      resolveReplayOverlayView({
+        overlay: 'NONE',
+        activeSlide: 'MENU',
+        isPaused: false,
+        postMatchStats: null
+      })
+    ).toBe('NONE');
+    expect(
+      resolveReplayOverlayView({
+        overlay: 'TEAM_MANAGEMENT',
+        activeSlide: 'MENU',
+        isPaused: false,
+        postMatchStats: null
+      })
+    ).toBe('MENU');
+    expect(
+      resolveReplayOverlayView({
+        overlay: 'TEAM_MANAGEMENT',
+        activeSlide: 'STATS',
+        isPaused: false,
+        postMatchStats: null
+      })
+    ).toBe('STATS');
+    expect(
+      resolveReplayOverlayView({
+        overlay: 'STATS',
+        activeSlide: 'MENU',
+        isPaused: false,
+        postMatchStats: null
+      })
+    ).toBe('STATS');
 
     const replay = makeSampleV3Replay({
-      initialUiOverlay: { overlay: 'NONE', activeSlide: 'MENU', isPaused: false, postMatchStats: null },
+      initialUiOverlay: {
+        overlay: 'NONE',
+        activeSlide: 'MENU',
+        isPaused: false,
+        postMatchStats: null
+      },
       hudEvents: [{ t: 0.1, type: 'telemetry', payload: { pingMs: 12, fps: 60 } }],
       chatMessages: [
         { t: 0, kind: 'system', sender: 'Sala', text: 'Inicio' },
@@ -676,8 +748,12 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
       gameUI.handleMatchPhaseTransition(0, true);
       gameUI.handleMatchPhaseTransition(2);
       gameUI.handleMatchPhaseTransition(5);
-      expect(events.some((e) => e.kind === 'ui_overlay' && e.detail.activeModal === 'NONE')).toBe(true);
-      expect(events.some((e) => e.kind === 'ui_overlay' && e.detail.activeModal === 'STATS')).toBe(true);
+      expect(events.some((e) => e.kind === 'ui_overlay' && e.detail.activeModal === 'NONE')).toBe(
+        true
+      );
+      expect(events.some((e) => e.kind === 'ui_overlay' && e.detail.activeModal === 'STATS')).toBe(
+        true
+      );
     } finally {
       gameUI.onHudStateChange = prevCallback;
       gameUI.activeModal = 'NONE';
@@ -705,10 +781,20 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     let clusterCount = 0;
     let hasCues = false;
     for (let i = 0; i <= bytes.length - 4; i++) {
-      if (bytes[i] === 0x1f && bytes[i + 1] === 0x43 && bytes[i + 2] === 0xb6 && bytes[i + 3] === 0x75) {
+      if (
+        bytes[i] === 0x1f &&
+        bytes[i + 1] === 0x43 &&
+        bytes[i + 2] === 0xb6 &&
+        bytes[i + 3] === 0x75
+      ) {
         clusterCount++;
       }
-      if (bytes[i] === 0x1c && bytes[i + 1] === 0x53 && bytes[i + 2] === 0xbb && bytes[i + 3] === 0x6b) {
+      if (
+        bytes[i] === 0x1c &&
+        bytes[i + 1] === 0x53 &&
+        bytes[i + 2] === 0xbb &&
+        bytes[i + 3] === 0x6b
+      ) {
         hasCues = true;
       }
     }
@@ -719,7 +805,10 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     let encodedDurationMs = 0;
     for (let i = 0; i <= bytes.length - 11; i++) {
       if (bytes[i] === 0x44 && bytes[i + 1] === 0x89 && bytes[i + 2] === 0x88) {
-        encodedDurationMs = new DataView(bytes.buffer, bytes.byteOffset + i + 3, 8).getFloat64(0, false);
+        encodedDurationMs = new DataView(bytes.buffer, bytes.byteOffset + i + 3, 8).getFloat64(
+          0,
+          false
+        );
         break;
       }
     }

@@ -44,11 +44,19 @@ export class TeamSelectModal {
   constructor(uiStateMachine?: UIStateMachine) {
     this.uiStateMachine = uiStateMachine;
     this.menuEl = document.getElementById('ingame-menu');
-    this.closeBtn = document.getElementById('menu-close-btn') || document.getElementById('btn-close-modal');
-    this.returnGameBtn = document.getElementById('btn-return-game') || document.getElementById('btn-back');
-    this.slideToStatsBtn = (typeof this.menuEl?.querySelector === 'function'
-      ? this.menuEl.querySelector('#lobby-to-stats-btn, #teamselect-to-stats-btn, #menu-to-stats-btn') as HTMLButtonElement | null
-      : null) || (document.getElementById('lobby-to-stats-btn') || document.getElementById('teamselect-to-stats-btn') || document.getElementById('menu-to-stats-btn')) as HTMLButtonElement | null;
+    this.closeBtn =
+      document.getElementById('menu-close-btn') || document.getElementById('btn-close-modal');
+    this.returnGameBtn =
+      document.getElementById('btn-return-game') || document.getElementById('btn-back');
+    this.slideToStatsBtn =
+      (typeof this.menuEl?.querySelector === 'function'
+        ? (this.menuEl.querySelector(
+            '#lobby-to-stats-btn, #teamselect-to-stats-btn, #menu-to-stats-btn'
+          ) as HTMLButtonElement | null)
+        : null) ||
+      ((document.getElementById('lobby-to-stats-btn') ||
+        document.getElementById('teamselect-to-stats-btn') ||
+        document.getElementById('menu-to-stats-btn')) as HTMLButtonElement | null);
     if (this.slideToStatsBtn) {
       this.slideToStatsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -61,22 +69,28 @@ export class TeamSelectModal {
     }
 
     this.redListEl = document.getElementById('redPlayersList');
-    if (!this.redListEl) console.warn('[TeamSelectModal] Element "#redPlayersList" was not found in DOM.');
+    if (!this.redListEl)
+      console.warn('[TeamSelectModal] Element "#redPlayersList" was not found in DOM.');
 
     this.blueListEl = document.getElementById('bluePlayersList');
-    if (!this.blueListEl) console.warn('[TeamSelectModal] Element "#bluePlayersList" was not found in DOM.');
+    if (!this.blueListEl)
+      console.warn('[TeamSelectModal] Element "#bluePlayersList" was not found in DOM.');
 
     this.specListEl = document.getElementById('specPlayersList');
-    if (!this.specListEl) console.warn('[TeamSelectModal] Element "#specPlayersList" was not found in DOM.');
+    if (!this.specListEl)
+      console.warn('[TeamSelectModal] Element "#specPlayersList" was not found in DOM.');
 
     this.redCountEl = document.getElementById('redCount');
-    if (!this.redCountEl) console.warn('[TeamSelectModal] Element "#redCount" was not found in DOM.');
+    if (!this.redCountEl)
+      console.warn('[TeamSelectModal] Element "#redCount" was not found in DOM.');
 
     this.blueCountEl = document.getElementById('blueCount');
-    if (!this.blueCountEl) console.warn('[TeamSelectModal] Element "#blueCount" was not found in DOM.');
+    if (!this.blueCountEl)
+      console.warn('[TeamSelectModal] Element "#blueCount" was not found in DOM.');
 
     this.specCountEl = document.getElementById('specCount');
-    if (!this.specCountEl) console.warn('[TeamSelectModal] Element "#specCount" was not found in DOM.');
+    if (!this.specCountEl)
+      console.warn('[TeamSelectModal] Element "#specCount" was not found in DOM.');
 
     const joinRedBtn = document.getElementById('joinRedBtn');
     if (joinRedBtn) {
@@ -125,7 +139,10 @@ export class TeamSelectModal {
     }
 
     // Botón de ajustes de teclado (⚙ Keys)
-    const btnSettings = document.getElementById('btn-settings-toggle') || document.getElementById('btn-settings') || document.querySelector?.('.btn-settings-btn');
+    const btnSettings =
+      document.getElementById('btn-settings-toggle') ||
+      document.getElementById('btn-settings') ||
+      document.querySelector?.('.btn-settings-btn');
     if (btnSettings) {
       btnSettings.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -138,10 +155,13 @@ export class TeamSelectModal {
     if (btnCopyLink) {
       btnCopyLink.addEventListener('click', (e) => {
         e.stopPropagation();
-        const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+        const origin =
+          typeof window !== 'undefined' && window.location ? window.location.origin : '';
         const roomUrl = this.currentRoomId
           ? `${origin}/play#room=${this.currentRoomId}`
-          : (typeof window !== 'undefined' ? window.location.href : '');
+          : typeof window !== 'undefined'
+            ? window.location.href
+            : '';
         if (typeof navigator !== 'undefined' && navigator.clipboard) {
           navigator.clipboard.writeText(roomUrl).catch(() => {});
         }
@@ -171,7 +191,8 @@ export class TeamSelectModal {
       this.returnGameBtn.addEventListener('click', handleContingencyClose);
     }
 
-    this.matchToggleBtn = (document.getElementById('btn-match-toggle') || document.getElementById('btn-start-stop')) as HTMLButtonElement | null;
+    this.matchToggleBtn = (document.getElementById('btn-match-toggle') ||
+      document.getElementById('btn-start-stop')) as HTMLButtonElement | null;
     if (this.matchToggleBtn && !this.matchToggleBtn.dataset?.listenerBound) {
       if (this.matchToggleBtn.dataset) this.matchToggleBtn.dataset.listenerBound = 'true';
       this.matchToggleBtn.addEventListener('click', (e) => {
@@ -198,7 +219,8 @@ export class TeamSelectModal {
       });
     }
 
-    this.selectStadiumEl = (document.getElementById('select-stadium-size') || document.querySelector('.select-stadium-size')) as HTMLSelectElement | null;
+    this.selectStadiumEl = (document.getElementById('select-stadium-size') ||
+      document.querySelector('.select-stadium-size')) as HTMLSelectElement | null;
     if (this.selectStadiumEl && !this.selectStadiumEl.dataset?.listenerBound) {
       if (this.selectStadiumEl.dataset) this.selectStadiumEl.dataset.listenerBound = 'true';
       this.selectStadiumEl.addEventListener('change', () => {
@@ -354,12 +376,16 @@ export class TeamSelectModal {
 
   public updateMatchControlButton(phase: MatchPhase, isAdmin?: boolean, isHost?: boolean): void {
     this.currentMatchState = phase;
-    const effectiveAdmin = isAdmin !== undefined
-      ? isAdmin
-      : Boolean(this.isUserAdmin || this.localPlayer?.isAdmin || this.gameApp?.localPlayer?.isAdmin);
-    const effectiveHost = isHost !== undefined
-      ? isHost
-      : Boolean(this.isUserHost || this.localPlayer?.isHost || this.gameApp?.isHost);
+    const effectiveAdmin =
+      isAdmin !== undefined
+        ? isAdmin
+        : Boolean(
+            this.isUserAdmin || this.localPlayer?.isAdmin || this.gameApp?.localPlayer?.isAdmin
+          );
+    const effectiveHost =
+      isHost !== undefined
+        ? isHost
+        : Boolean(this.isUserHost || this.localPlayer?.isHost || this.gameApp?.isHost);
 
     this.isUserAdmin = effectiveAdmin;
     this.isUserHost = effectiveHost;
@@ -384,11 +410,15 @@ export class TeamSelectModal {
       this.returnGameBtn.style.display = 'none';
     }
 
-    const timeLimitSelect = document.getElementById('select-time-limit') as HTMLSelectElement | null;
+    const timeLimitSelect = document.getElementById(
+      'select-time-limit'
+    ) as HTMLSelectElement | null;
     if (timeLimitSelect) {
       timeLimitSelect.disabled = !canModifySettings;
     }
-    const goalLimitSelect = document.getElementById('select-goal-limit') as HTMLSelectElement | null;
+    const goalLimitSelect = document.getElementById(
+      'select-goal-limit'
+    ) as HTMLSelectElement | null;
     if (goalLimitSelect) {
       goalLimitSelect.disabled = !canModifySettings;
     }
@@ -401,9 +431,11 @@ export class TeamSelectModal {
     const lockBtn = document.getElementById('btn-lock-teams') as HTMLButtonElement | null;
     if (lockBtn) {
       lockBtn.disabled = !this.isUserHost && !this.isUserAdmin;
-      if (lockBtn.style) lockBtn.style.display = (this.isUserHost || this.isUserAdmin) ? '' : 'none';
+      if (lockBtn.style) lockBtn.style.display = this.isUserHost || this.isUserAdmin ? '' : 'none';
     }
-    const modBtn = document.getElementById('btn-open-physics-modifiers') as HTMLButtonElement | null;
+    const modBtn = document.getElementById(
+      'btn-open-physics-modifiers'
+    ) as HTMLButtonElement | null;
     if (modBtn) {
       if (!this.isUserHost && !this.isUserAdmin) {
         if (modBtn.style) modBtn.style.display = 'none';
@@ -412,7 +444,8 @@ export class TeamSelectModal {
         if (modBtn.style) modBtn.style.display = '';
         modBtn.disabled = !canModifySettings;
         if (!isStopped) {
-          modBtn.title = 'Los modificadores de físicas solo se pueden ajustar antes de empezar la partida';
+          modBtn.title =
+            'Los modificadores de físicas solo se pueden ajustar antes de empezar la partida';
           modBtn.classList?.add?.('opacity-50', 'cursor-not-allowed');
         } else {
           modBtn.title = 'Modificadores de Físicas';
@@ -422,7 +455,8 @@ export class TeamSelectModal {
     }
 
     if (!this.matchToggleBtn) {
-      this.matchToggleBtn = (document.getElementById('btn-match-toggle') || document.getElementById('btn-start-stop')) as HTMLButtonElement | null;
+      this.matchToggleBtn = (document.getElementById('btn-match-toggle') ||
+        document.getElementById('btn-start-stop')) as HTMLButtonElement | null;
       if (this.matchToggleBtn && !this.matchToggleBtn.dataset?.listenerBound) {
         if (this.matchToggleBtn.dataset) this.matchToggleBtn.dataset.listenerBound = 'true';
         this.matchToggleBtn.addEventListener('click', (e) => {
@@ -474,7 +508,12 @@ export class TeamSelectModal {
     this.updateMatchToggleButton(phase);
   }
 
-  public updateMatchState(newState: MatchPhase | MatchState | string, outcomeText?: string, isAdmin?: boolean, isHost?: boolean): void {
+  public updateMatchState(
+    newState: MatchPhase | MatchState | string,
+    outcomeText?: string,
+    isAdmin?: boolean,
+    isHost?: boolean
+  ): void {
     const prevPhase = this.currentMatchState;
     const phase = typeof newState === 'number' ? newState : toMatchPhase(newState);
     this.currentMatchState = phase;
@@ -529,14 +568,22 @@ export class TeamSelectModal {
   }
 
   public updateMatchToggleButton(phase: MatchPhase): void {
-    const btn = (
-      (typeof this.menuEl?.querySelector === 'function' ? this.menuEl.querySelector('#btn-match-toggle') : null) ||
-      (typeof document !== 'undefined' ? (document.getElementById('btn-match-toggle') || document.getElementById('btn-start-stop')) : null) ||
-      this.matchToggleBtn
-    ) as HTMLButtonElement | null;
+    const btn = ((typeof this.menuEl?.querySelector === 'function'
+      ? this.menuEl.querySelector('#btn-match-toggle')
+      : null) ||
+      (typeof document !== 'undefined'
+        ? document.getElementById('btn-match-toggle') || document.getElementById('btn-start-stop')
+        : null) ||
+      this.matchToggleBtn) as HTMLButtonElement | null;
     if (!btn) return;
 
-    const canManage = Boolean(this.isUserHost || this.isUserAdmin || this.gameApp?.isHost || this.localPlayer?.isAdmin || this.gameApp?.localPlayer?.isAdmin);
+    const canManage = Boolean(
+      this.isUserHost ||
+      this.isUserAdmin ||
+      this.gameApp?.isHost ||
+      this.localPlayer?.isAdmin ||
+      this.gameApp?.localPlayer?.isAdmin
+    );
     btn.disabled = !canManage;
     if (btn.style) {
       btn.style.opacity = canManage ? '1' : '0.5';
@@ -590,9 +637,14 @@ export class TeamSelectModal {
   }
 
   public setSlideToStatsVisible(visible: boolean): void {
-    const btn1 = (typeof this.menuEl?.querySelector === 'function'
-      ? this.menuEl.querySelector('#lobby-to-stats-btn, #menu-to-stats-btn, #teamselect-to-stats-btn')
-      : null) || document.getElementById('lobby-to-stats-btn') || document.getElementById('teamselect-to-stats-btn');
+    const btn1 =
+      (typeof this.menuEl?.querySelector === 'function'
+        ? this.menuEl.querySelector(
+            '#lobby-to-stats-btn, #menu-to-stats-btn, #teamselect-to-stats-btn'
+          )
+        : null) ||
+      document.getElementById('lobby-to-stats-btn') ||
+      document.getElementById('teamselect-to-stats-btn');
     if (btn1) (btn1 as HTMLElement).style.display = visible ? 'inline-flex' : 'none';
     if (this.slideToStatsBtn) {
       this.slideToStatsBtn.style.display = visible ? 'inline-flex' : 'none';
@@ -673,9 +725,10 @@ export class TeamSelectModal {
 
   public isOpen(): boolean {
     if (!this.menuEl) return false;
-    const isHidden = this.menuEl.classList.contains('hidden') ||
-                     this.menuEl.classList.contains('u-hidden') ||
-                     this.menuEl.style.display === 'none';
+    const isHidden =
+      this.menuEl.classList.contains('hidden') ||
+      this.menuEl.classList.contains('u-hidden') ||
+      this.menuEl.style.display === 'none';
     return !isHidden;
   }
 
@@ -685,7 +738,7 @@ export class TeamSelectModal {
 
   private setupDragAndDropColumns(): void {
     const columns = document.querySelectorAll<HTMLElement>('.team-col');
-    columns.forEach(col => {
+    columns.forEach((col) => {
       col.addEventListener('dragover', (e: DragEvent) => {
         e.preventDefault();
         if (e.dataTransfer) {
@@ -712,7 +765,12 @@ export class TeamSelectModal {
     });
   }
 
-  public updateLists(players: Player[], isLocalAdmin: boolean = false, hostId?: string, isLocalHost?: boolean): void {
+  public updateLists(
+    players: Player[],
+    isLocalAdmin: boolean = false,
+    hostId?: string,
+    isLocalHost?: boolean
+  ): void {
     this.isUserAdmin = isLocalAdmin;
     if (isLocalHost !== undefined) {
       this.isUserHost = isLocalHost;
@@ -724,10 +782,12 @@ export class TeamSelectModal {
     if (this.blueListEl) this.blueListEl.innerHTML = '';
     if (this.specListEl) this.specListEl.innerHTML = '';
 
-    const red = players.filter(p => p.team === 'red');
-    const blue = players.filter(p => p.team === 'blue');
+    const red = players.filter((p) => p.team === 'red');
+    const blue = players.filter((p) => p.team === 'blue');
     // Estricto orden FIFO para espectadores
-    const spec = players.filter(p => p.team === 'spec').sort((a, b) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
+    const spec = players
+      .filter((p) => p.team === 'spec')
+      .sort((a, b) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
 
     if (this.redCountEl) this.redCountEl.textContent = red.length.toString();
     if (this.blueCountEl) this.blueCountEl.textContent = blue.length.toString();
@@ -758,9 +818,20 @@ export class TeamSelectModal {
       }
 
       // Iconos Lucide estilizados
-      const hostIcon = isHost ? renderIconHTML(Crown, { width: 14, height: 14, stroke: '#f59e0b', class: 'icon-host' }) + ' ' : '';
-      const adminIcon = (!isHost && p.isAdmin) ? renderIconHTML(ShieldCheck, { width: 14, height: 14, stroke: '#00C2FF', class: 'icon-admin' }) + ' ' : '';
-      const adminRoleText = isHost ? 'Host' : (p.isAdmin ? 'Admin' : '');
+      const hostIcon = isHost
+        ? renderIconHTML(Crown, { width: 14, height: 14, stroke: '#f59e0b', class: 'icon-host' }) +
+          ' '
+        : '';
+      const adminIcon =
+        !isHost && p.isAdmin
+          ? renderIconHTML(ShieldCheck, {
+              width: 14,
+              height: 14,
+              stroke: '#00C2FF',
+              class: 'icon-admin'
+            }) + ' '
+          : '';
+      const adminRoleText = isHost ? 'Host' : p.isAdmin ? 'Admin' : '';
 
       el.innerHTML = `
         <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; flex: 1;">
@@ -804,15 +875,15 @@ export class TeamSelectModal {
 
     if (this.redListEl) {
       const el = this.redListEl;
-      red.forEach(p => renderPlayer(p, el));
+      red.forEach((p) => renderPlayer(p, el));
     }
     if (this.blueListEl) {
       const el = this.blueListEl;
-      blue.forEach(p => renderPlayer(p, el));
+      blue.forEach((p) => renderPlayer(p, el));
     }
     if (this.specListEl) {
       const el = this.specListEl;
-      spec.forEach(p => renderPlayer(p, el));
+      spec.forEach((p) => renderPlayer(p, el));
     }
   }
 

@@ -39,9 +39,13 @@ export class UIStateMachine {
   public cacheElements(): void {
     if (typeof document === 'undefined') return;
 
-    this.elNicknameModal = document.querySelector('.modal-nickname') || document.getElementById('nicknameGatekeeperModal');
-    this.elLobbyModal = document.querySelector('.lobby-container') || document.getElementById('lobbyModal');
-    this.elAppRoot = document.querySelector('.game-container') || document.getElementById('app-root');
+    this.elNicknameModal =
+      document.querySelector('.modal-nickname') ||
+      document.getElementById('nicknameGatekeeperModal');
+    this.elLobbyModal =
+      document.querySelector('.lobby-container') || document.getElementById('lobbyModal');
+    this.elAppRoot =
+      document.querySelector('.game-container') || document.getElementById('app-root');
     this.elHud = document.querySelector('.hud-container');
     this.elGameView = document.getElementById('game-view');
     this.elChatSection = document.getElementById('chat-section');
@@ -76,7 +80,11 @@ export class UIStateMachine {
    * durante todas las fases de juego (COUNTDOWN, PLAYING, PAUSED, GOAL_CELEBRATION, MATCH_ENDED).
    * Excepción única: Durante STOPPED permanece abierto para todos de forma fija.
    */
-  public toggleModal(modalName: string = 'teamSelect', _isHost?: boolean, matchPhase?: MatchPhase | number): boolean {
+  public toggleModal(
+    modalName: string = 'teamSelect',
+    _isHost?: boolean,
+    matchPhase?: MatchPhase | number
+  ): boolean {
     if (modalName === 'teamSelect' || modalName === 'ingameMenu') {
       if (matchPhase === MatchPhase.STOPPED) {
         this.openModal(modalName, true);
@@ -141,11 +149,13 @@ export class UIStateMachine {
       if (!this.elIngameMenu && typeof document !== 'undefined') {
         this.elIngameMenu = document.getElementById('ingame-menu');
       }
-      if (!this.elIngameMenu) return this.activeModal === 'teamSelect' || this.activeModal === 'ingameMenu';
-      const isHidden = this.elIngameMenu.classList.contains('hidden') ||
-                       this.elIngameMenu.classList.contains('u-hidden') ||
-                       this.elIngameMenu.classList.contains('ui-screen-hidden') ||
-                       this.elIngameMenu.style.display === 'none';
+      if (!this.elIngameMenu)
+        return this.activeModal === 'teamSelect' || this.activeModal === 'ingameMenu';
+      const isHidden =
+        this.elIngameMenu.classList.contains('hidden') ||
+        this.elIngameMenu.classList.contains('u-hidden') ||
+        this.elIngameMenu.classList.contains('ui-screen-hidden') ||
+        this.elIngameMenu.style.display === 'none';
       return !isHidden;
     }
     return this.activeModal === modalName;
@@ -160,7 +170,11 @@ export class UIStateMachine {
 
     const targetState = state ?? this.currentState;
 
-    if (!this.elNicknameModal && (document.getElementById('nicknameGatekeeperModal') || document.querySelector('.modal-nickname'))) {
+    if (
+      !this.elNicknameModal &&
+      (document.getElementById('nicknameGatekeeperModal') ||
+        document.querySelector('.modal-nickname'))
+    ) {
       this.cacheElements();
     }
 
@@ -191,7 +205,10 @@ export class UIStateMachine {
         hide(this.elSettingsModal);
         hide(this.elContextMenu);
 
-        const statsModal = document.getElementById('match-stats-overlay') || document.getElementById('matchStatsModal') || document.getElementById('match-stats-panel');
+        const statsModal =
+          document.getElementById('match-stats-overlay') ||
+          document.getElementById('matchStatsModal') ||
+          document.getElementById('match-stats-panel');
         if (statsModal) {
           hide(statsModal);
         }
@@ -211,7 +228,10 @@ export class UIStateMachine {
         hide(this.elSettingsModal);
         hide(this.elContextMenu);
 
-        const statsModal = document.getElementById('match-stats-overlay') || document.getElementById('matchStatsModal') || document.getElementById('match-stats-panel');
+        const statsModal =
+          document.getElementById('match-stats-overlay') ||
+          document.getElementById('matchStatsModal') ||
+          document.getElementById('match-stats-panel');
         if (statsModal && !statsModal.classList.contains('panel-active')) {
           hide(statsModal);
         }

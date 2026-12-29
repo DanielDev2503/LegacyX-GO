@@ -77,7 +77,10 @@ export class NetworkHost {
 
   private signaling: SignalingClient;
   private peers = new Map<string, PeerConnection>();
-  private probePeers = new Map<string, { peer: PeerConnection; timer: ReturnType<typeof setTimeout> }>();
+  private probePeers = new Map<
+    string,
+    { peer: PeerConnection; timer: ReturnType<typeof setTimeout> }
+  >();
   private peerToPlayerId = new Map<string, number>();
   private pendingNicknames = new Map<string, string>();
   private pendingPeerAuth = new Map<string, { userId: string | null; isGuest: boolean }>();
@@ -212,7 +215,8 @@ export class NetworkHost {
     if (patch.turboSkinId !== undefined) host.turboSkinId = patch.turboSkinId;
     if (patch.magnusSkinId !== undefined) host.magnusSkinId = patch.magnusSkinId;
     if (patch.goalExplosionId !== undefined) host.goalExplosionId = patch.goalExplosionId;
-    if (patch.goalExplosionPhysics !== undefined) host.goalExplosionPhysics = patch.goalExplosionPhysics;
+    if (patch.goalExplosionPhysics !== undefined)
+      host.goalExplosionPhysics = patch.goalExplosionPhysics;
     this.onPlayersUpdated?.(this.getPlayers());
     this.broadcastRoomStateSync();
   }
@@ -252,7 +256,11 @@ export class NetworkHost {
         return;
       }
       const existingPeer = this.peers.get(peerId);
-      if (existingPeer && existingPeer.linkState !== 'closed' && existingPeer.linkState !== 'failed') {
+      if (
+        existingPeer &&
+        existingPeer.linkState !== 'closed' &&
+        existingPeer.linkState !== 'failed'
+      ) {
         return;
       }
       this.pendingPeerJoins.add(peerId);
@@ -262,7 +270,11 @@ export class NetworkHost {
           return;
         }
         const currentPeer = this.peers.get(peerId);
-        if (currentPeer && currentPeer.linkState !== 'closed' && currentPeer.linkState !== 'failed') {
+        if (
+          currentPeer &&
+          currentPeer.linkState !== 'closed' &&
+          currentPeer.linkState !== 'failed'
+        ) {
           return;
         }
         await this.initiatePeerConnection(peerId);
@@ -528,14 +540,14 @@ export class NetworkHost {
               continue;
             }
             const mask = decoded.inputMask ?? 0;
-            this.recordLatestRemoteInput(playerId, mask, seq, decoded.aimAngle, decoded.aimThrottle);
-            this.onPlayerInput?.(
+            this.recordLatestRemoteInput(
               playerId,
               mask,
               seq,
               decoded.aimAngle,
               decoded.aimThrottle
             );
+            this.onPlayerInput?.(playerId, mask, seq, decoded.aimAngle, decoded.aimThrottle);
           }
         }
       },
@@ -621,7 +633,9 @@ export class NetworkHost {
 
     if (msg.type === 'SET_PROFILE' || msg.type === 'CLIENT_HELLO') {
       const isHello = msg.type === 'CLIENT_HELLO';
-      const nick = String(msg.name || msg.nickname || player.nickname).trim().slice(0, 25);
+      const nick = String(msg.name || msg.nickname || player.nickname)
+        .trim()
+        .slice(0, 25);
       if (nick) {
         player.nickname = nick;
         player.name = nick;
@@ -644,18 +658,21 @@ export class NetworkHost {
       if (msg.visitorKit && typeof msg.visitorKit === 'object') {
         player.visitorKit = msg.visitorKit;
       }
-      if (msg.avatarUrl !== undefined) player.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
+      if (msg.avatarUrl !== undefined)
+        player.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
       if (typeof msg.avatarPresetId === 'string') player.avatarPresetId = msg.avatarPresetId;
       if (typeof msg.frameId === 'string') player.frameId = msg.frameId;
       if (msg.tagId !== undefined) player.tagId = typeof msg.tagId === 'string' ? msg.tagId : null;
       if (typeof msg.level === 'number' && Number.isFinite(msg.level)) player.level = msg.level;
-      if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige)) player.prestige = msg.prestige;
+      if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige))
+        player.prestige = msg.prestige;
       if (typeof msg.countryCode === 'string') player.countryCode = msg.countryCode;
       if (typeof msg.turboSkinId === 'string') player.turboSkinId = msg.turboSkinId;
       if (typeof msg.magnusSkinId === 'string') player.magnusSkinId = msg.magnusSkinId;
       if (typeof msg.goalExplosionId === 'string') player.goalExplosionId = msg.goalExplosionId;
       if (typeof msg.goalExplosionPhysics === 'string') {
-        player.goalExplosionPhysics = msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
+        player.goalExplosionPhysics =
+          msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
       }
 
       this.onPlayersUpdated?.(this.getPlayers());
@@ -699,7 +716,11 @@ export class NetworkHost {
         this.broadcastRoomStateSync();
       }
     } else if (msg.type === 'UPDATE_PLAYER_PROFILE') {
-      if (msg.playerId !== undefined && msg.playerId !== null && Number(msg.playerId) !== playerId) {
+      if (
+        msg.playerId !== undefined &&
+        msg.playerId !== null &&
+        Number(msg.playerId) !== playerId
+      ) {
         return;
       }
       const target = player;
@@ -713,29 +734,35 @@ export class NetworkHost {
       if (msg.localKit && typeof msg.localKit === 'object') target.localKit = msg.localKit;
       if (msg.visitorKit && typeof msg.visitorKit === 'object') target.visitorKit = msg.visitorKit;
       if (msg.kit && typeof msg.kit === 'object') target.kit = msg.kit;
-      if (msg.avatarUrl !== undefined) target.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
+      if (msg.avatarUrl !== undefined)
+        target.avatarUrl = typeof msg.avatarUrl === 'string' ? msg.avatarUrl : null;
       if (typeof msg.avatarPresetId === 'string') target.avatarPresetId = msg.avatarPresetId;
       if (typeof msg.frameId === 'string') target.frameId = msg.frameId;
       if (msg.tagId !== undefined) target.tagId = typeof msg.tagId === 'string' ? msg.tagId : null;
       if (typeof msg.level === 'number' && Number.isFinite(msg.level)) target.level = msg.level;
-      if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige)) target.prestige = msg.prestige;
+      if (typeof msg.prestige === 'number' && Number.isFinite(msg.prestige))
+        target.prestige = msg.prestige;
       if (typeof msg.countryCode === 'string') target.countryCode = msg.countryCode;
       if (typeof msg.turboSkinId === 'string') target.turboSkinId = msg.turboSkinId;
       if (typeof msg.magnusSkinId === 'string') target.magnusSkinId = msg.magnusSkinId;
       if (typeof msg.goalExplosionId === 'string') target.goalExplosionId = msg.goalExplosionId;
       if (typeof msg.goalExplosionPhysics === 'string') {
-        target.goalExplosionPhysics = msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
+        target.goalExplosionPhysics =
+          msg.goalExplosionPhysics as PlayerInfo['goalExplosionPhysics'];
       }
       this.onPlayersUpdated?.(this.getPlayers());
       this.broadcastRoomStateSync();
     } else if (msg.type === 'CHAT' || msg.type === 'CHAT_MSG') {
-      const text = String(msg.text || '').trim().slice(0, 140);
+      const text = String(msg.text || '')
+        .trim()
+        .slice(0, 140);
       if (!text || !this.tryConsumeChatCooldown(playerId)) {
         return;
       }
-      const msgId = typeof msg.id === 'string'
-        ? msg.id
-        : `${playerId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const msgId =
+        typeof msg.id === 'string'
+          ? msg.id
+          : `${playerId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       this.onChatMessage?.(player.nickname, text, player.team, msgId);
       this.broadcastReliable({
         type: 'CHAT',
@@ -772,7 +799,10 @@ export class NetworkHost {
         )
       ) {
         const targetPlayer = this.players.get(targetId);
-        if (targetPlayer && (targetTeam === 'red' || targetTeam === 'blue' || targetTeam === 'spectator')) {
+        if (
+          targetPlayer &&
+          (targetTeam === 'red' || targetTeam === 'blue' || targetTeam === 'spectator')
+        ) {
           this.applyTeamTransition(targetPlayer, targetTeam);
           this.onTeamChangeRequest?.(targetId, targetTeam);
           this.onPlayersUpdated?.(this.getPlayers());
@@ -834,7 +864,8 @@ export class NetworkHost {
           if (typeof msg.timeLimit === 'number') this.timeLimit = msg.timeLimit;
           if (typeof msg.scoreLimit === 'number') this.scoreLimit = msg.scoreLimit;
           if (typeof msg.stadiumId === 'string') this.stadiumId = msg.stadiumId;
-          if (typeof msg.allowCaptainKitSwitch === 'boolean') this.allowCaptainKitSwitch = msg.allowCaptainKitSwitch;
+          if (typeof msg.allowCaptainKitSwitch === 'boolean')
+            this.allowCaptainKitSwitch = msg.allowCaptainKitSwitch;
         }
         this.onAdminMatchAction?.(action, msg);
         this.broadcastRoomStateSync();
@@ -927,7 +958,10 @@ export class NetworkHost {
     return true;
   }
 
-  public addBot(team: 'red' | 'blue', difficulty: 'easy' | 'medium' | 'hard' = 'medium'): PlayerInfo | null {
+  public addBot(
+    team: 'red' | 'blue',
+    difficulty: 'easy' | 'medium' | 'hard' = 'medium'
+  ): PlayerInfo | null {
     if (team !== 'red' && team !== 'blue') return null;
     const id = this.nextPlayerId++;
     const botIndex = Array.from(this.players.values()).filter((p) => p.isBot).length + 1;
@@ -1091,7 +1125,11 @@ export class NetworkHost {
     return p ? p.id : null;
   }
 
-  public kickPlayer(targetPlayerId: number, ban: boolean = false, byHostOrAdmin: boolean = false): boolean {
+  public kickPlayer(
+    targetPlayerId: number,
+    ban: boolean = false,
+    byHostOrAdmin: boolean = false
+  ): boolean {
     // Host admin immutability: Host (id === 1) cannot be kicked or banned
     if (targetPlayerId === 1) return false;
     const target = this.players.get(targetPlayerId);
@@ -1126,7 +1164,11 @@ export class NetworkHost {
 
     const targetName = target.name || target.nickname;
     this.handlePeerDisconnect(target.peerId, true, true);
-    this.broadcastSystemNotice(ban ? `${targetName} ha sido baneado de la sala` : `${targetName} ha sido expulsado de la sala`);
+    this.broadcastSystemNotice(
+      ban
+        ? `${targetName} ha sido baneado de la sala`
+        : `${targetName} ha sido expulsado de la sala`
+    );
     return true;
   }
 
@@ -1157,7 +1199,7 @@ export class NetworkHost {
     const playerId = this.peerToPlayerId.get(peerId);
     if (playerId !== undefined) {
       const p = this.players.get(playerId);
-      const pName = p ? (p.name || p.nickname) : `Player ${playerId}`;
+      const pName = p ? p.name || p.nickname : `Player ${playerId}`;
       this.peerToPlayerId.delete(peerId);
       this.players.delete(playerId);
       this.lastChatAtByPlayerId.delete(playerId);
@@ -1188,7 +1230,7 @@ export class NetworkHost {
     }
     const fwdDelta = (seq - win.maxSeq) >>> 0;
     if (fwdDelta > 0 && fwdDelta < 0x80000000) {
-      win.mask = fwdDelta >= 32 ? 1 : ((win.mask << fwdDelta) | 1);
+      win.mask = fwdDelta >= 32 ? 1 : (win.mask << fwdDelta) | 1;
       win.maxSeq = seq;
       return false;
     }
@@ -1264,7 +1306,8 @@ export class NetworkHost {
         if ((addedBits & INPUT_FLAG_KICK) !== 0) slot.latchedKick = true;
         if ((addedBits & INPUT_FLAG_DASH) !== 0) slot.latchedDash = true;
         slot.aimAngle = aimAngle ?? slot.aimAngle;
-        slot.aimThrottle = aimAngle !== null && aimAngle !== undefined ? aimThrottle : slot.aimThrottle;
+        slot.aimThrottle =
+          aimAngle !== null && aimAngle !== undefined ? aimThrottle : slot.aimThrottle;
         return;
       }
       if (fwdDelta >= 0x80000000) {
@@ -1278,7 +1321,7 @@ export class NetworkHost {
         if (dashDown) slot.latchedDash = true;
         return;
       }
-      slot.seenMask = fwdDelta >= 32 ? 1 : ((slot.seenMask << fwdDelta) | 1);
+      slot.seenMask = fwdDelta >= 32 ? 1 : (slot.seenMask << fwdDelta) | 1;
     } else {
       slot.seenMask = 1;
     }
@@ -1329,10 +1372,7 @@ export class NetworkHost {
     this.seenInputSeqByPlayer.clear();
   }
 
-  public broadcastSnapshot(
-    buffer: ArrayBuffer,
-    opts?: { forceImmediate?: boolean }
-  ): void {
+  public broadcastSnapshot(buffer: ArrayBuffer, opts?: { forceImmediate?: boolean }): void {
     this.snapshotTickCounter = (this.snapshotTickCounter + 1) >>> 0;
     const forceImmediate = Boolean(opts?.forceImmediate);
     const highPlayerDensity = this.players.size >= 6;
@@ -1400,7 +1440,13 @@ export class NetworkHost {
     this.onChatMessage?.('', text, 'system', msgId);
   }
 
-  public broadcastMatchStats(snapshot: any, stats: any[], mvp?: any, redTeamStats?: any[], blueTeamStats?: any[]): void {
+  public broadcastMatchStats(
+    snapshot: any,
+    stats: any[],
+    mvp?: any,
+    redTeamStats?: any[],
+    blueTeamStats?: any[]
+  ): void {
     this.broadcastReliable({
       type: 'MATCH_STATS_SUMMARY',
       snapshot,

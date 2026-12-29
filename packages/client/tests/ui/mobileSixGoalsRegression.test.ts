@@ -68,8 +68,24 @@ describe('Mobile & Android 6-goal regression suite', () => {
   });
 
   it('Goal 6: Mobile Stats in TeamSelectModal and PostMatchCarousel render interactive team tabs', async () => {
-    const redPlayer = { nickname: 'RojoUno', goals: 2, assists: 1, saves: 0, passes: 4, shots: 3, points: 250 };
-    const bluePlayer = { nickname: 'AzulUno', goals: 1, assists: 0, saves: 2, passes: 3, shots: 2, points: 180 };
+    const redPlayer = {
+      nickname: 'RojoUno',
+      goals: 2,
+      assists: 1,
+      saves: 0,
+      passes: 4,
+      shots: 3,
+      points: 250
+    };
+    const bluePlayer = {
+      nickname: 'AzulUno',
+      goals: 1,
+      assists: 0,
+      saves: 2,
+      passes: 3,
+      shots: 2,
+      points: 180
+    };
     gameUI.redTeamStats = [redPlayer];
     gameUI.blueTeamStats = [bluePlayer];
     gameUI.lastMatchStats = {
@@ -94,7 +110,9 @@ describe('Mobile & Android 6-goal regression suite', () => {
     const tsTabButtons = tsTabs!.querySelectorAll('button');
     expect(tsTabButtons.length).toBeGreaterThanOrEqual(2);
     await fireEvent.click(tsTabButtons[1]!);
-    expect(teamSelectView.container.querySelectorAll('.is-mobile-hidden').length).toBeGreaterThan(0);
+    expect(teamSelectView.container.querySelectorAll('.is-mobile-hidden').length).toBeGreaterThan(
+      0
+    );
     teamSelectView.unmount();
 
     const carouselView = render(PostMatchCarousel);

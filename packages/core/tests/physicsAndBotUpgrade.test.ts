@@ -245,14 +245,86 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
     const teams = ['red', 'blue'] as const;
 
     const fullRoster = [
-      { id: 1, team: 'red' as const, x: -490, y: 10, vx: 0, vy: 0, radius: 15, position: 'GK' as const },
-      { id: 2, team: 'red' as const, x: -280, y: -80, vx: 10, vy: -5, radius: 15, position: 'DFC' as const },
-      { id: 3, team: 'red' as const, x: -40, y: 40, vx: 15, vy: 10, radius: 15, position: 'MC' as const },
-      { id: 4, team: 'red' as const, x: 240, y: -30, vx: 20, vy: 0, radius: 15, position: 'ST' as const },
-      { id: 5, team: 'blue' as const, x: 490, y: -15, vx: 0, vy: 0, radius: 15, position: 'GK' as const },
-      { id: 6, team: 'blue' as const, x: 290, y: 70, vx: -10, vy: 5, radius: 15, position: 'DFC' as const },
-      { id: 7, team: 'blue' as const, x: 50, y: -60, vx: -15, vy: -10, radius: 15, position: 'MC' as const },
-      { id: 8, team: 'blue' as const, x: -230, y: 20, vx: -20, vy: 0, radius: 15, position: 'ST' as const }
+      {
+        id: 1,
+        team: 'red' as const,
+        x: -490,
+        y: 10,
+        vx: 0,
+        vy: 0,
+        radius: 15,
+        position: 'GK' as const
+      },
+      {
+        id: 2,
+        team: 'red' as const,
+        x: -280,
+        y: -80,
+        vx: 10,
+        vy: -5,
+        radius: 15,
+        position: 'DFC' as const
+      },
+      {
+        id: 3,
+        team: 'red' as const,
+        x: -40,
+        y: 40,
+        vx: 15,
+        vy: 10,
+        radius: 15,
+        position: 'MC' as const
+      },
+      {
+        id: 4,
+        team: 'red' as const,
+        x: 240,
+        y: -30,
+        vx: 20,
+        vy: 0,
+        radius: 15,
+        position: 'ST' as const
+      },
+      {
+        id: 5,
+        team: 'blue' as const,
+        x: 490,
+        y: -15,
+        vx: 0,
+        vy: 0,
+        radius: 15,
+        position: 'GK' as const
+      },
+      {
+        id: 6,
+        team: 'blue' as const,
+        x: 290,
+        y: 70,
+        vx: -10,
+        vy: 5,
+        radius: 15,
+        position: 'DFC' as const
+      },
+      {
+        id: 7,
+        team: 'blue' as const,
+        x: 50,
+        y: -60,
+        vx: -15,
+        vy: -10,
+        radius: 15,
+        position: 'MC' as const
+      },
+      {
+        id: 8,
+        team: 'blue' as const,
+        x: -230,
+        y: 20,
+        vx: -20,
+        vy: 0,
+        radius: 15,
+        position: 'ST' as const
+      }
     ];
 
     const ballStates = [
@@ -353,7 +425,12 @@ describe('BotAI Intelligence: Finishing Accuracy, Lane-Clear Passing & Difficult
       position: 'ST' as const
     };
     const soloCtx = makeBaseCtx({ ballX: 250, ballY: 0, players: [soloBot] });
-    const soloCfg = { id: 99, team: 'red' as const, position: 'ST' as const, difficulty: 'hard' as const };
+    const soloCfg = {
+      id: 99,
+      team: 'red' as const,
+      position: 'ST' as const,
+      difficulty: 'hard' as const
+    };
     const beforeLargeRoster = computeBotInput(soloBot, soloCfg, 100, soloCtx);
     computeBotInput(
       fullRoster[3]!,

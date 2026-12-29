@@ -63,7 +63,9 @@ describe('TutorialModal Overhaul & Accurate Default Controls', () => {
 
   it('renders 5-drill playable tutorial stage cleanly with keycap prompts & controls sheet button', () => {
     gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
-    const { getByTestId, container } = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
+    const { getByTestId, container } = render(TutorialModal, {
+      props: { isOpen: true, onClose: () => {} }
+    });
 
     expect(TUTORIAL_STEPS).toHaveLength(6);
     expect(getByTestId('tutorial-modal')).toBeInTheDocument();
@@ -89,7 +91,9 @@ describe('TutorialModal Overhaul & Accurate Default Controls', () => {
 
   it('automatically adapts playable stage to mobile layout with touch joystick and action buttons', () => {
     gameUI.setViewportEnvironment(390, 844, true, false, true, true);
-    const { getByTestId, container } = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
+    const { getByTestId, container } = render(TutorialModal, {
+      props: { isOpen: true, onClose: () => {} }
+    });
 
     expect(container.textContent).toContain('MÓVIL');
     expect(getByTestId('tutorial-touch-controls')).toBeInTheDocument();
@@ -100,7 +104,9 @@ describe('TutorialModal Overhaul & Accurate Default Controls', () => {
 
   it('switches interactively between PC, Mobile, and Gamepad modes and toggles controls reference sheet', async () => {
     gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
-    const { getByTestId, queryByTestId } = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
+    const { getByTestId, queryByTestId } = render(TutorialModal, {
+      props: { isOpen: true, onClose: () => {} }
+    });
 
     await fireEvent.click(getByTestId('tutorial-mode-mobile'));
     expect(getByTestId('tutorial-touch-controls')).toBeInTheDocument();

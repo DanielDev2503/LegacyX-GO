@@ -26,7 +26,9 @@ async function bootPlayAsGuest(page: Page, nickname = 'PlaywrightGuest'): Promis
 }
 
 test.describe('/play Boot & Guest Settings Locks', () => {
-  test('enters Lobby as guest and enforces guest lock banners on restricted Settings tabs', async ({ page }) => {
+  test('enters Lobby as guest and enforces guest lock banners on restricted Settings tabs', async ({
+    page
+  }) => {
     await bootPlayAsGuest(page, 'GuestTester');
 
     // Open Settings modal from the Lobby top bar

@@ -90,7 +90,8 @@ describe('Refinamiento Ergonómico, Minimalismo Visual y Persistencia de Perfil'
 
   describe('2. Verificación Estructural de Componentes Svelte 5', () => {
     it('RoomCreator cuenta con tooltip informativo sobre visibilidad pública', () => {
-      const source = (RoomCreator as any)?.render?.toString() || (RoomCreator as any)?.toString() || '';
+      const source =
+        (RoomCreator as any)?.render?.toString() || (RoomCreator as any)?.toString() || '';
       expect(RoomCreator).toBeDefined();
     });
 

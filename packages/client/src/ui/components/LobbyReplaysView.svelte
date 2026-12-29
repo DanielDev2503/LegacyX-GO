@@ -326,7 +326,11 @@
                     if (e.key === 'Escape') renamingId = null;
                   }}
                 />
-                <button type="button" class="rep-mini-btn primary" onclick={() => saveLocalRename(entry.id)}>
+                <button
+                  type="button"
+                  class="rep-mini-btn primary"
+                  onclick={() => saveLocalRename(entry.id)}
+                >
                   OK
                 </button>
                 <button type="button" class="rep-mini-btn" onclick={() => (renamingId = null)}>
@@ -409,7 +413,11 @@
                       if (e.key === 'Escape') renamingId = null;
                     }}
                   />
-                  <button type="button" class="rep-mini-btn primary" onclick={() => saveRename(row)}>
+                  <button
+                    type="button"
+                    class="rep-mini-btn primary"
+                    onclick={() => saveRename(row)}
+                  >
                     OK
                   </button>
                   <button type="button" class="rep-mini-btn" onclick={() => (renamingId = null)}>
@@ -435,7 +443,9 @@
                     <LobbyIcons name="edit" size={14} />
                   </button>
                 </div>
-                <span class="rep-score">{row.red_acronym} {row.red_score} - {row.blue_score} {row.blue_acronym}</span>
+                <span class="rep-score"
+                  >{row.red_acronym} {row.red_score} - {row.blue_score} {row.blue_acronym}</span
+                >
               {/if}
             </div>
 
@@ -487,11 +497,7 @@
                 >
                   Confirmar
                 </button>
-                <button
-                  type="button"
-                  class="rep-mini-btn"
-                  onclick={() => (confirmDeleteId = null)}
-                >
+                <button type="button" class="rep-mini-btn" onclick={() => (confirmDeleteId = null)}>
                   No
                 </button>
               {:else}
@@ -630,7 +636,10 @@
     border: 1px solid rgba(148, 163, 184, 0.3);
     background: rgba(15, 23, 42, 0.92);
     color: #cbd5e1;
-    transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+    transition:
+      border-color 0.14s ease,
+      background 0.14s ease,
+      color 0.14s ease;
   }
 
   .rep-icon-cta {

@@ -124,7 +124,11 @@ export function isReplayTimerWarning(
   isGoldenGoal: boolean,
   timeLimitSeconds: number = 0
 ): boolean {
-  if (!(typeof timeLimitSeconds === 'number' && Number.isFinite(timeLimitSeconds) && timeLimitSeconds > 0)) {
+  if (!(
+    typeof timeLimitSeconds === 'number' &&
+    Number.isFinite(timeLimitSeconds) &&
+    timeLimitSeconds > 0
+  )) {
     return false;
   }
   if (isGoldenGoal || phase !== MatchPhase.PLAYING) {
@@ -195,7 +199,9 @@ function normalizeKitRecord(
   fallback: Record<string, unknown>
 ): Record<string, unknown> {
   const base = kit ? { ...fallback, ...kit } : { ...fallback };
-  const tertiaryColor = String(base.tertiaryColor || base.textColor || base.borderColor || '#ffffff');
+  const tertiaryColor = String(
+    base.tertiaryColor || base.textColor || base.borderColor || '#ffffff'
+  );
   const hasOutline =
     typeof base.hasOutline === 'boolean'
       ? base.hasOutline
@@ -523,7 +529,11 @@ export function getActiveReplayEmotes(
   const latestByPlayer = new Map<number, { t: number; emoji: string; progress: number }>();
   for (const ev of (replay as LxrReplayV3).hudEvents) {
     if (ev.type !== 'emote') continue;
-    if (typeof ev.payload?.playerId !== 'number' || typeof ev.payload?.emoji !== 'string' || !ev.payload.emoji) {
+    if (
+      typeof ev.payload?.playerId !== 'number' ||
+      typeof ev.payload?.emoji !== 'string' ||
+      !ev.payload.emoji
+    ) {
       continue;
     }
     const rawDurationMs = ev.payload.durationMs ?? 2200;
@@ -621,8 +631,7 @@ export function getActiveSlidingScoreEvents(
       const p = ev.payload;
       const points = Number.isFinite(p.points) ? Math.round(p.points) : 0;
       const accentColor =
-        p.color ||
-        (p.team === 'red' ? '#ef4444' : p.team === 'blue' ? '#3b82f6' : '#38bdf8');
+        p.color || (p.team === 'red' ? '#ef4444' : p.team === 'blue' ? '#3b82f6' : '#38bdf8');
       events.push({
         ...p,
         t: ev.t,
@@ -742,7 +751,9 @@ export function deriveReplayHudTimelineState(
     uiOverlay: getActiveUiOverlayAtTime(replay, currentTimeSec),
     activeEmotes,
     ...(activeModifiers.ballRadius !== undefined ? { ballRadius: activeModifiers.ballRadius } : {}),
-    ...(activeModifiers.playerRadius !== undefined ? { playerRadius: activeModifiers.playerRadius } : {}),
+    ...(activeModifiers.playerRadius !== undefined
+      ? { playerRadius: activeModifiers.playerRadius }
+      : {}),
     isWarning30s: isReplayTimerWarning(
       matchTimer,
       phase,
@@ -829,14 +840,7 @@ function drawPatternFilledRoundedRect(
   ctx.save();
   drawRoundedRect(ctx, x, y, w, h, radius);
   ctx.clip();
-  drawKitPatternCanvas(
-    ctx,
-    x,
-    y,
-    w,
-    h,
-    resolved as Parameters<typeof drawKitPatternCanvas>[5]
-  );
+  drawKitPatternCanvas(ctx, x, y, w, h, resolved as Parameters<typeof drawKitPatternCanvas>[5]);
   ctx.restore();
 
   if (resolved.hasOutline) {
@@ -1066,14 +1070,7 @@ function drawWcFlagBadge(
   ctx.save();
   traceFlagPolygon(ctx, x, y, w, h, shape);
   ctx.clip();
-  drawKitPatternCanvas(
-    ctx,
-    x,
-    y,
-    w,
-    h,
-    resolved as Parameters<typeof drawKitPatternCanvas>[5]
-  );
+  drawKitPatternCanvas(ctx, x, y, w, h, resolved as Parameters<typeof drawKitPatternCanvas>[5]);
   ctx.fillStyle = makeVerticalLinearGradient(ctx, x, y, h, [
     [0, 'rgba(255, 255, 255, 0.28)'],
     [0.48, 'rgba(255, 255, 255, 0)'],
@@ -1112,7 +1109,11 @@ function drawWc2006Scoreboard(
   ctx.font = scoreFont;
   const scoreW = Math.max(
     76,
-    Math.ceil(ctx.measureText(String(state.redScore)).width + ctx.measureText(String(state.blueScore)).width + 38)
+    Math.ceil(
+      ctx.measureText(String(state.redScore)).width +
+        ctx.measureText(String(state.blueScore)).width +
+        38
+    )
   );
   ctx.font = clockFont;
   const tabW = Math.max(70, Math.ceil(ctx.measureText(clockStr).width + 24));
@@ -1163,7 +1164,16 @@ function drawWc2006Scoreboard(
   ctx.stroke();
 
   const cy = barY + barH / 2;
-  drawWcFlagBadge(ctx, left + padX, cy - flagH / 2, flagW, flagH, 'pill', state.redKit, state.redColor || '#e74c3c');
+  drawWcFlagBadge(
+    ctx,
+    left + padX,
+    cy - flagH / 2,
+    flagW,
+    flagH,
+    'pill',
+    state.redKit,
+    state.redColor || '#e74c3c'
+  );
   drawWcFlagBadge(
     ctx,
     left + barW - padX - flagW,
@@ -1238,7 +1248,11 @@ function drawWc2010Scoreboard(
   ctx.font = scoreFont;
   const trapW = Math.max(
     84,
-    Math.ceil(ctx.measureText(String(state.redScore)).width + ctx.measureText(String(state.blueScore)).width + 46)
+    Math.ceil(
+      ctx.measureText(String(state.redScore)).width +
+        ctx.measureText(String(state.blueScore)).width +
+        46
+    )
   );
   ctx.font = clockFont;
   const archW = Math.max(76, Math.ceil(ctx.measureText(clockStr).width + 28));
@@ -1288,7 +1302,16 @@ function drawWc2010Scoreboard(
   ctx.stroke();
 
   const cy = barY + barH / 2;
-  drawWcFlagBadge(ctx, left + padX, cy - flagH / 2, flagW, flagH, 'angled', state.redKit, state.redColor || '#e74c3c');
+  drawWcFlagBadge(
+    ctx,
+    left + padX,
+    cy - flagH / 2,
+    flagW,
+    flagH,
+    'angled',
+    state.redKit,
+    state.redColor || '#e74c3c'
+  );
   drawWcFlagBadge(
     ctx,
     left + barW - padX - flagW,
@@ -1357,7 +1380,11 @@ function drawWc2014Scoreboard(
   ctx.font = scoreFont;
   const scoreW = Math.max(
     82,
-    Math.ceil(ctx.measureText(String(state.redScore)).width + ctx.measureText(String(state.blueScore)).width + 44)
+    Math.ceil(
+      ctx.measureText(String(state.redScore)).width +
+        ctx.measureText(String(state.blueScore)).width +
+        44
+    )
   );
   ctx.font = clockFont;
   const tabW = Math.max(74, Math.ceil(ctx.measureText(clockStr).width + 28));
@@ -1408,7 +1435,17 @@ function drawWc2014Scoreboard(
   ctx.stroke();
 
   const cy = barY + barH / 2;
-  drawWcFlagBadge(ctx, left + padX, cy - flagH / 2, flagW, flagH, 'rect', state.redKit, state.redColor || '#e74c3c', '#cbd5e1');
+  drawWcFlagBadge(
+    ctx,
+    left + padX,
+    cy - flagH / 2,
+    flagW,
+    flagH,
+    'rect',
+    state.redKit,
+    state.redColor || '#e74c3c',
+    '#cbd5e1'
+  );
   drawWcFlagBadge(
     ctx,
     left + barW - padX - flagW,
@@ -1476,7 +1513,11 @@ function drawWc2018Scoreboard(
   ctx.font = scoreFont;
   const scoreW = Math.max(
     78,
-    Math.ceil(ctx.measureText(String(state.redScore)).width + ctx.measureText(String(state.blueScore)).width + 42)
+    Math.ceil(
+      ctx.measureText(String(state.redScore)).width +
+        ctx.measureText(String(state.blueScore)).width +
+        42
+    )
   );
   ctx.font = clockFont;
   const clockBlockW = Math.max(66, Math.ceil(ctx.measureText(clockStr).width + 24));
@@ -1535,7 +1576,16 @@ function drawWc2018Scoreboard(
   ctx.fillRect(clockX, barY, 1, barH);
 
   // Hexagonal outer flags
-  drawWcFlagBadge(ctx, left + wingPadX, cy - flagH / 2, flagW, flagH, 'hex', state.redKit, state.redColor || '#e74c3c');
+  drawWcFlagBadge(
+    ctx,
+    left + wingPadX,
+    cy - flagH / 2,
+    flagW,
+    flagH,
+    'hex',
+    state.redKit,
+    state.redColor || '#e74c3c'
+  );
   drawWcFlagBadge(
     ctx,
     rightWingX + wingW - wingPadX - flagW,
@@ -1609,7 +1659,12 @@ function drawWc2022Scoreboard(
   ctx.font = scoreFont;
   const scoreSlotW = Math.max(
     22,
-    Math.ceil(Math.max(ctx.measureText(String(state.redScore)).width, ctx.measureText(String(state.blueScore)).width)) + 6
+    Math.ceil(
+      Math.max(
+        ctx.measureText(String(state.redScore)).width,
+        ctx.measureText(String(state.blueScore)).width
+      )
+    ) + 6
   );
   ctx.font = clockFont;
   const clockBlockW = Math.max(66, Math.ceil(ctx.measureText(clockStr).width + 22));
@@ -1677,7 +1732,16 @@ function drawWc2022Scoreboard(
   ctx.stroke();
 
   let curX = zx + zigzagW + padLeft;
-  drawWcFlagBadge(ctx, curX, cy - flagH / 2, flagW, flagH, 'rect', state.redKit, state.redColor || '#e74c3c');
+  drawWcFlagBadge(
+    ctx,
+    curX,
+    cy - flagH / 2,
+    flagW,
+    flagH,
+    'rect',
+    state.redKit,
+    state.redColor || '#e74c3c'
+  );
   curX += flagW + gap;
 
   ctx.font = tagFont;
@@ -1715,7 +1779,16 @@ function drawWc2022Scoreboard(
   ctx.fillText(blueTag, curX + tagSlotW / 2, cy + 0.5);
   curX += tagSlotW + gap;
 
-  drawWcFlagBadge(ctx, curX, cy - flagH / 2, flagW, flagH, 'rect', state.blueKit, state.blueColor || '#00e5ff');
+  drawWcFlagBadge(
+    ctx,
+    curX,
+    cy - flagH / 2,
+    flagW,
+    flagH,
+    'rect',
+    state.blueKit,
+    state.blueColor || '#00e5ff'
+  );
   ctx.restore();
 
   drawRoundedRect(ctx, left, barY, barW, barH, 6);
@@ -1748,7 +1821,12 @@ function drawWc2026Scoreboard(
   ctx.font = scoreFont;
   const scorePillW = Math.max(
     26,
-    Math.ceil(Math.max(ctx.measureText(String(state.redScore)).width, ctx.measureText(String(state.blueScore)).width) + 12)
+    Math.ceil(
+      Math.max(
+        ctx.measureText(String(state.redScore)).width,
+        ctx.measureText(String(state.blueScore)).width
+      ) + 12
+    )
   );
   ctx.font = clockFont;
   const clockBlockW = Math.max(70, Math.ceil(ctx.measureText(clockStr).width + 28));
@@ -1946,13 +2024,29 @@ function drawScoreboard(ctx: CanvasRenderingContext2D, state: ReplayHudOverlaySt
     ctx.fillText(clockStr, centerX, top + 23);
 
     // Blue pattern chip
-    drawPatternFilledRoundedRect(ctx, left + barW - 116, top + 7, 108, 30, 8, state.blueKit, state.blueColor);
+    drawPatternFilledRoundedRect(
+      ctx,
+      left + barW - 116,
+      top + 7,
+      108,
+      30,
+      8,
+      state.blueKit,
+      state.blueColor
+    );
     ctx.font = '900 18px Inter, system-ui, sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(state.blueScore), left + barW - 106, top + 22);
-    drawKitLabelText(ctx, state.blueAcronym.slice(0, 6), left + barW - 18, top + 22, state.blueKit, 'right');
+    drawKitLabelText(
+      ctx,
+      state.blueAcronym.slice(0, 6),
+      left + barW - 18,
+      top + 22,
+      state.blueKit,
+      'right'
+    );
 
     if (state.isGoldenGoal) {
       drawGoldenGoalEmblem(ctx, left + barW + 24, top + barH / 2);
@@ -2090,10 +2184,7 @@ function drawTopRightHudCard(ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
-function drawTelemetryCorner(
-  ctx: CanvasRenderingContext2D,
-  telemetry: LxrTelemetryPayload
-): void {
+function drawTelemetryCorner(ctx: CanvasRenderingContext2D, telemetry: LxrTelemetryPayload): void {
   ctx.save();
   const x = 16;
   const y = REPLAY_STAGE_HEIGHT - 36;
@@ -2115,7 +2206,10 @@ function drawTelemetryCorner(
   const xSep = xPingVal + Math.max(30, ctx.measureText(pingVal).width) + 7;
   const xFpsLabel = xSep + Math.max(5, ctx.measureText(sepLabel).width) + 7;
   const xFpsVal = xFpsLabel + Math.max(28, ctx.measureText(fpsLabel).width) + 5;
-  const w = Math.max(180, Math.ceil(xFpsVal + Math.max(20, ctx.measureText(fpsVal).width) + 12 - x));
+  const w = Math.max(
+    180,
+    Math.ceil(xFpsVal + Math.max(20, ctx.measureText(fpsVal).width) + 12 - x)
+  );
 
   drawRoundedRect(ctx, x, y, w, h, 8);
   ctx.fillStyle = 'rgba(9, 13, 22, 0.8)';
@@ -2156,9 +2250,10 @@ function drawSlidingScoreEvents(
   let y = 66;
   for (const ev of events) {
     const age = Math.max(0, currentTimeSec - ev.t);
-    const alpha = age > SCORE_EVENT_DURATION_SEC - 0.45
-      ? Math.max(0, (SCORE_EVENT_DURATION_SEC - age) / 0.45)
-      : 1;
+    const alpha =
+      age > SCORE_EVENT_DURATION_SEC - 0.45
+        ? Math.max(0, (SCORE_EVENT_DURATION_SEC - age) / 0.45)
+        : 1;
     ctx.globalAlpha = alpha;
     const textLabel = `${ev.label || ev.kind}`.slice(0, 22).toUpperCase();
     const textPts = ev.pointsText;
@@ -2312,11 +2407,29 @@ function drawCenterBanner(
     ctx.stroke();
 
     if (state.redKit) {
-      drawPatternFilledRoundedRect(ctx, cx - 208, cy - 22, 68, 44, 10, state.redKit, state.redColor);
+      drawPatternFilledRoundedRect(
+        ctx,
+        cx - 208,
+        cy - 22,
+        68,
+        44,
+        10,
+        state.redKit,
+        state.redColor
+      );
       drawKitLabelText(ctx, state.redAcronym.slice(0, 6), cx - 174, cy, state.redKit, 'center');
     }
     if (state.blueKit) {
-      drawPatternFilledRoundedRect(ctx, cx + 140, cy - 22, 68, 44, 10, state.blueKit, state.blueColor);
+      drawPatternFilledRoundedRect(
+        ctx,
+        cx + 140,
+        cy - 22,
+        68,
+        44,
+        10,
+        state.blueKit,
+        state.blueColor
+      );
       drawKitLabelText(ctx, state.blueAcronym.slice(0, 6), cx + 174, cy, state.blueKit, 'center');
     }
 
@@ -2331,7 +2444,9 @@ function drawCenterBanner(
     const isRed = banner.scoringTeam === 'red';
     const accent = isRed ? '#ef4444' : '#3b82f6';
     const hasSpeedBadge =
-      typeof banner.speedKmh === 'number' && Number.isFinite(banner.speedKmh) && banner.speedKmh > 0;
+      typeof banner.speedKmh === 'number' &&
+      Number.isFinite(banner.speedKmh) &&
+      banner.speedKmh > 0;
     const boxH = hasSpeedBadge ? 116 : 86;
 
     drawRoundedRect(ctx, cx - 240, cy - boxH / 2, 480, boxH, 16);
@@ -2445,11 +2560,43 @@ function drawUiOverlayPanel(ctx: CanvasRenderingContext2D, state: ReplayHudOverl
     ctx.fillText('ESTADÍSTICAS DEL PARTIDO', cx, top + 24);
 
     // Team header banners
-    drawPatternFilledRoundedRect(ctx, left + 22, top + 46, 210, 34, 8, state.redKit, state.redColor);
-    drawKitLabelText(ctx, `${state.redAcronym}  ${state.redScore}`, left + 127, top + 63, state.redKit, 'center');
+    drawPatternFilledRoundedRect(
+      ctx,
+      left + 22,
+      top + 46,
+      210,
+      34,
+      8,
+      state.redKit,
+      state.redColor
+    );
+    drawKitLabelText(
+      ctx,
+      `${state.redAcronym}  ${state.redScore}`,
+      left + 127,
+      top + 63,
+      state.redKit,
+      'center'
+    );
 
-    drawPatternFilledRoundedRect(ctx, left + w - 232, top + 46, 210, 34, 8, state.blueKit, state.blueColor);
-    drawKitLabelText(ctx, `${state.blueScore}  ${state.blueAcronym}`, left + w - 127, top + 63, state.blueKit, 'center');
+    drawPatternFilledRoundedRect(
+      ctx,
+      left + w - 232,
+      top + 46,
+      210,
+      34,
+      8,
+      state.blueKit,
+      state.blueColor
+    );
+    drawKitLabelText(
+      ctx,
+      `${state.blueScore}  ${state.blueAcronym}`,
+      left + w - 127,
+      top + 63,
+      state.blueKit,
+      'center'
+    );
 
     const stats = ui.postMatchStats || {};
     const mvp = typeof stats.mvpName === 'string' ? stats.mvpName : null;
@@ -2465,7 +2612,9 @@ function drawUiOverlayPanel(ctx: CanvasRenderingContext2D, state: ReplayHudOverl
       ctx.fillText(`MVP: ${mvp}`, cx, top + 104);
     }
 
-    const rows = Array.isArray(stats.players) ? (stats.players as Array<Record<string, unknown>>).slice(0, 6) : [];
+    const rows = Array.isArray(stats.players)
+      ? (stats.players as Array<Record<string, unknown>>).slice(0, 6)
+      : [];
     let rowY = top + (mvp ? 136 : 102);
     ctx.font = '600 12px Inter, system-ui, sans-serif';
     if (rows.length > 0) {
@@ -2484,7 +2633,11 @@ function drawUiOverlayPanel(ctx: CanvasRenderingContext2D, state: ReplayHudOverl
     } else {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText(`Marcador actual: ${state.redAcronym} ${state.redScore} - ${state.blueScore} ${state.blueAcronym}`, cx, top + 180);
+      ctx.fillText(
+        `Marcador actual: ${state.redAcronym} ${state.redScore} - ${state.blueScore} ${state.blueAcronym}`,
+        cx,
+        top + 180
+      );
     }
     ctx.restore();
     return;
@@ -2509,10 +2662,33 @@ function drawUiOverlayPanel(ctx: CanvasRenderingContext2D, state: ReplayHudOverl
   ctx.fillText('MENÚ DE SALA', cx, top + 28);
 
   drawPatternFilledRoundedRect(ctx, left + 22, top + 56, 146, 36, 8, state.redKit, state.redColor);
-  drawKitLabelText(ctx, `${state.redAcronym} (${state.redScore})`, left + 95, top + 74, state.redKit, 'center');
+  drawKitLabelText(
+    ctx,
+    `${state.redAcronym} (${state.redScore})`,
+    left + 95,
+    top + 74,
+    state.redKit,
+    'center'
+  );
 
-  drawPatternFilledRoundedRect(ctx, left + w - 168, top + 56, 146, 36, 8, state.blueKit, state.blueColor);
-  drawKitLabelText(ctx, `${state.blueAcronym} (${state.blueScore})`, left + w - 95, top + 74, state.blueKit, 'center');
+  drawPatternFilledRoundedRect(
+    ctx,
+    left + w - 168,
+    top + 56,
+    146,
+    36,
+    8,
+    state.blueKit,
+    state.blueColor
+  );
+  drawKitLabelText(
+    ctx,
+    `${state.blueAcronym} (${state.blueScore})`,
+    left + w - 95,
+    top + 74,
+    state.blueKit,
+    'center'
+  );
 
   ctx.font = '600 12px Inter, system-ui, sans-serif';
   ctx.fillStyle = ui.isPaused ? '#fde047' : '#94a3b8';
@@ -2669,7 +2845,11 @@ function renderSingleExportFrame(
     applyReplayRendererKits(renderer, replay, activeKits);
   }
 
-  if (firedExplosionKeys && replay.magic === 'LXR3' && Array.isArray((replay as LxrReplayV3).hudEvents)) {
+  if (
+    firedExplosionKeys &&
+    replay.magic === 'LXR3' &&
+    Array.isArray((replay as LxrReplayV3).hudEvents)
+  ) {
     const events = (replay as LxrReplayV3).hudEvents;
     for (let idx = 0; idx < events.length; idx++) {
       const ev = events[idx]!;
@@ -2718,21 +2898,31 @@ function renderSingleExportFrame(
     }
   }
 
-  const renderSnap0 = applyReplayDiscRadii(f0.snapshot, modifiers.ballRadius, modifiers.playerRadius);
-  const renderSnap1 = applyReplayDiscRadii(f1.snapshot, modifiers.ballRadius, modifiers.playerRadius);
+  const renderSnap0 = applyReplayDiscRadii(
+    f0.snapshot,
+    modifiers.ballRadius,
+    modifiers.playerRadius
+  );
+  const renderSnap1 = applyReplayDiscRadii(
+    f1.snapshot,
+    modifiers.ballRadius,
+    modifiers.playerRadius
+  );
 
   renderer.camera.setZoom(effZoom);
   renderer.scale = effZoom;
 
-  const fixedStepFn = (renderer as unknown as {
-    renderAtFixedStep?: (
-      s0: GameStateSnapshot,
-      s1: GameStateSnapshot,
-      alpha: number,
-      focusId?: number,
-      dtSec?: number
-    ) => void;
-  }).renderAtFixedStep;
+  const fixedStepFn = (
+    renderer as unknown as {
+      renderAtFixedStep?: (
+        s0: GameStateSnapshot,
+        s1: GameStateSnapshot,
+        alpha: number,
+        focusId?: number,
+        dtSec?: number
+      ) => void;
+    }
+  ).renderAtFixedStep;
 
   if (typeof fixedStepFn === 'function') {
     fixedStepFn.call(
@@ -2754,12 +2944,7 @@ function renderSingleExportFrame(
   if (isVertical) {
     renderVerticalWatermark(ctx, hudState, stageWidth, stageHeight);
   } else {
-    renderReplayHudOverlay(
-      ctx,
-      hudState,
-      stageWidth,
-      stageHeight
-    );
+    renderReplayHudOverlay(ctx, hudState, stageWidth, stageHeight);
   }
   ctx.restore();
 }
@@ -2956,8 +3141,7 @@ async function exportReplayWithMediaRecorder(
 
   const stream = canvas.captureStream(0);
   const videoTrack = stream.getVideoTracks()[0] as
-    | (MediaStreamTrack & { requestFrame?: () => void })
-    | undefined;
+    (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
 
   const mimeType = pickSupportedWebmMime();
   const recorder = mimeType
@@ -3066,11 +3250,7 @@ export async function exportReplayToWebm(
   const stageWidth = isVertical ? REPLAY_VERTICAL_WIDTH : REPLAY_STAGE_WIDTH;
   const stageHeight = isVertical ? REPLAY_VERTICAL_HEIGHT : REPLAY_STAGE_HEIGHT;
 
-  const webCodecs = await pickSupportedWebCodecsConfig(
-    stageWidth,
-    stageHeight,
-    EXPORT_FIXED_FPS
-  );
+  const webCodecs = await pickSupportedWebCodecsConfig(stageWidth, stageHeight, EXPORT_FIXED_FPS);
   if (!webCodecs && typeof MediaRecorder === 'undefined') {
     throw new Error('La exportación a video WebM no es compatible en este entorno.');
   }
@@ -3091,15 +3271,12 @@ export async function exportReplayToWebm(
   const recordedTheme: LxrTheme = v3?.theme === 'light' ? 'light' : 'dark';
   const stadium = createStadium((replay.stadiumId || 'mediano') as StadiumId);
   const playerInfos = buildReplayPlayerInfos(replay);
-  const renderer = new GameRenderer(
-    canvas,
-    {
-      stadium,
-      playerInfos,
-      overrideDpr: 1,
-      theme: recordedTheme
-    } as ConstructorParameters<typeof GameRenderer>[1]
-  );
+  const renderer = new GameRenderer(canvas, {
+    stadium,
+    playerInfos,
+    overrideDpr: 1,
+    theme: recordedTheme
+  } as ConstructorParameters<typeof GameRenderer>[1]);
 
   const ctx = renderer.ctx;
   if (!ctx) {
@@ -3226,7 +3403,8 @@ export function triggerWebmDownload(result: WebmExportResult): void {
 
   if (shouldTryNativeShare && nav && typeof File !== 'undefined') {
     try {
-      const cleanMime = (result.mimeType || result.blob.type || 'video/webm').split(';')[0] || 'video/webm';
+      const cleanMime =
+        (result.mimeType || result.blob.type || 'video/webm').split(';')[0] || 'video/webm';
       const videoFile = new File([result.blob], result.filename, { type: cleanMime });
       if (nav.canShare?.({ files: [videoFile] })) {
         void Promise.resolve(

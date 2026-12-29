@@ -9,7 +9,9 @@ import ReplayViewerModal from '../../src/ui/modals/ReplayViewerModal.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
 import PostMatchCarousel from '../../src/ui/hud/PostMatchCarousel.svelte';
 
-function makePlayerStat(overrides: Partial<PlayerStatEntry> & { nickname: string; team: 'red' | 'blue' }): PlayerStatEntry {
+function makePlayerStat(
+  overrides: Partial<PlayerStatEntry> & { nickname: string; team: 'red' | 'blue' }
+): PlayerStatEntry {
   return {
     goals: 0,
     assists: 0,
@@ -25,7 +27,9 @@ function makePlayerStat(overrides: Partial<PlayerStatEntry> & { nickname: string
 
 function makeFakeJwt(expOffsetSec = 3600): string {
   const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
-  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expOffsetSec })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expOffsetSec })
+  ).toString('base64url');
   return `${header}.${payload}.sig`;
 }
 
@@ -58,8 +62,28 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
     gameUI.lastMatchStats = null;
     gameUI.mvp = null;
     gameUI.rosterPlayers = [
-      { id: 1, peerId: 'p1', name: 'CyberHost', nickname: 'CyberHost', team: 'red', avatar: 'CH', isAdmin: true, isHost: true, ping: 0 },
-      { id: 2, peerId: 'p2', name: 'Striker', nickname: 'Striker', team: 'blue', avatar: 'ST', isAdmin: false, isHost: false, ping: 20 }
+      {
+        id: 1,
+        peerId: 'p1',
+        name: 'CyberHost',
+        nickname: 'CyberHost',
+        team: 'red',
+        avatar: 'CH',
+        isAdmin: true,
+        isHost: true,
+        ping: 0
+      },
+      {
+        id: 2,
+        peerId: 'p2',
+        name: 'Striker',
+        nickname: 'Striker',
+        team: 'blue',
+        avatar: 'ST',
+        isAdmin: false,
+        isHost: false,
+        ping: 20
+      }
     ];
     gameUI.players = [...gameUI.rosterPlayers];
     gameUI.activeSettingsTab = 'controls';
@@ -220,23 +244,51 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
   describe('Items 1 & 6: Sliding score events, PostMatchCarousel Stats visibility & SettingsModal Account reactivity', () => {
     it('InGameHUD renders sliding score events consistently for Host, Non-Host, Casual, Ranked, 1v0, and Practice', () => {
       const scenarios = [
-        { name: 'Host Casual', isHost: true, isPracticeMode: false, mode: 'casual' as const, playerCount: 2 },
-        { name: 'Non-Host Ranked', isHost: false, isPracticeMode: false, mode: 'ranked' as const, playerCount: 2 },
-        { name: '1v0 Solo', isHost: true, isPracticeMode: false, mode: 'casual' as const, playerCount: 1 },
-        { name: 'Entrenamiento Practice', isHost: true, isPracticeMode: true, mode: 'casual' as const, playerCount: 1 }
+        {
+          name: 'Host Casual',
+          isHost: true,
+          isPracticeMode: false,
+          mode: 'casual' as const,
+          playerCount: 2
+        },
+        {
+          name: 'Non-Host Ranked',
+          isHost: false,
+          isPracticeMode: false,
+          mode: 'ranked' as const,
+          playerCount: 2
+        },
+        {
+          name: '1v0 Solo',
+          isHost: true,
+          isPracticeMode: false,
+          mode: 'casual' as const,
+          playerCount: 1
+        },
+        {
+          name: 'Entrenamiento Practice',
+          isHost: true,
+          isPracticeMode: true,
+          mode: 'casual' as const,
+          playerCount: 1
+        }
       ];
 
       for (const sc of scenarios) {
         gameUI.isHost = sc.isHost;
         gameUI.isPracticeMode = sc.isPracticeMode;
         gameUI.roomType = sc.mode;
-        gameUI.players = sc.playerCount === 1 ? [gameUI.rosterPlayers[0]!] : [...gameUI.rosterPlayers];
+        gameUI.players =
+          sc.playerCount === 1 ? [gameUI.rosterPlayers[0]!] : [...gameUI.rosterPlayers];
         (gameUI as any).slidingEventQueue = [
           { id: 101, eventType: 'ATAPA', pointsText: '+20', team: 'red', color: '#ff4757' }
         ];
 
         const view = render(InGameHUD);
-        expect(view.container.querySelector('.hud-sliding-event-container'), sc.name).not.toBeNull();
+        expect(
+          view.container.querySelector('.hud-sliding-event-container'),
+          sc.name
+        ).not.toBeNull();
         expect(view.container.querySelector('.hud-sliding-event-card'), sc.name).not.toBeNull();
         expect(view.container.textContent, sc.name).toContain('ATAPA');
         expect(view.container.textContent, sc.name).toContain('+20');
@@ -248,13 +300,22 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       const scenarios = [
         { name: 'Host Casual', isHost: true, isPracticeMode: false, mode: 'casual' as const },
         { name: 'Non-Host Ranked', isHost: false, isPracticeMode: false, mode: 'ranked' as const },
-        { name: 'Entrenamiento Practice', isHost: true, isPracticeMode: true, mode: 'casual' as const }
+        {
+          name: 'Entrenamiento Practice',
+          isHost: true,
+          isPracticeMode: true,
+          mode: 'casual' as const
+        }
       ];
 
       gameUI.redScore = 4;
       gameUI.blueScore = 2;
-      gameUI.redTeamStats = [makePlayerStat({ nickname: 'CyberHost', team: 'red', goals: 3, points: 320, isMvp: true })];
-      gameUI.blueTeamStats = [makePlayerStat({ nickname: 'Striker', team: 'blue', goals: 2, points: 210 })];
+      gameUI.redTeamStats = [
+        makePlayerStat({ nickname: 'CyberHost', team: 'red', goals: 3, points: 320, isMvp: true })
+      ];
+      gameUI.blueTeamStats = [
+        makePlayerStat({ nickname: 'Striker', team: 'blue', goals: 2, points: 210 })
+      ];
       gameUI.mvp = { nickname: 'CyberHost', team: 'red', points: 320, goals: 3, assists: 0 };
 
       for (const sc of scenarios) {

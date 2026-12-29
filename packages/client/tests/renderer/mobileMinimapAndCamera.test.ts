@@ -3,7 +3,10 @@ import { Stadium } from '@legacyx/core';
 import { MinimapRenderer } from '../../src/renderer/MinimapRenderer';
 import { Camera } from '../../src/renderer/Camera';
 import { GameRenderer } from '../../src/renderer/GameRenderer';
-import { OffscreenIndicatorRenderer, type ExclusionRect } from '../../src/renderer/OffscreenIndicatorRenderer';
+import {
+  OffscreenIndicatorRenderer,
+  type ExclusionRect
+} from '../../src/renderer/OffscreenIndicatorRenderer';
 
 function createCtx() {
   const translates: Array<[number, number]> = [];
@@ -54,7 +57,12 @@ const originalWindow = (globalThis as any).window;
 function installDom(dpr = 1) {
   (globalThis as any).window = { devicePixelRatio: dpr, innerWidth: 1280, innerHeight: 720 };
   (globalThis as any).document = {
-    createElement: vi.fn(() => ({ width: 0, height: 0, style: {}, getContext: () => createCtx().ctx }))
+    createElement: vi.fn(() => ({
+      width: 0,
+      height: 0,
+      style: {},
+      getContext: () => createCtx().ctx
+    }))
   };
 }
 
@@ -259,7 +267,10 @@ describe('Fase 2/5: OffscreenIndicatorRenderer mobile HUD exclusion', () => {
   const PAD = OffscreenIndicatorRenderer.EXCLUSION_PADDING;
 
   function mobileZones() {
-    const minimap = new MinimapRenderer(new Stadium(), { minimapSize: 160, minimapPositionMode: 'bottom-center' });
+    const minimap = new MinimapRenderer(new Stadium(), {
+      minimapSize: 160,
+      minimapPositionMode: 'bottom-center'
+    });
     const joystick: ExclusionRect = { x: 12, y: H - 12 - 150, width: 150, height: 150 };
     const minimapRect: ExclusionRect = minimap.computeRect(W, H);
     const cluster: ExclusionRect = { x: W - 12 - 220, y: H - 12 - 190, width: 220, height: 190 };

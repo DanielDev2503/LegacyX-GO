@@ -38,8 +38,12 @@ describe('PeerConnection ICE Candidate Queue and DataChannel', () => {
       }),
       createOffer: vi.fn(async () => ({ type: 'offer', sdp: 'dummy-offer-sdp' })),
       createAnswer: vi.fn(async () => ({ type: 'answer', sdp: 'dummy-answer-sdp' })),
-      setLocalDescription: vi.fn(async (desc) => { mockPc.localDescription = desc; }),
-      setRemoteDescription: vi.fn(async (desc) => { mockPc.remoteDescription = desc; }),
+      setLocalDescription: vi.fn(async (desc) => {
+        mockPc.localDescription = desc;
+      }),
+      setRemoteDescription: vi.fn(async (desc) => {
+        mockPc.remoteDescription = desc;
+      }),
       addIceCandidate: vi.fn(async () => {}),
       close: vi.fn(),
       onicecandidate: null,

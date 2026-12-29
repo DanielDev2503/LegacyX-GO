@@ -6,7 +6,7 @@ export const COLLISION_GROUP_BLUE = 1 << 2;
 export const COLLISION_GROUP_WALL = 1 << 3;
 export const COLLISION_GROUP_RED_GOAL = 1 << 4;
 export const COLLISION_GROUP_BLUE_GOAL = 1 << 5;
-export const COLLISION_GROUP_ALL = 0xFFFFFFFF;
+export const COLLISION_GROUP_ALL = 0xffffffff;
 
 export const POWER_SHOT_SPEED_THRESHOLD = 950;
 
@@ -45,9 +45,9 @@ export class Disc {
   // Mecánicas de Efecto Magnus Continuo Dirigido (solo balón, cero GC)
   public isCurving: boolean = false;
   public isCurvingAllowed: boolean = false;
-  public curvePerp: number = 0;   // c_perp
-  public curveBrake: number = 0;  // k_brake * |c_parallel|
-  public spin: number = 0;        // Magnitud y sentido de rotación angular Magnus
+  public curvePerp: number = 0; // c_perp
+  public curveBrake: number = 0; // k_brake * |c_parallel|
+  public spin: number = 0; // Magnitud y sentido de rotación angular Magnus
   public lastKickerId: string | null = null;
   public lastKickerDiscId: number = -1;
   public kickerHeading: Vec2 | null = null;
@@ -198,4 +198,3 @@ export function copyDiscPrimitives(src: Disc, dst: Disc): void {
   dst.isTurbo = src.isTurbo;
   dst.isTyping = src.isTyping;
 }
-

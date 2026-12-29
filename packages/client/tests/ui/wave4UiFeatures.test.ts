@@ -3,7 +3,11 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DEFAULT_SETTINGS, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { SoundFX } from '../../src/audio/SoundFX.js';
-import { DiscRenderer, activePitchEmotes, clearPitchEmotes } from '../../src/renderer/DiscRenderer.js';
+import {
+  DiscRenderer,
+  activePitchEmotes,
+  clearPitchEmotes
+} from '../../src/renderer/DiscRenderer.js';
 import RoomCreator from '../../src/ui/screens/RoomCreator.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';

@@ -93,9 +93,9 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
     expect(playerCardStore.cardData?.elo).toBe(1120);
 
     // Within 60s -> uses cache (no additional fetch)
-    expect(playerCardStore.getCachedCard('acc-123', 1_000 + PLAYER_CARD_CACHE_TTL_MS - 500)?.username).toBe(
-      'StrikerPro'
-    );
+    expect(
+      playerCardStore.getCachedCard('acc-123', 1_000 + PLAYER_CARD_CACHE_TTL_MS - 500)?.username
+    ).toBe('StrikerPro');
     await playerCardStore.open(
       { accountId: 'acc-123', nickname: 'StrikerPro', isGuest: false },
       { x: 120, y: 140 },
@@ -104,7 +104,9 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
     expect(fetchCount).toBe(1);
 
     // After 60s -> expires cache
-    expect(playerCardStore.getCachedCard('acc-123', 1_000 + PLAYER_CARD_CACHE_TTL_MS + 1000)).toBeNull();
+    expect(
+      playerCardStore.getCachedCard('acc-123', 1_000 + PLAYER_CARD_CACHE_TTL_MS + 1000)
+    ).toBeNull();
   });
 
   it('toggles local mute keys cleanly by accountId and nickname', () => {
@@ -198,7 +200,9 @@ describe('Phase 1 PlayerCardPopover Store & Integration Contracts', () => {
 
     expect(presenceStore.getRelationshipStatus('me-1')).toBe('self');
     expect(presenceStore.getRelationshipStatus('target-1')).toBe('none');
-    presenceStore.outgoingRequests = [{ friendshipId: 'fr-1', userId: 'target-1', username: 'RivalOne' }];
+    presenceStore.outgoingRequests = [
+      { friendshipId: 'fr-1', userId: 'target-1', username: 'RivalOne' }
+    ];
     expect(presenceStore.getRelationshipStatus('target-1')).toBe('outgoing');
     presenceStore.friends = [
       {
