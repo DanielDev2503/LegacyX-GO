@@ -273,16 +273,13 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
 
           // Attempt to send 12 more 64 KB chunks (768 KB)
           for (let i = 0; i < 12; i++) {
-            if (socket.destroyed || !socket.writable) {
+            if (socketClosed || socket.destroyed || !socket.writable) {
               extraWriteFailed = true;
               break;
             }
-            const ok = socket.write(chunkFrame, (err) => {
+            socket.write(chunkFrame, (err) => {
               if (err) extraWriteFailed = true;
             });
-            if (!ok) {
-              extraWriteFailed = true;
-            }
           }
 
           await new Promise((r) => setTimeout(r, 100));
@@ -312,6 +309,31 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
     expect(result.hasConnectionClose).toBe(true);
     expect(JSON.parse(result.bodyText)).toEqual({ success: false, error: 'Payload demasiado grande' });
     expect(result.socketClosedBeforeExtraWrites || result.extraWriteFailed).toBe(true);
+    expect(loginSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not crash or send HTTP 500 when a client disconnects mid-upload', async () => {
+    const loginSpy = vi.spyOn(authService, 'login');
+    const received = await new Promise<string>((resolve) => {
+      const socket = net.connect({ host: '127.0.0.1', port });
+      let data = '';
+      socket.on('data', (chunk) => {
+        data += chunk.toString('utf8');
+      });
+      socket.on('close', () => resolve(data));
+      socket.on('error', () => resolve(data));
+      socket.on('connect', () => {
+        socket.write(
+          'POST /api/auth/login HTTP/1.1\r\n' +
+            `Host: 127.0.0.1:${port}\r\n` +
+            'Content-Type: application/json\r\n' +
+            'Content-Length: 1000\r\n\r\n{"partial":'
+        );
+        setTimeout(() => socket.destroy(), 30);
+      });
+    });
+
+    expect(received).not.toMatch(/HTTP\/1\.1 500/);
     expect(loginSpy).not.toHaveBeenCalled();
   });
 });

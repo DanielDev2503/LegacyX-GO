@@ -18,7 +18,7 @@ import {
   normalizeGlobalChatRegion,
   type GlobalChatRegion
 } from './chat/GlobalChatService.js';
-import { PresenceAndSocialService } from './social/PresenceAndSocialService.js';
+import { PresenceAndSocialService, type UserPresenceRecord } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
 import type { RoomCategory } from '@legacyx/core';
 
@@ -59,6 +59,7 @@ interface AliveWebSocket extends WebSocket {
   detectedCountry?: string;
   globalRegion?: GlobalChatRegion;
   cachedProfile?: UserProfileRecord | null;
+  accessToken?: string;
 }
 
 export interface RTCIceServer {
@@ -269,6 +270,17 @@ export const getRuntimeIceServers = getMeteredIceServers;
 export const registry = new RoomRegistry();
 
 let activeSocketMapRef: Map<string, WebSocket> | null = null;
+const activeClubChatEvictors = new Set<(userId: string) => number>();
+
+export function evictClubChatMember(userId: string): number {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return 0;
+  let evicted = 0;
+  for (const evict of activeClubChatEvictors) {
+    evicted += evict(cleanUserId);
+  }
+  return evicted;
+}
 
 export function notifyUserSocket(userId: string, payload: Record<string, unknown>): boolean {
   if (!userId || !activeSocketMapRef) return false;
@@ -294,12 +306,35 @@ export interface SignalingServerOptions {
 export function setupSignalingServer(wss: WebSocketServer, options?: SignalingServerOptions) {
   const peerSockets = new Map<string, WebSocket>();
   const socketToPeerId = new Map<WebSocket, string>();
-  const socketIdentity = new Map<WebSocket, { userId?: string; clientSessionId?: string }>();
+  const socketIdentity = new Map<WebSocket, { userId?: string; verified?: boolean; clientSessionId?: string }>();
+  const getVerifiedSocketUserId = (sock: WebSocket | undefined): string | undefined => {
+    if (!sock) return undefined;
+    const ident = socketIdentity.get(sock);
+    if (!ident?.verified || !ident.userId) return undefined;
+    const alive = sock as AliveWebSocket;
+    if (alive.cachedProfile && alive.cachedProfile.id !== ident.userId) return undefined;
+    if (alive.cachedProfile && !alive.cachedProfile.isVerified) return undefined;
+    return ident.userId;
+  };
   const activeUserSockets = new Map<string, WebSocket>();
   activeSocketMapRef = activeUserSockets;
-  const socketClubId = new WeakMap<WebSocket, string>();
+  const socketClubBinding = new Map<WebSocket, { clubId: string; userId: string }>();
   const globalChat = options?.globalChatService ?? new GlobalChatService();
   const socialService = new PresenceAndSocialService();
+  function evictClubChatMemberLocal(userId: string): number {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return 0;
+    socialService.setUserClub(cleanUserId, null);
+    let evicted = 0;
+    for (const [sock, binding] of socketClubBinding.entries()) {
+      if (binding.userId === cleanUserId) {
+        socketClubBinding.delete(sock);
+        evicted += 1;
+      }
+    }
+    return evicted;
+  }
+  activeClubChatEvictors.add(evictClubChatMemberLocal);
   const pendingPingProbes = new Map<
     string,
     {
@@ -409,23 +444,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     socket: WebSocket,
     msg: any,
     explicitUserId?: string,
-    enforceSingleSession: boolean = false
+    enforceSingleSession: boolean = false,
+    opts?: { clearUserId?: boolean }
   ): void {
-    const prevUserId = socketIdentity.get(socket)?.userId;
-    const current = { ...(socketIdentity.get(socket) ?? {}) };
+    const prevIdentity = socketIdentity.get(socket);
+    const prevUserId = prevIdentity?.verified ? prevIdentity.userId : undefined;
+    const current = { ...(prevIdentity ?? {}) };
     let changed = false;
 
-    if (explicitUserId) {
-      if (current.userId !== explicitUserId) {
-        current.userId = explicitUserId;
+    const cleanExplicitUserId =
+      typeof explicitUserId === 'string' && explicitUserId.trim() ? explicitUserId.trim() : undefined;
+
+    if (cleanExplicitUserId) {
+      if (current.userId !== cleanExplicitUserId || !current.verified) {
+        current.userId = cleanExplicitUserId;
+        current.verified = true;
         changed = true;
       }
-    } else if (msg && typeof msg === 'object' && 'userId' in msg) {
-      const nextUserId =
-        typeof msg.userId === 'string' && msg.userId.trim() ? msg.userId.trim() : undefined;
-      if (current.userId !== nextUserId) {
-        if (nextUserId) current.userId = nextUserId;
-        else delete current.userId;
+    } else if (opts?.clearUserId) {
+      if (current.userId !== undefined || current.verified) {
+        delete current.userId;
+        delete current.verified;
         changed = true;
       }
     }
@@ -446,27 +485,96 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       if (activeUserSockets.get(prevUserId) === socket) {
         activeUserSockets.delete(prevUserId);
       }
+      socketClubBinding.delete(socket);
       if (!current.userId) {
         (socket as AliveWebSocket).cachedProfile = null;
-        socketClubId.delete(socket);
+        (socket as AliveWebSocket).accessToken = undefined;
       }
     }
 
     if (changed) {
-      if (current.userId || current.clientSessionId) {
+      if ((current.verified && current.userId) || current.clientSessionId) {
         socketIdentity.set(socket, current);
       } else {
         socketIdentity.delete(socket);
       }
     }
 
-    if (
-      current.userId &&
-      (enforceSingleSession ||
-        msg?.singleSession === true ||
-        (typeof msg?.accessToken === 'string' && msg.accessToken.length > 10))
-    ) {
+    if (enforceSingleSession && current.verified && current.userId) {
       enforceSingleSessionForUser(socket, current.userId);
+    }
+  }
+
+  function isViewerAuthorizedForLockedRoom(
+    viewerUserId: string,
+    viewerSocket: AliveWebSocket,
+    rec: UserPresenceRecord
+  ): boolean {
+    if (!rec.isLocked) return true;
+    if (viewerUserId === rec.userId) return true;
+    if (viewerSocket.cachedProfile?.role === 'superadmin') return true;
+    if (!rec.roomId) return false;
+    const room = registry.getRoomById(rec.roomId);
+    if (!room) return false;
+    if (room.hostUserId && room.hostUserId === viewerUserId) return true;
+    const viewerPeerId = socketToPeerId.get(viewerSocket) ?? viewerSocket.peerId;
+    if (viewerPeerId && (room.hostPeerId === viewerPeerId || room.guests.has(viewerPeerId))) {
+      return true;
+    }
+    return false;
+  }
+
+  async function resolveVerifiedPresenceProfile(
+    socket: WebSocket,
+    msg: any
+  ): Promise<{ profile: UserProfileRecord; accessToken?: string } | null> {
+    const aliveWs = socket as AliveWebSocket;
+    const accessToken = typeof msg?.accessToken === 'string' ? msg.accessToken.trim() : '';
+    if (accessToken) {
+      const prof = await authService.verifySession(accessToken);
+      if (!prof?.id) {
+        aliveWs.cachedProfile = null;
+        aliveWs.accessToken = undefined;
+        socketClubBinding.delete(socket);
+        return null;
+      }
+      aliveWs.cachedProfile = prof;
+      aliveWs.accessToken = accessToken;
+      updateSocketIdentity(socket, msg, prof.id, true);
+      return { profile: prof, accessToken };
+    }
+
+    const cached = aliveWs.cachedProfile;
+    const verifiedUserId = getVerifiedSocketUserId(socket);
+    if (!cached?.id || verifiedUserId !== cached.id) {
+      return null;
+    }
+    if (activeUserSockets.get(cached.id) !== socket) {
+      return null;
+    }
+    return { profile: cached, accessToken: aliveWs.accessToken };
+  }
+
+  function broadcastPresenceDelta(rec: UserPresenceRecord): void {
+    for (const [viewerUserId, client] of activeUserSockets.entries()) {
+      if (client.readyState !== WebSocket.OPEN) continue;
+      const viewerWs = client as AliveWebSocket;
+      if (getVerifiedSocketUserId(client) !== viewerUserId || viewerWs.cachedProfile?.id !== viewerUserId) continue;
+      if (!socialService.canViewPresence(viewerUserId, rec.userId)) continue;
+      const allowLockedRoom = isViewerAuthorizedForLockedRoom(viewerUserId, viewerWs, rec);
+      const presence = socialService.sanitizePresenceForViewer(rec, allowLockedRoom);
+      send(client, { type: 'PRESENCE_DELTA', presence });
+    }
+  }
+
+  function broadcastPresenceOffline(offlineUserId: string, excludeSocket?: WebSocket): void {
+    if (!offlineUserId) return;
+    for (const [viewerUserId, client] of activeUserSockets.entries()) {
+      if (client === excludeSocket || client.readyState !== WebSocket.OPEN) continue;
+      const viewerWs = client as AliveWebSocket;
+      if (getVerifiedSocketUserId(client) !== viewerUserId || viewerWs.cachedProfile?.id !== viewerUserId) continue;
+      if (!socialService.canViewPresence(viewerUserId, offlineUserId)) continue;
+      send(client, { type: 'PRESENCE_OFFLINE', userId: offlineUserId });
     }
   }
 
@@ -486,7 +594,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     for (const client of wss.clients) {
       if (client.readyState !== WebSocket.OPEN) continue;
       const ident = socketIdentity.get(client);
-      if (ident?.userId) {
+      if (ident?.verified && ident.userId) {
         seenKeys.add(`user:${ident.userId}`);
       } else if (ident?.clientSessionId) {
         seenKeys.add(`session:${ident.clientSessionId}`);
@@ -520,6 +628,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   function maybeAbortRankedRoomMatch(room: {
     roomType: RoomCategory;
     activeMatchToken?: string | null;
+    activeMatchParticipantUserIds?: Set<string>;
     hostUserId?: string;
     hostAccessToken?: string;
     stadiumId: string;
@@ -527,6 +636,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     if (room.roomType === 'ranked' && room.activeMatchToken && room.hostUserId) {
       const tokenToAbort = room.activeMatchToken;
       room.activeMatchToken = null;
+      room.activeMatchParticipantUserIds?.clear();
       void authService.abortRankedMatch({
         matchToken: tokenToAbort,
         hostUserId: room.hostUserId,
@@ -651,6 +761,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
   wss.on('close', () => {
     clearInterval(heartbeatInterval);
+    activeClubChatEvictors.delete(evictClubChatMemberLocal);
+    socketClubBinding.clear();
     for (const timer of hostGraceTimers.values()) {
       clearTimeout(timer);
     }
@@ -732,14 +844,9 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           return;
         }
 
-        if (msg.peerId && typeof msg.peerId === 'string') {
-          peerSockets.set(msg.peerId, socket);
-          socketToPeerId.set(socket, msg.peerId);
-          ws.peerId = msg.peerId;
-          ws.peerIds?.add(msg.peerId);
-        }
-        const effectivePeerId = ws.peerId ?? initialPeerId;
-        ws.peerIds?.add(effectivePeerId);
+        const effectivePeerId = initialPeerId;
+        const isActiveRoomHost = (room: { hostPeerId: string } | undefined | null): boolean =>
+          Boolean(room && room.hostPeerId === effectivePeerId && peerSockets.get(room.hostPeerId) === socket);
         const normType = String(msg.type || '').toUpperCase();
 
         switch (normType) {
@@ -851,10 +958,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const requesterId = String(msg.requesterId || '');
             const probeId = typeof msg.probeId === 'string' ? msg.probeId : undefined;
             const targetRoom = registry.getRoomById(roomId);
-            if (
-              !targetRoom ||
-              (targetRoom.hostPeerId !== effectivePeerId && !ws.peerIds?.has(targetRoom.hostPeerId))
-            ) {
+            if (!targetRoom || !isActiveRoomHost(targetRoom)) {
               break;
             }
 
@@ -952,6 +1056,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
 
             let hostUserId: string | undefined;
+            let verifiedHostAccessToken: string | undefined;
             if (requestedRoomType === 'ranked') {
               const sessionProfile = await authService.verifySession(accessToken);
               if (!sessionProfile || !canCreateRankedRoom(sessionProfile.role, false)) {
@@ -963,6 +1068,19 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 return;
               }
               hostUserId = sessionProfile.id;
+              verifiedHostAccessToken = accessToken;
+              ws.cachedProfile = sessionProfile;
+            } else if (accessToken && accessToken.trim()) {
+              const sessionProfile = await authService.verifySession(accessToken.trim());
+              if (sessionProfile?.id) {
+                hostUserId = sessionProfile.id;
+                verifiedHostAccessToken = accessToken.trim();
+                ws.cachedProfile = sessionProfile;
+              } else {
+                hostUserId = getVerifiedSocketUserId(socket);
+              }
+            } else {
+              hostUserId = getVerifiedSocketUserId(socket);
             }
 
             const countryCode = resolveCountryCode({
@@ -986,7 +1104,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               countryCode,
               hostPingMs: ws.rttMs ?? 24,
               hostUserId,
-              hostAccessToken: accessToken,
+              hostAccessToken: verifiedHostAccessToken,
               hostClientSessionId:
                 typeof msg.clientSessionId === 'string' && msg.clientSessionId.trim()
                   ? msg.clientSessionId.trim()
@@ -1018,10 +1136,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               typeof msg.clientSessionId === 'string' && msg.clientSessionId.trim()
                 ? msg.clientSessionId.trim()
                 : socketIdentity.get(socket)?.clientSessionId;
-            let verifiedUserId = socketIdentity.get(socket)?.userId;
-            if (!verifiedUserId && typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
-              const verified = await authService.verifySession(msg.accessToken);
-              if (verified?.id) verifiedUserId = verified.id;
+            let verifiedUserId = getVerifiedSocketUserId(socket);
+            const reclaimAccessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            if (!verifiedUserId && reclaimAccessToken) {
+              const verified = await authService.verifySession(reclaimAccessToken);
+              if (verified?.id) {
+                verifiedUserId = verified.id;
+                ws.cachedProfile = verified;
+              }
             }
 
             const reclaimed = registry.reclaimRoom(roomId, effectivePeerId, {
@@ -1069,7 +1191,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'UPDATE_ROOM':
           case 'UPDATE_ROOM_COUNT': {
             const room = (msg.roomId ? registry.getRoomById(String(msg.roomId)) : undefined) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (room && (room.hostPeerId === effectivePeerId || ws.peerIds?.has(room.hostPeerId))) {
+            if (room && isActiveRoomHost(room)) {
               const cfg = msg.config || msg.roomConfig || msg;
               registry.updateRoom(room.id, {
                 name: cfg.name,
@@ -1087,9 +1209,17 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'AUTH_LOGOUT': {
             const prevOnline = getRealOnlineCount();
+            const prevUserId = getVerifiedSocketUserId(socket);
+            const ownedActiveSocket = Boolean(prevUserId && activeUserSockets.get(prevUserId) === socket);
             ws.cachedProfile = null;
-            socketClubId.delete(socket);
-            updateSocketIdentity(socket, { userId: null, clientSessionId: msg.clientSessionId }, undefined, false);
+            ws.accessToken = undefined;
+            socketClubBinding.delete(socket);
+            updateSocketIdentity(socket, { clientSessionId: msg.clientSessionId }, undefined, false, {
+              clearUserId: true
+            });
+            if (prevUserId && ownedActiveSocket && socialService.removePresence(prevUserId)) {
+              broadcastPresenceOffline(prevUserId, socket);
+            }
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1099,22 +1229,32 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'AUTH_SESSION':
           case 'SET_USER_ID': {
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            const explicitSignOut =
+              !accessToken && 'userId' in msg && (msg.userId === null || msg.userId === '');
             let verifiedUserId: string | undefined;
-            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
-              const verified = await authService.verifySession(msg.accessToken);
+
+            if (accessToken) {
+              const verified = await authService.verifySession(accessToken);
               if (verified?.id) {
                 verifiedUserId = verified.id;
                 ws.cachedProfile = verified;
+                ws.accessToken = accessToken;
               } else {
-                ws.cachedProfile = null;
-                socketClubId.delete(socket);
+                break;
               }
-            } else if (!msg.userId) {
+            } else if (explicitSignOut) {
               ws.cachedProfile = null;
-              socketClubId.delete(socket);
+              ws.accessToken = undefined;
+              socketClubBinding.delete(socket);
+            } else {
+              break;
             }
+
             const prevOnline = getRealOnlineCount();
-            updateSocketIdentity(socket, msg, verifiedUserId, Boolean(verifiedUserId));
+            updateSocketIdentity(socket, msg, verifiedUserId, Boolean(verifiedUserId), {
+              clearUserId: explicitSignOut
+            });
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1143,27 +1283,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const region = normalizeGlobalChatRegion(msg.region ?? ws.globalRegion);
             ws.globalRegion = region;
 
-            let profile = ws.cachedProfile ?? null;
-            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
-              const verified = await authService.verifySession(msg.accessToken);
-              if (verified) {
-                profile = verified;
-                ws.cachedProfile = verified;
-                updateSocketIdentity(socket, msg, verified.id, false);
-              }
-            }
-
-            if (profile && !globalChat.getActiveMute(profile.id)) {
-              const dbMute = await authService.checkGlobalMute(profile.id);
-              if (dbMute.muted && dbMute.expiresAtMs) {
-                globalChat.setMuteFromRecord(profile.id, dbMute.expiresAtMs, dbMute.reason);
-              }
-            }
-
             const rawText = String(msg.text ?? '');
             const muteCmdMatch = rawText.trim().match(/^\/mute\s+([A-Za-z0-9_.-]+)(?:\s+(\d+))?(?:\s+(.+))?$/i);
             if (muteCmdMatch) {
-              if (!profile || (profile.role !== 'superadmin' && profile.role !== 'representante')) {
+              const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+              const actor = accessToken ? await authService.verifySession(accessToken) : null;
+              if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
+                ws.cachedProfile = null;
                 send(socket, {
                   type: 'GLOBAL_CHAT_ERROR',
                   code: 'FORBIDDEN',
@@ -1171,8 +1297,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 });
                 break;
               }
+              ws.cachedProfile = actor;
+              updateSocketIdentity(socket, msg, actor.id, false);
+
               const targetUsername = muteCmdMatch[1]!;
-              const minutes = muteCmdMatch[2] ? Number.parseInt(muteCmdMatch[2], 10) : 30;
+              const minutes = Math.max(1, Math.min(10080, muteCmdMatch[2] ? Number.parseInt(muteCmdMatch[2], 10) : 30));
               const reason = muteCmdMatch[3] || '';
               const targetId =
                 (await authService.resolveUserIdByUsername(targetUsername)) ??
@@ -1194,14 +1323,37 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 });
                 break;
               }
-              globalChat.muteUser(profile.role, targetId, minutes * 60_000, reason, Date.now(), profile.id);
-              void authService.muteUserGlobal({
-                accessToken: typeof msg.accessToken === 'string' ? msg.accessToken : undefined,
+
+              const muteRes = await authService.muteUserGlobal({
+                accessToken,
                 targetUsername,
                 minutes,
                 reason
               });
-              const targetSock = activeUserSockets.get(targetId);
+              if (!muteRes.success) {
+                const errLower = (muteRes.error || '').toLowerCase();
+                const isForbidden =
+                  errLower.includes('autenticado') ||
+                  errLower.includes('superadmin') ||
+                  errLower.includes('representante');
+                if (isForbidden) {
+                  ws.cachedProfile = null;
+                }
+                send(socket, {
+                  type: 'GLOBAL_CHAT_ERROR',
+                  code: errLower.includes('no encontrado')
+                    ? 'USER_NOT_FOUND'
+                    : isForbidden
+                      ? 'FORBIDDEN'
+                      : 'MUTE_FAILED',
+                  error: muteRes.error || 'No se pudo aplicar el silencio en Chat Global.'
+                });
+                break;
+              }
+
+              const effectiveTargetId = muteRes.userId || targetId;
+              globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
+              const targetSock = activeUserSockets.get(effectiveTargetId);
               if (targetSock && targetSock.readyState === WebSocket.OPEN) {
                 send(targetSock, {
                   type: 'GLOBAL_CHAT_MUTE_NOTICE',
@@ -1216,6 +1368,23 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 message: `${targetUsername} silenciado por ${minutes} min.`
               });
               break;
+            }
+
+            let profile = ws.cachedProfile ?? null;
+            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
+              const verified = await authService.verifySession(msg.accessToken);
+              if (verified) {
+                profile = verified;
+                ws.cachedProfile = verified;
+                updateSocketIdentity(socket, msg, verified.id, false);
+              }
+            }
+
+            if (profile && !globalChat.getActiveMute(profile.id)) {
+              const dbMute = await authService.checkGlobalMute(profile.id);
+              if (dbMute.muted && dbMute.expiresAtMs) {
+                globalChat.setMuteFromRecord(profile.id, dbMute.expiresAtMs, dbMute.reason);
+              }
             }
 
             const senderInfo = profile
@@ -1270,9 +1439,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           }
 
           case 'GLOBAL_CHAT_MUTE': {
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : undefined;
-            const actor = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile;
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            const actor = accessToken ? await authService.verifySession(accessToken) : null;
             if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
+              ws.cachedProfile = null;
               send(socket, {
                 type: 'GLOBAL_CHAT_ERROR',
                 code: 'FORBIDDEN',
@@ -1280,13 +1450,17 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               break;
             }
+            ws.cachedProfile = actor;
+            updateSocketIdentity(socket, msg, actor.id, false);
+
             const minutes = Math.max(1, Math.min(10080, Number(msg.minutes || 30)));
             const reason = typeof msg.reason === 'string' ? msg.reason.trim() : '';
+            const targetUsername = typeof msg.targetUsername === 'string' ? msg.targetUsername.trim() : '';
             const targetUserId =
               typeof msg.targetUserId === 'string' && msg.targetUserId.trim()
                 ? msg.targetUserId.trim()
-                : typeof msg.targetUsername === 'string'
-                  ? await authService.resolveUserIdByUsername(msg.targetUsername)
+                : targetUsername
+                  ? await authService.resolveUserIdByUsername(targetUsername)
                   : null;
 
             if (!targetUserId) {
@@ -1298,16 +1472,41 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               break;
             }
 
-            globalChat.muteUser(actor.role, targetUserId, minutes * 60_000, reason, Date.now(), actor.id);
-            if (typeof msg.targetUsername === 'string' && msg.targetUsername.trim()) {
-              void authService.muteUserGlobal({
+            let effectiveTargetId = targetUserId;
+            if (targetUsername) {
+              const muteRes = await authService.muteUserGlobal({
                 accessToken,
-                targetUsername: msg.targetUsername.trim(),
+                targetUsername,
                 minutes,
                 reason
               });
+              if (!muteRes.success) {
+                const errLower = (muteRes.error || '').toLowerCase();
+                const isForbidden =
+                  errLower.includes('autenticado') ||
+                  errLower.includes('superadmin') ||
+                  errLower.includes('representante');
+                if (isForbidden) {
+                  ws.cachedProfile = null;
+                }
+                send(socket, {
+                  type: 'GLOBAL_CHAT_ERROR',
+                  code: errLower.includes('no encontrado')
+                    ? 'USER_NOT_FOUND'
+                    : isForbidden
+                      ? 'FORBIDDEN'
+                      : 'MUTE_FAILED',
+                  error: muteRes.error || 'No se pudo aplicar el silencio en Chat Global.'
+                });
+                break;
+              }
+              if (muteRes.userId) {
+                effectiveTargetId = muteRes.userId;
+              }
             }
-            const targetSock = activeUserSockets.get(targetUserId);
+
+            globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
+            const targetSock = activeUserSockets.get(effectiveTargetId);
             if (targetSock && targetSock.readyState === WebSocket.OPEN) {
               send(targetSock, {
                 type: 'GLOBAL_CHAT_MUTE_NOTICE',
@@ -1319,7 +1518,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             send(socket, {
               type: 'GLOBAL_CHAT_MUTE_RESULT',
               success: true,
-              targetUserId,
+              targetUserId: effectiveTargetId,
               minutes
             });
             break;
@@ -1331,7 +1530,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'GET_ROOMS':
           case 'JOIN_LOBBY': {
             const prevOnline = getRealOnlineCount();
-            updateSocketIdentity(socket, msg);
+            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
+            let verifiedUserId: string | undefined;
+            if (accessToken) {
+              const verified = await authService.verifySession(accessToken);
+              if (verified?.id) {
+                verifiedUserId = verified.id;
+                ws.cachedProfile = verified;
+                ws.accessToken = accessToken;
+              }
+            }
+            const explicitSignOut =
+              normType === 'IDENTIFY' &&
+              !accessToken &&
+              'userId' in msg &&
+              (msg.userId === null || msg.userId === '');
+            if (explicitSignOut) {
+              ws.cachedProfile = null;
+              ws.accessToken = undefined;
+              socketClubBinding.delete(socket);
+            }
+            updateSocketIdentity(socket, msg, verifiedUserId, false, { clearUserId: explicitSignOut });
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
               broadcastRoomList();
@@ -1359,14 +1578,18 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             let joinerIsGuest = Boolean(msg.isGuest);
             let joinerIsVerified = false;
 
-            if (typeof msg.accessToken === 'string' && msg.accessToken.length > 10) {
+            if (typeof msg.accessToken === 'string' && msg.accessToken.trim().length > 0) {
               const verifiedProfile = await authService.verifySession(msg.accessToken);
               if (verifiedProfile && verifiedProfile.isVerified) {
                 joinerUserId = verifiedProfile.id;
                 joinerIsGuest = false;
                 joinerIsVerified = true;
                 effectiveNickname = verifiedProfile.username;
+                ws.cachedProfile = verifiedProfile;
+                ws.accessToken = msg.accessToken.trim();
               } else {
+                ws.cachedProfile = null;
+                ws.accessToken = undefined;
                 joinerIsGuest = true;
               }
             } else if (targetRoom.roomType === 'ranked') {
@@ -1394,10 +1617,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
             }
 
-            const effectiveJoinerUserId =
-              joinerUserId ??
-              socketIdentity.get(socket)?.userId ??
-              (typeof msg.userId === 'string' && msg.userId.trim() ? msg.userId.trim() : undefined);
+            const effectiveJoinerUserId = joinerUserId ?? getVerifiedSocketUserId(socket);
 
             const result = registry.joinRoom(effectivePeerId, roomId, password, {
               isGuest: joinerIsGuest,
@@ -1447,7 +1667,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'RANKED_MATCH_START': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (!room || room.hostPeerId !== effectivePeerId || room.roomType !== 'ranked') {
+            if (!room || !isActiveRoomHost(room) || room.roomType !== 'ranked') {
               send(socket, {
                 type: 'ERROR',
                 code: 'RANKED_START_DENIED',
@@ -1455,7 +1675,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               return;
             }
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room.hostAccessToken;
+            const accessToken =
+              typeof msg.accessToken === 'string'
+                ? msg.accessToken
+                : peerSockets.get(room.hostPeerId) === socket
+                  ? room.hostAccessToken
+                  : undefined;
             const hostProfile = await authService.verifySession(accessToken);
             if (!hostProfile || !canCreateRankedRoom(hostProfile.role, false)) {
               send(socket, {
@@ -1465,9 +1690,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               return;
             }
-            const participantIds = Array.isArray(msg.participantUserIds)
-              ? msg.participantUserIds.map((x: unknown) => String(x)).filter(Boolean)
-              : [];
+            const verifiedParticipantSet = new Set<string>([hostProfile.id]);
+            for (const guestPeerId of room.guests) {
+              const verifiedGuestUserId = room.guestUserIds.get(guestPeerId);
+              if (verifiedGuestUserId) {
+                verifiedParticipantSet.add(verifiedGuestUserId);
+              }
+            }
+            const participantIds = Array.from(verifiedParticipantSet);
             const matchToken = authService.issueMatchToken({
               roomId: room.id,
               hostUserId: hostProfile.id,
@@ -1475,8 +1705,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               participantUserIds: participantIds
             });
             room.hostUserId = hostProfile.id;
+            room.verifiedUserIds.add(hostProfile.id);
             room.hostAccessToken = accessToken;
             room.activeMatchToken = matchToken;
+            room.activeMatchParticipantUserIds = new Set(participantIds);
 
             send(socket, {
               type: 'RANKED_MATCH_TOKEN',
@@ -1488,7 +1720,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'START_MATCH_TOKEN': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (!room || (room.hostPeerId !== effectivePeerId && !ws.peerIds?.has(room.hostPeerId))) {
+            if (!room || !isActiveRoomHost(room)) {
               send(socket, {
                 type: 'ERROR',
                 code: 'MATCH_TOKEN_DENIED',
@@ -1496,19 +1728,54 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
               break;
             }
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room.hostAccessToken;
-            const hostProfile = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile;
-            const hostUserId = hostProfile?.id ?? room.hostUserId ?? effectivePeerId;
-            const participantIds = Array.isArray(msg.participantUserIds)
-              ? msg.participantUserIds.map((x: unknown) => String(x)).filter(Boolean)
-              : [];
+            const accessToken =
+              typeof msg.accessToken === 'string' && msg.accessToken.trim()
+                ? msg.accessToken.trim()
+                : peerSockets.get(room.hostPeerId) === socket
+                  ? room.hostAccessToken
+                  : undefined;
+            const hostProfile = accessToken ? await authService.verifySession(accessToken) : null;
+            if (!hostProfile || (room.hostUserId && room.hostUserId !== hostProfile.id)) {
+              send(socket, {
+                type: 'ERROR',
+                code: 'MATCH_TOKEN_DENIED',
+                message: 'Se requiere una sesión verificada de anfitrión para iniciar un token de partida.'
+              });
+              break;
+            }
+
+            const verifiedParticipantSet = new Set<string>([hostProfile.id]);
+            for (const guestPeerId of room.guests) {
+              const guestSock = peerSockets.get(guestPeerId);
+              const guestUserId = getVerifiedSocketUserId(guestSock) ?? room.guestUserIds.get(guestPeerId);
+              if (guestUserId) {
+                verifiedParticipantSet.add(guestUserId);
+              }
+            }
+            const participantIds = Array.from(verifiedParticipantSet);
+            if (participantIds.length < 2) {
+              send(socket, {
+                type: 'ERROR',
+                code: 'MATCH_TOKEN_DENIED',
+                message: 'Se requieren al menos 2 jugadores autenticados en la sala para otorgar progresión.'
+              });
+              break;
+            }
+
+            ws.cachedProfile = hostProfile;
+            ws.accessToken = accessToken;
+            updateSocketIdentity(socket, msg, hostProfile.id, false);
+
             const matchToken = authService.issueMatchToken({
               roomId: room.id,
-              hostUserId,
+              hostUserId: hostProfile.id,
               stadiumId: String(msg.stadiumId || room.stadiumId || 'mediano'),
               participantUserIds: participantIds
             });
+            room.hostUserId = hostProfile.id;
+            room.hostAccessToken = accessToken;
             room.activeMatchToken = matchToken;
+            room.activeMatchParticipantUserIds = new Set(participantIds);
             send(socket, {
               type: 'MATCH_TOKEN',
               roomId: room.id,
@@ -1520,10 +1787,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'REPORT_MATCH_PROGRESSION': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            if (
-              !room ||
-              (room.hostPeerId !== effectivePeerId && !ws.peerIds?.has(room.hostPeerId))
-            ) {
+            if (!room || !isActiveRoomHost(room)) {
               send(socket, {
                 type: 'MATCH_PROGRESSION_RESULT',
                 success: false,
@@ -1536,6 +1800,19 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 type: 'MATCH_PROGRESSION_RESULT',
                 success: false,
                 error: 'El modo entrenamiento no otorga XP ni Créditos Legacy.'
+              });
+              break;
+            }
+            const accessToken =
+              typeof msg.accessToken === 'string' && msg.accessToken.trim()
+                ? msg.accessToken.trim()
+                : room.hostAccessToken;
+            const hostProfile = accessToken ? await authService.verifySession(accessToken) : null;
+            if (!hostProfile || !room.hostUserId || hostProfile.id !== room.hostUserId) {
+              send(socket, {
+                type: 'MATCH_PROGRESSION_RESULT',
+                success: false,
+                error: 'Sesión del anfitrión no autorizada para reportar progresión de partida.'
               });
               break;
             }
@@ -1552,12 +1829,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const participants = Array.isArray(msg.participants) ? msg.participants : [];
             const progRes = await authService.grantMatchProgression({
               matchToken,
+              roomId: room.id,
+              hostUserId: hostProfile.id,
               mode: room.roomType === 'ranked' ? 'ranked' : 'casual',
               durationSeconds,
               participants
             });
             if (room.activeMatchToken === matchToken) {
               room.activeMatchToken = null;
+              room.activeMatchParticipantUserIds.clear();
             }
             send(socket, {
               type: 'MATCH_PROGRESSION_RESULT',
@@ -1581,28 +1861,28 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'RANKED_MATCH_REPORT': {
             const room = registry.getRoomById(String(msg.roomId || '')) ?? registry.getRoomOfPeer(effectivePeerId);
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : room?.hostAccessToken;
-            const hostProfile = await authService.verifySession(accessToken);
-            if (!hostProfile || !canCreateRankedRoom(hostProfile.role, false)) {
-              send(socket, {
-                type: 'RANKED_MATCH_RESULT',
-                roomId: String(msg.roomId || ''),
-                success: false,
-                error: 'No autorizado para reportar partida Clasificatoria.'
-              });
-              return;
-            }
-
-            if (
-              !room ||
-              room.roomType !== 'ranked' ||
-              (room.hostPeerId !== effectivePeerId && !ws.peerIds?.has(room.hostPeerId))
-            ) {
+            if (!room || room.roomType !== 'ranked' || !isActiveRoomHost(room)) {
               send(socket, {
                 type: 'RANKED_MATCH_RESULT',
                 roomId: String(msg.roomId || room?.id || ''),
                 success: false,
                 error: 'La sala no es Clasificatoria o no pertenece al anfitrión autorizado.'
+              });
+              return;
+            }
+            const accessToken =
+              typeof msg.accessToken === 'string'
+                ? msg.accessToken
+                : peerSockets.get(room.hostPeerId) === socket
+                  ? room.hostAccessToken
+                  : undefined;
+            const hostProfile = await authService.verifySession(accessToken);
+            if (!hostProfile || !canCreateRankedRoom(hostProfile.role, false)) {
+              send(socket, {
+                type: 'RANKED_MATCH_RESULT',
+                roomId: String(msg.roomId || room.id || ''),
+                success: false,
+                error: 'No autorizado para reportar partida Clasificatoria.'
               });
               return;
             }
@@ -1625,6 +1905,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                     ? ('COMPLETED' as const)
                     : (msg.status as any),
               participants: Array.isArray(msg.participants) ? msg.participants : [],
+              allowedParticipantUserIds: Array.from(room.activeMatchParticipantUserIds),
               accessToken
             };
 
@@ -1639,6 +1920,23 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 error: validation.error || 'Reporte clasificatorio inválido.'
               });
               return;
+            }
+
+            if (reportPayload.status === 'COMPLETED') {
+              const allowedRoomParticipants = room.activeMatchParticipantUserIds;
+              const hasUnauthorizedParticipant = reportPayload.participants.some((p: any) => {
+                const uid = typeof p?.userId === 'string' ? p.userId.trim() : '';
+                return !uid || !allowedRoomParticipants.has(uid);
+              });
+              if (hasUnauthorizedParticipant) {
+                send(socket, {
+                  type: 'RANKED_MATCH_RESULT',
+                  roomId: String(msg.roomId || room.id || ''),
+                  success: false,
+                  error: 'El reporte contiene participantes que no pertenecen a esta sala clasificatoria.'
+                });
+                return;
+              }
             }
 
             const reportRes = await authService.reportRankedMatch(reportPayload);
@@ -1664,6 +1962,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               if (progParticipants.length >= 2) {
                 progressionRes = await authService.grantMatchProgression({
                   matchToken: reportPayload.matchToken,
+                  roomId: room.id,
+                  hostUserId: hostProfile.id,
                   mode: 'ranked',
                   durationSeconds: reportPayload.durationSeconds,
                   participants: progParticipants
@@ -1673,6 +1973,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
             if (room.activeMatchToken === msg.matchToken) {
               room.activeMatchToken = null;
+              room.activeMatchParticipantUserIds.clear();
             }
 
             send(socket, {
@@ -1717,8 +2018,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'ROOM_LEAVE':
           case 'LEAVE_ROOM':
           case 'CLOSE_ROOM': {
-            const ids = ws.peerIds ? Array.from(ws.peerIds) : [effectivePeerId];
-            handlePeerLeave(ids, msg.roomId ? String(msg.roomId) : undefined, { allowHostGrace: false });
+            handlePeerLeave([effectivePeerId], msg.roomId ? String(msg.roomId) : undefined, { allowHostGrace: false });
             broadcastRoomList();
             break;
           }
@@ -1780,9 +2080,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               break;
             }
             const bannedSet = (targetRoom as { bannedPeerIds?: Set<string> }).bannedPeerIds;
-            const isHostSender =
-              targetRoom.hostPeerId === effectivePeerId ||
-              Boolean(ws.peerIds?.has(targetRoom.hostPeerId));
+            const isHostSender = isActiveRoomHost(targetRoom);
             if (!isHostSender && bannedSet?.has(effectivePeerId)) {
               break;
             }
@@ -1819,9 +2117,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             if (!action || !targetPeerId || !room) {
               break;
             }
-            const isHostSender =
-              room.hostPeerId === effectivePeerId ||
-              Boolean(ws.peerIds?.has(room.hostPeerId));
+            const isHostSender = isActiveRoomHost(room);
             if (!isHostSender || targetPeerId === room.hostPeerId) {
               break;
             }
@@ -1831,7 +2127,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               typeof msg.targetUserId === 'string' && msg.targetUserId.trim()
                 ? msg.targetUserId.trim()
                 : targetSocket
-                  ? socketIdentity.get(targetSocket)?.userId
+                  ? getVerifiedSocketUserId(targetSocket)
                   : undefined;
 
             if (action === 'ban') {
@@ -1855,11 +2151,17 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
             }
 
+            const kickedUserId = room.guestUserIds.get(targetPeerId) ?? targetUserId;
+            if (kickedUserId) {
+              room.activeMatchParticipantUserIds.delete(kickedUserId);
+            }
             const targetLeft = registry.leaveRoom(targetPeerId);
             if (!targetLeft && room.guests.has(targetPeerId)) {
               room.guests.delete(targetPeerId);
+              room.guestUserIds.delete(targetPeerId);
               room.currentPlayers = room.guests.size + 1;
             }
+            room.guestUserIds.delete(targetPeerId);
             broadcastRoomList();
             break;
           }
@@ -1910,56 +2212,93 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           }
 
           case 'PRESENCE_UPDATE': {
-            const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const ident = socketIdentity.get(socket);
-            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
-            if (prof?.id) {
-              ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
-            }
-            const userId = prof?.id || ident?.userId;
-            if (!userId) break;
+            const auth = await resolveVerifiedPresenceProfile(socket, msg);
+            if (!auth) break;
+            const { profile: prof } = auth;
             const status =
               msg.status === 'in_room' || msg.status === 'training' ? msg.status : 'lobby';
+            const roomId = typeof msg.roomId === 'string' ? msg.roomId : undefined;
+            const registryRoom = roomId ? registry.getRoomById(roomId) : undefined;
+            const isLocked =
+              typeof msg.isLocked === 'boolean'
+                ? msg.isLocked || Boolean(registryRoom?.isLocked)
+                : registryRoom
+                  ? Boolean(registryRoom.isLocked)
+                  : undefined;
             const rec = socialService.updatePresence({
-              userId,
-              username: prof?.username || String(msg.username || 'Jugador'),
+              userId: prof.id,
+              username: prof.username || String(msg.username || 'Jugador'),
               status,
-              roomId: typeof msg.roomId === 'string' ? msg.roomId : undefined,
+              roomId,
               roomName: typeof msg.roomName === 'string' ? msg.roomName : undefined,
-              isLocked: typeof msg.isLocked === 'boolean' ? msg.isLocked : undefined,
+              isLocked,
               isFull: typeof msg.isFull === 'boolean' ? msg.isFull : undefined
             });
-            const deltaPayload = JSON.stringify({ type: 'PRESENCE_DELTA', presence: rec });
-            for (const client of wss.clients) {
-              if (client.readyState === WebSocket.OPEN) {
-                try {
-                  client.send(deltaPayload);
-                } catch {}
-              }
-            }
+            broadcastPresenceDelta(rec);
             break;
           }
 
           case 'PRESENCE_REQ': {
+            const auth = await resolveVerifiedPresenceProfile(socket, msg);
+            if (!auth) break;
+            const { profile: prof, accessToken } = auth;
+            if (accessToken) {
+              const socialState = await authService.fetchSocialState(accessToken);
+              if (socialState?.success) {
+                socialService.setUserFriends(
+                  prof.id,
+                  (socialState.friends ?? []).map((f) => f.userId)
+                );
+                socialService.setUserBlocks(
+                  prof.id,
+                  (socialState.blockedUsers ?? []).map((b) => b.userId)
+                );
+              }
+            }
             send(socket, {
               type: 'PRESENCE_SNAPSHOT',
-              presences: socialService.listOnlinePresences()
+              presences: socialService.listVisiblePresences(prof.id, (rec) =>
+                isViewerAuthorizedForLockedRoom(prof.id, ws, rec)
+              )
             });
             break;
           }
 
           case 'CLUB_CHAT_JOIN': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : '';
-            const prof = accessToken ? await authService.verifySession(accessToken) : ws.cachedProfile ?? null;
-            if (prof?.id) {
-              ws.cachedProfile = prof;
-              updateSocketIdentity(socket, msg, prof.id, false);
+            const prof = accessToken ? await authService.verifySession(accessToken) : null;
+            if (!prof?.id) {
+              ws.cachedProfile = null;
+              ws.accessToken = undefined;
+              socketClubBinding.delete(socket);
+              break;
             }
+            ws.cachedProfile = prof;
+            ws.accessToken = accessToken;
+            updateSocketIdentity(socket, msg, prof.id, false);
             const clubState = await authService.fetchMyClubState(accessToken);
-            if (!clubState.success || !clubState.club?.id) break;
+            if (!clubState.success || !clubState.club?.id) {
+              socketClubBinding.delete(socket);
+              socialService.setUserClub(prof.id, null);
+              break;
+            }
             const clubId = String(clubState.club.id);
-            socketClubId.set(socket, clubId);
+            const verifiedUserId = String(prof.id);
+            const activeMemberIds = new Set<string>(
+              Array.isArray(clubState.members)
+                ? clubState.members
+                    .map((m: any) => (m?.userId !== undefined && m?.userId !== null ? String(m.userId) : ''))
+                    .filter(Boolean)
+                : []
+            );
+            activeMemberIds.add(verifiedUserId);
+            socialService.syncClubMembers(clubId, activeMemberIds);
+            for (const [sock, binding] of socketClubBinding.entries()) {
+              if (binding.clubId === clubId && !activeMemberIds.has(binding.userId)) {
+                socketClubBinding.delete(sock);
+              }
+            }
+            socketClubBinding.set(socket, { clubId, userId: verifiedUserId });
             if (socialService.getClubHistory(clubId).length === 0) {
               const rows = await authService.fetchClubMessages(accessToken, clubId);
               if (rows.length > 0) {
@@ -1985,6 +2324,11 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 );
               }
             }
+            // Verify binding is still active after async history load (evicted members must not get history)
+            const currentBinding = socketClubBinding.get(socket);
+            if (!currentBinding || currentBinding.clubId !== clubId || currentBinding.userId !== verifiedUserId) {
+              break;
+            }
             send(socket, {
               type: 'CLUB_CHAT_HISTORY',
               clubId,
@@ -2002,19 +2346,33 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const prof = await authService.verifySession(accessToken);
             if (!prof) {
               ws.cachedProfile = null;
-              socketClubId.delete(socket);
+              ws.accessToken = undefined;
+              socketClubBinding.delete(socket);
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'Sesión inválida o expirada.' });
               break;
             }
             ws.cachedProfile = prof;
+            ws.accessToken = accessToken;
             updateSocketIdentity(socket, msg, prof.id, false);
             const clubState = await authService.fetchMyClubState(accessToken);
-            if (!clubState.club?.id) {
+            if (!clubState.success || !clubState.club?.id) {
+              socketClubBinding.delete(socket);
+              socialService.setUserClub(prof.id, null);
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'No perteneces a ningún Club.' });
               break;
             }
             const clubId = String(clubState.club.id);
-            socketClubId.set(socket, clubId);
+            const verifiedUserId = String(prof.id);
+            const activeMemberIds = new Set<string>(
+              Array.isArray(clubState.members)
+                ? clubState.members
+                    .map((m: any) => (m?.userId !== undefined && m?.userId !== null ? String(m.userId) : ''))
+                    .filter(Boolean)
+                : []
+            );
+            activeMemberIds.add(verifiedUserId);
+            socialService.syncClubMembers(clubId, activeMemberIds);
+            socketClubBinding.set(socket, { clubId, userId: verifiedUserId });
             const full = await authService.fetchFullProfile(prof.id, accessToken);
             const pub = socialService.publishClubMessage(
               clubId,
@@ -2036,7 +2394,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             void authService.persistClubMessage(clubId, prof.id, pub.message.content, accessToken);
             const pkt = JSON.stringify({ type: 'CLUB_CHAT_MSG', message: pub.message });
             for (const client of wss.clients) {
-              if (client.readyState === WebSocket.OPEN && socketClubId.get(client) === clubId) {
+              const binding = socketClubBinding.get(client);
+              if (!binding || binding.clubId !== clubId) continue;
+              if (!activeMemberIds.has(binding.userId)) {
+                socketClubBinding.delete(client);
+                continue;
+              }
+              if (client.readyState === WebSocket.OPEN) {
                 try {
                   client.send(pkt);
                 } catch {}
@@ -2053,7 +2417,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             if (!prof || !targetId || !content) {
               if (!prof) {
                 ws.cachedProfile = null;
-                socketClubId.delete(socket);
+                ws.accessToken = undefined;
+                socketClubBinding.delete(socket);
               }
               send(socket, { type: 'DM_ERROR', error: 'Sesión o destinatario inválido para mensaje privado.' });
               break;
@@ -2076,7 +2441,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               };
               send(socket, { type: 'DM_MSG', ownerUserId: prof.id, message: dmMsg });
               const targetSock = activeUserSockets.get(targetId);
-              const targetBoundUserId = targetSock ? socketIdentity.get(targetSock)?.userId : undefined;
+              const targetBoundUserId = targetSock ? getVerifiedSocketUserId(targetSock) : undefined;
               if (
                 targetSock &&
                 targetSock.readyState === WebSocket.OPEN &&
@@ -2147,7 +2512,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           }
 
           default:
-            console.warn(`[SignalingServer] Mensaje desconocido de ${effectivePeerId}:`, msg);
+            console.warn(`[SignalingServer] Mensaje desconocido de ${effectivePeerId}:`, msg?.type);
         }
       } catch (err) {
         console.error('[SignalingServer] Error processing message:', err);
@@ -2155,34 +2520,22 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     });
 
     ws.on('close', () => {
-      const closingPeerId = socketToPeerId.get(socket) ?? ws.peerId ?? initialPeerId;
-      const allSocketPeerIds = ws.peerIds ? Array.from(ws.peerIds) : [closingPeerId];
-      if (!allSocketPeerIds.includes(closingPeerId)) {
-        allSocketPeerIds.push(closingPeerId);
-      }
+      const allSocketPeerIds = [initialPeerId];
 
       for (const pid of allSocketPeerIds) {
-        peerSockets.delete(pid);
+        if (peerSockets.get(pid) === socket) {
+          peerSockets.delete(pid);
+        }
       }
-            const prevClosingIdentity = socketIdentity.get(socket);
-            if (prevClosingIdentity?.userId && activeUserSockets.get(prevClosingIdentity.userId) === socket) {
-              activeUserSockets.delete(prevClosingIdentity.userId);
-              socialService.removePresence(prevClosingIdentity.userId);
-              const offPayload = JSON.stringify({
-                type: 'PRESENCE_OFFLINE',
-                userId: prevClosingIdentity.userId
-              });
-              for (const client of wss.clients) {
-                if (client.readyState === WebSocket.OPEN && client !== socket) {
-                  try {
-                    client.send(offPayload);
-                  } catch {}
-                }
-              }
+            const prevClosingUserId = getVerifiedSocketUserId(socket);
+            if (prevClosingUserId && activeUserSockets.get(prevClosingUserId) === socket) {
+              activeUserSockets.delete(prevClosingUserId);
+              socialService.removePresence(prevClosingUserId);
+              broadcastPresenceOffline(prevClosingUserId, socket);
             }
             socketToPeerId.delete(socket);
             socketIdentity.delete(socket);
-            socketClubId.delete(socket);
+            socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
 
       handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
@@ -2191,7 +2544,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     });
   });
 
-  return { registry, peerSockets, getRealOnlineCount, globalChat, socialService };
+  return {
+    registry,
+    peerSockets,
+    getRealOnlineCount,
+    globalChat,
+    socialService,
+    evictClubChatMember: evictClubChatMemberLocal
+  };
 }
 
 export const setupSignaling = setupSignalingServer;

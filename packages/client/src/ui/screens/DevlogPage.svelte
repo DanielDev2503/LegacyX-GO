@@ -3,19 +3,20 @@
   import { getDevlogPost, getDevlogPosts } from '../../content/editorialContent.js';
   import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
-  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
+  import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
   let { slug = null }: { slug?: string | null } = $props();
 
   const posts = getDevlogPosts();
   const activePost = $derived(slug ? getDevlogPost(slug) : undefined);
 
-  onMount(() => {
-    initAnalytics();
-  });
+  onMount(() => {});
 
   function trackDevlogPlay(): void {
-    trackAnalyticsEvent('play_click', { source: slug ? `devlog_${slug}` : 'devlog_hub' });
+    trackEvent('play_click', {
+      source: slug ? `devlog_${slug}` : 'devlog_hub',
+      platform: resolveAnalyticsPlatform()
+    });
   }
 </script>
 

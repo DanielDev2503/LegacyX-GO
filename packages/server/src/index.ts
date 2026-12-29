@@ -4,8 +4,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { setupSignalingServer, registry, notifyUserSocket } from './signalingServer.js';
-import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
+import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember } from './signalingServer.js';
+import { authService, isValidUserRole, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 import {
   CANONICAL_ORIGIN,
@@ -292,6 +292,13 @@ class InvalidJsonError extends Error {
   }
 }
 
+class RequestAbortedError extends Error {
+  constructor(message: string = 'Solicitud abortada') {
+    super(message);
+    this.name = 'RequestAbortedError';
+  }
+}
+
 function readJsonBody(req: http.IncomingMessage): Promise<any> {
   const contentLengthHeader = req.headers['content-length'];
   if (contentLengthHeader !== undefined) {
@@ -355,7 +362,7 @@ function readJsonBody(req: http.IncomingMessage): Promise<any> {
       settled = true;
       chunks.length = 0;
       cleanup();
-      reject(new Error('Solicitud abortada'));
+      reject(new RequestAbortedError());
     };
 
     req.on('data', onData);
@@ -463,13 +470,39 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
         }
 
         if (parsedUrl.pathname === '/api/auth/role' && req.method === 'POST') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+          const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+          const token = /^Bearer\s+/i.test(authHeader) ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+          if (!token) {
+            return sendJson(res, 401, { success: false, error: 'Token de sesión requerido.' });
+          }
+
+          const profile = await authService.verifySession(token);
+          if (!profile) {
+            return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
+          }
+          if (profile.role !== 'superadmin') {
+            return sendJson(res, 403, { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' });
+          }
+
           const body = await readJsonBody(req);
+          const targetUsername =
+            body && typeof body === 'object' && typeof body.username === 'string'
+              ? body.username.trim()
+              : '';
+          if (!targetUsername) {
+            return sendJson(res, 400, { success: false, error: 'Nombre de usuario objetivo requerido.' });
+          }
+          if (!body || typeof body !== 'object' || !isValidUserRole(body.role)) {
+            return sendJson(res, 400, {
+              success: false,
+              error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+            });
+          }
+
           const result = await authService.setUserRole({
             accessToken: token,
-            targetUsername: body.username,
-            newRole: body.role as UserRole
+            targetUsername,
+            newRole: body.role
           });
           return sendJson(res, result.success ? 200 : 403, result);
         }
@@ -676,10 +709,25 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
 
         if (parsedUrl.pathname === '/api/clubs/member/remove' && req.method === 'POST') {
           const body = await readJsonBody(req);
+          const targetUserId = body.targetUserId ? String(body.targetUserId).trim() || null : null;
           const result = await authService.leaveOrKickClubMember(
             bearer,
-            body.targetUserId ? String(body.targetUserId) : null
+            targetUserId
           );
+          if (result?.success) {
+            let removedUserId = targetUserId;
+            if (!removedUserId && bearer) {
+              try {
+                const callerProfile = await authService.verifySession(bearer);
+                removedUserId = callerProfile?.id ? String(callerProfile.id) : null;
+              } catch {
+                removedUserId = null;
+              }
+            }
+            if (removedUserId) {
+              evictClubChatMember(removedUserId);
+            }
+          }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
@@ -725,10 +773,15 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
               err.statusCode,
               { success: false, error: err.message },
               { Connection: 'close' },
-              destroyStream
+              () => {
+                setImmediate(destroyStream);
+              }
             );
           }
-          destroyStream();
+          setImmediate(destroyStream);
+          return;
+        }
+        if (err instanceof RequestAbortedError) {
           return;
         }
         if (err instanceof InvalidJsonError) {
@@ -949,6 +1002,7 @@ export {
   getRuntimeIceServers,
   setupSignalingServer,
   setupSignaling,
+  evictClubChatMember,
   resolveCountryCode,
   type RoomConfig,
   type Room,

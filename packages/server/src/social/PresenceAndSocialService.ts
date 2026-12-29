@@ -44,6 +44,8 @@ export class PresenceAndSocialService {
   private readonly presenceByUserId = new Map<string, UserPresenceRecord>();
   private readonly clubHistoryByClubId = new Map<string, ClubChatMessageRecord[]>();
   private readonly blockedByUserId = new Map<string, Set<string>>();
+  private readonly friendsByUserId = new Map<string, Set<string>>();
+  private readonly clubIdByUserId = new Map<string, string>();
 
   public updatePresence(record: Omit<UserPresenceRecord, 'updatedAt'>, nowMs: number = Date.now()): UserPresenceRecord {
     const clean: UserPresenceRecord = {
@@ -76,6 +78,117 @@ export class PresenceAndSocialService {
     for (const id of userIds) {
       const rec = this.presenceByUserId.get(id);
       if (rec) out.push(rec);
+    }
+    return out;
+  }
+
+  public setUserFriends(userId: string, friendIds: string[]): void {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return;
+    const prev = this.friendsByUserId.get(cleanUserId);
+    const next = new Set<string>();
+    for (const rawId of friendIds) {
+      const cleanId = String(rawId || '').trim();
+      if (cleanId && cleanId !== cleanUserId) {
+        next.add(cleanId);
+      }
+    }
+    // Only remove the reciprocal edge for friends that this user explicitly dropped
+    if (prev) {
+      for (const oldFriendId of prev) {
+        if (!next.has(oldFriendId)) {
+          const otherSet = this.friendsByUserId.get(oldFriendId);
+          if (otherSet) {
+            otherSet.delete(cleanUserId);
+            if (otherSet.size === 0) {
+              this.friendsByUserId.delete(oldFriendId);
+            }
+          }
+        }
+      }
+    }
+    for (const friendId of next) {
+      let otherSet = this.friendsByUserId.get(friendId);
+      if (!otherSet) {
+        otherSet = new Set<string>();
+        this.friendsByUserId.set(friendId, otherSet);
+      }
+      otherSet.add(cleanUserId);
+    }
+    if (next.size === 0) {
+      this.friendsByUserId.delete(cleanUserId);
+    } else {
+      this.friendsByUserId.set(cleanUserId, next);
+    }
+  }
+
+  public areFriends(userA: string, userB: string): boolean {
+    if (!userA || !userB || userA === userB) return false;
+    return Boolean(this.friendsByUserId.get(userA)?.has(userB) || this.friendsByUserId.get(userB)?.has(userA));
+  }
+
+  public setUserClub(userId: string, clubId: string | null | undefined): void {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return;
+    const cleanClubId = typeof clubId === 'string' ? clubId.trim() : '';
+    if (cleanClubId) {
+      this.clubIdByUserId.set(cleanUserId, cleanClubId);
+    } else {
+      this.clubIdByUserId.delete(cleanUserId);
+    }
+  }
+
+  public syncClubMembers(clubId: string, activeMemberIds: Iterable<string>): void {
+    const cleanClubId = String(clubId || '').trim();
+    if (!cleanClubId) return;
+    const activeSet = new Set<string>();
+    for (const rawId of activeMemberIds) {
+      const cleanId = String(rawId || '').trim();
+      if (cleanId) {
+        activeSet.add(cleanId);
+        this.clubIdByUserId.set(cleanId, cleanClubId);
+      }
+    }
+    for (const [uid, mappedClubId] of this.clubIdByUserId.entries()) {
+      if (mappedClubId === cleanClubId && !activeSet.has(uid)) {
+        this.clubIdByUserId.delete(uid);
+      }
+    }
+  }
+
+  public areClubmates(userA: string, userB: string): boolean {
+    if (!userA || !userB || userA === userB) return false;
+    const clubA = this.clubIdByUserId.get(userA);
+    if (!clubA) return false;
+    return clubA === this.clubIdByUserId.get(userB);
+  }
+
+  public canViewPresence(viewerUserId: string, subjectUserId: string): boolean {
+    if (!viewerUserId || !subjectUserId || viewerUserId === subjectUserId) return false;
+    if (this.isBlockedEitherWay(viewerUserId, subjectUserId)) return false;
+    return this.areFriends(viewerUserId, subjectUserId) || this.areClubmates(viewerUserId, subjectUserId);
+  }
+
+  public sanitizePresenceForViewer(
+    record: UserPresenceRecord,
+    allowLockedRoomDetails: boolean = false
+  ): UserPresenceRecord {
+    if (!record.isLocked || allowLockedRoomDetails) {
+      return { ...record };
+    }
+    const { roomId: _roomId, roomName: _roomName, ...redacted } = record;
+    return redacted;
+  }
+
+  public listVisiblePresences(
+    viewerUserId: string,
+    canSeeLockedRoom?: (record: UserPresenceRecord) => boolean
+  ): UserPresenceRecord[] {
+    if (!viewerUserId) return [];
+    const out: UserPresenceRecord[] = [];
+    for (const rec of this.presenceByUserId.values()) {
+      if (!this.canViewPresence(viewerUserId, rec.userId)) continue;
+      out.push(this.sanitizePresenceForViewer(rec, Boolean(canSeeLockedRoom?.(rec))));
     }
     return out;
   }
