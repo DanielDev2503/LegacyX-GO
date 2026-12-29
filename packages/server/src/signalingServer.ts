@@ -20,6 +20,7 @@ import {
 } from './chat/GlobalChatService.js';
 import { PresenceAndSocialService, type UserPresenceRecord } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
+import { fetchWithTimeout, getIceHttpTimeoutMs, safeParseJson } from './upstreamHttp.js';
 import type { RoomCategory } from '@legacyx/core';
 
 export interface RoomConfig {
@@ -47,8 +48,23 @@ export interface Room {
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const DEFAULT_ICE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const DEFAULT_ICE_FAILURE_BACKOFF_MS = 30_000;
 const ICE_CREDENTIAL_SAFETY_MARGIN_MS = 5 * 60 * 1000;
 const ICE_PROACTIVE_REFRESH_FRACTION = 0.1;
+const DEFAULT_RANKED_ABORT_MAX_RETRIES = 3;
+const DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS = 250;
+const DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS = 2_000;
+
+function createPublicStunFallback(): RTCIceServer[] {
+  return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+}
+
+function getIceFailureBackoffMs(): number {
+  const configured = Number(process.env.METERED_ICE_FAILURE_BACKOFF_MS);
+  return Number.isFinite(configured) && configured > 0
+    ? Math.floor(configured)
+    : DEFAULT_ICE_FAILURE_BACKOFF_MS;
+}
 
 interface AliveWebSocket extends WebSocket {
   isAlive: boolean;
@@ -165,6 +181,7 @@ export function resolveCountryCode(opts: {
 let cachedIceServers: RTCIceServer[] | null = null;
 let cacheExpiry = 0;
 let cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
+let iceNegativeCacheExpiry = 0;
 let inFlightIceFetch: Promise<RTCIceServer[]> | null = null;
 
 function computeIceCacheExpiry(servers: RTCIceServer[], now: number): { expiry: number; ttlMs: number } {
@@ -198,33 +215,37 @@ async function fetchFreshMeteredIceServers(cleanDomain: string, apiKey: string):
   const task = (async () => {
     const now = Date.now();
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-
       const url = `https://${cleanDomain}/api/v1/turn/credentials?apiKey=${apiKey}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
+      const res = await fetchWithTimeout(url, {}, getIceHttpTimeoutMs());
 
       if (!res.ok) {
-        throw new Error(`Metered API status ${res.status}: ${await res.text()}`);
+        const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+        throw new Error(`Metered API status ${res.status}: ${errBody}`);
       }
 
-      const servers = (await res.json()) as RTCIceServer[];
+      const parsed = await safeParseJson<RTCIceServer[]>(res);
+      if (!parsed.ok) {
+        throw new Error(`Respuesta no JSON de Metered: ${parsed.error.message}`);
+      }
+      const servers = parsed.data;
       if (Array.isArray(servers) && servers.length > 0) {
         cachedIceServers = servers;
         const computed = computeIceCacheExpiry(servers, now);
         cacheExpiry = computed.expiry;
         cacheTtlMs = computed.ttlMs;
+        iceNegativeCacheExpiry = 0;
         console.log(`[SignalingServer] ${servers.length} servidores ICE cacheados exitosamente.`);
         return cachedIceServers;
       }
       throw new Error('Respuesta inválida de Metered');
     } catch (err) {
       console.error('[SignalingServer] Error consultando Metered.ca:', err);
-      if (cachedIceServers && Date.now() < cacheExpiry) {
+      const failureNow = Date.now();
+      iceNegativeCacheExpiry = failureNow + getIceFailureBackoffMs();
+      if (cachedIceServers && failureNow < cacheExpiry) {
         return cachedIceServers;
       }
-      return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+      return createPublicStunFallback();
     } finally {
       inFlightIceFetch = null;
     }
@@ -243,15 +264,25 @@ export async function getMeteredIceServers(): Promise<RTCIceServer[]> {
   if (cachedIceServers && now < cacheExpiry) {
     // Renovación proactiva en segundo plano cuando queda menos del 10% del TTL
     const remainingMs = cacheExpiry - now;
-    if (cleanDomain && apiKey && !inFlightIceFetch && remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION) {
+    if (
+      cleanDomain &&
+      apiKey &&
+      !inFlightIceFetch &&
+      now >= iceNegativeCacheExpiry &&
+      remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION
+    ) {
       void fetchFreshMeteredIceServers(cleanDomain, apiKey);
     }
     return cachedIceServers;
   }
 
+  if (now < iceNegativeCacheExpiry) {
+    return createPublicStunFallback();
+  }
+
   if (!cleanDomain || !apiKey) {
     console.warn('[SignalingServer] METERED_DOMAIN o METERED_API_KEY no configurados. Usando STUN público.');
-    return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+    return createPublicStunFallback();
   }
 
   return fetchFreshMeteredIceServers(cleanDomain, apiKey);
@@ -261,6 +292,7 @@ export function resetCachedIceServers(): void {
   cachedIceServers = null;
   cacheExpiry = 0;
   cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
+  iceNegativeCacheExpiry = 0;
   inFlightIceFetch = null;
 }
 
@@ -301,6 +333,9 @@ export interface SignalingServerOptions {
   hostGraceMs?: number;
   heartbeatIntervalMs?: number;
   globalChatService?: GlobalChatService;
+  rankedAbortMaxRetries?: number;
+  rankedAbortRetryBaseDelayMs?: number;
+  rankedAbortRetryMaxDelayMs?: number;
 }
 
 export function setupSignalingServer(wss: WebSocketServer, options?: SignalingServerOptions) {
@@ -349,7 +384,21 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const pingProbeTimeoutMs = Math.max(20, options?.pingProbeTimeoutMs ?? 2500);
   const hostGraceMs = Math.max(50, options?.hostGraceMs ?? DEFAULT_HOST_GRACE_MS);
   const heartbeatIntervalMs = Math.max(50, options?.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
+  const rankedAbortMaxRetries = Math.max(
+    0,
+    Math.floor(options?.rankedAbortMaxRetries ?? DEFAULT_RANKED_ABORT_MAX_RETRIES)
+  );
+  const rankedAbortRetryBaseDelayMs = Math.max(
+    1,
+    Math.floor(options?.rankedAbortRetryBaseDelayMs ?? DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS)
+  );
+  const rankedAbortRetryMaxDelayMs = Math.max(
+    rankedAbortRetryBaseDelayMs,
+    Math.floor(options?.rankedAbortRetryMaxDelayMs ?? DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS)
+  );
   const hostGraceTimers = new Map<string, NodeJS.Timeout>();
+  const rankedAbortRetryTimers = new Set<NodeJS.Timeout>();
+  let serverClosed = false;
 
   function clearHostGraceTimer(roomId: string): void {
     const t = hostGraceTimers.get(roomId);
@@ -635,14 +684,67 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   }): void {
     if (room.roomType === 'ranked' && room.activeMatchToken && room.hostUserId) {
       const tokenToAbort = room.activeMatchToken;
+      const hostUserId = room.hostUserId;
+      const stadiumId = room.stadiumId;
+      const accessToken = room.hostAccessToken;
       room.activeMatchToken = null;
       room.activeMatchParticipantUserIds?.clear();
-      void authService.abortRankedMatch({
-        matchToken: tokenToAbort,
-        hostUserId: room.hostUserId,
-        stadiumId: room.stadiumId,
-        accessToken: room.hostAccessToken
-      });
+
+      const executeAbortWithRetry = async (): Promise<void> => {
+        const totalAttempts = 1 + rankedAbortMaxRetries;
+        for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+          let lastError = 'Unknown error';
+          try {
+            const res = await authService.abortRankedMatch({
+              matchToken: tokenToAbort,
+              hostUserId,
+              stadiumId,
+              accessToken
+            });
+            if (res?.success) {
+              return;
+            }
+            lastError = res?.error || 'abortRankedMatch returned unsuccessful result';
+          } catch (err: any) {
+            lastError = err?.message || String(err);
+          }
+
+          const isFinalAttempt = attempt >= totalAttempts || serverClosed;
+          console.error('[SignalingServer] Failed to abort ranked match:', {
+            hostUserId,
+            stadiumId,
+            attempt,
+            maxAttempts: totalAttempts,
+            finalFailure: isFinalAttempt,
+            error: lastError
+          });
+
+          if (isFinalAttempt) {
+            return;
+          }
+
+          const delayMs = Math.min(
+            rankedAbortRetryMaxDelayMs,
+            rankedAbortRetryBaseDelayMs * Math.pow(2, attempt - 1)
+          );
+          const shouldContinue = await new Promise<boolean>((resolve) => {
+            if (serverClosed) {
+              resolve(false);
+              return;
+            }
+            const timer = setTimeout(() => {
+              rankedAbortRetryTimers.delete(timer);
+              resolve(!serverClosed);
+            }, delayMs);
+            rankedAbortRetryTimers.add(timer);
+          });
+          if (!shouldContinue) {
+            return;
+          }
+        }
+      };
+
+      void executeAbortWithRetry();
     }
   }
 
@@ -760,6 +862,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   }, heartbeatIntervalMs);
 
   wss.on('close', () => {
+    serverClosed = true;
     clearInterval(heartbeatInterval);
     activeClubChatEvictors.delete(evictClubChatMemberLocal);
     socketClubBinding.clear();
@@ -767,13 +870,17 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       clearTimeout(timer);
     }
     hostGraceTimers.clear();
+    for (const timer of rankedAbortRetryTimers) {
+      clearTimeout(timer);
+    }
+    rankedAbortRetryTimers.clear();
     for (const entry of pendingPingProbes.values()) {
       clearTimeout(entry.timer);
     }
     pendingPingProbes.clear();
   });
 
-  wss.on('connection', async (socket: WebSocket, req?: IncomingMessage) => {
+  wss.on('connection', (socket: WebSocket, req?: IncomingMessage) => {
     const ws = socket as AliveWebSocket;
     ws.isAlive = true;
     ws.rttMs = undefined;
@@ -789,34 +896,6 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
     ws.on('error', () => {
       socketIdentity.delete(socket);
-    });
-
-    const iceServers = await getMeteredIceServers();
-    if (socket.readyState === WebSocket.OPEN) {
-      send(socket, {
-        type: 'ice_config',
-        iceServers,
-        onlineCount: getRealOnlineCount()
-      });
-      send(socket, {
-        type: 'WELCOME',
-        peerId: initialPeerId,
-        iceServers,
-        detectedCountry: ws.detectedCountry,
-        recaptchaSiteKey: getPublicRecaptchaSiteKey()
-      });
-      ws.lastPingSentAt = Date.now();
-      try {
-        ws.ping();
-      } catch {
-        // Ignore
-      }
-    }
-
-    send(socket, {
-      type: 'room_list',
-      rooms: registry.getPublicRooms(new Set(peerSockets.keys())),
-      onlineCount: getRealOnlineCount()
     });
 
     ws.on('pong', () => {
@@ -2542,11 +2621,44 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       registry.purgeInactiveRooms(new Set(peerSockets.keys()));
       broadcastRoomList();
     });
+
+    void getMeteredIceServers()
+      .catch(() => createPublicStunFallback())
+      .then((iceServers) => {
+        if (socket.readyState !== WebSocket.OPEN) {
+          return;
+        }
+        send(socket, {
+          type: 'ice_config',
+          iceServers,
+          onlineCount: getRealOnlineCount()
+        });
+        send(socket, {
+          type: 'WELCOME',
+          peerId: initialPeerId,
+          iceServers,
+          detectedCountry: ws.detectedCountry,
+          recaptchaSiteKey: getPublicRecaptchaSiteKey()
+        });
+        ws.lastPingSentAt = Date.now();
+        try {
+          ws.ping();
+        } catch {
+          // Ignore
+        }
+        send(socket, {
+          type: 'room_list',
+          rooms: registry.getPublicRooms(new Set(peerSockets.keys())),
+          onlineCount: getRealOnlineCount()
+        });
+      });
   });
 
   return {
     registry,
     peerSockets,
+    socketToPeerId,
+    socketIdentity,
     getRealOnlineCount,
     globalChat,
     socialService,
