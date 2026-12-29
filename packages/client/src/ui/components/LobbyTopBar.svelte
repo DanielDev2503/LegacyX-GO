@@ -37,7 +37,7 @@
       chatStore.unreadByChannel.dm
   );
   const friendsOnlineCount = $derived(
-    presenceStore.friends.filter((f) => Boolean(presenceStore.getPresence(f.userId))).length
+    presenceStore.friends.filter((f) => presenceStore.isOnline(f.userId)).length
   );
   const inboxBadgeCount = $derived(
     userProfile.unreadNotificationCount +

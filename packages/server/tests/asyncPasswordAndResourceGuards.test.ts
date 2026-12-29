@@ -188,6 +188,7 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
       const roomId = created.roomId as string;
 
       // Host uses 2nd quota slot on UPDATE_ROOM with password
+      guest.drain();
       host.ws.send(
         JSON.stringify({
           type: 'UPDATE_ROOM',
@@ -195,7 +196,7 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
           password: 'pass-2'
         })
       );
-      await host.waitFor((m) => m.type === 'room_list');
+      await guest.waitFor((m) => m.type === 'room_list');
 
       // Host's 3rd password op within window must be rate-limited
       host.ws.send(
