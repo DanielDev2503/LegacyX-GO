@@ -46,8 +46,7 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
     gameUI.pendingInviteRoomId = null;
     gameUI.pendingPasswordRoom = null;
     gameUI.lobbyError = null;
-    gameUI.activeModal = 'NONE';
-    gameUI.overlayStack = [];
+    gameUI.closeModal();
     gameUI.currentScreen = 'GATEKEEPER';
     gameUI.rooms = [];
 

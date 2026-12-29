@@ -79,15 +79,25 @@ describe('Wave-4 Server Moderation: Kick, Ban, Banned-Rejoin & Room Closed Notic
   });
 
   it('delivers ROOM_MODERATION_NOTICE for kick/ban, blocks banned rejoin with ROOM_BANNED, and sends ROOM_CLOSED_NOTICE when host leaves', async () => {
-    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'valid-tok-guest-a') {
         return {
           id: 'guest-a-uid',
           username: 'GuestA',
+          displayName: 'GuestA',
           email: 'guesta@example.com',
           role: 'jugador',
           isVerified: true,
-          nameChanged: false
+          nameChanged: false,
+          elo: 1000,
+          matchesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          mvpCount: 0
         };
       }
       return null;

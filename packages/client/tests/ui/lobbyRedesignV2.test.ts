@@ -124,15 +124,14 @@ describe('Lobby Redesign V2 — Sketch Layout, Practice Selector, Inventory, Inb
       { id: 'n-1', title: '¡Subiste a Nv.12!', body: 'Has desbloqueado progreso.', createdAt: 1, read: false }
     ];
     presenceStore.incomingRequests = [
-      { friendshipId: 'f-1', userId: 'u-friend', username: 'AmigoPro', level: 8, avatarPresetId: 'preset_cyber_01', equippedFrameId: 'frame_default' }
+      { friendshipId: 'f-1', userId: 'u-friend', username: 'AmigoPro', level: 8, avatarPresetId: 'preset_cyber_01' }
     ];
     clubStore.pendingInvites = [
       {
         id: 'ci-1',
-        clubId: 'c-1',
-        inviterId: 'u-pres',
-        createdAt: '2026-12-14T00:00:00Z',
-        club: { id: 'c-1', name: 'FC Cyber', acronym: 'CYB', crestId: 'crest_shield' }
+        club_id: 'c-1',
+        created_at: '2026-12-14T00:00:00Z',
+        club: { id: 'c-1', name: 'FC Cyber', acronym: 'CYB', crest_id: 'crest_shield', primary_color: '#00f5ff', accent_color: '#0f172a' }
       }
     ];
 

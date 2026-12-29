@@ -6,8 +6,7 @@ import {
   authService,
   startSignalingServer,
   setupSignalingServer,
-  registry,
-  type ClientSignalMessage
+  registry
 } from '../src/index.js';
 import { DedicatedHost } from '../src/headless/DedicatedHost.js';
 

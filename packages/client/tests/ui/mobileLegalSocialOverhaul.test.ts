@@ -159,7 +159,7 @@ describe('Overhaul Client Suite: Mobile Carousel, Modifiers Presets, Legal, Disc
       };
     };
     try {
-      const pc = new PeerConnection('peer-1', { reliableChannel: null as any });
+      const pc = new PeerConnection('peer-1', true);
       const sentUnreliable: any[] = [];
       const sentReliable: any[] = [];
       (pc as any).dataChannel = {

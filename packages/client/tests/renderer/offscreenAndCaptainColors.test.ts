@@ -124,13 +124,13 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       expect(fillStyles).toHaveLength(0);
 
       // Zoom 2.0 partially visible right edge: x = 260 -> sx = 500 + 260*2 = 1020, rScreen = 30 -> 1020 - 30 = 990 <= 1000
-      renderer.draw(ctx, [{ id: 3, team: 1, x: 260, y: 0, radius: 15 }], null, 0, 0, 500, 300, 1000, 600, 0, {
+      renderer.draw(ctx, [{ id: 3, team: 1, x: 260, y: 0, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }], null, 0, 0, 500, 300, 1000, 600, 0, {
         zoom: 2.0
       });
       expect(fillStyles).toHaveLength(0);
 
       // Zoom 2.0 completely offscreen: x = 270 -> sx = 1040, rScreen = 30 -> 1040 - 30 = 1010 > 1000
-      renderer.draw(ctx, [{ id: 4, team: 1, x: 270, y: 0, radius: 15 }], null, 0, 0, 500, 300, 1000, 600, 0, {
+      renderer.draw(ctx, [{ id: 4, team: 1, x: 270, y: 0, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }], null, 0, 0, 500, 300, 1000, 600, 0, {
         zoom: 2.0
       });
       expect(fillStyles).toHaveLength(1);
@@ -143,7 +143,7 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const occluded = createRecordedCtx();
       renderer.draw(
         occluded.ctx,
-        [{ id: 1, team: 2, x: -350, y: 200, radius: 15 }],
+        [{ id: 1, team: 2, x: -350, y: 200, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
         null,
         0,
         0,
@@ -167,7 +167,7 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const noChatHeight = createRecordedCtx();
       renderer.draw(
         noChatHeight.ctx,
-        [{ id: 1, team: 2, x: -350, y: 200, radius: 15 }],
+        [{ id: 1, team: 2, x: -350, y: 200, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
         null,
         0,
         0,
@@ -184,7 +184,7 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const noChatWidth = createRecordedCtx();
       renderer.draw(
         noChatWidth.ctx,
-        [{ id: 1, team: 2, x: -350, y: 200, radius: 15 }],
+        [{ id: 1, team: 2, x: -350, y: 200, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
         null,
         0,
         0,
@@ -201,7 +201,7 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const clearRight = createRecordedCtx();
       renderer.draw(
         clearRight.ctx,
-        [{ id: 1, team: 2, x: 200, y: 200, radius: 15 }],
+        [{ id: 1, team: 2, x: 200, y: 200, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
         null,
         0,
         0,
@@ -222,7 +222,7 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const occludedTop = createRecordedCtx();
       renderer.draw(
         occludedTop.ctx,
-        [{ id: 1, team: 1, x: 0, y: -275, radius: 15 }],
+        [{ id: 1, team: 1, x: 0, y: -275, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
         null,
         0,
         0,
@@ -240,7 +240,7 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const clearTopLeft = createRecordedCtx();
       renderer.draw(
         clearTopLeft.ctx,
-        [{ id: 1, team: 1, x: -380, y: -275, radius: 15 }],
+        [{ id: 1, team: 1, x: -380, y: -275, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
         null,
         0,
         0,
@@ -409,9 +409,9 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
         blueScore: 0,
         soundMask: 0,
         discs: [
-          { id: 0, team: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 5.8, flags: 0 },
-          { id: 1, team: 1, x: 350, y: 150, vx: 0, vy: 0, radius: 15, flags: 0 }, // visible at zoom 0.5
-          { id: 2, team: 2, x: 2500, y: 0, vx: 0, vy: 0, radius: 15, flags: 0 } // offscreen right
+          { id: 0, team: 0, x: 0, y: 0, vx: 0, vy: 0, flags: 0 },
+          { id: 1, team: 1, x: 350, y: 150, vx: 0, vy: 0, flags: 0 }, // visible at zoom 0.5
+          { id: 2, team: 2, x: 2500, y: 0, vx: 0, vy: 0, flags: 0 } // offscreen right
         ]
       };
 

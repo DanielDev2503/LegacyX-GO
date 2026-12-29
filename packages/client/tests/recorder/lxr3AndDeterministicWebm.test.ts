@@ -44,7 +44,6 @@ function makeSnapshot(overrides?: Partial<GameStateSnapshot>): GameStateSnapshot
         y: 0,
         vx: 140,
         vy: -30,
-        radius: 10,
         team: 0,
         flags: 0,
         stamina: 100,
@@ -56,7 +55,6 @@ function makeSnapshot(overrides?: Partial<GameStateSnapshot>): GameStateSnapshot
         y: 12,
         vx: 100,
         vy: 0,
-        radius: 15,
         team: 1,
         flags: 1,
         stamina: 85,
@@ -68,7 +66,6 @@ function makeSnapshot(overrides?: Partial<GameStateSnapshot>): GameStateSnapshot
         y: -15,
         vx: -80,
         vy: 20,
-        radius: 15,
         team: 2,
         flags: 0,
         stamina: 90,
@@ -347,7 +344,7 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     nowMs = 1300;
     matchRecorder.recordChat({ kind: 'chat', sender: 'Capt', senderTeam: 'RED', text: 'Vamos!' });
     nowMs = 1350;
-    matchRecorder.recordBanner({ kind: 'GOAL_REPLAY', label: 'REPETICIÓN DEL GOL', scorerName: 'Capt' });
+    matchRecorder.recordBanner({ kind: 'GOAL_REPLAY' as any, label: 'REPETICIÓN DEL GOL', scorerName: 'Capt' });
     nowMs = 1400;
     matchRecorder.updateMetadata({
       redKit: { tag: 'NEW', primaryColor: '#10b981', secondaryColor: '#000', pattern: 'checkerboard' }

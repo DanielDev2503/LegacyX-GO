@@ -112,7 +112,7 @@ describe('Phase 5 Audit Suite — WebRTC Resilience, 3x Input Redundancy & Adver
         onUnreliableInput: onUnreliableInputSpy
       });
 
-      expect(capturedCfg?.iceTransportPolicy).toBe('all');
+      expect((capturedCfg as RTCConfiguration | null)?.iceTransportPolicy).toBe('all');
 
       // 1. Out-of-order remote ICE candidates arrive BEFORE remoteDescription
       const c1 = { candidate: 'candidate:1 1 UDP 2122252543 10.0.0.1 50000 typ host', sdpMid: '0', sdpMLineIndex: 0 };

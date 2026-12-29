@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GameEngine } from '../../../core/src/game/GameEngine';
 import { MatchPhase } from '../../../core/src/game/GameFSM';
-import { Player } from '../../../core/src/game/Player';
-import { SnapshotPacket } from '../../../core/src/protocol/SnapshotPacket';
-import { MatchPhase as CoreMatchPhase } from '@legacyx/core';
+import {
+  GameEngine,
+  Player,
+  SnapshotPacket,
+  MatchPhase as CoreMatchPhase,
+  Stadium,
+  SOUND_POST_HIT,
+  type GameSnapshot
+} from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
 import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
-import { Stadium } from '../../../core/src/entities/Stadium';
-import { GameSnapshot } from '../../../core/src/game/GameState';
-import { SOUND_POST_HIT } from '../../../core/src/protocol/BinaryProtocol';
 
 describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
   let engine: GameEngine;

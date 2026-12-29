@@ -1,10 +1,10 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, defaultClientConditions, defaultServerConditions, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-const REPO_ROOT = path.resolve(__dirname, '../..');
+const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 const INTRO_DIR = path.join(REPO_ROOT, 'video intro');
 const MUSIC_DIR = path.join(REPO_ROOT, 'musica');
 
@@ -125,15 +125,27 @@ function legacyMediaPlugin(): Plugin {
       });
     },
     closeBundle() {
-      const distMedia = path.resolve(__dirname, 'dist/media');
+      const distMedia = path.resolve(import.meta.dirname, 'dist/media');
       copyDirFiles(INTRO_DIR, path.join(distMedia, 'intro'), INTRO_EXTS);
       copyDirFiles(MUSIC_DIR, path.join(distMedia, 'musica'), MUSIC_EXTS);
     }
   };
 }
 
+const clientConditions = ['@legacyx/source', ...defaultClientConditions];
+const serverConditions = ['@legacyx/source', ...defaultServerConditions];
+
 export default defineConfig({
   envDir: REPO_ROOT,
+  resolve: {
+    conditions: clientConditions
+  },
+  ssr: {
+    resolve: {
+      conditions: serverConditions,
+      externalConditions: serverConditions
+    }
+  },
   plugins: [svelte(), legacyMediaPlugin()],
   server: {
     proxy: {

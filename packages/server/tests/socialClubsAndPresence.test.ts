@@ -190,10 +190,20 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
       return {
         id: entry.id,
         username: entry.username,
+        displayName: entry.username,
         email: `${entry.id}@example.com`,
         role: 'jugador',
         isVerified: true,
-        nameChanged: false
+        nameChanged: false,
+        elo: 1000,
+        matchesPlayed: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        goals: 0,
+        assists: 0,
+        saves: 0,
+        mvpCount: 0
       };
     });
 
@@ -205,9 +215,37 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
       const me = members.get(entry.id)!;
       return {
         success: true,
-        club: { id: CLUB_ID, name: 'Legacy FC' },
+        club: {
+          id: CLUB_ID,
+          name: 'Legacy FC',
+          acronym: 'LFC',
+          crest_id: 'shield_1',
+          primary_color: '#111827',
+          secondary_color: '#ffffff',
+          accent_color: '#22c55e',
+          outline_color: '#000000',
+          kit_home: {},
+          kit_away: {},
+          description: '',
+          president_id: 'captain-1',
+          club_elo: 1000,
+          matches_played: 0,
+          wins: 0,
+          created_at: '2026-01-01T00:00:00.000Z'
+        },
         myRole: me.role,
-        members: Array.from(members.values()),
+        members: Array.from(members.values()).map((m) => ({
+          userId: m.userId,
+          role: m.role,
+          joinedAt: '2026-01-01T00:00:00.000Z',
+          username: m.username,
+          avatarUrl: null,
+          avatarPresetId: 'default',
+          equippedFrameId: 'default',
+          equippedTagId: null,
+          level: 1,
+          prestige: 0
+        })),
         announcements: [],
         invites: []
       };
@@ -221,7 +259,7 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
 
     vi.spyOn(authService, 'fetchClubMessages').mockResolvedValue([]);
     vi.spyOn(authService, 'fetchFullProfile').mockResolvedValue(null);
-    vi.spyOn(authService, 'persistClubMessage').mockResolvedValue(true);
+    vi.spyOn(authService, 'persistClubMessage').mockResolvedValue(undefined);
 
     vi.spyOn(authService, 'leaveOrKickClubMember').mockImplementation(
       async (token?: string | null, targetUserId?: string | null) => {

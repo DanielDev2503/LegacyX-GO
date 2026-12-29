@@ -50,8 +50,7 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
     gameUI.currentScreen = 'IN_GAME';
     gameUI.fsmPhase = 'PLAYING';
     gameUI.matchPhase = 2;
-    gameUI.activeModal = 'NONE';
-    gameUI.overlayStack = [];
+    gameUI.closeModal();
     gameUI.isHost = true;
     gameUI.isAdmin = true;
     gameUI.isPracticeMode = false;
@@ -98,20 +97,27 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
     gameUI.rosterPlayers = [
       {
         id: 1,
+        peerId: 'p1',
         name: 'CapRojo',
         nickname: 'CapRojo',
         team: 'red',
         avatar: 'CR',
+        isAdmin: true,
         isHost: true,
+        ping: 0,
         localKit: redKit,
         kit: redKit
       },
       {
         id: 2,
+        peerId: 'p2',
         name: 'CapAzul',
         nickname: 'CapAzul',
         team: 'blue',
         avatar: 'CA',
+        isAdmin: false,
+        isHost: false,
+        ping: 20,
         visitorKit: blueKit,
         kit: blueKit
       }
@@ -127,9 +133,12 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
       winnerTeamName: 'Atletico',
       redTeamName: 'Atletico',
       blueTeamName: 'Inter',
-      redTeam: gameUI.redTeamStats,
-      blueTeam: gameUI.blueTeamStats,
-      mvp: gameUI.redTeamStats[0]
+      redAcronym: 'ATL',
+      blueAcronym: 'INT',
+      mvpPlayerId: 1,
+      mvpName: 'CapRojo',
+      mvpScore: gameUI.redTeamStats[0]!.points,
+      players: [...gameUI.redTeamStats, ...gameUI.blueTeamStats]
     };
 
     userProfile.isAuthenticated = true;

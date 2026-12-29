@@ -864,9 +864,9 @@ export interface Database {
       admin_set_user_role: {
         Args: {
           p_target_username: string;
-          p_new_role: string;
+          p_new_role: Database['public']['Enums']['user_role'];
         };
-        Returns: { success: boolean; user_id?: string; username?: string; role?: string; error?: string };
+        Returns: { success: boolean; user_id?: string; role?: Database['public']['Enums']['user_role']; error?: string };
       };
       block_user: {
         Args: {
@@ -1062,7 +1062,7 @@ export interface Database {
           p_email: string;
           p_new_code: string;
         };
-        Returns: { success: boolean; error?: string };
+        Returns: { success: boolean; expires_in_minutes?: number; error?: string };
       };
       remove_friend: {
         Args: {
@@ -1088,7 +1088,7 @@ export interface Database {
         Args: {
           p_identifier: string;
         };
-        Returns: { found: boolean; id?: string; username?: string; email?: string; is_verified?: boolean };
+        Returns: { found: boolean; id?: string; username?: string; display_name?: string; email?: string; role?: Database['public']['Enums']['user_role']; is_verified?: boolean };
       };
       respond_club_invite: {
         Args: {
@@ -1167,7 +1167,7 @@ export interface Database {
           p_email: string;
           p_code: string;
         };
-        Returns: { success: boolean; user_id?: string; username?: string; error?: string; message?: string };
+        Returns: { success: boolean; already_verified?: boolean; user_id?: string; username?: string; display_name?: string; email?: string; role?: Database['public']['Enums']['user_role']; elo?: number; error?: string };
       };
     };
     Enums: {

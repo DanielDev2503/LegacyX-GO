@@ -24,7 +24,6 @@ import {
   type GameStateSnapshot
 } from '../src/index';
 import { MatchPhase as GameEngineMatchPhase } from '../src/game/GameFSM';
-import { separateBallAndDisc } from '../src/physics/ContinuousCollision';
 
 describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitboxes & Network Determinism', () => {
   describe('1. Stamina Recharge Idle Delay (staminaRechargeDelay)', () => {
@@ -33,7 +32,9 @@ describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitbox
       engine.applyModifiers({ staminaRechargeDelay: 1.0, staminaRechargeRate: 25 });
       engine.addPlayer(1, 'red');
       engine.fsm.state = MatchPhase.PLAYING;
-      const rt = engine.getRuntime(1);
+      const rt = (engine as unknown as {
+        getRuntime(id: number): { staminaIdleTimer: number; staminaRegenUnlocked: boolean };
+      }).getRuntime(1);
       const player = engine.players.get(1)!;
       player.stamina = 40;
       rt.staminaIdleTimer = 0;
@@ -294,7 +295,9 @@ describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitbox
           soundMask: 0,
           discs: [{ id: 0, team: 0, x, y: 0, vx: 120, vy: 0, flags: 0, spin: 0 }]
         });
-        return BinaryProtocol.decodeSnapshot(buf);
+        const decoded = BinaryProtocol.decodeSnapshot(buf);
+        if (!decoded) throw new Error('Expected decoded snapshot');
+        return decoded;
       };
 
       jb.push(makeSnap(100, 0), 1000);

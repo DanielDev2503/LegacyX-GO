@@ -7,6 +7,7 @@ import {
   type GameSnapshot,
   type GameStateSnapshot
 } from '../src/index';
+import { MatchPhase as LegacyMatchPhase } from '../src/game/GameFSM';
 
 function makeBinarySnap(tick: number, x: number, vx: number, y: number = 0, vy: number = 0): GameStateSnapshot {
   return {
@@ -25,8 +26,8 @@ function makeBinarySnap(tick: number, x: number, vx: number, y: number = 0, vy: 
 function makeFullSnap(tick: number, x: number, vx: number, y: number = 0, vy: number = 0): GameSnapshot {
   return {
     tick,
-    matchPhase: MatchPhase.PLAYING,
-    matchState: MatchPhase.PLAYING,
+    matchPhase: LegacyMatchPhase.PLAYING,
+    matchState: LegacyMatchPhase.PLAYING,
     timerSeconds: 120,
     matchTimerSeconds: 120,
     subStateTimer: 0,

@@ -3,7 +3,7 @@ import { Camera } from '../../src/renderer/Camera';
 import { StatsMonitor } from '../../src/controllers/components/StatsMonitor';
 import { $theme, $themeTokens, DARK_THEME_TOKENS, setTheme } from '../../src/controllers/stores/gameStore';
 import { PeerConnection } from '../../src/net/PeerConnection';
-import { Stadium } from '../../../core/src/entities/Stadium';
+import { Stadium } from '@legacyx/core';
 import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
 import { OffscreenIndicatorRenderer } from '../../src/renderer/OffscreenIndicatorRenderer';
 import { ChatBox } from '../../src/controllers/components/ChatBox';

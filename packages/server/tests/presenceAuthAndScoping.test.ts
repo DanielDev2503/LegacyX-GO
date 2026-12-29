@@ -50,10 +50,20 @@ function makeProfile(id: string, username: string): UserProfileRecord {
   return {
     id,
     username,
+    displayName: username,
     email: `${username.toLowerCase()}@example.com`,
     role: 'jugador',
     isVerified: true,
-    nameChanged: false
+    nameChanged: false,
+    elo: 1000,
+    matchesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    goals: 0,
+    assists: 0,
+    saves: 0,
+    mvpCount: 0
   };
 }
 

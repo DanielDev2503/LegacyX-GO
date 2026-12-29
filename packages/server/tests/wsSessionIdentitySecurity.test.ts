@@ -83,15 +83,25 @@ describe('WebSocket Session Identity Verification & Room Reclaim Security', () =
   });
 
   it('blocks unauthenticated SET_USER_ID, AUTH_SESSION, and IDENTIFY from evicting a verified session', async () => {
-    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'valid-token-canary-evict') {
         return {
           id: 'canary-user-evict',
           username: 'CanaryVictim',
+          displayName: 'CanaryVictim',
           email: 'victim@example.com',
           role: 'jugador',
           isVerified: true,
-          nameChanged: false
+          nameChanged: false,
+          elo: 1000,
+          matchesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          mvpCount: 0
         };
       }
       return null;
@@ -165,15 +175,25 @@ describe('WebSocket Session Identity Verification & Room Reclaim Security', () =
   });
 
   it('blocks unauthenticated IDENTIFY + RECLAIM_ROOM takeover against active and grace-window rooms while allowing verified host reclaim', async () => {
-    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'valid-token-canary-host') {
         return {
           id: 'canary-user-host',
           username: 'CanaryHost',
+          displayName: 'CanaryHost',
           email: 'host@example.com',
           role: 'representante',
           isVerified: true,
-          nameChanged: false
+          nameChanged: false,
+          elo: 1000,
+          matchesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          mvpCount: 0
         };
       }
       return null;

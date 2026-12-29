@@ -6,8 +6,7 @@ describe('Unified Menu/Stats Container & Overlay Stack Management Suite', () => 
     gameUI.currentScreen = 'IN_GAME';
     gameUI.fsmPhase = 'PLAYING';
     gameUI.matchPhase = 2;
-    gameUI.activeModal = 'NONE';
-    gameUI.modalStack = [];
+    gameUI.closeModal();
     gameUI.hasCompletedMatch = false;
   });
 

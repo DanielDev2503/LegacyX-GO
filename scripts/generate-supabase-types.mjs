@@ -17,7 +17,7 @@ const OUTPUT_FILE = path.join(REPO_ROOT, 'packages', 'core', 'src', 'supabase', 
  * get exact property autocomplete without `any`.
  */
 const JSONB_RPC_RETURN_OVERRIDES = {
-  admin_set_user_role: `{ success: boolean; user_id?: string; username?: string; role?: string; error?: string }`,
+  admin_set_user_role: `{ success: boolean; user_id?: string; role?: Database['public']['Enums']['user_role']; error?: string }`,
   block_user: `{ success: boolean; error?: string }`,
   change_username_once: `{ success: boolean; username?: string; display_name?: string; name_changed?: boolean; error?: string; message?: string }`,
   check_account_availability: `{ username_taken: boolean; email_taken: boolean }`,
@@ -36,10 +36,10 @@ const JSONB_RPC_RETURN_OVERRIDES = {
   post_global_chat_message: `{ success: boolean; message_id?: string; error?: string }`,
   promote_club_member: `{ success: boolean; error?: string }`,
   purchase_cosmetic: `{ success: boolean; cosmetic_id?: string; coins?: number; error?: string }`,
-  refresh_verification_code: `{ success: boolean; error?: string }`,
+  refresh_verification_code: `{ success: boolean; expires_in_minutes?: number; error?: string }`,
   remove_friend: `{ success: boolean; error?: string }`,
   report_ranked_match: `{ success: boolean; status?: string; error?: string }`,
-  resolve_login_identifier: `{ found: boolean; id?: string; username?: string; email?: string; is_verified?: boolean }`,
+  resolve_login_identifier: `{ found: boolean; id?: string; username?: string; display_name?: string; email?: string; role?: Database['public']['Enums']['user_role']; is_verified?: boolean }`,
   respond_club_invite: `{ success: boolean; club_id?: string; error?: string }`,
   respond_friend_request: `{ success: boolean; error?: string }`,
   save_user_kits: `{ success: boolean; local_kit?: Record<string, unknown> | null; visitor_kit?: Record<string, unknown> | null; error?: string; message?: string }`,
@@ -49,7 +49,7 @@ const JSONB_RPC_RETURN_OVERRIDES = {
   update_avatar_metadata: `{ success: boolean; avatar_url?: string; error?: string }`,
   update_club_identity: `{ success: boolean; error?: string }`,
   update_dm_privacy: `{ success: boolean; allow_dm_from?: string; error?: string }`,
-  verify_account_code: `{ success: boolean; user_id?: string; username?: string; error?: string; message?: string }`
+  verify_account_code: `{ success: boolean; already_verified?: boolean; user_id?: string; username?: string; display_name?: string; email?: string; role?: Database['public']['Enums']['user_role']; elo?: number; error?: string }`,
 };
 
 function stripSqlComments(sql) {
