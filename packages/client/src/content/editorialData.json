@@ -1102,6 +1102,16 @@
             "Puedes desactivar anuncios personalizados en https://adssettings.google.com o desde los ajustes de tu navegador/Android.",
             "Los anuncios recompensados en el Lobby son 100% opcionales."
           ]
+        },
+        {
+          "heading": "5. Analítica de uso y rendimiento (Google Analytics 4 y Google Analytics for Firebase)",
+          "paragraphs": [
+            "LegacyX-GO utiliza Google Analytics 4 (versión Web) y Google Analytics for Firebase (aplicación Android) para recopilar métricas agregadas y anónimas de uso, navegación, retención, eventos discretos de partida y rendimiento, con el objetivo de mejorar la experiencia de juego y la estabilidad."
+          ],
+          "bullets": [
+            "Se recopilan pantallas visitadas, interacciones dentro de la app e identificadores técnicos del dispositivo o navegador (como el App Instance ID en Android).",
+            "Consulta la Política de Privacidad de Google en https://policies.google.com/privacy. Los datos pueden combinarse con los servicios publicitarios de Google (AdSense/AdMob) únicamente según la configuración vigente de consentimiento y plataforma."
+          ]
         }
       ]
     },
@@ -1156,9 +1166,9 @@
           ]
         },
         {
-          "heading": "2. Cookies de analítica (Google Analytics 4)",
+          "heading": "2. Cookies de analítica (Google Analytics 4 y Firebase Analytics)",
           "paragraphs": [
-            "Utilizamos GA4 en modo diferido únicamente para medir visitas agregadas, rendimiento de las guías y eventos generales del embudo (carga de portada, clic en Jugar, inicio y cierre de partido) con el objetivo de mejorar la estabilidad y la experiencia."
+            "Utilizamos Google Analytics 4 en modo diferido (Web) y Google Analytics for Firebase (Android) para medir visitas agregadas, retención, rendimiento de las guías y eventos discretos del embudo (carga de pantalla, clic en Jugar, creación/unión de salas, inicio y fin de partido) con el objetivo de mejorar la estabilidad y la experiencia. Consulta https://policies.google.com/privacy."
           ]
         },
         {
