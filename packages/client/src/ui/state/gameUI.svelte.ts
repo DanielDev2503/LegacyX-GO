@@ -5,7 +5,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { soundFX } from '../../audio/SoundFX.js';
-import { trackAnalyticsEvent } from '../../analytics/ga4.js';
+import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
 import { onPlayGamesMatchCompleted } from '../../native/playGames.js';
 import { sharedSignaling, type SignalingClient } from '../../net/SignalingClient.js';
 import {
@@ -1767,6 +1767,9 @@ class GameUIStore {
   }
   public previousMatchPhase = $state<number>(0);
   public hasJoinedInitialSync = $state<boolean>(false);
+  private activeMatchRunId = 0;
+  private lastTrackedMatchEndRunId = -1;
+  private matchStartedAtMs = 0;
   public isGoldenGoal = $state(false);
   public slidingEventQueue = $state<SlidingScoreEvent[]>([]);
   public currentSlidingEvent = $state<SlidingScoreEvent | null>(null);
@@ -3834,10 +3837,14 @@ class GameUIStore {
       // Transición de inicio (0 -> != 0): cerrar el menú una única vez
       this.matchPhase = newPhase;
       this.previousMatchPhase = newPhase;
-      trackAnalyticsEvent('match_started', {
+      this.activeMatchRunId += 1;
+      this.matchStartedAtMs = Date.now();
+      trackEvent('match_started', {
+        mode: resolveRoomMode(this.activeRoom?.maxPlayers ?? this.rosterPlayers.length),
         stadium_id: this.selectedStadiumId,
         room_type: this.roomType,
-        is_practice: this.isPracticeMode
+        is_practice: this.isPracticeMode,
+        platform: resolveAnalyticsPlatform()
       });
       if (this.isRoomPanelOpen) {
         this.clearModalStack();
@@ -3852,11 +3859,30 @@ class GameUIStore {
       this.previousMatchPhase = newPhase;
       if (newPhase === 5) {
         this.hasCompletedMatch = true;
-        trackAnalyticsEvent('match_completed', {
-          stadium_id: this.selectedStadiumId,
-          room_type: this.roomType,
-          is_practice: this.isPracticeMode
-        });
+        if (this.lastTrackedMatchEndRunId !== this.activeMatchRunId) {
+          this.lastTrackedMatchEndRunId = this.activeMatchRunId;
+          const durationSeconds =
+            this.matchStartedAtMs > 0
+              ? Math.max(0, Math.round((Date.now() - this.matchStartedAtMs) / 1000))
+              : Math.max(0, Math.round(this.matchTimerSeconds));
+          const mode = resolveRoomMode(this.activeRoom?.maxPlayers ?? this.rosterPlayers.length);
+          const platform = resolveAnalyticsPlatform();
+          trackEvent('match_end', {
+            duration_seconds: durationSeconds,
+            mode,
+            score_red: this.redScore,
+            score_blue: this.blueScore,
+            room_type: this.roomType,
+            is_practice: this.isPracticeMode,
+            platform
+          });
+          trackEvent('match_completed', {
+            stadium_id: this.selectedStadiumId,
+            room_type: this.roomType,
+            is_practice: this.isPracticeMode,
+            platform
+          });
+        }
         if (!this.isPracticeMode) {
           void onPlayGamesMatchCompleted();
         }
@@ -4549,6 +4575,13 @@ class GameUIStore {
     this.rooms.unshift(newRoom);
     this.activeRoom = newRoom;
     this.activeStadiumName = stadium;
+    trackEvent('create_room', {
+      mode: resolveRoomMode(clampedMax),
+      is_private: isPrivate,
+      stadium,
+      room_type: roomType,
+      platform: resolveAnalyticsPlatform()
+    });
     this.navigateTo('IN_GAME');
   }
 

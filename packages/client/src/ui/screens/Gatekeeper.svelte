@@ -10,7 +10,7 @@
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
   import { CONSENT_STORAGE_KEY, getLegalHref } from '../../legal/legalContent.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
-  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
+  import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
   import type { SupportedLocale } from '../../routing/appRoutes.js';
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
@@ -88,7 +88,9 @@
     soundFX.playUIClick();
     const res = await userProfile.login(loginIdentifier, loginPassword);
     if (res.ok) {
-      trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'email' });
+      const platform = resolveAnalyticsPlatform();
+      trackEvent('gatekeeper_pass', { auth_mode: 'email', platform });
+      trackEvent('signup_completed', { auth_mode: 'email', platform });
       gameUI.navigateTo('LOBBY');
     }
   }
@@ -161,7 +163,9 @@
       regPassword || loginPassword
     );
     if (res.ok) {
-      trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'email' });
+      const platform = resolveAnalyticsPlatform();
+      trackEvent('gatekeeper_pass', { auth_mode: 'email', platform });
+      trackEvent('signup_completed', { auth_mode: 'email', platform });
       gameUI.navigateTo('LOBBY');
     }
   }
@@ -217,8 +221,9 @@
     const chosenAvatar =
       effectiveAvatar || guestRawName.trim().slice(0, 2).toUpperCase() || 'JG';
     userProfile.enterAsGuest(guestRawName, chosenAvatar, gameUI.avatarMode);
-    initAnalytics();
-    trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'guest' });
+    const platform = resolveAnalyticsPlatform();
+    trackEvent('gatekeeper_pass', { auth_mode: 'guest', platform });
+    trackEvent('signup_completed', { auth_mode: 'guest', platform });
     gameUI.navigateTo('LOBBY');
   }
 
@@ -234,7 +239,9 @@
     } catch {
       // Ignore sessionStorage errors
     }
-    trackAnalyticsEvent('gatekeeper_pass', { auth_mode: authMode });
+    const platform = resolveAnalyticsPlatform();
+    trackEvent('gatekeeper_pass', { auth_mode: authMode, platform });
+    trackEvent('signup_completed', { auth_mode: authMode, platform });
     gameUI.setPlayerNickname(userProfile.username);
     gameUI.navigateTo('LOBBY');
   }

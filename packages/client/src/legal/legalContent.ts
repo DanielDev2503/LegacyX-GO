@@ -8,7 +8,7 @@ export const LEGAL_OPERATOR = {
   owner: 'Daniel Sanchez',
   country: 'Colombia',
   supportEmail: 'soporte@legacyxgo.com',
-  lastUpdated: '2026-12-20',
+  lastUpdated: '2026-12-28',
   discordInvite: 'https://discord.gg/VBg4fqdY4N'
 } as const;
 
@@ -75,6 +75,14 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
           'Para mantener LegacyX-GO gratuito, podemos mostrar anuncios proporcionados por Google AdSense (versión Web) y Google AdMob (aplicación Android). Nunca mostramos anuncios intrusivos dentro de un partido en curso.',
           'Estos proveedores pueden utilizar cookies, almacenamiento local o identificadores publicitarios del dispositivo (como el Android Advertising ID / AAID) para mostrar anuncios relevantes o no personalizados, limitar la frecuencia y prevenir el fraude. Los anuncios recompensados son 100% opcionales y otorgan Créditos Legacy únicamente tras completar la visualización.',
           'Puedes gestionar o desactivar la personalización de anuncios de Google en https://adssettings.google.com o desde los ajustes de privacidad de tu navegador o dispositivo Android.'
+        ]
+      },
+      {
+        heading: '7. Analítica y Medición de Rendimiento (Google Analytics 4 y Firebase Analytics)',
+        paragraphs: [
+          'LegacyX-GO utiliza Google Analytics 4 (en la versión Web) y Google Analytics for Firebase (en la aplicación Android) para recopilar métricas agregadas y anónimas de uso, navegación, retención, eventos discretos de partida (por ejemplo, inicio y fin de partido, creación de salas o anuncios recompensados completados) y rendimiento técnico.',
+          'Estas herramientas pueden procesar pantallas visitadas, interacciones dentro de la app e identificadores técnicos del navegador o dispositivo (como el ID de instancia de la app), con la única finalidad de mejorar la jugabilidad, detectar errores y mantener la estabilidad del servicio.',
+          'Puedes consultar cómo trata Google estos datos en https://policies.google.com/privacy. Cuando la monetización está habilitada, los datos de analítica pueden vincularse con los servicios publicitarios de Google (AdSense y AdMob) únicamente según la configuración vigente de consentimiento y plataforma.'
         ]
       }
     ]
@@ -158,7 +166,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
     shortLabel: 'Cookies / Storage',
     title: 'Almacenamiento Local y Tecnologías Técnicas',
     summary:
-      'Uso exclusivo de almacenamiento local técnico (localStorage) necesario para sesión, controles y estética; cero rastreo publicitario.',
+      'Uso de almacenamiento local técnico (localStorage) para sesión y controles, analítica agregada (GA4 / Firebase Analytics) y cookies publicitarias de Google en el Lobby.',
     sections: [
       {
         heading: '1. Almacenamiento Estrictamente Necesario',
@@ -170,7 +178,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
       {
         heading: '2. Cookies y Tecnologías de Publicidad (Lobby)',
         paragraphs: [
-          'No ejecutamos rastreadores publicitarios dentro de las partidas activas. En las vistas públicas y en el Lobby, Google AdSense / Google AdMob pueden emplear cookies o identificadores técnicos publicitarios para entregar anuncios y medir su frecuencia conforme a su política de privacidad.',
+          'No ejecutamos rastreadores publicitarios dentro de las partidas activas. En las vistas públicas y en el Lobby, Google Analytics 4 / Firebase Analytics pueden recopilar métricas agregadas de uso y rendimiento, y Google AdSense / Google AdMob pueden emplear cookies o identificadores técnicos publicitarios para entregar anuncios y medir su frecuencia conforme a https://policies.google.com/privacy.',
           'Puedes limpiar estos datos o restringir cookies de terceros en cualquier momento desde la configuración de tu navegador/dispositivo o en https://adssettings.google.com.'
         ]
       }
