@@ -43,33 +43,68 @@
 
   function ensureViewLoaded(view: AppView): void {
     if (view === 'play' && !PlayShellComp && !playLoad) {
-      playLoad = import('./ui/PlayShell.svelte').then((m) => {
-        PlayShellComp = m.default;
-      });
+      playLoad = import('./ui/PlayShell.svelte')
+        .then((m) => {
+          PlayShellComp = m.default;
+        })
+        .catch((err) => {
+          playLoad = null;
+          console.error('[App] Failed to load PlayShell view:', err);
+        });
     } else if (view === 'seoPage' && !SeoGuideComp && !seoLoad) {
-      seoLoad = import('./ui/screens/SeoGuidePage.svelte').then((m) => {
-        SeoGuideComp = m.default;
-      });
+      seoLoad = import('./ui/screens/SeoGuidePage.svelte')
+        .then((m) => {
+          SeoGuideComp = m.default;
+        })
+        .catch((err) => {
+          seoLoad = null;
+          console.error('[App] Failed to load SeoGuidePage view:', err);
+        });
     } else if (view === 'devlog' && !DevlogComp && !devlogLoad) {
-      devlogLoad = import('./ui/screens/DevlogPage.svelte').then((m) => {
-        DevlogComp = m.default;
-      });
+      devlogLoad = import('./ui/screens/DevlogPage.svelte')
+        .then((m) => {
+          DevlogComp = m.default;
+        })
+        .catch((err) => {
+          devlogLoad = null;
+          console.error('[App] Failed to load DevlogPage view:', err);
+        });
     } else if (view === 'trustPage' && !TrustPageComp && !trustLoad) {
-      trustLoad = import('./ui/screens/TrustPage.svelte').then((m) => {
-        TrustPageComp = m.default;
-      });
+      trustLoad = import('./ui/screens/TrustPage.svelte')
+        .then((m) => {
+          TrustPageComp = m.default;
+        })
+        .catch((err) => {
+          trustLoad = null;
+          console.error('[App] Failed to load TrustPage view:', err);
+        });
     } else if (view === 'legal' && !LegalPageComp && !legalLoad) {
-      legalLoad = import('./ui/screens/LegalPage.svelte').then((m) => {
-        LegalPageComp = m.default;
-      });
+      legalLoad = import('./ui/screens/LegalPage.svelte')
+        .then((m) => {
+          LegalPageComp = m.default;
+        })
+        .catch((err) => {
+          legalLoad = null;
+          console.error('[App] Failed to load LegalPage view:', err);
+        });
     } else if (view === 'deleteAccount' && !DeleteAccountComp && !deleteLoad) {
-      deleteLoad = import('./ui/screens/DeleteAccountPage.svelte').then((m) => {
-        DeleteAccountComp = m.default;
-      });
+      deleteLoad = import('./ui/screens/DeleteAccountPage.svelte')
+        .then((m) => {
+          DeleteAccountComp = m.default;
+        })
+        .catch((err) => {
+          deleteLoad = null;
+          console.error('[App] Failed to load DeleteAccountPage view:', err);
+        });
     } else if (view === 'notFound' && !NotFoundComp && !notFoundLoad) {
-      notFoundLoad = import('./ui/screens/NotFoundPage.svelte').then((m) => {
-        NotFoundComp = m.default;
-      });
+      notFoundLoad = import('./ui/screens/NotFoundPage.svelte')
+        .then((m) => {
+          NotFoundComp = m.default;
+        })
+        .catch((err) => {
+          notFoundLoad = null;
+          console.error('[App] Failed to load NotFoundPage view:', err);
+        });
     }
   }
 

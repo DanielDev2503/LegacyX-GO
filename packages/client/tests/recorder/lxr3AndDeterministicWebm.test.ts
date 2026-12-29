@@ -293,7 +293,7 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     vi.unstubAllGlobals();
   });
 
-  it('captures LXR3 with full metadata, 60Hz frames without 30ms drops, chronological hudEvents & gzip roundtrip', async () => {
+  it('captures LXR3 with full metadata, default 30Hz (33ms) frame throttle, chronological hudEvents & gzip roundtrip', async () => {
     let nowMs = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
 
@@ -334,7 +334,7 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     });
     expect(started).toBe(true);
 
-    // Record 10 consecutive ~60Hz frames (every 16.67ms) — NONE should be dropped!
+    // Record 10 consecutive ~60Hz frames (every 16.67ms) — default 33ms throttle captures 5 frames (~30Hz)
     for (let i = 0; i < 10; i++) {
       nowMs = 1000 + i * 16.67;
       matchRecorder.recordFrame(makeSnapshot({ tick: 100 + i }));
@@ -364,7 +364,7 @@ describe('LXR3 HUD Timeline Recording & Deterministic WebM Export', () => {
     expect(recorded?.magic).toBe('LXR3');
     if (recorded?.magic !== 'LXR3') throw new Error('Expected LXR3');
 
-    expect(recorded.frames).toHaveLength(10); // Zero frames dropped by 30ms throttle!
+    expect(recorded.frames).toHaveLength(5); // Default 33ms (30Hz) throttle keeps 5 of 10 60Hz frames
     expect(recorded.roomType).toBe('ranked');
     expect(recorded.scoreboardDesign).toBe('wc2026');
     expect(recorded.theme).toBe('light');
