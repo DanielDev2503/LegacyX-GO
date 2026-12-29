@@ -1,9 +1,16 @@
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import type { RoomCategory } from '@legacyx/core';
 import { canJoinRankedRoom, RANKED_GUEST_REJECT_MESSAGE } from '../auth/AuthService.js';
 
 export const MAX_ROOM_PLAYERS = 30;
 export const DEFAULT_HOST_GRACE_MS = 45_000;
+export const SCRYPT_KEYLEN = 32;
+export const SCRYPT_OPTIONS = {
+  N: 16384,
+  r: 8,
+  p: 1,
+  maxmem: 32 * 1024 * 1024
+} as const;
 
 export interface Room {
   id: string;
@@ -63,16 +70,33 @@ function safeTokenEquals(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  return `${salt}:${scryptSync(password, salt, 32).toString('hex')}`;
+function deriveScryptKey(password: string, salt: string, keylen: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, keylen, SCRYPT_OPTIONS, (err, derivedKey) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      resolve(derivedKey);
+    });
+  });
 }
 
-function verifyPassword(password: string, stored: string): boolean {
-  const [salt, hash] = stored.split(':');
+export async function hashPasswordAsync(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const derived = await deriveScryptKey(password, salt, SCRYPT_KEYLEN);
+  return `${salt}:${derived.toString('hex')}`;
+}
+
+export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, hash] = parts;
+  if (!salt || !hash) return false;
   const expected = Buffer.from(hash, 'hex');
-  const actual = scryptSync(password, salt, expected.length);
-  return timingSafeEqual(actual, expected);
+  if (expected.length === 0 || expected.length * 2 !== hash.length) return false;
+  const actual = await deriveScryptKey(password, salt, expected.length);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 /** Registro de salas en memoria. Una sala vive mientras su host siga conectado. */
@@ -87,6 +111,7 @@ export class RoomRegistry {
       stadiumId: string;
       maxPlayers: number;
       password?: string;
+      passwordHash?: string | null;
       isPublic?: boolean;
       isDedicated?: boolean;
       roomType?: RoomCategory;
@@ -97,11 +122,16 @@ export class RoomRegistry {
       hostClientSessionId?: string;
     }
   ): Room {
+    if (opts.password && !opts.passwordHash) {
+      throw new Error('Use createRoomAsync() or pass a precomputed passwordHash for password-protected rooms.');
+    }
     this.leaveRoom(hostPeerId);
     const cleanCountry = String(opts.countryCode || 'UN')
       .trim()
       .toUpperCase()
       .slice(0, 2);
+
+    const passwordHash = opts.passwordHash ?? null;
 
     const room: Room = {
       id: randomUUID().slice(0, 6).toUpperCase(),
@@ -116,8 +146,8 @@ export class RoomRegistry {
       hostGraceExpiresAt: null,
       maxPlayers: Math.max(2, Math.min(MAX_ROOM_PLAYERS, Math.floor(opts.maxPlayers) || 12)),
       currentPlayers: 1,
-      hasPassword: Boolean(opts.password),
-      passwordHash: opts.password ? hashPassword(opts.password) : null,
+      hasPassword: Boolean(passwordHash),
+      passwordHash,
       isPublic: opts.isPublic !== false,
       isLocked: false,
       isDedicated: Boolean(opts.isDedicated),
@@ -138,27 +168,59 @@ export class RoomRegistry {
     return room;
   }
 
-  public joinRoom(
+  public async createRoomAsync(
+    hostPeerId: string,
+    opts: {
+      name: string;
+      stadiumId: string;
+      maxPlayers: number;
+      password?: string;
+      isPublic?: boolean;
+      isDedicated?: boolean;
+      roomType?: RoomCategory;
+      countryCode?: string;
+      hostPingMs?: number;
+      hostUserId?: string;
+      hostAccessToken?: string;
+      hostClientSessionId?: string;
+    }
+  ): Promise<Room> {
+    const passwordHash = opts.password ? await hashPasswordAsync(opts.password) : null;
+    return this.createRoom(hostPeerId, {
+      ...opts,
+      password: undefined,
+      passwordHash
+    });
+  }
+
+  private validateJoinPreconditions(
     peerId: string,
     roomId: string,
-    password?: string,
     joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
-  ): JoinResult {
+  ):
+    | { ok: true; room: Room; alreadyInSameRoom: boolean }
+    | { ok: false; result: Extract<JoinResult, { ok: false }> } {
     const room = this.rooms.get(roomId);
-    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND' };
+    if (!room) return { ok: false, result: { ok: false, code: 'ROOM_NOT_FOUND' } };
     if (room.hostDisconnectedAt != null) {
       return {
         ok: false,
-        code: 'HOST_RECONNECTING',
-        message: 'El anfitrión está reconectando. Intenta de nuevo en unos segundos.'
+        result: {
+          ok: false,
+          code: 'HOST_RECONNECTING',
+          message: 'El anfitrión está reconectando. Intenta de nuevo en unos segundos.'
+        }
       };
     }
 
     if (this.isBannedFromRoom(roomId, peerId, joinerAuth?.userId)) {
       return {
         ok: false,
-        code: 'ROOM_BANNED',
-        message: 'Has sido baneado de esta sala y no puedes volver a ingresar.'
+        result: {
+          ok: false,
+          code: 'ROOM_BANNED',
+          message: 'Has sido baneado de esta sala y no puedes volver a ingresar.'
+        }
       };
     }
 
@@ -171,34 +233,49 @@ export class RoomRegistry {
       if (!check.allowed) {
         return {
           ok: false,
-          code: 'RANKED_ACCOUNT_REQUIRED',
-          message: check.error ?? RANKED_GUEST_REJECT_MESSAGE
+          result: {
+            ok: false,
+            code: 'RANKED_ACCOUNT_REQUIRED',
+            message: check.error ?? RANKED_GUEST_REJECT_MESSAGE
+          }
         };
       }
     }
 
     const existingRoomId = this.peerToRoom.get(peerId);
-    if (existingRoomId) {
-      if (existingRoomId === roomId) {
-        if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
-          const cleanUid = joinerAuth.userId.trim();
-          if (peerId !== room.hostPeerId) {
-            room.guestUserIds.set(peerId, cleanUid);
-          }
-          room.verifiedUserIds.add(cleanUid);
-          if (room.roomType === 'ranked' && room.activeMatchToken) {
-            room.activeMatchParticipantUserIds.add(cleanUid);
-          }
+    if (existingRoomId === roomId) {
+      return { ok: true, room, alreadyInSameRoom: true };
+    }
+    if (room.isLocked) return { ok: false, result: { ok: false, code: 'ROOM_LOCKED' } };
+    if (room.currentPlayers >= room.maxPlayers) return { ok: false, result: { ok: false, code: 'ROOM_FULL' } };
+    return { ok: true, room, alreadyInSameRoom: false };
+  }
+
+  private finalizeJoinRoom(
+    peerId: string,
+    room: Room,
+    alreadyInSameRoom: boolean,
+    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+  ): JoinResult {
+    if (alreadyInSameRoom) {
+      if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+        const cleanUid = joinerAuth.userId.trim();
+        if (peerId !== room.hostPeerId) {
+          room.guestUserIds.set(peerId, cleanUid);
         }
-        return { ok: true, room };
+        room.verifiedUserIds.add(cleanUid);
+        if (room.roomType === 'ranked' && room.activeMatchToken) {
+          room.activeMatchParticipantUserIds.add(cleanUid);
+        }
       }
+      return { ok: true, room };
+    }
+
+    const existingRoomId = this.peerToRoom.get(peerId);
+    if (existingRoomId && existingRoomId !== room.id) {
       this.leaveRoom(peerId);
     }
-    if (room.isLocked) return { ok: false, code: 'ROOM_LOCKED' };
-    if (room.currentPlayers >= room.maxPlayers) return { ok: false, code: 'ROOM_FULL' };
-    if (room.passwordHash && !verifyPassword(password ?? '', room.passwordHash)) {
-      return { ok: false, code: 'INVALID_PASSWORD' };
-    }
+
     room.guests.add(peerId);
     if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
       const cleanUid = joinerAuth.userId.trim();
@@ -211,8 +288,55 @@ export class RoomRegistry {
     if (!room.isDedicated) {
       room.currentPlayers = room.guests.size + 1;
     }
-    this.peerToRoom.set(peerId, roomId);
+    this.peerToRoom.set(peerId, room.id);
     return { ok: true, room };
+  }
+
+  public joinRoom(
+    peerId: string,
+    roomId: string,
+    _password?: string,
+    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+  ): JoinResult {
+    const check = this.validateJoinPreconditions(peerId, roomId, joinerAuth);
+    if (!check.ok) return check.result;
+    if (!check.alreadyInSameRoom && check.room.passwordHash) {
+      throw new Error('Use joinRoomAsync() to verify passwords asynchronously without blocking the event loop.');
+    }
+    return this.finalizeJoinRoom(peerId, check.room, check.alreadyInSameRoom, joinerAuth);
+  }
+
+  public async joinRoomAsync(
+    peerId: string,
+    roomId: string,
+    password?: string,
+    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+  ): Promise<JoinResult> {
+    const preCheck = this.validateJoinPreconditions(peerId, roomId, joinerAuth);
+    if (!preCheck.ok) return preCheck.result;
+    if (preCheck.alreadyInSameRoom) {
+      return this.finalizeJoinRoom(peerId, preCheck.room, true, joinerAuth);
+    }
+
+    const expectedHash = preCheck.room.passwordHash;
+    if (expectedHash) {
+      const valid = await verifyPasswordAsync(password ?? '', expectedHash);
+      if (!valid) {
+        return { ok: false, code: 'INVALID_PASSWORD' };
+      }
+      // Re-validate room state after async scrypt in case room changed while verifying
+      const postCheck = this.validateJoinPreconditions(peerId, roomId, joinerAuth);
+      if (!postCheck.ok) return postCheck.result;
+      if (postCheck.room.passwordHash && postCheck.room.passwordHash !== expectedHash) {
+        const reVerified = await verifyPasswordAsync(password ?? '', postCheck.room.passwordHash);
+        if (!reVerified) {
+          return { ok: false, code: 'INVALID_PASSWORD' };
+        }
+      }
+      return this.finalizeJoinRoom(peerId, postCheck.room, postCheck.alreadyInSameRoom, joinerAuth);
+    }
+
+    return this.finalizeJoinRoom(peerId, preCheck.room, false, joinerAuth);
   }
 
   /**
@@ -362,6 +486,7 @@ export class RoomRegistry {
       maxPlayers?: number;
       currentPlayers?: number;
       password?: string | null;
+      passwordHash?: string | null;
       isPrivate?: boolean;
       isLocked?: boolean;
       roomType?: RoomCategory;
@@ -372,6 +497,9 @@ export class RoomRegistry {
   ): Room | undefined {
     const room = this.rooms.get(roomId);
     if (!room) return undefined;
+    if (patch.isPrivate !== false && patch.password && patch.passwordHash === undefined) {
+      throw new Error('Use updateRoomAsync() or pass a precomputed passwordHash when setting a room password.');
+    }
     if (patch.name !== undefined) {
       room.name = String(patch.name).slice(0, 50) || room.name;
     }
@@ -405,16 +533,49 @@ export class RoomRegistry {
     if (patch.isPrivate === false) {
       room.hasPassword = false;
       room.passwordHash = null;
-    } else if (patch.password !== undefined) {
-      if (patch.password) {
+    } else if (patch.passwordHash !== undefined) {
+      if (patch.passwordHash) {
         room.hasPassword = true;
-        room.passwordHash = hashPassword(patch.password);
+        room.passwordHash = patch.passwordHash;
       } else {
+        room.hasPassword = false;
+        room.passwordHash = null;
+      }
+    } else if (patch.password !== undefined) {
+      if (!patch.password) {
         room.hasPassword = false;
         room.passwordHash = null;
       }
     }
     return room;
+  }
+
+  public async updateRoomAsync(
+    roomId: string,
+    patch: {
+      name?: string;
+      stadiumId?: string;
+      maxPlayers?: number;
+      currentPlayers?: number;
+      password?: string | null;
+      isPrivate?: boolean;
+      isLocked?: boolean;
+      roomType?: RoomCategory;
+      countryCode?: string;
+      hostPingMs?: number;
+      activeMatchToken?: string | null;
+    }
+  ): Promise<Room | undefined> {
+    if (!this.rooms.has(roomId)) return undefined;
+    let passwordHash: string | null | undefined;
+    if (patch.isPrivate !== false && patch.password !== undefined) {
+      passwordHash = patch.password ? await hashPasswordAsync(patch.password) : null;
+    }
+    return this.updateRoom(roomId, {
+      ...patch,
+      password: undefined,
+      passwordHash
+    });
   }
 
   public purgeInactiveRooms(activePeerIds: Set<string>, now: number = Date.now()): void {

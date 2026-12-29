@@ -918,9 +918,11 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
   });
 }
 
+export const MAX_WS_PAYLOAD_BYTES = 65_536;
+
 export function startSignalingServer(port: number = PORT, customHttpServer?: http.Server): WebSocketServer {
   const server = customHttpServer || createHttpServer();
-  const wss = new WebSocketServer({ server });
+  const wss = new WebSocketServer({ server, maxPayload: MAX_WS_PAYLOAD_BYTES });
 
   if (!server.listening) {
     server.listen(port, '0.0.0.0', () => {
