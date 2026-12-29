@@ -52,6 +52,8 @@ export interface Room {
 }
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
+const DEFAULT_ROOM_LIST_BROADCAST_DEBOUNCE_MS = 200;
+const DEFAULT_HOST_RTT_BROADCAST_THRESHOLD_MS = 5;
 const DEFAULT_ICE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const DEFAULT_ICE_FAILURE_BACKOFF_MS = 30_000;
 const ICE_CREDENTIAL_SAFETY_MARGIN_MS = 5 * 60 * 1000;
@@ -361,6 +363,8 @@ export interface SignalingServerOptions {
   pingProbeTimeoutMs?: number;
   hostGraceMs?: number;
   heartbeatIntervalMs?: number;
+  roomListBroadcastDebounceMs?: number;
+  hostRttBroadcastThresholdMs?: number;
   globalChatService?: GlobalChatService;
   passwordRateLimitMax?: number;
   passwordRateLimitWindowMs?: number;
@@ -380,6 +384,71 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const peerSockets = new Map<string, WebSocket>();
   const socketToPeerId = new Map<WebSocket, string>();
   const socketIdentity = new Map<WebSocket, { userId?: string; verified?: boolean; clientSessionId?: string }>();
+  const lobbySubscribers = new Set<WebSocket>();
+  const trackedOnlineKeyBySocket = new Map<WebSocket, string | null>();
+  const onlineKeyRefCounts = new Map<string, number>();
+  let anonymousOnlineCount = 0;
+
+  function computeOnlineKey(
+    ident?: { userId?: string; verified?: boolean; clientSessionId?: string }
+  ): string | null {
+    if (ident?.verified && ident.userId) {
+      return `user:${ident.userId}`;
+    }
+    if (ident?.clientSessionId) {
+      return `session:${ident.clientSessionId}`;
+    }
+    return null;
+  }
+
+  function untrackOnlineSocket(socket: WebSocket): void {
+    if (!trackedOnlineKeyBySocket.has(socket)) return;
+    const prevKey = trackedOnlineKeyBySocket.get(socket) ?? null;
+    trackedOnlineKeyBySocket.delete(socket);
+    if (prevKey === null) {
+      anonymousOnlineCount = Math.max(0, anonymousOnlineCount - 1);
+    } else {
+      const prevCount = onlineKeyRefCounts.get(prevKey) ?? 0;
+      if (prevCount <= 1) {
+        onlineKeyRefCounts.delete(prevKey);
+      } else {
+        onlineKeyRefCounts.set(prevKey, prevCount - 1);
+      }
+    }
+  }
+
+  function syncOnlineSocket(socket: WebSocket): void {
+    const isTracked = trackedOnlineKeyBySocket.has(socket);
+    if (socket.readyState !== WebSocket.OPEN) {
+      if (isTracked) {
+        untrackOnlineSocket(socket);
+      }
+      return;
+    }
+
+    const nextKey = computeOnlineKey(socketIdentity.get(socket));
+    if (isTracked) {
+      const prevKey = trackedOnlineKeyBySocket.get(socket) ?? null;
+      if (prevKey === nextKey) return;
+      if (prevKey === null) {
+        anonymousOnlineCount = Math.max(0, anonymousOnlineCount - 1);
+      } else {
+        const prevCount = onlineKeyRefCounts.get(prevKey) ?? 0;
+        if (prevCount <= 1) {
+          onlineKeyRefCounts.delete(prevKey);
+        } else {
+          onlineKeyRefCounts.set(prevKey, prevCount - 1);
+        }
+      }
+    }
+
+    trackedOnlineKeyBySocket.set(socket, nextKey);
+    if (nextKey === null) {
+      anonymousOnlineCount += 1;
+    } else {
+      onlineKeyRefCounts.set(nextKey, (onlineKeyRefCounts.get(nextKey) ?? 0) + 1);
+    }
+  }
   const getVerifiedSocketUserId = (sock: WebSocket | undefined): string | undefined => {
     if (!sock) return undefined;
     const ident = socketIdentity.get(sock);
@@ -427,6 +496,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const pingProbeTimeoutMs = Math.max(20, options?.pingProbeTimeoutMs ?? 2500);
   const hostGraceMs = Math.max(50, options?.hostGraceMs ?? DEFAULT_HOST_GRACE_MS);
   const heartbeatIntervalMs = Math.max(50, options?.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
+  const roomListBroadcastDebounceMs = Math.max(
+    0,
+    Math.floor(options?.roomListBroadcastDebounceMs ?? DEFAULT_ROOM_LIST_BROADCAST_DEBOUNCE_MS)
+  );
+  const hostRttBroadcastThresholdMs = Math.max(
+    1,
+    Math.floor(options?.hostRttBroadcastThresholdMs ?? DEFAULT_HOST_RTT_BROADCAST_THRESHOLD_MS)
+  );
+  let roomListBroadcastTimer: NodeJS.Timeout | null = null;
   const passwordRateLimitMax = Math.max(1, Math.floor(options?.passwordRateLimitMax ?? DEFAULT_PASSWORD_RATE_LIMIT_MAX));
   const passwordRateLimitWindowMs = Math.max(
     100,
@@ -548,6 +626,9 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     for (const guestId of room.guests) {
       const targetSock = peerSockets.get(guestId);
       if (targetSock) {
+        if (targetSock.readyState === WebSocket.OPEN) {
+          lobbySubscribers.add(targetSock);
+        }
         send(targetSock, {
           type: 'room_closed',
           roomId: room.id,
@@ -575,7 +656,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     if (removed) {
       maybeAbortRankedRoomMatch(removed);
       notifyRoomDestroyed(removed);
-      broadcastRoomList();
+      scheduleRoomListBroadcast();
     }
   }
 
@@ -584,6 +665,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     const aliveWs = ws as AliveWebSocket;
     const buffered = ws.bufferedAmount ?? 0;
     if (buffered >= hardBufferedAmountBytes) {
+      untrackOnlineSocket(ws);
+      lobbySubscribers.delete(ws);
       try {
         ws.terminate();
       } catch {
@@ -596,6 +679,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       if (aliveWs.softBackpressureSince === undefined) {
         aliveWs.softBackpressureSince = now;
       } else if (now - aliveWs.softBackpressureSince >= maxSoftBackpressureMs) {
+        untrackOnlineSocket(ws);
+        lobbySubscribers.delete(ws);
         try {
           ws.terminate();
         } catch {
@@ -635,7 +720,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       if (prevPeerIds.length > 0) {
         const leftAny = handlePeerLeave(prevPeerIds);
         if (leftAny) {
-          broadcastRoomList();
+          scheduleRoomListBroadcast();
         }
       }
       if (prevSocket.readyState === WebSocket.OPEN) {
@@ -646,6 +731,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
         });
       }
       socketIdentity.delete(prevSocket);
+      untrackOnlineSocket(prevSocket);
+      lobbySubscribers.delete(prevSocket);
       clearPresenceSubscriptions(prevSocket);
       try {
         prevSocket.close(4001, 'SESSION_REPLACED');
@@ -714,6 +801,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       } else {
         socketIdentity.delete(socket);
       }
+      syncOnlineSocket(socket);
     }
 
     if (enforceSingleSession && current.verified && current.userId) {
@@ -881,23 +969,21 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   }
 
   function getRealOnlineCount(): number {
-    const seenKeys = new Set<string>();
-    let anonymousCount = 0;
-    for (const client of wss.clients) {
-      if (client.readyState !== WebSocket.OPEN) continue;
-      const ident = socketIdentity.get(client);
-      if (ident?.verified && ident.userId) {
-        seenKeys.add(`user:${ident.userId}`);
-      } else if (ident?.clientSessionId) {
-        seenKeys.add(`session:${ident.clientSessionId}`);
-      } else {
-        anonymousCount++;
-      }
+    return onlineKeyRefCounts.size + anonymousOnlineCount;
+  }
+
+  function clearRoomListBroadcastTimer(): void {
+    if (roomListBroadcastTimer) {
+      clearTimeout(roomListBroadcastTimer);
+      roomListBroadcastTimer = null;
     }
-    return seenKeys.size + anonymousCount;
   }
 
   function broadcastRoomList(): void {
+    clearRoomListBroadcastTimer();
+    if (lobbySubscribers.size === 0) {
+      return;
+    }
     const activePeerIds = new Set(peerSockets.keys());
     const publicRooms = registry.getPublicRooms(activePeerIds);
     const payload = JSON.stringify({
@@ -906,11 +992,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       onlineCount: getRealOnlineCount()
     });
 
-    for (const client of wss.clients) {
+    for (const client of lobbySubscribers) {
       if (client.readyState === WebSocket.OPEN) {
         sendRaw(client, payload, { droppable: true });
+      } else if (client.readyState === WebSocket.CLOSING || client.readyState === WebSocket.CLOSED) {
+        lobbySubscribers.delete(client);
       }
     }
+  }
+
+  function scheduleRoomListBroadcast(): void {
+    if (serverClosed || isShuttingDown) return;
+    if (roomListBroadcastDebounceMs === 0) {
+      broadcastRoomList();
+      return;
+    }
+    if (roomListBroadcastTimer) return;
+    roomListBroadcastTimer = setTimeout(() => {
+      roomListBroadcastTimer = null;
+      if (serverClosed || isShuttingDown) return;
+      broadcastRoomList();
+    }, roomListBroadcastDebounceMs);
   }
 
   function maybeAbortRankedRoomMatch(room: {
@@ -1090,6 +1192,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     for (const client of wss.clients) {
       const ws = client as AliveWebSocket;
       if (!ws.isAlive || (ws.bufferedAmount ?? 0) >= hardBufferedAmountBytes) {
+        untrackOnlineSocket(ws);
+        lobbySubscribers.delete(ws);
         ws.terminate();
         continue;
       }
@@ -1098,18 +1202,24 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       try {
         ws.ping();
       } catch {
+        untrackOnlineSocket(ws);
+        lobbySubscribers.delete(ws);
         ws.terminate();
       }
       if (ws.peerId && ws.rttMs !== undefined) {
         const hostRoom = registry.getRoomOfPeer(ws.peerId);
-        if (hostRoom && hostRoom.hostPeerId === ws.peerId && hostRoom.hostPingMs !== ws.rttMs) {
+        if (
+          hostRoom &&
+          hostRoom.hostPeerId === ws.peerId &&
+          Math.abs(hostRoom.hostPingMs - ws.rttMs) >= hostRttBroadcastThresholdMs
+        ) {
           registry.updateRoom(hostRoom.id, { hostPingMs: ws.rttMs });
           rttUpdated = true;
         }
       }
     }
     if (rttUpdated) {
-      broadcastRoomList();
+      scheduleRoomListBroadcast();
     }
   }, heartbeatIntervalMs);
 
@@ -1120,8 +1230,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   wss.on('close', () => {
     serverClosed = true;
     clearInterval(heartbeatInterval);
+    clearRoomListBroadcastTimer();
+    lobbySubscribers.clear();
+    trackedOnlineKeyBySocket.clear();
+    onlineKeyRefCounts.clear();
+    anonymousOnlineCount = 0;
     activeClubChatEvictors.delete(evictClubChatMemberLocal);
     socketClubBinding.clear();
+    presenceSubsBySocket.clear();
+    presenceSubscribersByUserId.clear();
+    socketImplicitPresenceMode.clear();
     for (const timer of hostGraceTimers.values()) {
       clearTimeout(timer);
     }
@@ -1146,9 +1264,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
     peerSockets.set(initialPeerId, socket);
     socketToPeerId.set(socket, initialPeerId);
+    lobbySubscribers.add(socket);
+    syncOnlineSocket(socket);
 
     ws.on('error', () => {
       socketIdentity.delete(socket);
+      syncOnlineSocket(socket);
     });
 
     ws.on('pong', () => {
@@ -1480,6 +1601,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             });
 
             updateSocketIdentity(socket, msg, hostUserId);
+            lobbySubscribers.delete(socket);
 
             send(socket, {
               type: 'ROOM_CREATED',
@@ -1492,7 +1614,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               config: room
             });
 
-            broadcastRoomList();
+            scheduleRoomListBroadcast();
             break;
           }
 
@@ -1532,6 +1654,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
             clearHostGraceTimer(reclaimed.room.id);
             updateSocketIdentity(socket, msg, verifiedUserId);
+            lobbySubscribers.delete(socket);
 
             send(socket, {
               type: 'ROOM_RECLAIMED',
@@ -1552,7 +1675,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
             }
 
-            broadcastRoomList();
+            scheduleRoomListBroadcast();
             break;
           }
 
@@ -1604,7 +1727,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 isPrivate: cfg.isPrivate,
                 hostPingMs: typeof msg.hostPingMs === 'number' ? msg.hostPingMs : ws.rttMs
               });
-              broadcastRoomList();
+              scheduleRoomListBroadcast();
             }
             break;
           }
@@ -1625,7 +1748,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
-              broadcastRoomList();
+              scheduleRoomListBroadcast();
             }
             break;
           }
@@ -1661,7 +1784,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             });
             const nextOnline = getRealOnlineCount();
             if (nextOnline !== prevOnline) {
-              broadcastRoomList();
+              scheduleRoomListBroadcast();
             }
             break;
           }
@@ -1691,7 +1814,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const muteCmdMatch = rawText.trim().match(/^\/mute\s+([A-Za-z0-9_.-]+)(?:\s+(\d+))?(?:\s+(.+))?$/i);
             if (muteCmdMatch) {
               const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
-              const actor = accessToken ? await authService.verifySession(accessToken) : null;
+              const actor = accessToken ? await authService.verifySession(accessToken, { bypassCache: true }) : null;
               if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
                 ws.cachedProfile = null;
                 send(socket, {
@@ -1756,6 +1879,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
 
               const effectiveTargetId = muteRes.userId || targetId;
+              authService.invalidateGlobalMuteCache(effectiveTargetId);
+              if (targetId !== effectiveTargetId) {
+                authService.invalidateGlobalMuteCache(targetId);
+              }
               globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
               const targetSock = activeUserSockets.get(effectiveTargetId);
               if (targetSock && targetSock.readyState === WebSocket.OPEN) {
@@ -1848,7 +1975,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'GLOBAL_CHAT_MUTE': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
-            const actor = accessToken ? await authService.verifySession(accessToken) : null;
+            const actor = accessToken ? await authService.verifySession(accessToken, { bypassCache: true }) : null;
             if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
               ws.cachedProfile = null;
               send(socket, {
@@ -1913,6 +2040,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
             }
 
+            authService.invalidateGlobalMuteCache(effectiveTargetId);
+            if (targetUserId !== effectiveTargetId) {
+              authService.invalidateGlobalMuteCache(targetUserId);
+            }
             globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
             const targetSock = activeUserSockets.get(effectiveTargetId);
             if (targetSock && targetSock.readyState === WebSocket.OPEN) {
@@ -1960,13 +2091,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               clearPresenceSubscriptions(socket);
             }
             updateSocketIdentity(socket, msg, verifiedUserId, false, { clearUserId: explicitSignOut });
+            if (normType !== 'IDENTIFY') {
+              lobbySubscribers.add(socket);
+            }
             const nextOnline = getRealOnlineCount();
+            const activePeerIds = new Set(peerSockets.keys());
+            const publicRooms = registry.getPublicRooms(activePeerIds);
+            send(socket, { type: 'room_list', rooms: publicRooms, onlineCount: nextOnline });
             if (nextOnline !== prevOnline) {
-              broadcastRoomList();
-            } else {
-              const activePeerIds = new Set(peerSockets.keys());
-              const publicRooms = registry.getPublicRooms(activePeerIds);
-              send(socket, { type: 'room_list', rooms: publicRooms, onlineCount: nextOnline });
+              scheduleRoomListBroadcast();
             }
             break;
           }
@@ -2082,6 +2215,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
             const room = result.room;
             updateSocketIdentity(socket, msg, joinerUserId);
+            lobbySubscribers.delete(socket);
 
             send(socket, {
               type: 'ROOM_JOINED',
@@ -2106,7 +2240,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               });
             }
 
-            broadcastRoomList();
+            scheduleRoomListBroadcast();
             break;
           }
 
@@ -2464,7 +2598,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'LEAVE_ROOM':
           case 'CLOSE_ROOM': {
             handlePeerLeave([effectivePeerId], msg.roomId ? String(msg.roomId) : undefined, { allowHostGrace: false });
-            broadcastRoomList();
+            lobbySubscribers.add(socket);
+            scheduleRoomListBroadcast();
             break;
           }
 
@@ -2607,7 +2742,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               room.currentPlayers = room.guests.size + 1;
             }
             room.guestUserIds.delete(targetPeerId);
-            broadcastRoomList();
+            if (targetSocket && targetSocket.readyState === WebSocket.OPEN) {
+              lobbySubscribers.add(targetSocket);
+            }
+            scheduleRoomListBroadcast();
             break;
           }
 
@@ -2828,36 +2966,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             ws.cachedProfile = prof;
             ws.accessToken = accessToken;
             updateSocketIdentity(socket, msg, prof.id, false);
-            const clubState = await authService.fetchMyClubState(accessToken);
-            if (!clubState.success || !clubState.club?.id) {
+            const membership = await authService.fetchUserClubMembership(prof.id, accessToken);
+            if (!membership?.clubId) {
               socketClubBinding.delete(socket);
               socialService.setUserClub(prof.id, null);
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'No perteneces a ningún Club.' });
               break;
             }
-            const clubId = String(clubState.club.id);
+            const clubId = String(membership.clubId);
             const verifiedUserId = String(prof.id);
-            const activeMemberIds = new Set<string>(
-              Array.isArray(clubState.members)
-                ? clubState.members
-                    .map((m: any) => (m?.userId !== undefined && m?.userId !== null ? String(m.userId) : ''))
-                    .filter(Boolean)
-                : []
-            );
-            activeMemberIds.add(verifiedUserId);
-            socialService.syncClubMembers(clubId, activeMemberIds);
+            socialService.setUserClub(verifiedUserId, clubId);
             socketClubBinding.set(socket, { clubId, userId: verifiedUserId });
-            const full = await authService.fetchFullProfile(prof.id, accessToken);
             const pub = socialService.publishClubMessage(
               clubId,
               {
                 userId: prof.id,
                 username: prof.username,
-                role: clubState.myRole ?? undefined,
-                avatarUrl: full?.avatarUrl ?? null,
-                avatarPresetId: full?.avatarPresetId ?? 'preset_cyber_01',
-                frameId: full?.equippedFrameId ?? 'frame_default',
-                tagId: full?.equippedTagId ?? null
+                role: membership.role ?? undefined,
+                avatarUrl: prof.avatarUrl ?? null,
+                avatarPresetId: prof.avatarPresetId ?? 'preset_cyber_01',
+                frameId: prof.equippedFrameId ?? 'frame_default',
+                tagId: prof.equippedTagId ?? null
               },
               String(msg.text || '')
             );
@@ -2870,10 +2999,6 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             for (const client of wss.clients) {
               const binding = socketClubBinding.get(client);
               if (!binding || binding.clubId !== clubId) continue;
-              if (!activeMemberIds.has(binding.userId)) {
-                socketClubBinding.delete(client);
-                continue;
-              }
               if (client.readyState === WebSocket.OPEN) {
                 sendRaw(client, pkt, { droppable: true });
               }
@@ -3008,13 +3133,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
             socketToPeerId.delete(socket);
             socketIdentity.delete(socket);
+            untrackOnlineSocket(socket);
+            lobbySubscribers.delete(socket);
             socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
 
       if (!isShuttingDown) {
         handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
-        registry.purgeInactiveRooms(new Set(peerSockets.keys()));
-        broadcastRoomList();
+        scheduleRoomListBroadcast();
       }
     });
 
@@ -3052,6 +3178,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
   async function drainForShutdown(): Promise<void> {
     isShuttingDown = true;
+    clearRoomListBroadcastTimer();
     cancelPendingAbortRetryWaits();
 
     for (const timer of hostGraceTimers.values()) {
@@ -3102,8 +3229,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     peerSockets,
     socketToPeerId,
     socketIdentity,
+    lobbySubscribers,
     pendingPingProbes,
     broadcastRoomList,
+    scheduleRoomListBroadcast,
     getRealOnlineCount,
     globalChat,
     socialService,

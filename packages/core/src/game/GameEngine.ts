@@ -64,6 +64,8 @@ export class GameEngine {
   public rightGoalNet?: GoalNet;
   public players: Map<string, Player> = new Map();
   public playerDiscs: Map<string, Disc> = new Map();
+  private readonly discToPlayer: Map<Disc, Player> = new Map();
+  private readonly postDiscs: Set<Disc> = new Set();
   public fsm: GameFSM;
   public kickoffState: KickoffState = {
     active: false,
@@ -165,6 +167,7 @@ export class GameEngine {
     };
 
     this.physicsWorld.loadStadium(this.stadium);
+    this.rebuildPostIndex();
     this.leftGoalNet = this.physicsWorld.goalNets[0];
     this.rightGoalNet = this.physicsWorld.goalNets[1];
 
@@ -200,41 +203,34 @@ export class GameEngine {
             this.ball.resetCurve();
           }
 
-          for (const [_, player] of this.players.entries()) {
-            if (this.playerDiscs.get(player.id) === otherDisc) {
-              const incomingVx = event.preBallVx ?? this.ball.vel.x;
-              const incomingVy = event.preBallVy ?? this.ball.vel.y;
-              const bSpeed = Math.hypot(incomingVx, incomingVy);
-              if (bSpeed >= POWER_SHOT_SPEED_THRESHOLD) {
-                this.ball.isPowerShot = true;
-              }
-              if (this.kickoffState.active) {
-                this.kickoffState.active = false;
-                this.updatePhysicsKickoffContext();
-              }
-              if (this.fsm.currentState === MatchPhase.KICKOFF) {
-                this.fsm.currentState = MatchPhase.PLAYING;
-                this.fsm.stateTicksRemaining = 0;
-                if (!this.silentTickActive) {
-                  this.onStateChange?.(this.fsm.currentState);
-                }
-              }
-              // Contacto físico pasivo (isKick = false: nunca cuenta como tiro al arco)
-              if (!this.silentTickActive) {
-                this.registerBallTouch(player.id, false, incomingVx, incomingVy);
-              }
-              break;
+          const player = this.discToPlayer.get(otherDisc);
+          if (player) {
+            const incomingVx = event.preBallVx ?? this.ball.vel.x;
+            const incomingVy = event.preBallVy ?? this.ball.vel.y;
+            const bSpeed = Math.hypot(incomingVx, incomingVy);
+            if (bSpeed >= POWER_SHOT_SPEED_THRESHOLD) {
+              this.ball.isPowerShot = true;
             }
-          }
-
-          if (!this.silentTickActive) {
-            const post = this.stadium.posts.find(p => p === event.discA || p === event.discB);
-            if (post) {
-              this.pendingShot = null;
-              this.soundMask |= SOUND_POST_HIT;
-              if (this.onPostHit) {
-                this.onPostHit(this.ball, post);
+            if (this.kickoffState.active) {
+              this.kickoffState.active = false;
+              this.updatePhysicsKickoffContext();
+            }
+            if (this.fsm.currentState === MatchPhase.KICKOFF) {
+              this.fsm.currentState = MatchPhase.PLAYING;
+              this.fsm.stateTicksRemaining = 0;
+              if (!this.silentTickActive) {
+                this.onStateChange?.(this.fsm.currentState);
               }
+            }
+            // Contacto físico pasivo (isKick = false: nunca cuenta como tiro al arco)
+            if (!this.silentTickActive) {
+              this.registerBallTouch(player.id, false, incomingVx, incomingVy);
+            }
+          } else if (!this.silentTickActive && this.postDiscs.has(otherDisc)) {
+            this.pendingShot = null;
+            this.soundMask |= SOUND_POST_HIT;
+            if (this.onPostHit) {
+              this.onPostHit(this.ball, otherDisc);
             }
           }
         }
@@ -586,6 +582,7 @@ export class GameEngine {
     if (disc) {
       this.physicsWorld.removeDisc(disc);
       this.playerDiscs.delete(playerId);
+      this.discToPlayer.delete(disc);
     }
     this.players.delete(playerId);
     this.reconcileKickoffState();
@@ -638,6 +635,13 @@ export class GameEngine {
     this.physicsWorld.kickMargin = this.gameplayConfig.kickMargin ?? 4.0;
   }
 
+  private rebuildPostIndex(): void {
+    this.postDiscs.clear();
+    for (let i = 0; i < this.stadium.posts.length; i++) {
+      this.postDiscs.add(this.stadium.posts[i]);
+    }
+  }
+
   public setupGoalNets(): void {
     if (this.physicsWorld.goalNets.length === 2) {
       this.leftGoalNet = this.physicsWorld.goalNets[0];
@@ -645,6 +649,7 @@ export class GameEngine {
       return;
     }
     this.physicsWorld.loadStadium(this.stadium);
+    this.rebuildPostIndex();
     this.leftGoalNet = this.physicsWorld.goalNets[0];
     this.rightGoalNet = this.physicsWorld.goalNets[1];
   }
@@ -657,6 +662,7 @@ export class GameEngine {
     }
 
     this.physicsWorld.loadStadium(this.stadium);
+    this.rebuildPostIndex();
     this.leftGoalNet = this.physicsWorld.goalNets[0];
     this.rightGoalNet = this.physicsWorld.goalNets[1];
   }
@@ -678,6 +684,7 @@ export class GameEngine {
       if (existingDisc) {
         this.physicsWorld.removeDisc(existingDisc);
         this.playerDiscs.delete(playerId);
+        this.discToPlayer.delete(existingDisc);
         player.discId = null;
       }
     } else {
@@ -759,7 +766,12 @@ export class GameEngine {
     });
 
     player.discId = discId;
+    const previousDisc = this.playerDiscs.get(player.id);
+    if (previousDisc) {
+      this.discToPlayer.delete(previousDisc);
+    }
     this.playerDiscs.set(player.id, disc);
+    this.discToPlayer.set(disc, player);
     this.physicsWorld.addDisc(disc);
     return disc;
   }

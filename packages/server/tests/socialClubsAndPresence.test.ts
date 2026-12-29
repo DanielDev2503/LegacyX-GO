@@ -213,6 +213,12 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
       };
     });
 
+    vi.spyOn(authService, 'fetchUserClubMembership').mockImplementation(async (userId: string) => {
+      const me = members.get(userId);
+      if (!me) return null;
+      return { clubId: CLUB_ID, role: me.role };
+    });
+
     vi.spyOn(authService, 'fetchClubMessages').mockResolvedValue([]);
     vi.spyOn(authService, 'fetchFullProfile').mockResolvedValue(null);
     vi.spyOn(authService, 'persistClubMessage').mockResolvedValue(true);
@@ -383,6 +389,12 @@ describe('Club Chat Socket Membership Binding & Eviction on Member Removal', () 
 
     // Remove member out-of-band (simulating direct DB deletion or another server instance)
     members.delete('member-1');
+
+    // Captain syncs club chat roster on join, pruning stale bindings for out-of-band removed members
+    captainConn.ws.send(JSON.stringify({ type: 'CLUB_CHAT_JOIN', accessToken: 'cap-tok' }));
+    await vi.waitFor(() => {
+      expect(captainConn.messages.some((m) => m.type === 'CLUB_CHAT_HISTORY' && m.clubId === CLUB_ID)).toBe(true);
+    });
 
     captainConn.ws.send(
       JSON.stringify({
