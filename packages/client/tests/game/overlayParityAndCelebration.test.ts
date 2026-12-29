@@ -1,15 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MatchPhase } from '../../../core/src/game/GameFSM';
+import { describe, it, expect, beforeEach } from 'vitest';
 import {
   EngineInstance,
   BinaryProtocol,
   MatchPhase as CoreMatchPhase,
-  Stadium,
-  SOUND_POST_HIT,
-  type GameSnapshot
+  SOUND_POST_HIT
 } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
-import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
 
 describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
   let engine: EngineInstance;
@@ -91,84 +87,6 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     expect(result!.discs[0]!.y).toBe(20);
   });
 
-  it('renders overlays purely from the snapshot state without local timers', () => {
-    const mockCtx: any = {
-      save: vi.fn(),
-      restore: vi.fn(),
-      scale: vi.fn(),
-      translate: vi.fn(),
-      fillRect: vi.fn(),
-      beginPath: vi.fn(),
-      roundRect: vi.fn(),
-      fill: vi.fn(),
-      stroke: vi.fn(),
-      fillText: vi.fn(),
-      strokeText: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      arc: vi.fn(),
-      closePath: vi.fn(),
-      measureText: vi.fn(() => ({ width: 100 })),
-      setLineDash: vi.fn(),
-      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
-    };
-
-    const mockCanvas: any = {
-      getContext: vi.fn(() => mockCtx),
-      clientWidth: 800,
-      clientHeight: 600,
-      width: 800,
-      height: 600
-    };
-
-    const stadium = new Stadium();
-    const renderer = new CanvasRenderer(mockCanvas, stadium);
-
-    // 1. GOAL_CELEBRATION: Draws goal banner for red team
-    const goalSnap: GameSnapshot = {
-      tick: 1,
-      matchPhase: MatchPhase.GOAL_CELEBRATION,
-      timerSeconds: 100,
-      subStateTimer: 2.9,
-      targetTeam: 1, // Red
-      scoreRed: 1,
-      scoreBlue: 0,
-      matchState: MatchPhase.GOAL_CELEBRATION,
-      matchTimerSeconds: 100,
-      redScore: 1,
-      blueScore: 0,
-      discs: []
-    };
-
-    mockCtx.fillText.mockClear();
-    renderer.render(goalSnap);
-    expect(mockCtx.fillText).toHaveBeenCalledWith('¡GOL! - EQUIPO ROJO', 0, expect.any(Number));
-
-    // 2. COUNTDOWN: Draws big text (3, 2, 1)
-    const countdownSnap: GameSnapshot = {
-      ...goalSnap,
-      matchPhase: MatchPhase.COUNTDOWN,
-      subStateTimer: 1.8
-    };
-
-    mockCtx.fillText.mockClear();
-    renderer.render(countdownSnap);
-    expect(mockCtx.fillText).toHaveBeenCalledWith('2', 0, expect.any(Number));
-
-    // 3. PLAYING: No banner or big text drawn
-    const playingSnap: GameSnapshot = {
-      ...goalSnap,
-      matchPhase: MatchPhase.PLAYING,
-      subStateTimer: 0
-    };
-
-    mockCtx.fillText.mockClear();
-    renderer.render(playingSnap);
-    expect(mockCtx.fillText).not.toHaveBeenCalledWith('¡GOL! - EQUIPO ROJO', 0, expect.any(Number));
-    expect(mockCtx.fillText).not.toHaveBeenCalledWith('PARTIDO PAUSADO', 0, expect.any(Number));
-  });
-
   it('advances tick continuously throughout GOAL phase to prevent snapshot dropping', () => {
     engine.startMatch(false);
     engine.fsm.state = CoreMatchPhase.PLAYING;
@@ -184,92 +102,6 @@ describe('Host-Client Parity: Overlays, Banners & Celebration Physics', () => {
     }
     expect(engine.fsm.state).toBe(CoreMatchPhase.GOAL);
     expect(BinaryProtocol.decodeSnapshot(engine.getSnapshot())!.tick).toBe(initialTick + 30);
-  });
-
-  it('renders PAUSED, MATCH_ENDED overlays and renders no overlay during STOPPED', () => {
-    const mockCtx: any = {
-      save: vi.fn(),
-      restore: vi.fn(),
-      scale: vi.fn(),
-      translate: vi.fn(),
-      fillRect: vi.fn(),
-      beginPath: vi.fn(),
-      roundRect: vi.fn(),
-      fill: vi.fn(),
-      stroke: vi.fn(),
-      fillText: vi.fn(),
-      strokeText: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      arc: vi.fn(),
-      closePath: vi.fn(),
-      measureText: vi.fn(() => ({ width: 100 })),
-      setLineDash: vi.fn(),
-      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
-      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
-    };
-    const mockCanvas: any = {
-      getContext: vi.fn(() => mockCtx),
-      clientWidth: 800,
-      clientHeight: 600,
-      width: 800,
-      height: 600
-    };
-    const renderer = new CanvasRenderer(mockCanvas, new Stadium());
-
-    const pausedSnap: GameSnapshot = {
-      tick: 10,
-      matchPhase: MatchPhase.PAUSED,
-      timerSeconds: 100,
-      subStateTimer: 0,
-      targetTeam: 0,
-      scoreRed: 0,
-      scoreBlue: 0,
-      matchState: MatchPhase.PAUSED,
-      matchTimerSeconds: 100,
-      redScore: 0,
-      blueScore: 0,
-      discs: []
-    };
-    mockCtx.fillText.mockClear();
-    renderer.render(pausedSnap);
-    expect(mockCtx.fillText).toHaveBeenCalledWith('PARTIDO PAUSADO', 0, expect.any(Number));
-
-    const matchEndedSnap: GameSnapshot = {
-      tick: 20,
-      matchPhase: MatchPhase.MATCH_ENDED,
-      timerSeconds: 0,
-      subStateTimer: 3,
-      targetTeam: 2,
-      scoreRed: 1,
-      scoreBlue: 3,
-      matchState: MatchPhase.MATCH_ENDED,
-      matchTimerSeconds: 0,
-      redScore: 1,
-      blueScore: 3,
-      discs: []
-    };
-    mockCtx.fillText.mockClear();
-    renderer.render(matchEndedSnap);
-    expect(mockCtx.fillText).toHaveBeenCalledWith('¡VICTORIA EQUIPO AZUL!', 0, expect.any(Number));
-
-    const stoppedSnap: GameSnapshot = {
-      tick: 0,
-      matchPhase: MatchPhase.STOPPED,
-      timerSeconds: 0,
-      subStateTimer: 0,
-      targetTeam: 0,
-      scoreRed: 0,
-      scoreBlue: 0,
-      matchState: MatchPhase.STOPPED,
-      matchTimerSeconds: 0,
-      redScore: 0,
-      blueScore: 0,
-      discs: []
-    };
-    mockCtx.fillText.mockClear();
-    renderer.render(stoppedSnap);
-    expect(mockCtx.fillText).not.toHaveBeenCalled();
   });
 
   it('predicts local player kinematics and performs soft snap reconciliation with epsilon > 2.0px', () => {

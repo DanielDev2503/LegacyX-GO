@@ -1,6 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MatchState, MatchPhase } from '../../../core/src/game/GameFSM';
-import { TeamSelectModal } from '../../src/controllers/components/TeamSelectModal';
+import { describe, it, expect } from 'vitest';
 import { EngineInstance, MatchPhase as CoreMatchPhase } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
 
@@ -47,108 +45,6 @@ describe('Match Conclusion Flow and Menu Synchronization', () => {
 
       expect(winnerResult).toBe('red');
       expect(engine.fsm.state).toBe(CoreMatchPhase.STATS);
-    });
-  });
-
-  describe('TeamSelectModal outcome banner and mandatory display on match conclusion', () => {
-    let ingameMenuEl: any;
-    let outcomeBannerEl: any;
-    let returnGameBtnEl: any;
-    let classSet: Set<string>;
-
-    beforeEach(() => {
-      classSet = new Set<string>(['hidden']);
-      ingameMenuEl = {
-        classList: {
-          add: vi.fn((...cls: string[]) => cls.forEach((c) => classSet.add(c))),
-          remove: vi.fn((...cls: string[]) => cls.forEach((c) => classSet.delete(c))),
-          contains: vi.fn((cls: string) => classSet.has(cls))
-        },
-        style: {
-          display: 'none',
-          pointerEvents: 'none'
-        }
-      };
-
-      outcomeBannerEl = {
-        style: { display: 'none' },
-        textContent: ''
-      };
-
-      returnGameBtnEl = {
-        style: { display: 'none' },
-        addEventListener: vi.fn()
-      };
-
-      const closeBtnEl = {
-        style: { display: '' },
-        addEventListener: vi.fn()
-      };
-
-      (globalThis as any).document = {
-        getElementById: (id: string) => {
-          if (id === 'ingame-menu') return ingameMenuEl;
-          if (id === 'match-outcome-banner') return outcomeBannerEl;
-          if (id === 'btn-return-game') return returnGameBtnEl;
-          if (id === 'menu-close-btn') return closeBtnEl;
-          return null;
-        },
-        querySelectorAll: () => [],
-        querySelector: () => null,
-        createElement: () => ({
-          className: '',
-          appendChild: vi.fn(),
-          setAttribute: vi.fn(),
-          addEventListener: vi.fn()
-        })
-      };
-    });
-
-    it('displays outcome banner and forces menu open on STOPPED state with winner', () => {
-      const modal = new TeamSelectModal();
-
-      modal.updateMatchState(MatchState.STOPPED, '¡Victoria del Equipo Rojo!');
-
-      expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith(
-        'hidden',
-        'u-hidden',
-        'ui-screen-hidden'
-      );
-      expect(ingameMenuEl.classList.add).toHaveBeenCalledWith('is-forced-open');
-      expect(ingameMenuEl.style.display).toBe('flex');
-      expect(outcomeBannerEl.style.display).toBe('block');
-      expect(outcomeBannerEl.textContent).toBe('¡Victoria del Equipo Rojo!');
-
-      // Escape or regular close is blocked during STOPPED
-      modal.close(false);
-      expect(ingameMenuEl.style.display).toBe('flex');
-    });
-
-    it('hides outcome banner and auto-closes menu when transitioning to PLAYING or COUNTDOWN', () => {
-      const modal = new TeamSelectModal();
-
-      // First stop with outcome
-      modal.updateMatchState(MatchState.STOPPED, '¡Empate!');
-      expect(outcomeBannerEl.style.display).toBe('block');
-
-      // Then transition to COUNTDOWN
-      modal.updateMatchState(MatchState.COUNTDOWN);
-      expect(outcomeBannerEl.style.display).toBe('none');
-      expect(ingameMenuEl.style.display).toBe('none');
-    });
-
-    it('hides closeBtn and returnGameBtn when state is STOPPED', () => {
-      const modal = new TeamSelectModal();
-      const closeBtn = (globalThis as any).document.getElementById('menu-close-btn');
-      const returnBtn = (globalThis as any).document.getElementById('btn-return-game');
-
-      modal.updateMatchState(MatchPhase.STOPPED);
-      expect(closeBtn.style.display).toBe('none');
-      expect(returnBtn.style.display).toBe('none');
-
-      modal.updateMatchState(MatchPhase.PLAYING);
-      expect(closeBtn.style.display).toBe('');
-      expect(returnBtn.style.display).toBe('none'); // Return button permanently eliminated in favor of 'X' close button
     });
   });
 

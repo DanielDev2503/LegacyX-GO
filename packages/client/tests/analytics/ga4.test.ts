@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  initAnalytics,
-  trackAnalyticsEvent,
+  initAnalyticsSync,
+  trackEventSync,
   resetAnalyticsForTests
-} from '../../src/analytics/ga4.js';
+} from '../../src/analytics/analytics.js';
 import { SOCIAL_LINKS } from '../../src/ui/config/socialLinks.js';
 
 describe('GA4 deferred analytics & official social links', () => {
@@ -13,8 +13,8 @@ describe('GA4 deferred analytics & official social links', () => {
   });
 
   it('no-ops cleanly when no measurement ID is configured', () => {
-    expect(initAnalytics('')).toBe(false);
-    expect(trackAnalyticsEvent('landing_view')).toBe(false);
+    expect(initAnalyticsSync('')).toBe(false);
+    expect(trackEventSync('landing_view')).toBe(false);
   });
 
   it('buffers config and funnel events in dataLayer and defers gtag.js loading', () => {
@@ -44,13 +44,13 @@ describe('GA4 deferred analytics & official social links', () => {
     vi.stubGlobal('window', fakeWindow);
     vi.stubGlobal('document', fakeDoc);
 
-    expect(initAnalytics('G-TEST123456')).toBe(true);
+    expect(initAnalyticsSync('G-TEST123456')).toBe(true);
     // Deferred — no script injected synchronously before idle/interaction
     expect(appended).toHaveLength(0);
 
-    expect(trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'guest' })).toBe(true);
-    expect(trackAnalyticsEvent('match_started', { room_type: 'casual' })).toBe(true);
-    expect(trackAnalyticsEvent('match_completed', { room_type: 'casual' })).toBe(true);
+    expect(trackEventSync('gatekeeper_pass', { auth_mode: 'guest' })).toBe(true);
+    expect(trackEventSync('match_started', { room_type: 'casual' })).toBe(true);
+    expect(trackEventSync('match_completed', { room_type: 'casual' })).toBe(true);
 
     // Events buffered in dataLayer
     expect(dataLayer.length).toBeGreaterThanOrEqual(5);

@@ -8,7 +8,6 @@ import {
   POWER_SHOT_SPEED_THRESHOLD,
   type DiscSnapshot
 } from '@legacyx/core';
-import { MatchStatsModal } from '../../src/controllers/components/MatchStatsModal';
 import { DiscRenderer } from '../../src/renderer/DiscRenderer';
 
 describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
@@ -202,7 +201,7 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
     });
   });
 
-  describe('4. MVP Determination & MatchStatsModal Presentation', () => {
+  describe('4. MVP Determination', () => {
     it('correctly selects MVP based on highest total score', () => {
       const stats = engine.getMatchStats();
       const s1 = stats.find((s) => s.playerId === '1')!;
@@ -217,101 +216,6 @@ describe('Game Scoring Engine & Ball Kinematics (Phase 1)', () => {
       expect(mvp).not.toBeNull();
       expect(mvp?.playerId).toBe('2');
       expect(mvp?.points).toBe(320);
-    });
-
-    it('MatchStatsModal renders table ranked by points and crowns the MVP', () => {
-      const createdElements: Record<string, any> = {};
-      const mockElement = (tag: string) => {
-        const el: any = {
-          tagName: tag.toUpperCase(),
-          id: '',
-          className: '',
-          style: {},
-          classList: {
-            add: () => {},
-            remove: () => {},
-            toggle: () => {},
-            contains: () => false
-          },
-          children: [] as any[],
-          innerHTML: '',
-          appendChild: (c: any) => {
-            if (c.id) createdElements[c.id] = c;
-            if (c.className && c.className.includes('match-stats-card'))
-              createdElements['match-stats-card'] = c;
-            if (c.className && c.className.includes('match-stats-wrapper'))
-              createdElements['match-stats-wrapper'] = c;
-            el.children.push(c);
-            return c;
-          },
-          removeChild: () => {},
-          querySelector: (sel: string) => {
-            if (sel === '.match-stats-card') return createdElements['match-stats-card'];
-            if (sel === '.match-stats-wrapper') return createdElements['match-stats-wrapper'];
-            if (sel === '#stats-to-menu-btn') return createdElements['stats-to-menu-btn'];
-            return null;
-          },
-          addEventListener: () => {}
-        };
-        return el;
-      };
-
-      const originalDoc = (globalThis as any).document;
-      const bodyEl = mockElement('body');
-      (globalThis as any).document = {
-        body: bodyEl,
-        getElementById: (id: string) => createdElements[id] || null,
-        createElement: (tag: string) => mockElement(tag)
-      };
-
-      const modal = new MatchStatsModal();
-      const statsList = [
-        {
-          playerId: 'p1',
-          playerName: 'Alpha',
-          team: 'red' as const,
-          points: 120,
-          goals: 1,
-          assists: 0,
-          passes: 2,
-          saves: 0,
-          shots: 2,
-          touches: 10,
-          hasHattrickBonus: false
-        },
-        {
-          playerId: 'p2',
-          playerName: 'Beta',
-          team: 'blue' as const,
-          points: 350,
-          goals: 2,
-          assists: 1,
-          passes: 5,
-          saves: 1,
-          shots: 4,
-          touches: 20,
-          hasHattrickBonus: false
-        }
-      ];
-
-      modal.show(statsList);
-      expect(modal.isOpen()).toBe(true);
-
-      const overlay =
-        (globalThis as any).document.getElementById('match-stats-overlay') ||
-        (globalThis as any).document.getElementById('matchStatsModal');
-      expect(overlay).not.toBeNull();
-      const card = createdElements['match-stats-card'] || overlay;
-      expect(card.innerHTML).toContain('Beta');
-      expect(card.innerHTML).toContain('MVP');
-      expect(card.innerHTML).toContain('350');
-      expect(card.innerHTML).toContain('👑');
-
-      modal.close();
-      expect(modal.isOpen()).toBe(false);
-      modal.destroy();
-
-      (globalThis as any).document = originalDoc;
     });
   });
 

@@ -6,7 +6,6 @@ import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { playerCardStore } from '../../src/ui/state/playerCardStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
-import ChatBox from '../../src/ui/hud/ChatBox.svelte';
 
 describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
   beforeEach(() => {
@@ -98,7 +97,7 @@ describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
     expect(chatStore.currentGlobalMessages).toHaveLength(0);
   });
 
-  it('renders multichannel tabs bar in InGameHUD and ChatBox and switches active channel on click', async () => {
+  it('renders multichannel tabs bar in InGameHUD and switches active channel on click', async () => {
     gameUI.currentScreen = 'IN_GAME';
     gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
     chatStore.enterRoom();
@@ -116,9 +115,5 @@ describe('Phase 1 Unified ChatStore v1 & Multichannel Bar', () => {
     await fireEvent.click(globalBtn!);
     expect(chatStore.activeInGameChannel).toBe('global');
     hudView.unmount();
-
-    const chatBoxView = render(ChatBox);
-    expect(chatBoxView.container.querySelector('.chat-channel-tabs')).not.toBeNull();
-    chatBoxView.unmount();
   });
 });

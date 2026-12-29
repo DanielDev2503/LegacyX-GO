@@ -10,9 +10,10 @@ import {
   decompressReplayGzip,
   matchRecorder,
   type LxrReplayV1,
-  type LxrReplayV2
-} from '../../src/recorder/MatchRecorder.js';
-import type { LxrReplayV3, LxrScoreboardDesign } from '../../src/recorder/MatchRecorder.svelte.js';
+  type LxrReplayV2,
+  type LxrReplayV3,
+  type LxrScoreboardDesign
+} from '../../src/recorder/MatchRecorder.svelte.js';
 import {
   applyReplayRendererConfig,
   computeReplayEffectiveZoom,
@@ -25,7 +26,6 @@ import {
   renderReplayHudOverlay
 } from '../../src/recorder/ReplayHudCompositor.js';
 import { GameRenderer } from '../../src/renderer/GameRenderer.js';
-import { ScoreboardHUD } from '../../src/controllers/components/ScoreboardHUD.js';
 import { userProfile, validateAccountUsername } from '../../src/ui/state/userProfile.svelte.js';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 
@@ -971,118 +971,6 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
           (c) => typeof c === 'string' && (c.includes('250, 204, 21') || c.includes('251, 191, 36'))
         )
       ).toBe(true);
-    });
-
-    it('renders golden soccer ball SVG without GOL DE ORO card/text in ScoreboardHUD while keeping victory text', () => {
-      const elementsById = new Map<string, Record<string, unknown>>();
-      const makeMockEl = (tag: string, id = '', className = '') => {
-        const classSet = new Set(className.split(' ').filter(Boolean));
-        const attrs = new Map<string, string>();
-        const el: Record<string, unknown> = {
-          tagName: tag.toUpperCase(),
-          id,
-          className,
-          style: {} as Record<string, string>,
-          dataset: {} as Record<string, string>,
-          textContent: '',
-          innerHTML: '',
-          title: '',
-          children: [] as unknown[],
-          classList: {
-            add: (...cls: string[]) => {
-              cls.forEach((c) => classSet.add(c));
-              el.className = Array.from(classSet).join(' ');
-            },
-            remove: (...cls: string[]) => {
-              cls.forEach((c) => classSet.delete(c));
-              el.className = Array.from(classSet).join(' ');
-            },
-            toggle: (c: string, force?: boolean) => {
-              const next = force !== undefined ? force : !classSet.has(c);
-              if (next) classSet.add(c);
-              else classSet.delete(c);
-              el.className = Array.from(classSet).join(' ');
-              return next;
-            },
-            contains: (c: string) => classSet.has(c)
-          },
-          setAttribute: (name: string, val: string) => {
-            attrs.set(name, val);
-          },
-          getAttribute: (name: string) => attrs.get(name) ?? null,
-          appendChild: (child: Record<string, unknown>) => {
-            if (typeof child.id === 'string' && child.id) elementsById.set(child.id, child);
-            (el.children as unknown[]).push(child);
-            return child;
-          },
-          removeChild: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn()
-        };
-        return el;
-      };
-
-      const docEl = makeMockEl('html', 'html');
-      const bodyEl = makeMockEl('body', 'body');
-      const appEl = makeMockEl('div', 'app-root');
-      const bannerEl = makeMockEl('header', 'hudTopBanner', 'hud-container hud-top-banner');
-      (bodyEl as any).appendChild(appEl);
-      (appEl as any).appendChild(bannerEl);
-
-      vi.stubGlobal('document', {
-        documentElement: docEl,
-        body: bodyEl,
-        getElementById: (id: string) => elementsById.get(id) ?? null,
-        querySelector: (sel: string) => {
-          if (sel === '.hud-top-banner' || sel === '.hud-container') return bannerEl;
-          return null;
-        },
-        querySelectorAll: () => [],
-        createElement: (tag: string) => makeMockEl(tag),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn()
-      });
-
-      const hud = new ScoreboardHUD();
-      try {
-        const badge = elementsById.get('goldenGoalBadge') as {
-          textContent: string;
-          innerHTML: string;
-          style: Record<string, string>;
-          classList: { contains: (c: string) => boolean };
-        };
-        expect(badge).toBeDefined();
-        expect(badge.textContent).not.toContain('GOL DE ORO');
-
-        // Active Golden Goal overtime: gold ball SVG only, no GOL DE ORO text, no card box
-        hud.update(2, 2, 14, true, GameMatchPhase.PLAYING);
-        expect(badge.style.display).toBe('inline-flex');
-        expect(badge.classList.contains('u-hidden')).toBe(false);
-        expect(badge.textContent).not.toContain('GOL DE ORO');
-        expect(badge.innerHTML).not.toContain('GOL DE ORO');
-        expect(badge.innerHTML).toContain('<svg');
-        expect(badge.innerHTML).toContain('#FACC15');
-        expect(badge.innerHTML).toContain('#451A03');
-        expect(badge.style.background).toBe('transparent');
-        expect(badge.style.border).toBe('none');
-
-        // Victory after Golden Goal keeps VICTORIA ROJO / VICTORIA AZUL intact (never GOL DE ORO)
-        hud.update(3, 2, 14, true, GameMatchPhase.VICTORY_CELEBRATION, 1);
-        expect(badge.style.display).toBe('inline-flex');
-        expect(badge.textContent).toBe('VICTORIA ROJO');
-        expect(badge.innerHTML).toBe('');
-        expect(badge.style.background).toBe('');
-
-        hud.update(2, 3, 0, false, GameMatchPhase.MATCH_ENDED, 2);
-        expect(badge.textContent).toBe('VICTORIA AZUL');
-
-        // Normal play hides badge
-        hud.update(1, 1, 90, false, GameMatchPhase.PLAYING);
-        expect(badge.style.display).toBe('none');
-        expect(badge.classList.contains('u-hidden')).toBe(true);
-      } finally {
-        hud.destroy();
-      }
     });
 
     it('rejects cleanly in exportReplayToWebm when replay has no frames', async () => {

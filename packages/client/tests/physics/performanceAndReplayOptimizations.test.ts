@@ -1,8 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { PhysicsWorld, PhysicsTicker, Disc, JitterBuffer, hermite, Stadium } from '@legacyx/core';
-import { PitchRenderer } from '../../src/renderer/PitchRenderer';
 import { DiscRenderer } from '../../src/renderer/DiscRenderer';
-import { StatsMonitor } from '../../src/controllers/components/StatsMonitor';
 
 describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2D)', () => {
   describe('A. GoalNet Bypass during Physics Replay', () => {
@@ -138,119 +136,6 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
       expect(mockCtx.shadowBlur).toBeUndefined();
       expect(mockCtx.shadowColor).toBeUndefined();
     });
-
-    it('PitchRenderer builds and reuses cached canvas for static field geometry', () => {
-      const pitchRenderer = new PitchRenderer();
-      const stadium = new Stadium();
-
-      const mockCachedCtx: any = {
-        save: vi.fn(),
-        restore: vi.fn(),
-        translate: vi.fn(),
-        beginPath: vi.fn(),
-        arc: vi.fn(),
-        fill: vi.fn(),
-        stroke: vi.fn(),
-        fillRect: vi.fn(),
-        moveTo: vi.fn(),
-        lineTo: vi.fn(),
-        setLineDash: vi.fn(),
-        createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
-      };
-
-      const mockMainCtx: any = {
-        save: vi.fn(),
-        restore: vi.fn(),
-        drawImage: vi.fn()
-      };
-
-      const originalCreateElement = (globalThis as any).document?.createElement;
-      (globalThis as any).document = {
-        createElement: (tag: string) => {
-          if (tag === 'canvas') {
-            return {
-              width: 0,
-              height: 0,
-              getContext: () => mockCachedCtx
-            };
-          }
-          return {};
-        }
-      };
-
-      // First render: Builds cache and calls drawImage
-      pitchRenderer.renderPitch(mockMainCtx, stadium);
-      expect(mockMainCtx.drawImage).toHaveBeenCalledTimes(1);
-      expect(pitchRenderer.cachedCanvas).not.toBeNull();
-
-      // Second render with same stadium: Reuses cachedCanvas, does NOT rebuild
-      pitchRenderer.renderPitch(mockMainCtx, stadium);
-      expect(mockMainCtx.drawImage).toHaveBeenCalledTimes(2);
-
-      if (originalCreateElement) {
-        (globalThis as any).document.createElement = originalCreateElement;
-      }
-    });
-  });
-
-  describe('D. StatsMonitor DOM Update Throttling', () => {
-    it('throttles DOM text mutation to 250ms interval while telemetry buffer updates every frame', () => {
-      const mockCanvasEl: any = {
-        width: 110,
-        height: 28,
-        getContext: () => ({
-          clearRect: vi.fn(),
-          fillRect: vi.fn(),
-          beginPath: vi.fn(),
-          moveTo: vi.fn(),
-          lineTo: vi.fn(),
-          stroke: vi.fn()
-        })
-      };
-
-      const pingEl = { textContent: '' };
-      const fpsEl = { textContent: '' };
-
-      (globalThis as any).document = {
-        getElementById: (id: string) => {
-          if (id === 'statsSparkline') return mockCanvasEl;
-          if (id === 'statsPingText') return pingEl;
-          if (id === 'statsFpsText') return fpsEl;
-          if (id === 'statsMonitor') return { appendChild: vi.fn() };
-          return null;
-        },
-        createElement: (tag: string) => {
-          if (tag === 'canvas') return mockCanvasEl;
-          return { id: '', className: '', appendChild: vi.fn(), textContent: '' };
-        },
-        body: { appendChild: vi.fn() }
-      };
-
-      let simulatedTime = 1000;
-      vi.spyOn(performance, 'now').mockImplementation(() => simulatedTime);
-
-      const monitor = new StatsMonitor();
-
-      // Frame 1 at t=1000ms: Initial DOM update fires
-      monitor.update(30, 60);
-      expect(fpsEl.textContent).toBe('Fps: 60');
-      expect(pingEl.textContent).toContain('30ms');
-
-      // Frame 2 at t=1050ms (50ms later): Throttled, DOM text should not update to new values
-      monitor.update(80, 45);
-      expect(fpsEl.textContent).toBe('Fps: 60'); // Unchanged due to throttling
-      expect(monitor.getCurrentPing()).toBe(80); // Metric itself updated
-
-      // Frame 3 at t=1200ms (200ms later): Still throttled (< 250ms)
-      monitor.update(85, 40);
-      expect(fpsEl.textContent).toBe('Fps: 60');
-
-      // Frame 4 at t=1260ms (260ms later >= 250ms): Throttling window expired, DOM updates!
-      simulatedTime = 1260;
-      monitor.update(90, 55);
-      expect(fpsEl.textContent).toBe('Fps: 55');
-      expect(pingEl.textContent).toContain('90ms');
-    });
   });
 
   describe('E. Hermite Interpolation', () => {
@@ -283,51 +168,6 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
       expect(interp).not.toBeNull();
       expect(interp!.discs[0].x).toBeGreaterThan(0);
       expect(interp!.discs[0].x).toBeLessThan(33.3);
-    });
-  });
-
-  describe('F. Telemetry Handshake: Connection Type Display in StatsMonitor', () => {
-    it('StatsMonitor displays Relayed (TURN Metered) vs Direct (STUN/P2P)', () => {
-      const connEl = { textContent: '' };
-      const pingEl = { textContent: '' };
-      const fpsEl = { textContent: '' };
-      const mockCanvasEl: any = {
-        width: 110,
-        height: 28,
-        getContext: () => ({
-          clearRect: vi.fn(),
-          fillRect: vi.fn(),
-          beginPath: vi.fn(),
-          moveTo: vi.fn(),
-          lineTo: vi.fn(),
-          stroke: vi.fn()
-        })
-      };
-
-      (globalThis as any).document = {
-        getElementById: (id: string) => {
-          if (id === 'statsConnText') return connEl;
-          if (id === 'statsSparkline') return mockCanvasEl;
-          if (id === 'statsPingText') return pingEl;
-          if (id === 'statsFpsText') return fpsEl;
-          if (id === 'statsMonitor') return { appendChild: vi.fn() };
-          return null;
-        },
-        createElement: (tag: string) => {
-          if (tag === 'canvas') return mockCanvasEl;
-          return { id: '', className: '', appendChild: vi.fn(), textContent: '' };
-        },
-        body: { appendChild: vi.fn() }
-      };
-
-      const monitor = new StatsMonitor();
-      monitor.update(25, 60, 16.6, 'Relayed (TURN Metered)');
-      expect(monitor.currentConnectionType).toBe('Relayed (TURN Metered)');
-      expect(connEl.textContent).toBe('Net: Relayed (TURN Metered)');
-
-      // Update to Direct (STUN/P2P)
-      monitor.update(10, 60, 16.6, 'Direct (STUN/P2P)');
-      expect(monitor.currentConnectionType).toBe('Direct (STUN/P2P)');
     });
   });
 

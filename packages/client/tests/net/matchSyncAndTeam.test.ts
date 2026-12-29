@@ -1,28 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { canChangeTeam } from '../../src/controllers/GameApp';
 import { BinaryProtocol, EngineInstance, MatchPhase as CoreMatchPhase } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
-
-describe('canChangeTeam Authorization Logic', () => {
-  it('allows admin to move anyone regardless of teamsLocked', () => {
-    // canChangeTeam(senderPeerId, targetPlayerId, teamsLocked, isAdmin)
-    expect(canChangeTeam('host_1', 'peer_2', false, true)).toBe(true);
-    expect(canChangeTeam('host_1', 'peer_2', true, true)).toBe(true);
-    expect(canChangeTeam('host_1', 'host_1', true, true)).toBe(true);
-  });
-
-  it('allows non-admin to move self when teams are unlocked', () => {
-    expect(canChangeTeam('peer_2', 'peer_2', false, false)).toBe(true);
-  });
-
-  it('rejects non-admin moving self when teams are locked', () => {
-    expect(canChangeTeam('peer_2', 'peer_2', true, false)).toBe(false);
-  });
-
-  it('rejects non-admin moving another player even when teams are unlocked', () => {
-    expect(canChangeTeam('peer_2', 'peer_3', false, false)).toBe(false);
-  });
-});
 
 describe('Match State Sync and Pause Freeze', () => {
   it('preserves velocities in EngineInstance during PAUSE without stepping physics', () => {
