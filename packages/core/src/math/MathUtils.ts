@@ -41,13 +41,6 @@ export function closestPointOnSegment(
 }
 
 /**
- * Quantizes a float value to the nearest step.
- */
-export function quantize(value: number, step: number = 0.01): number {
-  return Math.round(value / step) * step;
-}
-
-/**
  * Quantizes coordinate to integer fixed-point for compact network protocol (e.g., int16 with 1/10th or 1/100th px precision).
  */
 export function quantizeCoord(value: number, precision: number = 10): number {

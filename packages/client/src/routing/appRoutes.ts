@@ -12,7 +12,6 @@ export interface AppRouteResolution {
 }
 
 export const PLAY_PATH = '/play';
-export const DELETE_ACCOUNT_PATH = '/delete-account';
 
 export const DEVLOG_SLUGS: readonly string[] = [
   'motor-fisico-60hz-ccd',

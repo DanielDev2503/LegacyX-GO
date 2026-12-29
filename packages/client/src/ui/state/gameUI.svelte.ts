@@ -315,8 +315,6 @@ export const SETTINGS_VERSION = 2;
 export const LEGACYX_PLAYER_NAME_KEY = 'legacyx_player_name';
 export const LEGACYX_PLAYER_AVATAR_KEY = 'legacyx_player_avatar';
 export const LEGACYX_AVATAR_TYPE_KEY = 'legacyx_avatar_type';
-export const NICKNAME_STORAGE_KEY = 'legacyx_player_name';
-export const AVATAR_STORAGE_KEY = 'legacyx_player_avatar';
 export const LEGACYX_EXTRAPOLATION_KEY = 'legacyx_extrapolation_ms';
 
 export interface NetDebugMetrics {
@@ -1315,12 +1313,6 @@ export function detectUserRegion(): string {
   } catch {
     return 'SA - Bogotá';
   }
-}
-
-export function validateNickname(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (trimmed.length < 1 || trimmed.length > 25) return false;
-  return /^[\p{L}\p{N}_\- ]+$/u.test(trimmed);
 }
 
 class GameUIStore {

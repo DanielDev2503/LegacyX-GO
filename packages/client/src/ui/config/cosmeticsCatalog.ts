@@ -8,7 +8,6 @@ import {
   CANONICAL_PITCH_CATALOG,
   CANONICAL_TAG_CATALOG,
   CANONICAL_TURBO_CATALOG,
-  DAILY_MISSION_POOL,
   getCanonicalExplosionPhysicsById,
   getDailyMissionsForDate,
   type CanonicalCosmeticItem,
@@ -20,7 +19,6 @@ import {
 } from '@legacyx/core';
 
 export {
-  DAILY_MISSION_POOL,
   getDailyMissionsForDate,
   type CosmeticCategory,
   type CosmeticRarity,
@@ -160,40 +158,6 @@ export const ALL_COSMETIC_CATALOG: readonly CosmeticItemDef[] = [
   ...EXPLOSION_CATALOG,
   ...BALL_SHOP_CATALOG,
   ...PITCH_CATALOG
-];
-
-export const FEATURED_COSMETIC_HIGHLIGHTS: readonly {
-  id: string;
-  title: string;
-  subtitle: string;
-  category: string;
-  rarity: CosmeticRarity;
-  accent: string;
-}[] = [
-  {
-    id: 'frame_gold_crest',
-    title: 'Marco Corona Dorada',
-    subtitle: 'Progresión Nv. 50 · Catálogo Oficial',
-    category: 'MARCOS',
-    rarity: 'legendary',
-    accent: '#ffd700'
-  },
-  {
-    id: 'frame_neon_pulse',
-    title: 'Marco Pulso Neón',
-    subtitle: 'Progresión Nv. 15 · Circuito Cyber-Pitch',
-    category: 'MARCOS',
-    rarity: 'rare',
-    accent: '#2ecc71'
-  },
-  {
-    id: 'tag_mago_curva',
-    title: 'Título «Mago de la Curva»',
-    subtitle: 'Logro de Asistencias · Efecto Magnus',
-    category: 'ETIQUETAS',
-    rarity: 'epic',
-    accent: '#38bdf8'
-  }
 ];
 
 const FRAME_MAP = new Map(FRAME_CATALOG.map((f) => [f.id, f]));

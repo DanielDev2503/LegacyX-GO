@@ -41,20 +41,6 @@ export function safeStorageSetItem(key: string, value: string): boolean {
 }
 
 /**
- * Safely removes a key from `localStorage` and the in-memory fallback.
- */
-export function safeStorageRemoveItem(key: string): void {
-  memoryFallback.delete(key);
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-}
-
-/**
  * Clears the in-memory fallback map (primarily for unit tests).
  */
 export function clearSafeStorageFallback(): void {
