@@ -676,6 +676,7 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
     it('Item 1: strictly keeps Ranked DB submission gated on roomType=ranked && !isPracticeMode', () => {
       const client = new SignalingClient('ws://localhost:8080', false);
       const app = new GameApp(client);
+      vi.spyOn(client, 'isOpen').mockReturnValue(true);
       const sendSpy = vi.spyOn(client, 'send').mockImplementation(() => {});
 
       (app as any).isHost = true;

@@ -265,7 +265,17 @@ export class NetworkHost {
     };
 
     this.boundOnPeerLeft = (msg) => {
-      this.handlePeerDisconnect(msg.peerId as string);
+      const peerId = msg.peerId as string;
+      if (!peerId) return;
+      const peer = this.peers.get(peerId);
+      if (
+        peer &&
+        (peer.linkState === 'connected' || peer.linkState === 'Completed') &&
+        peer.areChannelsOpen()
+      ) {
+        return;
+      }
+      this.handlePeerDisconnect(peerId);
     };
 
     this.boundOnRoomReclaimed = (msg) => {
@@ -613,6 +623,8 @@ export class NetworkHost {
         }
       }
       this.broadcastRoomStateSync();
+    } else if (msg.type === 'CLIENT_LEAVE') {
+      this.handlePeerDisconnect(peerId);
     } else if (msg.type === 'PING_PROBE') {
       const peer = this.peers.get(peerId);
       peer?.sendUnreliableMessage({
