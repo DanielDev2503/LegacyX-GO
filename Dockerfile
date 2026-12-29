@@ -1,7 +1,7 @@
 # ==========================================
 # STAGE 1: Builder
 # ==========================================
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -46,11 +46,14 @@ RUN test -f /app/packages/server/dist/index.js || (echo "ERROR: packages/server/
 # ==========================================
 # STAGE 2: Runner
 # ==========================================
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
 ENV NODE_ENV=production
+
+# Instalar tini para manejo correcto de señales (PID 1) y limpieza de procesos zombi
+RUN apk add --no-cache tini
 
 # Copiar manifiestos y dependencias de producción
 COPY package.json package-lock.json* ./
@@ -75,4 +78,8 @@ USER node
 
 EXPOSE 8080
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["node", "-e", "const port = process.env.PORT || 8080; fetch(`http://127.0.0.1:${port}/healthz`).then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1));"]
+
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "packages/server/dist/index.js"]

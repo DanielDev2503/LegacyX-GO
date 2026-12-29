@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { InputPacket } from '../src/protocol/InputPacket';
 import { SnapshotPacket } from '../src/protocol/SnapshotPacket';
 import { GameSnapshot } from '../src/game/GameState';
@@ -145,6 +145,131 @@ describe('Binary Protocol Serialization', () => {
     const buf2 = SnapshotPacket.encode(snapGolden);
     const decoded2 = SnapshotPacket.decode(buf2);
     expect(decoded2!.isGoldenGoal).toBe(false);
+  });
+
+  it('guards missing, null, or empty disc.avatar during SnapshotPacket.encode', () => {
+    const snap: GameSnapshot = {
+      tick: 700,
+      matchPhase: MatchPhase.PLAYING,
+      timerSeconds: 100,
+      subStateTimer: 0,
+      targetTeam: 0,
+      scoreRed: 0,
+      scoreBlue: 0,
+      matchState: MatchPhase.PLAYING,
+      matchTimerSeconds: 100,
+      redScore: 0,
+      blueScore: 0,
+      discs: [
+        {
+          id: 1,
+          team: 1,
+          x: 10,
+          y: 20,
+          vx: 1,
+          vy: -1,
+          radius: 15,
+          kicking: false,
+          avatar: undefined as unknown as string
+        },
+        {
+          id: 2,
+          team: 2,
+          x: -10,
+          y: -20,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          kicking: false,
+          avatar: null as unknown as string
+        },
+        {
+          id: 3,
+          team: 1,
+          x: 5,
+          y: 5,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          kicking: false,
+          avatar: ''
+        }
+      ]
+    };
+
+    const buf = SnapshotPacket.encode(snap);
+    const view = new DataView(buf);
+    for (let i = 0; i < 3; i++) {
+      expect(view.getUint16(SnapshotPacket.HEADER_LENGTH + i * SnapshotPacket.DISC_LENGTH + 20, false)).toBe(0x2020);
+    }
+
+    const decoded = SnapshotPacket.decode(buf);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.discs.map((d) => d.avatar)).toEqual(['', '', '']);
+  });
+
+  it('rejects non-finite subStateTimer and disc floats in SnapshotPacket.decodeInto without mutating target', () => {
+    const valid: GameSnapshot = {
+      tick: 900,
+      matchPhase: MatchPhase.PLAYING,
+      timerSeconds: 80,
+      subStateTimer: 1.5,
+      targetTeam: 0,
+      scoreRed: 1,
+      scoreBlue: 2,
+      matchState: MatchPhase.PLAYING,
+      matchTimerSeconds: 80,
+      redScore: 1,
+      blueScore: 2,
+      discs: [
+        { id: 0, team: 0, x: 12, y: 24, vx: 3, vy: -4, radius: 10, kicking: false, avatar: '' },
+        { id: 1, team: 1, x: -30, y: 40, vx: 2, vy: 1, radius: 15, kicking: false, avatar: 'AB' }
+      ]
+    };
+    const baseBuf = SnapshotPacket.encode(valid);
+
+    const makeTarget = (): GameSnapshot => ({
+      tick: 111,
+      matchPhase: MatchPhase.KICKOFF,
+      timerSeconds: 10,
+      subStateTimer: 0,
+      targetTeam: 0,
+      scoreRed: 0,
+      scoreBlue: 0,
+      matchState: MatchPhase.KICKOFF,
+      matchTimerSeconds: 10,
+      redScore: 0,
+      blueScore: 0,
+      discs: [{ id: 99, team: 1, x: 55, y: 66, vx: 0, vy: 0, radius: 15, kicking: false, avatar: 'OK' }]
+    });
+
+    // Non-finite subStateTimer
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const corrupted = baseBuf.slice(0);
+      new DataView(corrupted).setFloat32(8, bad, false);
+      const target = makeTarget();
+      expect(SnapshotPacket.decodeInto(corrupted, target)).toBe(false);
+      expect(target.tick).toBe(111);
+      expect(target.discs).toHaveLength(1);
+      expect(target.discs[0]!.x).toBe(55);
+    }
+
+    // Non-finite disc x, y, vx, vy on second disc
+    for (const fieldOffset of [4, 8, 12, 16]) {
+      for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        const corrupted = baseBuf.slice(0);
+        new DataView(corrupted).setFloat32(
+          SnapshotPacket.HEADER_LENGTH + SnapshotPacket.DISC_LENGTH + fieldOffset,
+          bad,
+          false
+        );
+        const target = makeTarget();
+        expect(SnapshotPacket.decodeInto(corrupted, target)).toBe(false);
+        expect(target.tick).toBe(111);
+        expect(target.discs).toHaveLength(1);
+        expect(target.discs[0]!.x).toBe(55);
+      }
+    }
   });
 });
 

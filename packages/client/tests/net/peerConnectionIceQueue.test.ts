@@ -150,4 +150,70 @@ describe('PeerConnection ICE Candidate Queue and DataChannel', () => {
     (peer.reliableChannel as any)?.onopen?.();
     expect(peer.hasEverConnected).toBe(true);
   });
+
+  it('fires onDisconnected once on unexpected DataChannel close even if both channels close', () => {
+    const peer = new PeerConnection('peer_guest', true);
+    const onDisconnectedSpy = vi.fn();
+    peer.onDisconnected = onDisconnectedSpy;
+
+    (peer.reliableChannel as any)?.onclose?.();
+    (peer.unreliableChannel as any)?.onclose?.();
+
+    expect(onDisconnectedSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires onDisconnected once on unexpected DataChannel error and suppresses duplicate onclose', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const peer = new PeerConnection('peer_guest', true);
+      const onDisconnectedSpy = vi.fn();
+      peer.onDisconnected = onDisconnectedSpy;
+
+      (peer.unreliableChannel as any)?.onerror?.(new Event('error'));
+      (peer.unreliableChannel as any)?.onclose?.();
+      (peer.reliableChannel as any)?.onerror?.(new Event('error'));
+      (peer.reliableChannel as any)?.onclose?.();
+
+      expect(onDisconnectedSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('suppresses onDisconnected and clears channel callbacks during intentional close()', () => {
+    const peer = new PeerConnection('peer_guest', true);
+    const onDisconnectedSpy = vi.fn();
+    peer.onDisconnected = onDisconnectedSpy;
+
+    const reliable = peer.reliableChannel as any;
+    const unreliable = peer.unreliableChannel as any;
+
+    reliable.close.mockImplementation(() => {
+      reliable.onclose?.();
+    });
+    unreliable.close.mockImplementation(() => {
+      unreliable.onclose?.();
+    });
+    mockPc.close.mockImplementation(() => {
+      mockPc.iceConnectionState = 'closed';
+      mockPc.connectionState = 'closed';
+      mockPc.oniceconnectionstatechange?.();
+      mockPc.onconnectionstatechange?.();
+    });
+
+    peer.close();
+
+    expect(reliable.onopen).toBeNull();
+    expect(reliable.onclose).toBeNull();
+    expect(reliable.onerror).toBeNull();
+    expect(reliable.onmessage).toBeNull();
+    expect(unreliable.onopen).toBeNull();
+    expect(unreliable.onclose).toBeNull();
+    expect(unreliable.onerror).toBeNull();
+    expect(unreliable.onmessage).toBeNull();
+    expect(onDisconnectedSpy).not.toHaveBeenCalled();
+    expect(mockPc.close).toHaveBeenCalledTimes(1);
+    expect(peer.linkState).toBe('closed');
+  });
 });

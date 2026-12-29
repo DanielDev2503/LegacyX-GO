@@ -1,5 +1,7 @@
 export {
   matchRecorder,
+  DEFAULT_RECORD_MIN_INTERVAL_MS,
+  DEFAULT_MAX_RECORDED_FRAMES,
   compressReplayGzip,
   decompressReplayGzip,
   normalizeParsedReplay,

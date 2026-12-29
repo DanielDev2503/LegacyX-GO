@@ -306,6 +306,20 @@ export class NetworkClient {
         this.roomName = msg.roomName;
       }
       const hId = (msg.hostPeerId ?? msg.hostId) as string;
+      if (
+        this.peer &&
+        (this.peer.linkState === 'connected' || this.peer.linkState === 'Completed') &&
+        this.peer.areChannelsOpen()
+      ) {
+        if (hId) {
+          this.hostPeerId = hId;
+        }
+        return;
+      }
+      if (this.peer && (this.peer.linkState === 'closed' || this.peer.linkState === 'failed')) {
+        this.peer.close();
+        this.peer = null;
+      }
       if (hId) {
         await this.connectToHost(hId);
       }
@@ -1065,6 +1079,13 @@ export class NetworkClient {
     this.lastSyncedConfigSig = '';
     this.cleanupSignalingListeners();
     if (this.peer) {
+      if (
+        !this.roomClosedNotified &&
+        typeof this.peer.sendReliable === 'function' &&
+        this.peer.areChannelsOpen?.()
+      ) {
+        this.peer.sendReliable({ type: 'CLIENT_LEAVE' });
+      }
       this.peer.close();
       this.peer = null;
     }
