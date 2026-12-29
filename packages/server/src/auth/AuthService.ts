@@ -57,31 +57,16 @@ import {
   safeParseJson
 } from '../upstreamHttp.js';
 
-function getErrorMessage(err: unknown): string | undefined {
-  if (err instanceof Error) return err.message;
-  if (
-    err &&
-    typeof err === 'object' &&
-    'message' in err &&
-    typeof (err as { message?: unknown }).message === 'string'
-  ) {
-    return (err as { message: string }).message;
+function readErrorStringField(err: unknown, field: 'message' | 'name'): string | undefined {
+  if (err instanceof Error) return err[field];
+  if (err && typeof err === 'object' && field in err) {
+    const val = (err as Record<string, unknown>)[field];
+    if (typeof val === 'string') return val;
   }
   return undefined;
 }
-
-function getErrorName(err: unknown): string | undefined {
-  if (err instanceof Error) return err.name;
-  if (
-    err &&
-    typeof err === 'object' &&
-    'name' in err &&
-    typeof (err as { name?: unknown }).name === 'string'
-  ) {
-    return (err as { name: string }).name;
-  }
-  return undefined;
-}
+const getErrorMessage = (err: unknown): string | undefined => readErrorStringField(err, 'message');
+const getErrorName = (err: unknown): string | undefined => readErrorStringField(err, 'name');
 
 interface GoTrueSignupResponse {
   msg?: string;
@@ -2844,7 +2829,7 @@ export class AuthService {
         'clubs',
         {
           select:
-            'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
+            'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins,recruitment_mode',
           order: 'club_elo.desc',
           limit: 50,
           filter
@@ -3101,7 +3086,10 @@ export class AuthService {
             president_id: clubRow.president_id,
             club_elo: clubRow.club_elo,
             matches_played: clubRow.matches_played,
-            wins: clubRow.wins
+            wins: clubRow.wins,
+            recruitment_mode:
+              ((clubRow as Record<string, unknown>)
+                .recruitment_mode as ClubRecord['recruitment_mode']) ?? 'invite_only'
           }
         : null;
 

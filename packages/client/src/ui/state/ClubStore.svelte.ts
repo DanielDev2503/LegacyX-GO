@@ -2,11 +2,14 @@ import {
   CLUB_CREATION_COST_COINS,
   CLUB_CREATION_MIN_LEVEL,
   type ClubAnnouncementEntry,
+  type ClubInviteCodeEntry,
   type ClubInviteEntry,
+  type ClubJoinRequestEntry,
   type ClubKitSpec,
   type ClubLeaderboardEntry,
   type ClubMemberEntry,
   type ClubRecord,
+  type ClubRecruitmentMode,
   type ClubRole
 } from '@legacyx/core';
 import { userProfile } from './userProfile.svelte.js';
@@ -17,6 +20,9 @@ import { syncPlayGamesProgress } from '../../native/playGames.js';
 export type {
   ClubKitSpec,
   ClubRecord,
+  ClubRecruitmentMode,
+  ClubJoinRequestEntry,
+  ClubInviteCodeEntry,
   ClubMemberEntry,
   ClubAnnouncementEntry,
   ClubInviteEntry,
@@ -32,6 +38,9 @@ class ClubStore {
   public members = $state<ClubMemberEntry[]>([]);
   public announcements = $state<ClubAnnouncementEntry[]>([]);
   public pendingInvites = $state<ClubInviteEntry[]>([]);
+  public joinRequests = $state<ClubJoinRequestEntry[]>([]);
+  public myPendingRequestClubIds = $state<string[]>([]);
+  public inviteCodes = $state<ClubInviteCodeEntry[]>([]);
   public directory = $state<ClubRecord[]>([]);
   public leaderboard = $state<ClubLeaderboardEntry[]>([]);
   public isLoading = $state<boolean>(false);
@@ -90,6 +99,7 @@ class ClubStore {
           this.announcements = Array.isArray(me.announcements) ? me.announcements : [];
           this.pendingInvites = Array.isArray(me.invites) ? me.invites : [];
           gameUI.setClubKits(this.myClub);
+          await this.loadRecruitmentState(token);
         }
       }
     } catch {
@@ -235,6 +245,192 @@ class ClubStore {
     }
   }
 
+  public async loadRecruitmentState(explicitToken?: string): Promise<void> {
+    const token = explicitToken ?? (await this.getToken());
+    if (!token) return;
+    try {
+      const [reqRes, codeRes] = await Promise.all([
+        apiFetch('/api/clubs/requests', { token }),
+        this.canManageClub
+          ? apiFetch('/api/clubs/invite-codes', { token })
+          : Promise.resolve({ ok: false, data: null })
+      ]);
+      if (reqRes.ok && reqRes.data?.success) {
+        this.joinRequests = Array.isArray(reqRes.data.requests) ? reqRes.data.requests : [];
+        this.myPendingRequestClubIds = Array.isArray(reqRes.data.myPendingClubIds)
+          ? reqRes.data.myPendingClubIds
+          : [];
+      }
+      if (codeRes.ok && codeRes.data?.success) {
+        this.inviteCodes = Array.isArray(codeRes.data.inviteCodes) ? codeRes.data.inviteCodes : [];
+      } else if (!this.canManageClub) {
+        this.inviteCodes = [];
+      }
+    } catch {
+      // Ignore network fallback
+    }
+  }
+
+  public async updateRecruitmentMode(
+    mode: ClubRecruitmentMode
+  ): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/recruitment-mode', {
+        method: 'POST',
+        token,
+        body: { recruitmentMode: mode }
+      });
+      if (!ok || !data?.success) {
+        return { ok: false, error: data?.error || 'No se pudo actualizar el reclutamiento.' };
+      }
+      if (this.myClub) {
+        this.myClub = { ...this.myClub, recruitment_mode: mode };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async joinOpenClub(clubId: string): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token || userProfile.isGuest) {
+      return { ok: false, error: 'Requiere cuenta oficial verificada.' };
+    }
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/join', {
+        method: 'POST',
+        token,
+        body: { clubId }
+      });
+      if (!ok || !data?.success) {
+        return { ok: false, error: data?.error || 'No se pudo unir al club.' };
+      }
+      await this.loadClubState();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async submitJoinRequest(
+    clubId: string,
+    message: string = ''
+  ): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token || userProfile.isGuest) {
+      return { ok: false, error: 'Requiere cuenta oficial verificada.' };
+    }
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/requests', {
+        method: 'POST',
+        token,
+        body: { clubId, message }
+      });
+      if (!ok || !data?.success) {
+        return { ok: false, error: data?.error || 'No se pudo enviar la solicitud.' };
+      }
+      if (!this.myPendingRequestClubIds.includes(clubId)) {
+        this.myPendingRequestClubIds = [...this.myPendingRequestClubIds, clubId];
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async reviewJoinRequest(
+    requestId: string,
+    approve: boolean
+  ): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/requests/review', {
+        method: 'POST',
+        token,
+        body: { requestId, approve }
+      });
+      if (!ok || !data?.success) {
+        return { ok: false, error: data?.error || 'No se pudo procesar la solicitud.' };
+      }
+      await this.loadClubState();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async createInviteCode(
+    maxUses: number = 25,
+    expiresInHours: number = 168
+  ): Promise<{ ok: boolean; inviteCode?: ClubInviteCodeEntry; error?: string }> {
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/invite-codes', {
+        method: 'POST',
+        token,
+        body: { maxUses, expiresInHours }
+      });
+      if (!ok || !data?.success || !data.inviteCode) {
+        return { ok: false, error: data?.error || 'No se pudo generar el enlace.' };
+      }
+      this.inviteCodes = [data.inviteCode as ClubInviteCodeEntry, ...this.inviteCodes];
+      return { ok: true, inviteCode: data.inviteCode as ClubInviteCodeEntry };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async revokeInviteCode(codeId: string): Promise<{ ok: boolean; error?: string }> {
+    const token = await this.getToken();
+    if (!token) return { ok: false, error: 'Sesión requerida.' };
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/invite-codes/revoke', {
+        method: 'POST',
+        token,
+        body: { codeId }
+      });
+      if (!ok || !data?.success) {
+        return { ok: false, error: data?.error || 'No se pudo revocar el enlace.' };
+      }
+      this.inviteCodes = this.inviteCodes.filter((c) => c.id !== codeId);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
+  public async redeemInviteCode(
+    code: string
+  ): Promise<{ ok: boolean; acronym?: string; clubName?: string; error?: string }> {
+    const token = await this.getToken();
+    if (!token || userProfile.isGuest) {
+      return { ok: false, error: 'Requiere cuenta oficial verificada.' };
+    }
+    try {
+      const { ok, data } = await apiFetch('/api/clubs/invite-codes/redeem', {
+        method: 'POST',
+        token,
+        body: { code }
+      });
+      if (!ok || !data?.success) {
+        return { ok: false, error: data?.error || 'No se pudo canjear la invitación.' };
+      }
+      await this.loadClubState();
+      return {
+        ok: true,
+        acronym: typeof data.acronym === 'string' ? data.acronym : undefined,
+        clubName: typeof data.clubName === 'string' ? data.clubName : undefined
+      };
+    } catch {
+      return { ok: false, error: 'Error de red.' };
+    }
+  }
+
   public async postAnnouncement(
     title: string,
     content: string
@@ -343,6 +539,9 @@ class ClubStore {
     this.members = [];
     this.announcements = [];
     this.pendingInvites = [];
+    this.joinRequests = [];
+    this.myPendingRequestClubIds = [];
+    this.inviteCodes = [];
     gameUI.setClubKits(null);
   }
 

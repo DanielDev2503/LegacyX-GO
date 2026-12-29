@@ -1,3 +1,4 @@
+import { isPublicEntityRoute } from './publicRouteMetadata.js';
 export const CANONICAL_ORIGIN = 'https://www.legacyxgo.com';
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-legacyxgo.png`;
 
@@ -385,7 +386,7 @@ export function normalizePathname(pathname: string): string {
 export function isKnownServerRoute(pathname: string): boolean {
   const clean = normalizePathname(pathname);
   if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
-  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
+  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean) || isPublicEntityRoute(clean)) return true;
 
   const lower = clean.toLowerCase();
   if (
@@ -416,8 +417,7 @@ export function isKnownServerRoute(pathname: string): boolean {
   }
 
   if (lower.startsWith('/novedades/')) {
-    const slug = lower.slice('/novedades/'.length);
-    return Boolean(DEVLOG_ARTICLES[slug]);
+    return Boolean(DEVLOG_ARTICLES[lower.slice('/novedades/'.length)]);
   }
 
   return false;
