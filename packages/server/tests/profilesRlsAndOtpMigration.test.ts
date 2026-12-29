@@ -105,9 +105,17 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
 
   it('ensures client PostgREST reads on public.profiles do not use select=*', () => {
     const clientCode = fs.readFileSync(clientProfileStatePath, 'utf8');
-    expect(clientCode).not.toMatch(/\/rest\/v1\/profiles\?[^\n]*select=\*/);
-    expect(clientCode).toMatch(
-      /select=id,username,display_name,email,role,is_verified,name_changed/
+    const corePostgrestPath = path.resolve(
+      __dirname,
+      '../../core/src/supabase/postgrest.ts'
     );
+    const corePostgrestCode = fs.readFileSync(corePostgrestPath, 'utf8');
+    expect(clientCode).not.toMatch(/\/rest\/v1\/profiles\?[^\n]*select=\*/);
+    expect(clientCode).toMatch(/fetchProfileRowWithFallback/);
+    expect(corePostgrestCode).not.toMatch(/\/rest\/v1\/profiles\?[^\n]*select=\*/);
+    expect(corePostgrestCode).toMatch(
+      /id,username,display_name,email,role,is_verified,name_changed/
+    );
+    expect(corePostgrestCode).not.toMatch(/verification_code/);
   });
 });

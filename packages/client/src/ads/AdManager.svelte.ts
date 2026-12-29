@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { callTypedRpc, type PostgrestRequestConfig } from '@legacyx/core';
 import { soundFX } from '../audio/SoundFX.js';
 import { musicPlayer } from '../audio/MusicPlayer.svelte.js';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
@@ -236,6 +237,18 @@ export class AdManager {
     }
   }
 
+  private getSupabaseConfig(token: string): PostgrestRequestConfig {
+    return {
+      supabaseUrl: this.config.supabaseUrl,
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: this.config.supabaseAnonKey,
+        Authorization: `Bearer ${token}`
+      },
+      fetchImpl: (input, init) => this.fetchFn(input, init)
+    };
+  }
+
   public async refreshRewardedStatus(): Promise<RewardedAdStatusResponse | null> {
     if (this.isGuestFn()) {
       return null;
@@ -245,17 +258,13 @@ export class AdManager {
 
     this.statusLoading = true;
     try {
-      const res = await this.fetchFn(`${this.config.supabaseUrl}/rest/v1/rpc/get_rewarded_ad_status`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: this.config.supabaseAnonKey,
-          Authorization: `Bearer ${token}`
-        },
-        body: '{}'
-      });
+      const res = await callTypedRpc(
+        this.getSupabaseConfig(token),
+        'get_rewarded_ad_status',
+        {}
+      );
       if (!res.ok) return null;
-      const data = (await res.json().catch(() => null)) as RewardedAdStatusResponse | null;
+      const data = res.data as RewardedAdStatusResponse | null;
       if (data && data.success) {
         this.applyStatusPayload(data);
       }
@@ -498,16 +507,12 @@ export class AdManager {
     }
 
     try {
-      const res = await this.fetchFn(`${this.config.supabaseUrl}/rest/v1/rpc/claim_rewarded_ad_coins`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: this.config.supabaseAnonKey,
-          Authorization: `Bearer ${token}`
-        },
-        body: '{}'
-      });
-      const data = (await res.json().catch(() => null)) as RewardedAdStatusResponse | null;
+      const res = await callTypedRpc(
+        this.getSupabaseConfig(token),
+        'claim_rewarded_ad_coins',
+        {}
+      );
+      const data = res.data as RewardedAdStatusResponse | null;
       if (!res.ok || !data?.success) {
         if (data) this.applyStatusPayload(data);
         const msg = data?.error || 'No se pudo acreditar la recompensa.';
