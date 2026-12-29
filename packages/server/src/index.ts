@@ -698,7 +698,7 @@ class RequestAbortedError extends Error {
   }
 }
 
-function readJsonBody(req: http.IncomingMessage): Promise<any> {
+function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
   const contentLengthHeader = req.headers['content-length'];
   if (contentLengthHeader !== undefined) {
     const declaredLength = Number(Array.isArray(contentLengthHeader) ? contentLengthHeader[0] : contentLengthHeader);
@@ -769,6 +769,33 @@ function readJsonBody(req: http.IncomingMessage): Promise<any> {
     req.on('error', onError);
     req.on('aborted', onAborted);
   });
+}
+
+function asJsonRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readStringField(obj: Record<string, unknown>, key: string): string {
+  const val = obj[key];
+  return typeof val === 'string' ? val : val == null ? '' : String(val);
+}
+
+function readOptionalStringField(obj: Record<string, unknown>, key: string): string | undefined {
+  const val = obj[key];
+  return typeof val === 'string' ? val : undefined;
+}
+
+function readNullableStringField(obj: Record<string, unknown>, key: string): string | null {
+  const val = obj[key];
+  if (val === null || val === undefined) return null;
+  return typeof val === 'string' ? val : String(val);
+}
+
+function readOptionalRecordField(obj: Record<string, unknown>, key: string): Record<string, unknown> | null {
+  const val = obj[key];
+  return val && typeof val === 'object' && !Array.isArray(val) ? (val as Record<string, unknown>) : null;
 }
 
 function sendJson(
@@ -928,36 +955,39 @@ export function createHttpServer(
     if (parsedUrl.pathname.startsWith('/api/')) {
       try {
         if (parsedUrl.pathname === '/api/auth/register' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.register({
-            username: body.username,
-            email: body.email,
-            password: body.password
+            username: readStringField(body, 'username'),
+            email: readStringField(body, 'email'),
+            password: readStringField(body, 'password')
           });
           return sendJson(res, result.success ? 200 : 400, result);
         }
 
         if (parsedUrl.pathname === '/api/auth/verify' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.verifyCode({
-            email: body.email,
-            code: body.code,
-            password: body.password
+            email: readStringField(body, 'email'),
+            code: readStringField(body, 'code'),
+            password: readOptionalStringField(body, 'password')
           });
           return sendJson(res, result.success ? 200 : 400, result);
         }
 
         if ((parsedUrl.pathname === '/api/auth/resend' || parsedUrl.pathname === '/api/auth/resend-code') && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const result = await authService.resendVerificationCode(body.email);
+          const body = asJsonRecord(await readJsonBody(req));
+          const result = await authService.resendVerificationCode(readStringField(body, 'email'));
           return sendJson(res, result.success ? 200 : 400, result);
         }
 
         if (parsedUrl.pathname === '/api/auth/login' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.login({
-            identifier: body.identifier ?? body.username ?? body.email,
-            password: body.password
+            identifier:
+              readOptionalStringField(body, 'identifier') ??
+              readOptionalStringField(body, 'username') ??
+              readStringField(body, 'email'),
+            password: readStringField(body, 'password')
           });
           return sendJson(res, result.success ? 200 : 401, result);
         }
@@ -987,15 +1017,16 @@ export function createHttpServer(
             return sendJson(res, 403, { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' });
           }
 
-          const body = await readJsonBody(req);
+          const rawBody = await readJsonBody(req);
+          const body = asJsonRecord(rawBody);
           const targetUsername =
-            body && typeof body === 'object' && typeof body.username === 'string'
+            typeof body.username === 'string'
               ? body.username.trim()
               : '';
           if (!targetUsername) {
             return sendJson(res, 400, { success: false, error: 'Nombre de usuario objetivo requerido.' });
           }
-          if (!body || typeof body !== 'object' || !isValidUserRole(body.role)) {
+          if (!isValidUserRole(body.role)) {
             return sendJson(res, 400, {
               success: false,
               error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
@@ -1057,13 +1088,13 @@ export function createHttpServer(
         if (parsedUrl.pathname === '/api/reports' && req.method === 'POST') {
           const authHeader = req.headers.authorization || '';
           const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.submitPlayerReport(token, {
-            reportedId: body.reportedId ?? null,
-            reportedNickname: body.reportedNickname ?? null,
-            roomId: body.roomId ?? null,
-            reason: String(body.reason || 'other'),
-            details: body.details ?? null
+            reportedId: readNullableStringField(body, 'reportedId'),
+            reportedNickname: readNullableStringField(body, 'reportedNickname'),
+            roomId: readNullableStringField(body, 'roomId'),
+            reason: readStringField(body, 'reason') || 'other',
+            details: readNullableStringField(body, 'details')
           });
           return sendJson(res, result.success ? 200 : 400, result);
         }
@@ -1073,8 +1104,8 @@ export function createHttpServer(
           : '';
 
         if (parsedUrl.pathname === '/api/shop/purchase' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const result = await authService.purchaseCosmetic(bearer, String(body.cosmeticId || ''));
+          const body = asJsonRecord(await readJsonBody(req));
+          const result = await authService.purchaseCosmetic(bearer, readStringField(body, 'cosmeticId'));
           return sendJson(res, result.success ? 200 : 400, result);
         }
 
@@ -1085,7 +1116,7 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/social/dm-privacy' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const mode = body.allowDmFrom === 'all' || body.allowDmFrom === 'none' ? body.allowDmFrom : 'friends';
           const result = await authService.updateDmPrivacy(bearer, mode);
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
@@ -1097,8 +1128,8 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/social/friends/request' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const targetId = String(body.targetUserId || '');
+          const body = asJsonRecord(await readJsonBody(req));
+          const targetId = readStringField(body, 'targetUserId');
           const result = await authService.sendFriendRequest(bearer, targetId);
           if (result?.success && targetId) {
             notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_request' });
@@ -1107,21 +1138,22 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/social/friends/respond' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.respondFriendRequest(
             bearer,
-            String(body.friendshipId || ''),
+            readStringField(body, 'friendshipId'),
             body.action === 'accept' ? 'accept' : 'reject'
           );
-          if (result?.success && body.targetUserId) {
-            notifyUserSocket(String(body.targetUserId), { type: 'SOCIAL_UPDATED', reason: 'friend_response' });
+          const targetUserId = readStringField(body, 'targetUserId');
+          if (result?.success && targetUserId) {
+            notifyUserSocket(targetUserId, { type: 'SOCIAL_UPDATED', reason: 'friend_response' });
           }
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/social/friends/remove' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const targetId = String(body.targetUserId || '');
+          const body = asJsonRecord(await readJsonBody(req));
+          const targetId = readStringField(body, 'targetUserId');
           const result = await authService.removeFriend(bearer, targetId);
           if (result?.success && targetId) {
             notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_removed' });
@@ -1130,8 +1162,8 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/social/block' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const targetId = String(body.targetUserId || '');
+          const body = asJsonRecord(await readJsonBody(req));
+          const targetId = readStringField(body, 'targetUserId');
           const result = await authService.blockUser(bearer, targetId);
           if (result?.success && targetId) {
             notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'blocked' });
@@ -1140,8 +1172,8 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/social/unblock' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const targetId = String(body.targetUserId || '');
+          const body = asJsonRecord(await readJsonBody(req));
+          const targetId = readStringField(body, 'targetUserId');
           const result = await authService.unblockUser(bearer, targetId);
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
@@ -1164,22 +1196,30 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/clubs/create' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const result = await authService.createClub(bearer, body);
+          const body = asJsonRecord(await readJsonBody(req));
+          const result = await authService.createClub(bearer, {
+            name: readStringField(body, 'name'),
+            acronym: readStringField(body, 'acronym'),
+            crestId: readOptionalStringField(body, 'crestId'),
+            primaryColor: readOptionalStringField(body, 'primaryColor'),
+            secondaryColor: readOptionalStringField(body, 'secondaryColor'),
+            accentColor: readOptionalStringField(body, 'accentColor'),
+            description: readOptionalStringField(body, 'description')
+          });
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/clubs/invite' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const result = await authService.inviteToClub(bearer, String(body.targetUserId || ''));
+          const body = asJsonRecord(await readJsonBody(req));
+          const result = await authService.inviteToClub(bearer, readStringField(body, 'targetUserId'));
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/clubs/invite/respond' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.respondClubInvite(
             bearer,
-            String(body.inviteId || ''),
+            readStringField(body, 'inviteId'),
             Boolean(body.accept)
           );
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
@@ -1188,34 +1228,44 @@ export function createHttpServer(
         if (parsedUrl.pathname === '/api/profile/kits' && req.method === 'POST') {
           const authHeader = req.headers.authorization || '';
           const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.saveUserKits(
             token,
-            body.localKit ?? body.local_kit ?? null,
-            body.visitorKit ?? body.visitor_kit ?? null
+            readOptionalRecordField(body, 'localKit') ?? readOptionalRecordField(body, 'local_kit'),
+            readOptionalRecordField(body, 'visitorKit') ?? readOptionalRecordField(body, 'visitor_kit')
           );
           return sendJson(res, result.success ? 200 : 400, result);
         }
 
         if (parsedUrl.pathname === '/api/clubs/identity' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const result = await authService.updateClubIdentity(bearer, body);
+          const body = asJsonRecord(await readJsonBody(req));
+          const result = await authService.updateClubIdentity(bearer, {
+            description: 'description' in body ? readNullableStringField(body, 'description') : undefined,
+            crestId: 'crestId' in body ? readNullableStringField(body, 'crestId') : undefined,
+            primaryColor: 'primaryColor' in body ? readNullableStringField(body, 'primaryColor') : undefined,
+            secondaryColor: 'secondaryColor' in body ? readNullableStringField(body, 'secondaryColor') : undefined,
+            accentColor: 'accentColor' in body ? readNullableStringField(body, 'accentColor') : undefined,
+            outlineColor: 'outlineColor' in body ? readNullableStringField(body, 'outlineColor') : undefined,
+            kitHome: 'kitHome' in body ? readOptionalRecordField(body, 'kitHome') : undefined,
+            kitAway: 'kitAway' in body ? readOptionalRecordField(body, 'kitAway') : undefined
+          });
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/clubs/promote' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.promoteClubMember(
             bearer,
-            String(body.targetUserId || ''),
+            readStringField(body, 'targetUserId'),
             body.role === 'captain' ? 'captain' : 'member'
           );
           return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
         }
 
         if (parsedUrl.pathname === '/api/clubs/member/remove' && req.method === 'POST') {
-          const body = await readJsonBody(req);
-          const targetUserId = body.targetUserId ? String(body.targetUserId).trim() || null : null;
+          const body = asJsonRecord(await readJsonBody(req));
+          const rawTargetUserId = readStringField(body, 'targetUserId').trim();
+          const targetUserId = rawTargetUserId || null;
           const result = await authService.leaveOrKickClubMember(
             bearer,
             targetUserId
@@ -1238,11 +1288,11 @@ export function createHttpServer(
         }
 
         if (parsedUrl.pathname === '/api/clubs/announcements' && req.method === 'POST') {
-          const body = await readJsonBody(req);
+          const body = asJsonRecord(await readJsonBody(req));
           const result = await authService.postClubAnnouncement(
             bearer,
-            String(body.title || ''),
-            String(body.content || '')
+            readStringField(body, 'title'),
+            readStringField(body, 'content')
           );
           return sendJson(res, result.success ? 200 : 400, result);
         }

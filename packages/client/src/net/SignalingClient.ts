@@ -1,4 +1,12 @@
 import { PeerConnection, setDynamicIceServers, DEFAULT_STUN_SERVERS } from './PeerConnection';
+import type {
+  ClientSignalMessage,
+  IceServerConfig,
+  RoomConfigPayload,
+  ServerSignalEventType,
+  ServerSignalMessage,
+  ServerSignalPayload
+} from '@legacyx/core';
 
 export interface RoomListing {
   id: string;
@@ -9,101 +17,25 @@ export interface RoomListing {
   hasPassword: boolean;
 }
 
-export interface RoomConfig {
-  name?: string;
-  maxPlayers?: number;
-  password?: string;
-  isPrivate?: boolean;
-  timeLimit?: number;
-  scoreLimit?: number;
-  teamsLocked?: boolean;
-  stadiumId?: string;
-  roomType?: 'casual' | 'ranked';
-  timeZone?: string;
-}
+export type RoomConfig = RoomConfigPayload;
 
-export interface SignalingMessage {
-  type:
-    | 'ice_config'
-    | 'WELCOME'
-    | 'IDENTIFY'
-    | 'JOIN_LOBBY'
-    | 'AUTH'
-    | 'CREATE_ROOM'
-    | 'JOIN_ROOM'
-    | 'GET_ROOMS'
-    | 'ROOM_LIST'
-    | 'ROOM_CREATED'
-    | 'JOIN_SUCCESS'
-    | 'PEER_JOINED'
-    | 'PEER_LEFT'
-    | 'SIGNAL'
-    | 'RTC_PING_SIGNAL'
-    | 'ERROR'
-    | 'PING_PROBE'
-    | 'PONG_PROBE'
-    | 'ROOM_PING_PROBE'
-    | 'ROOM_PING_RESULT'
-    | 'register_host'
-    | 'join_room'
-    | 'offer'
-    | 'answer'
-    | 'ice_candidate'
-    | 'room_created'
-    | 'room_joined'
-    | 'peer_joined'
-    | 'room_list'
-    | 'create_room'
-    | 'list_rooms'
-    | 'leave_room'
-    | 'error'
-    | 'host_disconnected'
-    | 'update_room_count'
-    | 'close_room'
-    | 'RECLAIM_ROOM'
-    | 'ROOM_RECLAIMED'
-    | 'HOST_RECONNECTING'
-    | 'HOST_RECONNECTED'
-    | 'HEARTBEAT'
-    | 'AUTH_LOGOUT'
-    | 'ping'
-    | 'pong'
-    | (string & {});
-  roomId?: string;
-  reclaimToken?: string;
-  previousPeerId?: string;
-  graceMs?: number;
-  peerId?: string;
-  userId?: string | null;
-  clientSessionId?: string;
-  targetPeerId?: string;
-  senderPeerId?: string;
-  fromPeerId?: string;
-  hostPeerId?: string;
-  requesterId?: string;
-  probeId?: string;
-  clientSentAt?: number;
-  t0?: number;
-  pingMs?: number | null;
-  ping?: number | null;
-  hostRelayMs?: number;
-  isDedicated?: boolean;
-  unreachable?: boolean;
-  timedOut?: boolean;
-  sdp?: RTCSessionDescriptionInit;
-  candidate?: RTCIceCandidateInit;
-  data?: unknown;
-  rooms?: Array<any>;
-  config?: RoomConfig;
-  password?: string;
-  playerCount?: number;
-  reason?: string;
-  message?: string;
-  iceServers?: RTCIceServer[];
-  recaptchaSiteKey?: string;
-  timestamp?: number;
-  onlineCount?: number;
-}
+export type SignalingMessage = ServerSignalMessage;
+
+export type SignalingClientLocalEvents = {
+  CONNECTED: { peerId: string };
+  DISCONNECTED: { code?: number; reason?: string };
+  telemetry: { pingMs: number | null; onlineCount: number };
+  room_ping_result: ServerSignalPayload<'ROOM_PING_RESULT'>;
+  join_success: ServerSignalPayload<'ROOM_JOINED'>;
+  peer_left: ServerSignalPayload<'PEER_LEFT'>;
+  host_left: ServerSignalPayload<'HOST_DISCONNECT'>;
+};
+
+export type SignalingEventMap = {
+  [K in ServerSignalEventType]: ServerSignalPayload<K>;
+} & SignalingClientLocalEvents;
+
+export type SignalingEventName = keyof SignalingEventMap;
 
 const CLIENT_SESSION_STORAGE_KEY = 'legacyx_client_session_id';
 const AUTH_SESSION_STORAGE_KEYS = ['legacyx_auth_session_v1', 'legacyx_auth_session'];
@@ -174,7 +106,7 @@ function readStoredAccessToken(): string | null {
   return null;
 }
 
-type EventCallback = (payload: any) => void;
+type EventCallback<T = unknown> = (payload: T) => void;
 
 export function getDefaultSignalingUrl(): string {
   if (typeof window === 'undefined') return 'ws://localhost:8080';
@@ -460,7 +392,7 @@ export class SignalingClient {
       const samples: number[] = [];
       let probePeer: PeerConnection | null = null;
 
-      const onRtcSignal = (msg: any) => {
+      const onRtcSignal = (msg: ServerSignalPayload<'RTC_PING_SIGNAL'>) => {
         if (settled || msg?.probeId !== probeId || !msg?.data || !probePeer) return;
         void probePeer.handleSignal(msg.data);
       };
@@ -847,11 +779,11 @@ export class SignalingClient {
               }
               this.setActiveHostedRoom(msg.roomId, typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined);
             }
-            if (typeof msg.onlineCount === 'number') {
+            if ('onlineCount' in msg && typeof msg.onlineCount === 'number') {
               this.onlineCount = msg.onlineCount;
               this.emit('telemetry', { pingMs: this.pingMs, onlineCount: this.onlineCount });
             }
-            if (msg.type === 'pong' || (msg.type as string) === 'PONG') {
+            if (msg.type === 'pong' || msg.type === 'PONG') {
               if (typeof msg.timestamp === 'number') {
                 this.pingMs = Math.max(1, Math.round(Date.now() - msg.timestamp));
                 this.emit('telemetry', { pingMs: this.pingMs, onlineCount: this.onlineCount });
@@ -875,7 +807,7 @@ export class SignalingClient {
               return;
             }
             if ((msg.type === 'room_list' || msg.type === 'ROOM_LIST') && Array.isArray(msg.rooms)) {
-              for (const r of msg.rooms as Array<Record<string, unknown>>) {
+              for (const r of msg.rooms) {
                 const rid = typeof r?.id === 'string' ? r.id : '';
                 if (!rid) continue;
                 this.roomMeta.set(rid, {
@@ -959,8 +891,8 @@ export class SignalingClient {
             }
             if ((msg.type === 'ice_config' || msg.type === 'WELCOME') && Array.isArray(msg.iceServers)) {
               console.log('[WebRTC] Servidores ICE recibidos de señalización:', msg.iceServers);
-              setDynamicIceServers(msg.iceServers);
-              const hasMeteredTurn = msg.iceServers.some((s) => {
+              setDynamicIceServers(msg.iceServers as RTCIceServer[]);
+              const hasMeteredTurn = msg.iceServers.some((s: IceServerConfig) => {
                 const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
                 return urls.some(
                   (u) => typeof u === 'string' && (u.includes('relay.metered.ca') || u.includes('.metered.live'))
@@ -969,7 +901,7 @@ export class SignalingClient {
               if (hasMeteredTurn) {
                 console.log('[WebRTC] Credenciales TURN activadas desde Metered.ca API.');
               }
-              this.resolveIceConfig(msg.iceServers);
+              this.resolveIceConfig(msg.iceServers as RTCIceServer[]);
               if (msg.type === 'ice_config') {
                 return;
               }
@@ -1073,22 +1005,22 @@ export class SignalingClient {
     return promise;
   }
 
-  public on(event: string, cb: EventCallback): void {
+  public on<K extends SignalingEventName>(event: K, cb: (payload: SignalingEventMap[K]) => void): void {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
     }
-    this.listeners.get(event)!.add(cb);
+    this.listeners.get(event)!.add(cb as EventCallback);
   }
 
-  public off(event: string, cb: EventCallback): void {
-    this.listeners.get(event)?.delete(cb);
+  public off<K extends SignalingEventName>(event: K, cb: (payload: SignalingEventMap[K]) => void): void {
+    this.listeners.get(event)?.delete(cb as EventCallback);
   }
 
-  private emit(event: string, payload: unknown): void {
+  private emit<K extends keyof SignalingClientLocalEvents>(event: K, payload: SignalingClientLocalEvents[K]): void {
     this.listeners.get(event)?.forEach((cb) => cb(payload));
   }
 
-  public send(msg: SignalingMessage | Record<string, unknown>): void {
+  public send(msg: ClientSignalMessage): void {
     const activeUserId = this.userId ?? readStoredUserId();
     const payload: Record<string, unknown> = {
       peerId: this.peerId,

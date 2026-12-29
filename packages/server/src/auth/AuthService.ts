@@ -5,14 +5,48 @@ import {
   fetchProfileRowWithFallback,
   insertIntoTable,
   selectFromTable,
+  type ClubAnnouncementEntry,
+  type ClubInviteEntry,
+  type ClubLeaderboardEntry,
+  type ClubMemberEntry,
+  type ClubRecord,
+  type ClubRole,
+  type GlobalChatMessage,
   type Json,
+  type LeaderboardCategory,
+  type LeaderboardEntry,
+  type MatchProgressionParticipant,
+  type PersonalRankEntry,
+  type PlayerCardClubSummary,
+  type PlayerCardRecord,
+  type PlayerSearchEntry,
   type PostgrestRequestConfig,
   type RankedParticipantStat,
   type RpcArgs,
   type RpcName,
   type RpcReturns,
-  type TableRow
+  type TableRow,
+  type UserProfileRecord,
+  type UserRole
 } from '@legacyx/core';
+
+export type {
+  ClubAnnouncementEntry,
+  ClubInviteEntry,
+  ClubLeaderboardEntry,
+  ClubMemberEntry,
+  ClubRecord,
+  ClubRole,
+  LeaderboardCategory,
+  LeaderboardEntry,
+  MatchProgressionParticipant,
+  PersonalRankEntry,
+  PlayerCardClubSummary,
+  PlayerCardRecord,
+  PlayerSearchEntry,
+  UserProfileRecord,
+  UserRole
+};
 import {
   fetchWithTimeout,
   getEmailHttpTimeoutMs,
@@ -69,44 +103,9 @@ interface GoTrueUserResponse {
   id?: string;
 }
 
-export interface GlobalChatHistoryEntry {
-  id: string;
-  region: 'canal_1' | 'canal_2' | 'canal_3';
-  senderId: string;
-  senderUsername: string;
-  senderLevel: number;
-  senderPrestige: number;
-  senderRole: UserRole;
-  senderAvatarUrl: string | null;
-  senderAvatarPresetId: string;
-  senderFrameId: string;
-  senderTagId: string | null;
-  content: string;
-  createdAt: number;
-}
-
-export interface ClubMemberWithProfile {
-  userId: string;
-  role: string;
-  joinedAt: string;
-  username: string;
-  avatarUrl: string | null;
-  avatarPresetId: string;
-  equippedFrameId: string;
-  equippedTagId: string | null;
-  level: number;
-  prestige: number;
-}
-
-export interface ClubInviteWithClub {
-  id: string;
-  club_id: string;
-  created_at: string;
-  club: Pick<
-    TableRow<'clubs'>,
-    'id' | 'name' | 'acronym' | 'crest_id' | 'primary_color' | 'accent_color'
-  > | null;
-}
+export type GlobalChatHistoryEntry = GlobalChatMessage;
+export type ClubMemberWithProfile = ClubMemberEntry;
+export type ClubInviteWithClub = ClubInviteEntry;
 
 export interface DirectMessageEntry {
   id: string;
@@ -117,9 +116,6 @@ export interface DirectMessageEntry {
   created_at: string;
   senderUsername: string;
 }
-
-export type UserRole = 'superadmin' | 'representante' | 'jugador';
-export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
 
 const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
 
@@ -132,89 +128,6 @@ export const RANKED_GUEST_REJECT_MESSAGE =
 
 export const DEFAULT_SUPABASE_URL = 'https://jeopwutoxmaagxlebpsl.supabase.co';
 export const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_YLPCQO9kz0l9oFkuEPIXow_uRebEaEf';
-
-export interface UserProfileRecord {
-  id: string;
-  username: string;
-  displayName: string;
-  email: string;
-  role: UserRole;
-  isVerified: boolean;
-  nameChanged: boolean;
-  elo: number;
-  matchesPlayed: number;
-  wins: number;
-  losses: number;
-  draws: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  mvpCount: number;
-  avatarUrl?: string | null;
-  avatarPresetId?: string;
-  avatarUpdatedAt?: string | null;
-  xp?: number;
-  level?: number;
-  prestige?: number;
-  coins?: number;
-  equippedFrameId?: string;
-  equippedTagId?: string | null;
-  equippedTurboId?: string;
-  equippedMagnusId?: string;
-  equippedExplosionId?: string;
-  equippedBallId?: string;
-  equippedPitchId?: string;
-  allowDmFrom?: 'all' | 'friends' | 'none';
-  localKit?: Record<string, unknown> | null;
-  visitorKit?: Record<string, unknown> | null;
-}
-
-export interface PlayerCardRecord {
-  found: boolean;
-  id: string;
-  username: string;
-  displayName: string;
-  role: UserRole;
-  isVerified: boolean;
-  avatarUrl: string | null;
-  avatarPresetId: string;
-  xp: number;
-  level: number;
-  prestige: number;
-  equippedFrameId: string;
-  equippedTagId: string | null;
-  allowDmFrom: 'all' | 'friends' | 'none';
-  club: {
-    id: string;
-    name: string;
-    acronym: string;
-    crest_id: string;
-    primary_color: string;
-    accent_color: string;
-    role: string;
-  } | null;
-  elo: number;
-  matchesPlayed: number;
-  wins: number;
-  losses: number;
-  draws: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  mvpCount: number;
-  achievements: string[];
-  createdAt?: string | null;
-}
-
-export interface MatchProgressionParticipant {
-  playerId: string;
-  won: boolean;
-  draw: boolean;
-  goals: number;
-  assists: number;
-  saves: number;
-  isMvp: boolean;
-}
 
 export interface RankedMatchReportInput {
   matchToken: string;
@@ -397,18 +310,100 @@ export function validateRankedMatchReport(
   return { valid: true };
 }
 
-export interface LeaderboardEntry {
-  position: number;
-  player_id: string;
-  username: string;
-  metric_value: number;
-  elo: number;
+interface RawLeaderboardRpcRow {
+  position?: number;
+  rank_position?: number;
+  player_id?: string;
+  playerId?: string;
+  username?: string;
+  metric_value?: number;
+  metricValue?: number;
+  elo?: number;
+  goals?: number;
+  assists?: number;
+  saves?: number;
+  matches_played?: number;
+  matchesPlayed?: number;
   avatar_url?: string | null;
+  avatarUrl?: string | null;
   avatar_preset_id?: string;
+  avatarPresetId?: string;
   equipped_frame_id?: string;
+  equippedFrameId?: string;
   equipped_tag_id?: string | null;
+  equippedTagId?: string | null;
   level?: number;
   prestige?: number;
+  season_id?: string;
+  seasonId?: string;
+  season_name?: string;
+  seasonName?: string;
+}
+
+function toCanonicalLeaderboardEntry(row: RawLeaderboardRpcRow): LeaderboardEntry {
+  return {
+    position: Number(row.position ?? row.rank_position ?? 0),
+    playerId: String(row.playerId ?? row.player_id ?? ''),
+    username: String(row.username ?? ''),
+    metricValue: Number(row.metricValue ?? row.metric_value ?? 0),
+    elo: Number(row.elo ?? 1000),
+    avatarUrl: row.avatarUrl !== undefined ? row.avatarUrl : (row.avatar_url ?? null),
+    avatarPresetId: row.avatarPresetId ?? row.avatar_preset_id ?? 'preset_cyber_01',
+    equippedFrameId: row.equippedFrameId ?? row.equipped_frame_id ?? 'frame_default',
+    equippedTagId: row.equippedTagId !== undefined ? row.equippedTagId : (row.equipped_tag_id ?? null),
+    level: row.level !== undefined ? Math.max(1, Number(row.level)) : 1,
+    prestige: row.prestige !== undefined ? Math.max(0, Number(row.prestige)) : 0
+  };
+}
+
+function toCanonicalPersonalRankEntry(row: RawLeaderboardRpcRow | null | undefined): PersonalRankEntry | null {
+  if (!row || typeof row !== 'object') return null;
+  const playerId = row.playerId ?? row.player_id;
+  const matchesPlayed = row.matchesPlayed ?? row.matches_played;
+  const seasonId = row.seasonId ?? row.season_id;
+  const seasonName = row.seasonName ?? row.season_name;
+  const metricValue = row.metricValue ?? row.metric_value;
+  return {
+    position: Number(row.position ?? row.rank_position ?? 0),
+    ...(playerId !== undefined ? { playerId: String(playerId) } : {}),
+    ...(row.username !== undefined ? { username: String(row.username) } : {}),
+    ...(metricValue !== undefined ? { metricValue: Number(metricValue) } : {}),
+    elo: Number(row.elo ?? 1000),
+    goals: Number(row.goals ?? 0),
+    assists: Number(row.assists ?? 0),
+    saves: Number(row.saves ?? 0),
+    ...(matchesPlayed !== undefined ? { matchesPlayed: Number(matchesPlayed) } : {}),
+    ...(seasonId !== undefined ? { seasonId: String(seasonId) } : {}),
+    ...(seasonName !== undefined ? { seasonName: String(seasonName) } : {})
+  };
+}
+
+function toCanonicalPlayerCardClub(raw: unknown): PlayerCardClubSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const c = raw as Record<string, unknown>;
+  if (typeof c.id !== 'string' || !c.id) return null;
+  const crestId = typeof c.crestId === 'string' ? c.crestId : typeof c.crest_id === 'string' ? c.crest_id : undefined;
+  const primaryColor =
+    typeof c.primaryColor === 'string'
+      ? c.primaryColor
+      : typeof c.primary_color === 'string'
+        ? c.primary_color
+        : undefined;
+  const accentColor =
+    typeof c.accentColor === 'string'
+      ? c.accentColor
+      : typeof c.accent_color === 'string'
+        ? c.accent_color
+        : undefined;
+  return {
+    id: c.id,
+    name: String(c.name ?? ''),
+    acronym: String(c.acronym ?? ''),
+    ...(crestId !== undefined ? { crestId } : {}),
+    ...(primaryColor !== undefined ? { primaryColor } : {}),
+    ...(accentColor !== undefined ? { accentColor } : {}),
+    ...(typeof c.role === 'string' ? { role: c.role } : {})
+  };
 }
 
 export interface SignedMatchTokenPayload {
@@ -493,7 +488,7 @@ const DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS = 2_000;
 const DEFAULT_LEADERBOARD_CACHE_TTL_MS = 20_000;
 
 interface CachedLeaderboardSlice {
-  entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }>;
+  entries: LeaderboardEntry[];
   seasonId: string;
   seasonName: string;
   expiresAt: number;
@@ -1502,37 +1497,39 @@ export class AuthService {
 
     const generation = this.leaderboardCacheGeneration;
     const task = (async (): Promise<CachedLeaderboardSlice> => {
-      let entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }> = [];
+      let rawEntries: RawLeaderboardRpcRow[] = [];
       try {
-        entries = await this.callRpc('get_leaderboard_v3', {
+        rawEntries = (await this.callRpc('get_leaderboard_v3', {
           p_category: safeCategory,
           p_scope: safeScope,
           p_season_id: normalizedSeasonId,
           p_limit: clampedLimit
-        });
+        })) as RawLeaderboardRpcRow[];
       } catch {
         try {
-          entries = await this.callRpc('get_leaderboard_v2', {
+          rawEntries = (await this.callRpc('get_leaderboard_v2', {
             category: safeCategory,
             limit_count: clampedLimit
-          });
+          })) as RawLeaderboardRpcRow[];
         } catch {
-          entries = await this.callRpc('get_leaderboard', {
+          rawEntries = (await this.callRpc('get_leaderboard', {
             category: safeCategory,
             limit_count: clampedLimit
-          });
+          })) as RawLeaderboardRpcRow[];
         }
       }
 
-      const safeEntries = Array.isArray(entries) ? entries : [];
+      const safeRawEntries = Array.isArray(rawEntries) ? rawEntries : [];
       const slice: CachedLeaderboardSlice = {
-        entries: safeEntries,
+        entries: safeRawEntries.map(toCanonicalLeaderboardEntry),
         seasonId: String(
-          safeEntries[0]?.season_id ||
+          safeRawEntries[0]?.seasonId ||
+            safeRawEntries[0]?.season_id ||
             (safeScope === 'all_time' ? 'all_time' : normalizedSeasonId || 'preseason')
         ),
         seasonName: String(
-          safeEntries[0]?.season_name ||
+          safeRawEntries[0]?.seasonName ||
+            safeRawEntries[0]?.season_name ||
             (safeScope === 'all_time' ? 'ALL-TIME' : 'PRE-TEMPORADA')
         ),
         expiresAt: Date.now() + this.leaderboardCacheTtlMs
@@ -1561,8 +1558,8 @@ export class AuthService {
     scope: 'season' | 'all_time' = 'season',
     seasonId?: string
   ): Promise<{
-    entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }>;
-    personalRank: (LeaderboardEntry & { matches_played?: number; season_id?: string; season_name?: string }) | null;
+    entries: LeaderboardEntry[];
+    personalRank: PersonalRankEntry | null;
     scope: 'season' | 'all_time';
     seasonId: string;
     seasonName: string;
@@ -1584,28 +1581,26 @@ export class AuthService {
       clampedLimit
     );
 
-    const personalRankPromise: Promise<
-      (LeaderboardEntry & { matches_played?: number; season_id?: string; season_name?: string }) | null
-    > = normalizedPlayerId
+    const personalRankPromise: Promise<PersonalRankEntry | null> = normalizedPlayerId
       ? (async () => {
           try {
-            const summaryV3 = await this.callRpc('get_player_rank_summary_v3', {
+            const summaryV3 = (await this.callRpc('get_player_rank_summary_v3', {
               p_target_player_id: normalizedPlayerId,
               p_category: safeCategory,
               p_scope: safeScope,
               p_season_id: normalizedSeasonId
-            });
+            })) as RawLeaderboardRpcRow[];
             if (Array.isArray(summaryV3) && summaryV3.length > 0) {
-              return summaryV3[0] ?? null;
+              return toCanonicalPersonalRankEntry(summaryV3[0]);
             }
             return null;
           } catch {
-            const summary = await this.callRpc('get_player_rank_summary', {
+            const summary = (await this.callRpc('get_player_rank_summary', {
               target_player_id: normalizedPlayerId,
               category: safeCategory
-            });
+            })) as RawLeaderboardRpcRow[];
             if (Array.isArray(summary) && summary.length > 0) {
-              return summary[0] ?? null;
+              return toCanonicalPersonalRankEntry(summary[0]);
             }
             return null;
           }
@@ -1614,14 +1609,8 @@ export class AuthService {
 
     const [slice, personalRank] = await Promise.all([slicePromise, personalRankPromise]);
 
-    const resolvedSeasonId =
-      slice.entries[0]?.season_id ||
-      personalRank?.season_id ||
-      slice.seasonId;
-    const resolvedSeasonName =
-      slice.entries[0]?.season_name ||
-      personalRank?.season_name ||
-      slice.seasonName;
+    const resolvedSeasonId = personalRank?.seasonId || slice.seasonId;
+    const resolvedSeasonName = personalRank?.seasonName || slice.seasonName;
 
     return {
       entries: [...slice.entries],
@@ -2014,7 +2003,7 @@ export class AuthService {
           equippedFrameId: rpc.equipped_frame_id || 'frame_default',
           equippedTagId: rpc.equipped_tag_id ?? null,
           allowDmFrom: rpc.allow_dm_from === 'all' || rpc.allow_dm_from === 'none' ? rpc.allow_dm_from : 'friends',
-          club: rpc.club ?? null,
+          club: toCanonicalPlayerCardClub(rpc.club),
           elo: Number(rpc.elo ?? 1000),
           matchesPlayed: Number(rpc.matches_played ?? 0),
           wins: Number(rpc.wins ?? 0),
@@ -2648,7 +2637,7 @@ export class AuthService {
     }
   }
 
-  public async searchPlayers(query: string, limit: number = 15): Promise<RpcReturns<'search_players_by_username'>> {
+  public async searchPlayers(query: string, limit: number = 15): Promise<PlayerSearchEntry[]> {
     const clean = String(query || '').trim();
     if (clean.length < 2) return [];
     try {
@@ -2656,7 +2645,7 @@ export class AuthService {
         p_query: clean,
         p_limit: Math.max(1, Math.min(25, limit))
       });
-      return Array.isArray(res) ? res : [];
+      return Array.isArray(res) ? (res as PlayerSearchEntry[]) : [];
     } catch {
       return [];
     }
@@ -2674,62 +2663,31 @@ export class AuthService {
     );
   }
 
-  public async getClubLeaderboard(limit: number = 50): Promise<RpcReturns<'get_club_leaderboard'>> {
+  public async getClubLeaderboard(limit: number = 50): Promise<ClubLeaderboardEntry[]> {
     try {
       const res = await this.callRpc('get_club_leaderboard', { p_limit: limit });
-      return Array.isArray(res) ? res : [];
+      return Array.isArray(res) ? (res as ClubLeaderboardEntry[]) : [];
     } catch {
       return [];
     }
   }
 
-  public async fetchClubsDirectory(
-    query?: string
-  ): Promise<
-    Array<
-      Pick<
-        TableRow<'clubs'>,
-        | 'id'
-        | 'name'
-        | 'acronym'
-        | 'crest_id'
-        | 'primary_color'
-        | 'secondary_color'
-        | 'accent_color'
-        | 'description'
-        | 'club_elo'
-        | 'matches_played'
-        | 'wins'
-      >
-    >
-  > {
+  public async fetchClubsDirectory(query?: string): Promise<ClubRecord[]> {
     try {
       const filter =
         query && query.trim()
           ? `or=(name.ilike.${encodeURIComponent(`%${query.trim()}%`)},acronym.ilike.${encodeURIComponent(`%${query.trim()}%`)})`
           : undefined;
-      const res = await selectFromTable<
+      const res = await selectFromTable<'clubs', ClubRecord>(
+        this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
         'clubs',
-        Pick<
-          TableRow<'clubs'>,
-          | 'id'
-          | 'name'
-          | 'acronym'
-          | 'crest_id'
-          | 'primary_color'
-          | 'secondary_color'
-          | 'accent_color'
-          | 'description'
-          | 'club_elo'
-          | 'matches_played'
-          | 'wins'
-        >
-      >(this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)), 'clubs', {
-        select: 'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
-        order: 'club_elo.desc',
-        limit: 50,
-        filter
-      });
+        {
+          select: 'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
+          order: 'club_elo.desc',
+          limit: 50,
+          filter
+        }
+      );
       return res.ok && Array.isArray(res.data) ? res.data : [];
     } catch {
       return [];
@@ -2799,11 +2757,11 @@ export class AuthService {
 
   public async fetchMyClubState(accessToken: string | null | undefined): Promise<{
     success: boolean;
-    club: TableRow<'clubs'> | null;
-    myRole: string | null;
-    members: ClubMemberWithProfile[];
-    announcements: Array<TableRow<'club_announcements'>>;
-    invites: ClubInviteWithClub[];
+    club: ClubRecord | null;
+    myRole: ClubRole | null;
+    members: ClubMemberEntry[];
+    announcements: ClubAnnouncementEntry[];
+    invites: ClubInviteEntry[];
   }> {
     const profile = await this.verifySession(accessToken);
     if (!profile) {
@@ -2881,7 +2839,9 @@ export class AuthService {
       }
 
       const clubId = myMemRows[0].club_id;
-      const myRole = myMemRows[0].role;
+      const rawRole = myMemRows[0].role;
+      const myRole: ClubRole =
+        rawRole === 'president' || rawRole === 'captain' ? rawRole : 'member';
 
       const [inviteClubMap, clubRes, membersRes, annRes] = await Promise.all([
         fetchInviteClubsTask(),
@@ -2942,7 +2902,28 @@ export class AuthService {
         };
       });
 
-      return { success: true, club: clubRows[0] ?? null, myRole, members, announcements, invites };
+      const clubRow = clubRows[0];
+      const club: ClubRecord | null = clubRow
+        ? {
+            id: clubRow.id,
+            name: clubRow.name,
+            acronym: clubRow.acronym,
+            crest_id: clubRow.crest_id,
+            primary_color: clubRow.primary_color,
+            secondary_color: clubRow.secondary_color,
+            accent_color: clubRow.accent_color,
+            ...(clubRow.outline_color !== undefined ? { outline_color: clubRow.outline_color ?? undefined } : {}),
+            kit_home: (clubRow.kit_home as ClubRecord['kit_home']) ?? null,
+            kit_away: (clubRow.kit_away as ClubRecord['kit_away']) ?? null,
+            description: clubRow.description,
+            president_id: clubRow.president_id,
+            club_elo: clubRow.club_elo,
+            matches_played: clubRow.matches_played,
+            wins: clubRow.wins
+          }
+        : null;
+
+      return { success: true, club, myRole, members, announcements, invites };
     } catch {
       return { success: false, club: null, myRole: null, members: [], announcements: [], invites: [] };
     }

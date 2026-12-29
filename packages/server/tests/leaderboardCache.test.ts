@@ -231,9 +231,9 @@ describe('AuthService leaderboard cache, deduplication, and invalidation', () =>
 
     expect(leaderboardCalls).toBe(1);
     expect(rankSummaryPlayers).toEqual(['user-a', 'user-b']);
-    expect(resA.personalRank?.player_id).toBe('user-a');
+    expect(resA.personalRank?.playerId).toBe('user-a');
     expect(resA.personalRank?.position).toBe(7);
-    expect(resB.personalRank?.player_id).toBe('user-b');
+    expect(resB.personalRank?.playerId).toBe('user-b');
     expect(resB.personalRank?.position).toBe(42);
     expect(resAnon.personalRank).toBeNull();
   });
@@ -473,7 +473,7 @@ describe('GET /api/leaderboard Cache-Control HTTP headers', () => {
     expect(privateRes.status).toBe(200);
     expect(privateRes.headers['cache-control']).toBe('private, max-age=15');
     expect(privateRes.body?.success).toBe(true);
-    expect(privateRes.body?.personalRank?.player_id).toBe('user-123');
+    expect(privateRes.body?.personalRank?.playerId).toBe('user-123');
   });
 });
 

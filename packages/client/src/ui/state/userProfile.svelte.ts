@@ -13,13 +13,17 @@ import {
   deleteFromTable,
   fetchProfileRowWithFallback,
   type Json,
+  type LeaderboardCategory,
+  type LeaderboardEntry,
   type PostgrestRequestConfig,
   type ProfileSelectedRow,
-  type TableRow
+  type TableRow,
+  type UserRole
 } from '@legacyx/core';
 import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
+import { apiFetch } from '../../net/apiClient.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
@@ -38,8 +42,7 @@ import {
   type DailyMissionTemplate
 } from '../config/cosmeticsCatalog.js';
 
-export type UserRole = 'superadmin' | 'representante' | 'jugador';
-export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
+export type { UserRole, LeaderboardCategory, LeaderboardEntry };
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
   'elo',
   'goals',
@@ -71,20 +74,6 @@ export interface PlayerRankingStats {
   assists: number;
   saves: number;
   mvpCount: number;
-}
-
-export interface LeaderboardEntry {
-  position: number;
-  playerId: string;
-  username: string;
-  metricValue: number;
-  elo: number;
-  avatarUrl?: string | null;
-  avatarPresetId?: string;
-  equippedFrameId?: string;
-  equippedTagId?: string | null;
-  level?: number;
-  prestige?: number;
 }
 
 export interface DailyMissionState extends DailyMissionTemplate {
@@ -1546,42 +1535,31 @@ class UserProfileStore {
       try {
         void this.fetchSeasonLeaderboardSlice(category, force);
         if (this.serverLeaderboardApiAvailable !== false) {
-          const apiRes = await this.tryServerApi(
-            `/api/leaderboard?category=${encodeURIComponent(category)}&scope=all_time&limit=50${
-              this.id ? `&playerId=${encodeURIComponent(this.id)}` : ''
-            }`
-          );
-          if (!apiRes.handled) {
+          const apiRes = await apiFetch('/api/leaderboard', {
+            query: {
+              category,
+              scope: 'all_time',
+              limit: 50,
+              ...(this.id ? { playerId: this.id } : {})
+            }
+          }).catch(() => null);
+          if (!apiRes || !apiRes.data) {
             this.serverLeaderboardApiAvailable = false;
           } else if (apiRes.ok) {
             this.serverLeaderboardApiAvailable = true;
-            const rows = Array.isArray(apiRes.data?.entries ?? apiRes.data?.leaderboard)
-              ? (apiRes.data.entries ?? apiRes.data.leaderboard)
-              : [];
-            const mapped: LeaderboardEntry[] = rows
-              .filter((r: any) => r?.username && !/^inv_/i.test(String(r.username)))
-              .map((r: any) => ({
-                position: Number(r.position),
-                playerId: String(r.player_id ?? r.playerId),
-                username: String(r.username),
-                metricValue: Number(r.metric_value ?? r.metricValue ?? 0),
-                elo: Number(r.elo ?? 1000),
-                avatarUrl: r.avatar_url ?? r.avatarUrl ?? null,
-                avatarPresetId: r.avatar_preset_id ?? r.avatarPresetId ?? 'preset_cyber_01',
-                equippedFrameId: r.equipped_frame_id ?? r.equippedFrameId ?? 'frame_default',
-                equippedTagId: r.equipped_tag_id ?? r.equippedTagId ?? null,
-                level: r.level !== undefined ? Math.max(1, Number(r.level)) : 1,
-                prestige: r.prestige !== undefined ? Math.max(0, Number(r.prestige)) : 0
-              }));
+            const rows = Array.isArray(apiRes.data.entries) ? apiRes.data.entries : [];
+            const mapped: LeaderboardEntry[] = rows.filter(
+              (r) => Boolean(r?.username) && !/^inv_/i.test(r.username)
+            );
 
             this.leaderboardByCategory[category] = mapped;
             this.leaderboardLoadedByCategory[category] = true;
             this.leaderboardFetchedAt[category] = Date.now();
 
-            const pr = apiRes.data?.personalRank;
+            const pr = apiRes.data.personalRank;
             if (pr) {
               const summary: PersonalRankSummary = {
-                position: Number(pr.position ?? pr.rank_position ?? 0),
+                position: Number(pr.position ?? 0),
                 elo: Number(pr.elo ?? this.elo),
                 goals: Number(pr.goals ?? this.stats.goals),
                 assists: Number(pr.assists ?? this.stats.assists),
@@ -1790,19 +1768,19 @@ class UserProfileStore {
       return this.seasonLeaderboardInFlight[category];
     }
 
-    const mapRows = (rows: any[]): LeaderboardEntry[] =>
+    const mapRpcRows = (rows: any[]): LeaderboardEntry[] =>
       rows
         .filter((r: any) => r?.username && !/^inv_/i.test(String(r.username)))
         .map((r: any) => ({
           position: Number(r.position),
-          playerId: String(r.player_id ?? r.playerId),
+          playerId: String(r.player_id),
           username: String(r.username),
-          metricValue: Number(r.metric_value ?? r.metricValue ?? 0),
+          metricValue: Number(r.metric_value ?? 0),
           elo: Number(r.elo ?? 1000),
-          avatarUrl: r.avatar_url ?? r.avatarUrl ?? null,
-          avatarPresetId: r.avatar_preset_id ?? r.avatarPresetId ?? 'preset_cyber_01',
-          equippedFrameId: r.equipped_frame_id ?? r.equippedFrameId ?? 'frame_default',
-          equippedTagId: r.equipped_tag_id ?? r.equippedTagId ?? null,
+          avatarUrl: r.avatar_url ?? null,
+          avatarPresetId: r.avatar_preset_id ?? 'preset_cyber_01',
+          equippedFrameId: r.equipped_frame_id ?? 'frame_default',
+          equippedTagId: r.equipped_tag_id ?? null,
           level: r.level !== undefined ? Math.max(1, Number(r.level)) : 1,
           prestige: r.prestige !== undefined ? Math.max(0, Number(r.prestige)) : 0
         }));
@@ -1810,29 +1788,33 @@ class UserProfileStore {
     const task = (async () => {
       try {
         if (this.serverLeaderboardApiAvailable !== false) {
-          const apiRes = await this.tryServerApi(
-            `/api/leaderboard?category=${encodeURIComponent(category)}&scope=season&seasonId=${encodeURIComponent(this.activeSeasonId)}&limit=50${
-              this.id ? `&playerId=${encodeURIComponent(this.id)}` : ''
-            }`
-          );
-          if (apiRes.handled && apiRes.ok) {
-            if (typeof apiRes.data?.season?.id === 'string' && apiRes.data.season.id) {
-              this.activeSeasonId = apiRes.data.season.id;
+          const apiRes = await apiFetch('/api/leaderboard', {
+            query: {
+              category,
+              scope: 'season',
+              seasonId: this.activeSeasonId,
+              limit: 50,
+              ...(this.id ? { playerId: this.id } : {})
             }
-            if (typeof apiRes.data?.season?.name === 'string' && apiRes.data.season.name) {
-              this.activeSeasonName = apiRes.data.season.name;
+          }).catch(() => null);
+          if (apiRes && apiRes.ok && apiRes.data) {
+            if (typeof apiRes.data.seasonId === 'string' && apiRes.data.seasonId) {
+              this.activeSeasonId = apiRes.data.seasonId;
             }
-            const rawRows = Array.isArray(apiRes.data?.entries ?? apiRes.data?.leaderboard)
-              ? (apiRes.data.entries ?? apiRes.data.leaderboard)
-              : [];
-            const mapped = mapRows(rawRows);
+            if (typeof apiRes.data.seasonName === 'string' && apiRes.data.seasonName) {
+              this.activeSeasonName = apiRes.data.seasonName;
+            }
+            const rawRows = Array.isArray(apiRes.data.entries) ? apiRes.data.entries : [];
+            const mapped = rawRows.filter(
+              (r) => Boolean(r?.username) && !/^inv_/i.test(r.username)
+            );
             this.seasonLeaderboardByCategory[category] = mapped;
             this.seasonLeaderboardLoadedByCategory[category] = true;
             this.seasonLeaderboardFetchedAt[category] = Date.now();
-            const pr = apiRes.data?.personalRank;
+            const pr = apiRes.data.personalRank;
             if (pr) {
               this.personalSeasonRankByCategory[category] = {
-                position: Number(pr.position ?? pr.rank_position ?? 0),
+                position: Number(pr.position ?? 0),
                 elo: Number(pr.elo ?? 1000),
                 goals: Number(pr.goals ?? 0),
                 assists: Number(pr.assists ?? 0),
@@ -1872,7 +1854,7 @@ class UserProfileStore {
 
         const [rows, prData] = await Promise.all([lbPromise, prPromise]);
         if (Array.isArray(rows)) {
-          const mapped = mapRows(rows);
+          const mapped = mapRpcRows(rows);
           if (typeof rows[0]?.season_id === 'string' && rows[0].season_id) {
             this.activeSeasonId = rows[0].season_id;
           }

@@ -186,7 +186,9 @@ import {
   PLAYER_POSITIONS
 } from './game/GameConfig';
 
-export type * from './protocol/Signaling';
+export * from './protocol/DomainDtos';
+export * from './protocol/Signaling';
+export type * from './protocol/HttpApi';
 export type * from './protocol/ControlMessages';
 export { JitterBuffer, hermite, type BufferedSnapshot, type AnySnapshot, type InterpolationMode } from './protocol/JitterBuffer';
 

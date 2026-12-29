@@ -1,83 +1,26 @@
+import type {
+  ClubAnnouncementEntry,
+  ClubInviteEntry,
+  ClubKitSpec,
+  ClubLeaderboardEntry,
+  ClubMemberEntry,
+  ClubRecord,
+  ClubRole
+} from '@legacyx/core';
 import { userProfile } from './userProfile.svelte.js';
 import { gameUI } from './gameUI.svelte.js';
-import { resolveApiUrl } from '../../net/apiBase.js';
+import { apiFetch } from '../../net/apiClient.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 
-export interface ClubKitSpec {
-  pattern: string;
-  primaryColor: string;
-  secondaryColor: string;
-  tertiaryColor: string;
-  hasOutline?: boolean;
-  outline?: boolean;
-  outlineColor?: string;
-}
-
-export interface ClubRecord {
-  id: string;
-  name: string;
-  acronym: string;
-  crest_id: string;
-  primary_color: string;
-  secondary_color: string;
-  accent_color: string;
-  outline_color?: string;
-  kit_home: ClubKitSpec;
-  kit_away: ClubKitSpec;
-  description: string;
-  president_id: string;
-  club_elo: number;
-  matches_played: number;
-  wins: number;
-}
-
-export interface ClubMemberEntry {
-  userId: string;
-  role: 'president' | 'captain' | 'member';
-  joinedAt: string;
-  username: string;
-  avatarUrl: string | null;
-  avatarPresetId: string;
-  equippedFrameId: string;
-  equippedTagId: string | null;
-  level: number;
-  prestige: number;
-}
-
-export interface ClubAnnouncementEntry {
-  id: string;
-  title: string;
-  content: string;
-  pinned: boolean;
-  created_at: string;
-}
-
-export interface ClubInviteEntry {
-  id: string;
-  club_id: string;
-  created_at: string;
-  club: {
-    id: string;
-    name: string;
-    acronym: string;
-    crest_id: string;
-    primary_color: string;
-    accent_color: string;
-  } | null;
-}
-
-export interface ClubLeaderboardEntry {
-  club_id: string;
-  name: string;
-  acronym: string;
-  crest_id: string;
-  primary_color: string;
-  accent_color: string;
-  club_elo: number;
-  matches_played: number;
-  wins: number;
-  member_count: number;
-}
+export type {
+  ClubKitSpec,
+  ClubRecord,
+  ClubMemberEntry,
+  ClubAnnouncementEntry,
+  ClubInviteEntry,
+  ClubLeaderboardEntry,
+  ClubRole
+};
 
 export const CLUB_CREATION_COST_COINS = 500;
 export const CLUB_CREATION_MIN_LEVEL = 5;
@@ -119,38 +62,33 @@ class ClubStore {
     if (typeof fetch !== 'function') return;
     this.isLoading = true;
     try {
+      const cleanQuery = searchQuery.trim();
       const [dirRes, lbRes] = await Promise.all([
-        fetch(resolveApiUrl(`/api/clubs${searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : ''}`)),
-        fetch(resolveApiUrl('/api/clubs/leaderboard?limit=50'))
+        apiFetch('/api/clubs', { query: cleanQuery ? { q: cleanQuery } : undefined }),
+        apiFetch('/api/clubs/leaderboard', { query: { limit: 50 } })
       ]);
-      if (dirRes.ok) {
-        const d = await dirRes.json().catch(() => null);
-        if (Array.isArray(d?.clubs)) this.directory = d.clubs;
+      if (dirRes.ok && Array.isArray(dirRes.data?.clubs)) {
+        this.directory = dirRes.data.clubs;
       }
-      if (lbRes.ok) {
-        const l = await lbRes.json().catch(() => null);
-        if (Array.isArray(l?.clubs)) this.leaderboard = l.clubs;
+      if (lbRes.ok && Array.isArray(lbRes.data?.clubs)) {
+        this.leaderboard = lbRes.data.clubs;
       }
 
       if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.jwt) {
         const token = await this.getToken();
         if (!token) return;
-        const meRes = await fetch(resolveApiUrl('/api/clubs/me'), {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (meRes.ok) {
-          const me = await meRes.json().catch(() => null);
-          if (me?.success) {
-            this.myClub = me.club ?? null;
-            this.myRole = me.myRole ?? null;
-            if (this.myClub) {
-              void syncPlayGamesProgress({ hasClub: true });
-            }
-            this.members = Array.isArray(me.members) ? me.members : [];
-            this.announcements = Array.isArray(me.announcements) ? me.announcements : [];
-            this.pendingInvites = Array.isArray(me.invites) ? me.invites : [];
-            gameUI.setClubKits(this.myClub);
+        const meRes = await apiFetch('/api/clubs/me', { token });
+        if (meRes.ok && meRes.data?.success) {
+          const me = meRes.data;
+          this.myClub = me.club ?? null;
+          this.myRole = me.myRole ?? null;
+          if (this.myClub) {
+            void syncPlayGamesProgress({ hasClub: true });
           }
+          this.members = Array.isArray(me.members) ? me.members : [];
+          this.announcements = Array.isArray(me.announcements) ? me.announcements : [];
+          this.pendingInvites = Array.isArray(me.invites) ? me.invites : [];
+          gameUI.setClubKits(this.myClub);
         }
       }
     } catch {
@@ -175,16 +113,12 @@ class ClubStore {
       return { ok: false, error: 'Requiere cuenta oficial verificada.' };
     }
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/create'), {
+      const { ok, data } = await apiFetch('/api/clubs/create', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
+        token,
+        body: payload
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) {
+      if (!ok || !data?.success) {
         this.actionError = data?.error || 'No se pudo fundar el club.';
         return { ok: false, error: this.actionError ?? undefined };
       }
@@ -202,16 +136,12 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/invite'), {
+      const { ok, data } = await apiFetch('/api/clubs/invite', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ targetUserId })
+        token,
+        body: { targetUserId }
       });
-      const data = await res.json().catch(() => ({}));
-      return res.ok && data?.success ? { ok: true } : { ok: false, error: data?.error || 'No se pudo invitar.' };
+      return ok && data?.success ? { ok: true } : { ok: false, error: data?.error || 'No se pudo invitar.' };
     } catch {
       return { ok: false, error: 'Error de red.' };
     }
@@ -221,16 +151,12 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/invite/respond'), {
+      const { ok, data } = await apiFetch('/api/clubs/invite/respond', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ inviteId, accept })
+        token,
+        body: { inviteId, accept }
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error.' };
+      if (!ok || !data?.success) return { ok: false, error: data?.error || 'Error.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -251,16 +177,12 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/identity'), {
+      const { ok, data } = await apiFetch('/api/clubs/identity', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
+        token,
+        body: payload
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo guardar identidad.' };
+      if (!ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo guardar identidad.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -272,16 +194,12 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/promote'), {
+      const { ok, data } = await apiFetch('/api/clubs/promote', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ targetUserId, role })
+        token,
+        body: { targetUserId, role }
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo actualizar el cargo.' };
+      if (!ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo actualizar el cargo.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -293,16 +211,12 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/member/remove'), {
+      const { ok, data } = await apiFetch('/api/clubs/member/remove', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ targetUserId: targetUserId ?? null })
+        token,
+        body: { targetUserId: targetUserId ?? null }
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Operación fallida.' };
+      if (!ok || !data?.success) return { ok: false, error: data?.error || 'Operación fallida.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -314,16 +228,12 @@ class ClubStore {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/announcements'), {
+      const { ok, data } = await apiFetch('/api/clubs/announcements', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ title, content })
+        token,
+        body: { title, content }
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error publicando anuncio.' };
+      if (!ok || !data?.success) return { ok: false, error: data?.error || 'Error publicando anuncio.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -374,23 +284,19 @@ class ClubStore {
       return { ok: false, error: 'Sesión requerida.' };
     }
     try {
-      const res = await fetch(resolveApiUrl('/api/clubs/identity'), {
+      const { ok, data } = await apiFetch('/api/clubs/identity', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
+        token,
+        body: {
           primaryColor: kitHome.primaryColor,
           secondaryColor: kitHome.secondaryColor,
           accentColor: kitAway.primaryColor,
           outlineColor: kitHome.hasOutline === false ? 'none' : '#000000',
           kitHome,
           kitAway
-        })
+        }
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) {
+      if (!ok || !data?.success) {
         const msg = data?.error || 'No se pudo guardar en la nube.';
         this.clubKitsSyncStatus = 'error';
         this.clubKitsSyncError = msg;
