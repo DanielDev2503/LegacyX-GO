@@ -1,5 +1,8 @@
 import { mount } from 'svelte';
-import App from './App.svelte';
+import AppRoot from './AppRoot.svelte';
+import { registerGlobalErrorHandlers } from './controllers/utils/globalErrorHandlers';
+
+registerGlobalErrorHandlers();
 
 const target = document.getElementById('app');
 if (!target) {
@@ -7,6 +10,6 @@ if (!target) {
 }
 
 target.replaceChildren();
-const app = mount(App, { target });
+const app = mount(AppRoot, { target });
 
 export default app;

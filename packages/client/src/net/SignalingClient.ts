@@ -207,6 +207,8 @@ export class SignalingClient {
   private intentionalDisconnect = false;
   private lastPongReceivedAt = 0;
   private activeHostedRoom: { roomId: string; reclaimToken?: string; previousPeerId: string } | null = null;
+  private activeGuestRoom: { roomId: string; password?: string; nickname?: string; isGuest?: boolean } | null = null;
+  private reclaimInFlight: boolean = false;
   private listeners = new Map<string, Set<EventCallback>>();
   private connectPromise: Promise<void> | null = null;
   private static readonly HEARTBEAT_INTERVAL_MS = 15_000;
@@ -252,7 +254,7 @@ export class SignalingClient {
     this.resetIcePromise();
     if (autoConnect && typeof window !== 'undefined') {
       Promise.resolve().then(() => {
-        void this.ensureConnected();
+        void this.ensureConnected().catch(() => {});
       });
     }
   }
@@ -669,7 +671,7 @@ export class SignalingClient {
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.intentionalDisconnect && !this.sessionReplaced && !this.isOpen()) {
-        void this.ensureConnected();
+        void this.ensureConnected().catch(() => {});
       }
     }, delayMs);
   }
@@ -677,13 +679,56 @@ export class SignalingClient {
   public setActiveHostedRoom(roomId: string | null, reclaimToken?: string | null): void {
     if (!roomId) {
       this.activeHostedRoom = null;
+      this.reclaimInFlight = false;
       return;
     }
+    this.activeGuestRoom = null;
     this.activeHostedRoom = {
       roomId,
       reclaimToken: reclaimToken ?? this.activeHostedRoom?.reclaimToken,
       previousPeerId: this.peerId
     };
+  }
+
+  public setActiveGuestRoom(
+    roomId: string | null,
+    password?: string,
+    meta?: { nickname?: string; isGuest?: boolean }
+  ): void {
+    if (!roomId) {
+      this.activeGuestRoom = null;
+      return;
+    }
+    this.activeHostedRoom = null;
+    this.reclaimInFlight = false;
+    this.activeGuestRoom = {
+      roomId,
+      password: password !== undefined ? password : this.activeGuestRoom?.password,
+      nickname: meta?.nickname ?? this.activeGuestRoom?.nickname,
+      isGuest: meta?.isGuest ?? this.activeGuestRoom?.isGuest
+    };
+  }
+
+  public isReclaimingHostedRoom(): boolean {
+    return this.reclaimInFlight;
+  }
+
+  private rejoinGuestRoom(): void {
+    if (!this.activeGuestRoom || !this.isOpen()) return;
+    const activeToken = this.accessToken ?? readStoredAccessToken();
+    if (activeToken) {
+      this.accessToken = activeToken;
+    }
+    this.send({
+      type: 'join_room',
+      roomId: this.activeGuestRoom.roomId,
+      ...(this.activeGuestRoom.password !== undefined ? { password: this.activeGuestRoom.password } : {}),
+      ...(this.activeGuestRoom.nickname ? { nickname: this.activeGuestRoom.nickname } : {}),
+      ...(this.activeGuestRoom.isGuest !== undefined ? { isGuest: this.activeGuestRoom.isGuest } : {}),
+      userId: this.userId ?? undefined,
+      clientSessionId: this.clientSessionId,
+      ...(activeToken ? { accessToken: activeToken } : {})
+    });
   }
 
   public reclaimRoom(roomId: string, reclaimToken?: string): void {
@@ -713,15 +758,24 @@ export class SignalingClient {
     }
 
     this.resetIcePromise();
-    const promise = new Promise<void>((resolve) => {
-      let settled = false;
-      const settleConnect = () => {
+    let settled = false;
+    let promise: Promise<void> | null = null;
+    promise = new Promise<void>((resolve, reject) => {
+      const settleResolve = () => {
         if (settled) return;
         settled = true;
-        if (this.connectPromise === promise) {
+        if (promise && this.connectPromise === promise) {
           this.connectPromise = null;
         }
         resolve();
+      };
+      const settleReject = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        if (promise && this.connectPromise === promise) {
+          this.connectPromise = null;
+        }
+        reject(err);
       };
 
       try {
@@ -757,13 +811,19 @@ export class SignalingClient {
             });
           }
           if (this.activeHostedRoom) {
+            this.reclaimInFlight = true;
             this.reclaimRoom(this.activeHostedRoom.roomId, this.activeHostedRoom.reclaimToken);
+          } else if (this.activeGuestRoom) {
+            this.reclaimInFlight = false;
+            this.rejoinGuestRoom();
           } else {
+            this.reclaimInFlight = false;
             this.joinLobby();
             this.requestRooms();
           }
           if (this.onConnected) this.onConnected();
-          settleConnect();
+          this.emit('CONNECTED', { peerId: this.peerId });
+          settleResolve();
         };
 
         socket.onmessage = (event) => {
@@ -776,6 +836,7 @@ export class SignalingClient {
                 this.setActiveHostedRoom(msg.roomId, msg.reclaimToken);
               }
             } else if (msg.type === 'ROOM_RECLAIMED' && typeof msg.roomId === 'string') {
+              this.reclaimInFlight = false;
               if (
                 !this.hasAdoptedServerPeerId &&
                 typeof msg.hostPeerId === 'string' &&
@@ -960,6 +1021,7 @@ export class SignalingClient {
           this.stopPingLoop();
           this.pingMs = null;
           this.isConnected = false;
+          this.reclaimInFlight = false;
           this.ws = null;
           this.clearPendingRoomProbes();
           if (ev?.code === 4001 || ev?.reason === 'SESSION_REPLACED') {
@@ -970,7 +1032,13 @@ export class SignalingClient {
           if (this.onDisconnected) this.onDisconnected();
           this.emit('telemetry', { pingMs: null, onlineCount: this.onlineCount });
           this.emit('DISCONNECTED', { code: ev?.code, reason: ev?.reason });
-          settleConnect();
+          settleReject(
+            new Error(
+              ev?.reason
+                ? `Signaling WebSocket closed (${ev.code ?? 'unknown'}): ${ev.reason}`
+                : `Signaling WebSocket closed (${ev?.code ?? 'unknown'})`
+            )
+          );
           if (!this.intentionalDisconnect && !this.sessionReplaced) {
             this.scheduleAutoReconnect();
           }
@@ -981,19 +1049,27 @@ export class SignalingClient {
           this.stopPingLoop();
           this.pingMs = null;
           this.isConnected = false;
+          this.reclaimInFlight = false;
           this.clearPendingRoomProbes();
-          settleConnect();
+          settleReject(new Error('Signaling WebSocket connection error'));
         };
-      } catch {
+      } catch (err) {
         this.stopPingLoop();
         this.pingMs = null;
         this.isConnected = false;
+        this.reclaimInFlight = false;
+        this.ws = null;
         this.clearPendingRoomProbes();
-        settleConnect();
+        if (!this.intentionalDisconnect && !this.sessionReplaced) {
+          this.scheduleAutoReconnect();
+        }
+        settleReject(err instanceof Error ? err : new Error(String(err || 'Signaling WebSocket connection failed')));
       }
     });
 
-    this.connectPromise = promise;
+    if (!settled) {
+      this.connectPromise = promise;
+    }
     return promise;
   }
 
@@ -1134,12 +1210,14 @@ export class SignalingClient {
     if (this.connectPromise || (this.ws && (this.ws.readyState === open || this.ws.readyState === connecting))) {
       return;
     }
-    void this.ensureConnected();
+    void this.ensureConnected().catch(() => {});
   }
 
   public disconnect(): void {
     this.intentionalDisconnect = true;
     this.activeHostedRoom = null;
+    this.activeGuestRoom = null;
+    this.reclaimInFlight = false;
     this.clearReconnectTimer();
     this.stopPingLoop();
     this.pingMs = null;

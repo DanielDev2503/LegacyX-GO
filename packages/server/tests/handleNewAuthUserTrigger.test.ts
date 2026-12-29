@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationPath = path.resolve(
   __dirname,
-  '../../../supabase/migrations/20261229120000_deduplicate_derived_usernames_trigger.sql'
+  '../../../supabase/migrations/20261229120100_deduplicate_derived_usernames_trigger.sql'
 );
 
 describe('handle_new_auth_user trigger username deduplication migration', () => {

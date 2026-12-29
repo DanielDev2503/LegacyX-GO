@@ -56,12 +56,15 @@ describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
       expect(engine.physicsWorld.kickoffContext).toBeNull();
     });
 
-    it('keeps kickoff barriers enforced in normal matches even if possessingTeam has 0 players on pitch', () => {
+    it('enforces kickoff barriers in 1v1+ normal matches, unblocks empty-team kickoffs after goals or disconnects, and resumes clock in 0v0', () => {
       engine.isPracticeMode = false;
-      const soloRed = new Player({ id: 'r1', name: 'RedAlone', team: 'red', isHost: true });
-      engine.addPlayer(soloRed);
+      const redPlayer = new Player({ id: 'r1', name: 'RedPlayer', team: 'red', isHost: true });
+      const bluePlayer = new Player({ id: 'b1', name: 'BluePlayer', team: 'blue' });
+      engine.addPlayer(redPlayer);
+      engine.addPlayer(bluePlayer);
       engine.fsm.currentState = MatchPhase.PLAYING;
 
+      // 1v1: possessing team (Blue) has active players -> Red is strictly blocked outside center circle
       engine.kickoffState = {
         active: true,
         mode: 'TEAM_KICKOFF',
@@ -69,17 +72,59 @@ describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
       };
       engine.updatePhysicsKickoffContext();
 
-      const disc = engine.playerDiscs.get('r1')!;
+      const redDisc = engine.playerDiscs.get('r1')!;
       engine.ball.pos.set(300, 0);
-      disc.pos.set(-120, 0);
-      disc.vel.set(240, 0);
+      redDisc.pos.set(-120, 0);
+      redDisc.vel.set(240, 0);
 
       const inputs = new Map<string, number>([['r1', INPUT_RIGHT]]);
       for (let i = 0; i < 30; i++) {
         engine.tick(inputs);
       }
+      expect(redDisc.pos.x).toBeLessThanOrEqual(-redDisc.radius + 0.01);
 
-      expect(disc.pos.x).toBeLessThanOrEqual(-disc.radius + 0.01);
+      // Blue disconnects -> possessing team becomes empty -> kickoff reconciles to NEUTRAL and clears kickoffContext
+      engine.removePlayer('b1');
+      expect(engine.kickoffState.mode).toBe('NEUTRAL');
+      expect(engine.kickoffState.possessingTeam).toBeNull();
+      expect(engine.physicsWorld.kickoffContext).toBeNull();
+
+      // Red can reach the ball at (0, 0) and deactivate kickoff to resume play
+      engine.ball.pos.set(0, 0);
+      engine.ball.vel.set(0, 0);
+      redDisc.pos.set(-120, 0);
+      redDisc.vel.set(0, 0);
+      for (let i = 0; i < 90 && engine.kickoffState.active; i++) {
+        engine.tick(inputs);
+      }
+      expect(engine.kickoffState.active).toBe(false);
+
+      // Score a goal in 1v0 -> post-goal celebration transitions to NEUTRAL kickoff (unblocked)
+      const rightGoalX = engine.stadium.halfWidth + engine.ball.radius + 6;
+      engine.ball.pos.set(rightGoalX, 0);
+      engine.ball.vel.set(120, 0);
+      engine.tick(new Map());
+      expect(engine.fsm.currentState).toBe(MatchPhase.GOAL_CELEBRATION);
+      for (let i = 0; i < 180; i++) {
+        engine.tick(new Map());
+      }
+      expect(engine.kickoffState.active).toBe(true);
+      expect(engine.kickoffState.mode).toBe('NEUTRAL');
+      expect(engine.kickoffState.possessingTeam).toBeNull();
+      expect(engine.physicsWorld.kickoffContext).toBeNull();
+
+      // Fast-forward countdown into PLAYING, then remove last player (0v0) -> kickoff deactivates and clock resumes
+      for (let i = 0; i < 180; i++) {
+        engine.tick(new Map());
+      }
+      expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+      const ticksBeforeEmpty = engine.activePlayTicks;
+      engine.removePlayer('r1');
+      expect(engine.kickoffState.active).toBe(false);
+      for (let i = 0; i < 60; i++) {
+        engine.tick(new Map());
+      }
+      expect(engine.activePlayTicks).toBe(ticksBeforeEmpty + 60);
     });
 
     it('respects unlimited timeLimit=0 / scoreLimit=0 vs explicit scoreLimit=2 victory trigger', () => {

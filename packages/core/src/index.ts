@@ -486,6 +486,9 @@ export class EngineInstance {
         this.resetPositions();
       }
       this.emit('state_change', { newState, prevState });
+      if (newState === MatchPhase.KICKOFF) {
+        this.reconcileKickoffPossession();
+      }
     };
 
     this.fsm.onMatchEnd = (winner) => {
@@ -707,7 +710,33 @@ export class EngineInstance {
   }
 
   public shouldBypassKickoffBarriers(): boolean {
-    return this.isPracticeMode === true;
+    if (this.isPracticeMode === true) return true;
+    if (!this.isNeutralKickoff && this.getTeamPlayerCount(this.kickoffPossessingTeam) === 0) {
+      return true;
+    }
+    return false;
+  }
+
+  public reconcileKickoffPossession(): void {
+    const redCount = this.getTeamPlayerCount('red');
+    const blueCount = this.getTeamPlayerCount('blue');
+
+    if (redCount === 0 && blueCount === 0) {
+      this.isNeutralKickoff = true;
+      this.world.kickoffContext = null;
+      if (this.fsm.state === MatchPhase.KICKOFF) {
+        this.fsm.startPlaying();
+      }
+      return;
+    }
+
+    if (!this.isNeutralKickoff) {
+      const possessingCount = this.kickoffPossessingTeam === 'red' ? redCount : blueCount;
+      if (possessingCount === 0) {
+        this.isNeutralKickoff = true;
+        this.world.kickoffContext = null;
+      }
+    }
   }
 
   public addPlayer(id: number, team: 'red' | 'blue' | 'spec'): Disc {
@@ -803,6 +832,7 @@ export class EngineInstance {
     this.playerNames.delete(id);
     this.botConfigs.delete(id);
     this.playerLoadouts.delete(id);
+    this.reconcileKickoffPossession();
   }
 
   public setPlayerLoadout(id: number, loadout: PlayerCosmeticLoadout): void {
@@ -870,6 +900,7 @@ export class EngineInstance {
       player.prevPos.set(coords.x, coords.y);
       player.vel.set(0, 0);
       player.stamina = 100;
+      this.reconcileKickoffPossession();
       return;
     }
 
@@ -906,6 +937,7 @@ export class EngineInstance {
       player.vel.set(0, 0);
       player.stamina = 100;
     }
+    this.reconcileKickoffPossession();
   }
 
   public resetPositions(): void {
@@ -1868,6 +1900,7 @@ export class EngineInstance {
     this.preNetIsCurve = false;
     this.isNeutralKickoff = false;
     this.kickoffPossessingTeam = scoringTeam === 'red' ? 'blue' : 'red';
+    this.reconcileKickoffPossession();
     this.fsm.registerGoal(scoringTeam);
     if (this.fsm.state === MatchPhase.GOAL || this.fsm.state === MatchPhase.CELEBRATION) {
       const durTicks =
@@ -2236,6 +2269,10 @@ export class EngineInstance {
     for (let i = 0; i < this.stalePlayerIds.length; i++) {
       target.removePlayer(this.stalePlayerIds[i]!);
     }
+
+    target.isNeutralKickoff = this.isNeutralKickoff;
+    target.kickoffPossessingTeam = this.kickoffPossessingTeam;
+    target.fsm.currentState = this.fsm.currentState;
 
     for (const [id, srcDisc] of this.players.entries()) {
       const srcTeam = this.playerTeams.get(id) ?? 'spec';

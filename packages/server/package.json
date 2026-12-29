@@ -6,7 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "check": "tsc --noEmit",
-    "test": "node ../core/node_modules/vitest/vitest.mjs run",
+    "test": "vitest run",
     "host:dedicated": "tsx src/headless/DedicatedHost.ts --config ./room.config.json",
     "host:bots": "tsx src/headless/DedicatedHost.ts --config ./room.config.json"
   },
@@ -18,6 +18,7 @@
     "@types/node": "^20.11.0",
     "@types/ws": "^8.5.10",
     "tsx": "^4.7.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "vitest": "^5.0.5"
   }
 }
