@@ -133,8 +133,6 @@
     } else {
       void clubStore.loadClubState();
     }
-    void userProfile.prefetchAllLeaderboards();
-    userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory);
     autoProbeVisibleRooms();
   });
 

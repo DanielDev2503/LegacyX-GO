@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { userProfile, type LeaderboardCategory, type LeaderboardEntry, type PersonalRankSummary } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -57,6 +58,10 @@
   const personalAllTime = $derived(
     userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank
   );
+
+  onMount(() => {
+    userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory);
+  });
 
   function selectCategory(cat: LeaderboardCategory) {
     soundFX.playUIClick();

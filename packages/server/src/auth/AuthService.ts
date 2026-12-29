@@ -373,6 +373,14 @@ const DEFAULT_SUPABASE_HEALTH_CACHE_TTL_MS = 20_000;
 const MIN_SUPABASE_HEALTH_CACHE_TTL_MS = 15_000;
 const MAX_SUPABASE_HEALTH_CACHE_TTL_MS = 30_000;
 const DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS = 2_000;
+const DEFAULT_LEADERBOARD_CACHE_TTL_MS = 20_000;
+
+interface CachedLeaderboardSlice {
+  entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }>;
+  seasonId: string;
+  seasonName: string;
+  expiresAt: number;
+}
 
 export class AuthService {
   private readonly supabaseUrl: string;
@@ -380,11 +388,15 @@ export class AuthService {
   private readonly serviceRoleKey: string;
   private readonly tokenSecret: string;
   private readonly superadminIdentifiers: Set<string>;
+  private readonly leaderboardCacheTtlMs: number;
+  private readonly leaderboardCache = new Map<string, CachedLeaderboardSlice>();
+  private readonly leaderboardInFlight = new Map<string, Promise<CachedLeaderboardSlice>>();
+  private leaderboardCacheGeneration: number = 0;
   private cachedHealthResult: SupabaseHealthCheckResult | null = null;
   private cachedHealthExpiresAt: number = 0;
   private inFlightHealthCheck: Promise<SupabaseHealthCheckResult> | null = null;
 
-  constructor() {
+  constructor(options?: { leaderboardCacheTtlMs?: number }) {
     this.supabaseUrl = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
     this.apiKey =
       process.env.SUPABASE_PUBLISHABLE_KEY ||
@@ -398,6 +410,20 @@ export class AuthService {
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean)
     );
+    const envLeaderboardTtl = Number(process.env.LEADERBOARD_CACHE_TTL_MS);
+    const rawLeaderboardTtl =
+      options?.leaderboardCacheTtlMs !== undefined
+        ? options.leaderboardCacheTtlMs
+        : Number.isFinite(envLeaderboardTtl) && envLeaderboardTtl > 0
+          ? envLeaderboardTtl
+          : DEFAULT_LEADERBOARD_CACHE_TTL_MS;
+    this.leaderboardCacheTtlMs = Math.max(0, Math.floor(rawLeaderboardTtl));
+  }
+
+  public clearLeaderboardCache(): void {
+    this.leaderboardCacheGeneration += 1;
+    this.leaderboardCache.clear();
+    this.leaderboardInFlight.clear();
   }
 
   public resetHealthCheckCache(): void {
@@ -1154,6 +1180,89 @@ export class AuthService {
     }
   }
 
+  private async fetchLeaderboardSliceCached(
+    safeCategory: LeaderboardCategory,
+    safeScope: 'season' | 'all_time',
+    normalizedSeasonId: string | null,
+    clampedLimit: number
+  ): Promise<CachedLeaderboardSlice> {
+    const seasonKey = normalizedSeasonId
+      ? normalizedSeasonId.toLowerCase()
+      : safeScope === 'all_time'
+        ? 'all_time'
+        : '__active__';
+    const cacheKey = `${safeScope}:${seasonKey}:${safeCategory}:${clampedLimit}`;
+
+    const cached = this.leaderboardCache.get(cacheKey);
+    if (cached) {
+      if (Date.now() < cached.expiresAt) {
+        return cached;
+      }
+      this.leaderboardCache.delete(cacheKey);
+    }
+
+    const existing = this.leaderboardInFlight.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+
+    const generation = this.leaderboardCacheGeneration;
+    const task = (async (): Promise<CachedLeaderboardSlice> => {
+      let entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }> = [];
+      try {
+        entries = await this.callRpc<Array<LeaderboardEntry & { season_id?: string; season_name?: string }>>(
+          'get_leaderboard_v3',
+          {
+            p_category: safeCategory,
+            p_scope: safeScope,
+            p_season_id: normalizedSeasonId,
+            p_limit: clampedLimit
+          }
+        );
+      } catch {
+        try {
+          entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard_v2', {
+            category: safeCategory,
+            limit_count: clampedLimit
+          });
+        } catch {
+          entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
+            category: safeCategory,
+            limit_count: clampedLimit
+          });
+        }
+      }
+
+      const safeEntries = Array.isArray(entries) ? entries : [];
+      const slice: CachedLeaderboardSlice = {
+        entries: safeEntries,
+        seasonId: String(
+          safeEntries[0]?.season_id ||
+            (safeScope === 'all_time' ? 'all_time' : normalizedSeasonId || 'preseason')
+        ),
+        seasonName: String(
+          safeEntries[0]?.season_name ||
+            (safeScope === 'all_time' ? 'ALL-TIME' : 'PRE-TEMPORADA')
+        ),
+        expiresAt: Date.now() + this.leaderboardCacheTtlMs
+      };
+
+      if (this.leaderboardCacheGeneration === generation && this.leaderboardCacheTtlMs > 0) {
+        this.leaderboardCache.set(cacheKey, slice);
+      }
+      return slice;
+    })();
+
+    this.leaderboardInFlight.set(cacheKey, task);
+    try {
+      return await task;
+    } finally {
+      if (this.leaderboardInFlight.get(cacheKey) === task) {
+        this.leaderboardInFlight.delete(cacheKey);
+      }
+    }
+  }
+
   public async getLeaderboard(
     category: LeaderboardCategory = 'elo',
     limit: number = 50,
@@ -1170,67 +1279,59 @@ export class AuthService {
     const safeCategory: LeaderboardCategory =
       category === 'goals' || category === 'assists' || category === 'saves' ? category : 'elo';
     const safeScope: 'season' | 'all_time' = scope === 'all_time' ? 'all_time' : 'season';
-    const clampedLimit = Math.max(1, Math.min(100, limit));
-    let entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }> = [];
-    try {
-      entries = await this.callRpc<Array<LeaderboardEntry & { season_id?: string; season_name?: string }>>(
-        'get_leaderboard_v3',
-        {
-          p_category: safeCategory,
-          p_scope: safeScope,
-          p_season_id: seasonId ?? null,
-          p_limit: clampedLimit
-        }
-      );
-    } catch {
-      try {
-        entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard_v2', {
-          category: safeCategory,
-          limit_count: clampedLimit
-        });
-      } catch {
-        entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
-          category: safeCategory,
-          limit_count: clampedLimit
-        });
-      }
-    }
+    const numericLimit = Number.isFinite(limit) ? Math.floor(limit) : 50;
+    const clampedLimit = Math.max(1, Math.min(100, numericLimit));
+    const normalizedSeasonId =
+      typeof seasonId === 'string' && seasonId.trim() ? seasonId.trim() : null;
+    const normalizedPlayerId =
+      typeof playerId === 'string' && playerId.trim() ? playerId.trim() : undefined;
 
-    let personalRank: any = null;
-    if (playerId) {
-      try {
-        const summaryV3 = await this.callRpc<any[]>('get_player_rank_summary_v3', {
-          p_target_player_id: playerId,
-          p_category: safeCategory,
-          p_scope: safeScope,
-          p_season_id: seasonId ?? null
-        });
-        if (Array.isArray(summaryV3) && summaryV3.length > 0) {
-          personalRank = summaryV3[0];
-        }
-      } catch {
-        const summary = await this.callRpc<any[]>('get_player_rank_summary', {
-          target_player_id: playerId,
-          category: safeCategory
-        });
-        if (Array.isArray(summary) && summary.length > 0) {
-          personalRank = summary[0];
-        }
-      }
-    }
+    const slicePromise = this.fetchLeaderboardSliceCached(
+      safeCategory,
+      safeScope,
+      normalizedSeasonId,
+      clampedLimit
+    );
 
-    const safeEntries = Array.isArray(entries) ? entries : [];
+    const personalRankPromise = normalizedPlayerId
+      ? (async (): Promise<any> => {
+          try {
+            const summaryV3 = await this.callRpc<any[]>('get_player_rank_summary_v3', {
+              p_target_player_id: normalizedPlayerId,
+              p_category: safeCategory,
+              p_scope: safeScope,
+              p_season_id: normalizedSeasonId
+            });
+            if (Array.isArray(summaryV3) && summaryV3.length > 0) {
+              return summaryV3[0];
+            }
+            return null;
+          } catch {
+            const summary = await this.callRpc<any[]>('get_player_rank_summary', {
+              target_player_id: normalizedPlayerId,
+              category: safeCategory
+            });
+            if (Array.isArray(summary) && summary.length > 0) {
+              return summary[0];
+            }
+            return null;
+          }
+        })()
+      : Promise.resolve(null);
+
+    const [slice, personalRank] = await Promise.all([slicePromise, personalRankPromise]);
+
     const resolvedSeasonId =
-      safeEntries[0]?.season_id ||
+      slice.entries[0]?.season_id ||
       personalRank?.season_id ||
-      (safeScope === 'all_time' ? 'all_time' : seasonId || 'preseason');
+      slice.seasonId;
     const resolvedSeasonName =
-      safeEntries[0]?.season_name ||
+      slice.entries[0]?.season_name ||
       personalRank?.season_name ||
-      (safeScope === 'all_time' ? 'ALL-TIME' : 'PRE-TEMPORADA');
+      slice.seasonName;
 
     return {
-      entries: safeEntries,
+      entries: [...slice.entries],
       personalRank,
       scope: safeScope,
       seasonId: String(resolvedSeasonId),
@@ -1450,6 +1551,8 @@ export class AuthService {
           status,
           error: rpcRes?.error || 'Unknown RPC failure'
         });
+      } else if (status === 'COMPLETED') {
+        this.clearLeaderboardCache();
       }
       return rpcRes;
     } catch (err: any) {
@@ -1558,6 +1661,7 @@ export class AuthService {
         false
       );
       if (rpcRes?.success) {
+        this.clearLeaderboardCache();
         return { success: true };
       }
 
@@ -1571,6 +1675,7 @@ export class AuthService {
           getUpstreamHttpTimeoutMs()
         );
         if (adminDelRes.ok) {
+          this.clearLeaderboardCache();
           return { success: true };
         }
       }
