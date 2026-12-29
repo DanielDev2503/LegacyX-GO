@@ -184,8 +184,15 @@ function resetSingletons(): void {
   userProfile.refreshToken = null;
   userProfile.email = '';
   userProfile.username = '';
+  userProfile.displayName = '';
   userProfile.role = 'jugador';
   userProfile.isVerified = false;
+  userProfile.nameChanged = false;
+  userProfile.onUsernameChanged = null;
+  userProfile.userReplays = [];
+  userProfile.isLoadingReplays = false;
+  userProfile.authError = null;
+  userProfile.authNotice = null;
   userProfile.leaderboardCategory = 'elo';
   userProfile.leaderboard = [];
   userProfile.leaderboardByCategory = { elo: [], goals: [], assists: [], saves: [] };
