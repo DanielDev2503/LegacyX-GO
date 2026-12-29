@@ -2,10 +2,7 @@
   import { untrack } from 'svelte';
   import { soundFX } from '../../audio/SoundFX.js';
   import { gameUI } from '../state/gameUI.svelte.js';
-  import type {
-    TutorialControlMode,
-    TutorialControlSummary
-  } from './tutorialControls.js';
+  import type { TutorialControlMode, TutorialControlSummary } from './tutorialControls.js';
 
   interface Props {
     drillIndex: number;
@@ -14,7 +11,7 @@
     onDrillComplete?: (drillIndex: number) => void;
   }
 
-  let { drillIndex, controlMode, keys, onDrillComplete }: Props = $props();
+  const { drillIndex, controlMode, keys, onDrillComplete }: Props = $props();
 
   let canvasEl = $state<HTMLCanvasElement | null>(null);
   let drillCompleted = $state(false);
@@ -487,7 +484,10 @@
         if (sim.bx < FIELD_X + BALL_R) {
           sim.bx = FIELD_X + BALL_R;
           sim.bvx = Math.abs(sim.bvx) * 0.72;
-        } else if (sim.bx > FIELD_X + FIELD_W - BALL_R && (sim.by < GOAL_TOP || sim.by > GOAL_BOTTOM)) {
+        } else if (
+          sim.bx > FIELD_X + FIELD_W - BALL_R &&
+          (sim.by < GOAL_TOP || sim.by > GOAL_BOTTOM)
+        ) {
           sim.bx = FIELD_X + FIELD_W - BALL_R;
           sim.bvx = -Math.abs(sim.bvx) * 0.72;
         }
@@ -748,13 +748,16 @@
     };
   });
 
-  let isTouchUiVisible = $derived(controlMode === 'mobile' || gameUI.isMobileLayout);
+  const isTouchUiVisible = $derived(controlMode === 'mobile' || gameUI.isMobileLayout);
 
-  let activePromptChips = $derived.by(() => {
+  const activePromptChips = $derived.by(() => {
     if (drillIndex === 0) {
       return isTouchUiVisible
         ? ['Joystick 360° → Aros 1 · 2 · 3']
-        : [`${keys.pc.up.label} ${keys.pc.left.label} ${keys.pc.down.label} ${keys.pc.right.label}`, '→ Aros 1 · 2 · 3'];
+        : [
+            `${keys.pc.up.label} ${keys.pc.left.label} ${keys.pc.down.label} ${keys.pc.right.label}`,
+            '→ Aros 1 · 2 · 3'
+          ];
     }
     if (drillIndex === 1) {
       return isTouchUiVisible
@@ -773,7 +776,11 @@
     }
     return isTouchUiVisible
       ? ['Mantén ↶ / ↷ + PATEAR', 'Rodea la barrera → Gol']
-      : [keys.pc.curveLeft.label + ' / ' + keys.pc.curveRight.label, '+ ' + keys.pc.kick.label, 'Rodea barrera → Gol'];
+      : [
+          keys.pc.curveLeft.label + ' / ' + keys.pc.curveRight.label,
+          '+ ' + keys.pc.kick.label,
+          'Rodea barrera → Gol'
+        ];
   });
 </script>
 
@@ -791,7 +798,12 @@
       {#if dashCooldownPct > 0}
         <span class="tel-pill is-warn">Post-Dash {dashCooldownPct}%</span>
       {/if}
-      <button type="button" class="btn-reset-drill" onclick={resetCurrentDrill} title="Reiniciar ejercicio">
+      <button
+        type="button"
+        class="btn-reset-drill"
+        onclick={resetCurrentDrill}
+        title="Reiniciar ejercicio"
+      >
         ↺ Reiniciar
       </button>
     </div>
@@ -838,44 +850,89 @@
               type="button"
               class="v-btn is-curve"
               class:is-down={touchCurveDir === -1}
-              onpointerdown={() => { inputState.touchCurve = -1; touchCurveDir = -1; }}
-              onpointerup={() => { inputState.touchCurve = 0; touchCurveDir = 0; }}
-              onpointercancel={() => { inputState.touchCurve = 0; touchCurveDir = 0; }}
-            >↶</button>
+              onpointerdown={() => {
+                inputState.touchCurve = -1;
+                touchCurveDir = -1;
+              }}
+              onpointerup={() => {
+                inputState.touchCurve = 0;
+                touchCurveDir = 0;
+              }}
+              onpointercancel={() => {
+                inputState.touchCurve = 0;
+                touchCurveDir = 0;
+              }}>↶</button
+            >
             <button
               type="button"
               class="v-btn is-curve"
               class:is-down={touchCurveDir === 1}
-              onpointerdown={() => { inputState.touchCurve = 1; touchCurveDir = 1; }}
-              onpointerup={() => { inputState.touchCurve = 0; touchCurveDir = 0; }}
-              onpointercancel={() => { inputState.touchCurve = 0; touchCurveDir = 0; }}
-            >↷</button>
+              onpointerdown={() => {
+                inputState.touchCurve = 1;
+                touchCurveDir = 1;
+              }}
+              onpointerup={() => {
+                inputState.touchCurve = 0;
+                touchCurveDir = 0;
+              }}
+              onpointercancel={() => {
+                inputState.touchCurve = 0;
+                touchCurveDir = 0;
+              }}>↷</button
+            >
           </div>
           <div class="v-main-row">
             <button
               type="button"
               class="v-btn is-dash"
               class:is-down={touchDashPressed}
-              onpointerdown={() => { inputState.touchDash = true; touchDashPressed = true; }}
-              onpointerup={() => { inputState.touchDash = false; touchDashPressed = false; }}
-              onpointercancel={() => { inputState.touchDash = false; touchDashPressed = false; }}
-            >Dash</button>
+              onpointerdown={() => {
+                inputState.touchDash = true;
+                touchDashPressed = true;
+              }}
+              onpointerup={() => {
+                inputState.touchDash = false;
+                touchDashPressed = false;
+              }}
+              onpointercancel={() => {
+                inputState.touchDash = false;
+                touchDashPressed = false;
+              }}>Dash</button
+            >
             <button
               type="button"
               class="v-btn is-turbo"
               class:is-down={touchTurboPressed}
-              onpointerdown={() => { inputState.touchTurbo = true; touchTurboPressed = true; }}
-              onpointerup={() => { inputState.touchTurbo = false; touchTurboPressed = false; }}
-              onpointercancel={() => { inputState.touchTurbo = false; touchTurboPressed = false; }}
-            >Turbo</button>
+              onpointerdown={() => {
+                inputState.touchTurbo = true;
+                touchTurboPressed = true;
+              }}
+              onpointerup={() => {
+                inputState.touchTurbo = false;
+                touchTurboPressed = false;
+              }}
+              onpointercancel={() => {
+                inputState.touchTurbo = false;
+                touchTurboPressed = false;
+              }}>Turbo</button
+            >
             <button
               type="button"
               class="v-btn is-kick"
               class:is-down={touchKickPressed}
-              onpointerdown={() => { inputState.touchKick = true; touchKickPressed = true; }}
-              onpointerup={() => { inputState.touchKick = false; touchKickPressed = false; }}
-              onpointercancel={() => { inputState.touchKick = false; touchKickPressed = false; }}
-            >Patear</button>
+              onpointerdown={() => {
+                inputState.touchKick = true;
+                touchKickPressed = true;
+              }}
+              onpointerup={() => {
+                inputState.touchKick = false;
+                touchKickPressed = false;
+              }}
+              onpointercancel={() => {
+                inputState.touchKick = false;
+                touchKickPressed = false;
+              }}>Patear</button
+            >
           </div>
         </div>
       </div>
@@ -1076,10 +1133,19 @@
     cursor: pointer;
   }
 
-  .v-btn.is-kick { border-color: rgba(34, 197, 94, 0.75); }
-  .v-btn.is-turbo { border-color: rgba(0, 229, 255, 0.75); }
-  .v-btn.is-dash { border-color: rgba(250, 204, 21, 0.75); }
-  .v-btn.is-curve { border-color: rgba(192, 132, 252, 0.75); padding: 0.32rem 0.7rem; }
+  .v-btn.is-kick {
+    border-color: rgba(34, 197, 94, 0.75);
+  }
+  .v-btn.is-turbo {
+    border-color: rgba(0, 229, 255, 0.75);
+  }
+  .v-btn.is-dash {
+    border-color: rgba(250, 204, 21, 0.75);
+  }
+  .v-btn.is-curve {
+    border-color: rgba(192, 132, 252, 0.75);
+    padding: 0.32rem 0.7rem;
+  }
   .v-btn.is-down {
     background: rgba(0, 229, 255, 0.35);
     color: #ffffff;

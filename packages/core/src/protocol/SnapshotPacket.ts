@@ -1,8 +1,8 @@
-import { OP_SNAPSHOT, AIM_ANGLE_BYTE_NONE, getCachedDataView } from './BinaryProtocol';
-import { GameSnapshot, DiscSnapshot } from '../game/GameState';
-import { MatchPhase, toMatchPhase } from '../game/GameFSM';
+import { OP_SNAPSHOT, AIM_ANGLE_BYTE_NONE, getCachedDataView } from './BinaryProtocol.js';
+import { GameSnapshot, DiscSnapshot } from '../game/GameState.js';
+import { MatchPhase, toMatchPhase } from '../game/GameFSM.js';
 
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface ActiveRadiusConfig {
   ballRadius?: number;
@@ -12,22 +12,31 @@ export interface ActiveRadiusConfig {
 export class SnapshotPacket {
   public static readonly HEADER_LENGTH = 17;
   public static readonly DISC_LENGTH = 34;
-  public static activeConfig: ActiveRadiusConfig | (() => ActiveRadiusConfig | undefined) | null = null;
+  public static activeConfig: ActiveRadiusConfig | (() => ActiveRadiusConfig | undefined) | null =
+    null;
 
   public static encode(snapshot: GameSnapshot, outBuffer?: ArrayBuffer): ArrayBuffer {
     const discCount = snapshot.discs.length;
     const totalLength = SnapshotPacket.HEADER_LENGTH + discCount * SnapshotPacket.DISC_LENGTH;
-    const buffer = outBuffer && outBuffer.byteLength === totalLength
-      ? outBuffer
-      : new ArrayBuffer(totalLength);
+    const buffer =
+      outBuffer && outBuffer.byteLength === totalLength ? outBuffer : new ArrayBuffer(totalLength);
     const view = getCachedDataView(buffer);
 
-    const phase = snapshot.matchPhase !== undefined
-      ? snapshot.matchPhase
-      : (typeof snapshot.matchState === 'number' ? snapshot.matchState : toMatchPhase(snapshot.matchState));
+    const phase =
+      snapshot.matchPhase !== undefined
+        ? snapshot.matchPhase
+        : typeof snapshot.matchState === 'number'
+          ? snapshot.matchState
+          : toMatchPhase(snapshot.matchState);
 
-    const timer = snapshot.timerSeconds !== undefined ? snapshot.timerSeconds : (snapshot.matchTimerSeconds ?? 0);
-    const subTimer = snapshot.subStateTimer !== undefined ? snapshot.subStateTimer : (snapshot.countdownSeconds ?? 0);
+    const timer =
+      snapshot.timerSeconds !== undefined
+        ? snapshot.timerSeconds
+        : (snapshot.matchTimerSeconds ?? 0);
+    const subTimer =
+      snapshot.subStateTimer !== undefined
+        ? snapshot.subStateTimer
+        : (snapshot.countdownSeconds ?? 0);
     const red = snapshot.scoreRed !== undefined ? snapshot.scoreRed : (snapshot.redScore ?? 0);
     const blue = snapshot.scoreBlue !== undefined ? snapshot.scoreBlue : (snapshot.blueScore ?? 0);
     let targetByte = (snapshot.targetTeam ?? 0) & 0x03;
@@ -86,17 +95,32 @@ export class SnapshotPacket {
         view.setUint16(offset + 20, (c1 << 8) | c2, false);
       }
 
-      const staminaVal = disc.team !== 0 ? Math.max(0, Math.min(100, Math.round(disc.stamina ?? 100))) : 0;
-      const curveFactorVal = disc.team === 0
-        ? Math.max(-128, Math.min(127, Math.round(disc.spin !== undefined ? disc.spin * 10 : (disc.curveFactor ?? 0))))
-        : 0;
+      const staminaVal =
+        disc.team !== 0 ? Math.max(0, Math.min(100, Math.round(disc.stamina ?? 100))) : 0;
+      const curveFactorVal =
+        disc.team === 0
+          ? Math.max(
+              -128,
+              Math.min(
+                127,
+                Math.round(disc.spin !== undefined ? disc.spin * 10 : (disc.curveFactor ?? 0))
+              )
+            )
+          : 0;
       view.setUint8(offset + 22, staminaVal);
       view.setInt8(offset + 23, curveFactorVal);
       view.setUint32(offset + 24, disc.lastAckedInputSeq ?? 0, true);
       view.setUint8(offset + 28, Math.max(0, Math.min(255, Math.round(disc.dashTimer ?? 0))));
-      view.setUint16(offset + 29, Math.max(0, Math.min(65535, Math.round((disc.dashCooldown ?? 0) * 1000))), true);
-      view.setUint16(offset + 31, disc.team !== 0 ? ((disc.inputMask ?? 0) & 0xffff) : 0, true);
-      view.setUint8(offset + 33, disc.team !== 0 ? ((disc.aimAngleByte ?? AIM_ANGLE_BYTE_NONE) & 0xff) : AIM_ANGLE_BYTE_NONE);
+      view.setUint16(
+        offset + 29,
+        Math.max(0, Math.min(65535, Math.round((disc.dashCooldown ?? 0) * 1000))),
+        true
+      );
+      view.setUint16(offset + 31, disc.team !== 0 ? (disc.inputMask ?? 0) & 0xffff : 0, true);
+      view.setUint8(
+        offset + 33,
+        disc.team !== 0 ? (disc.aimAngleByte ?? AIM_ANGLE_BYTE_NONE) & 0xff : AIM_ANGLE_BYTE_NONE
+      );
 
       offset += SnapshotPacket.DISC_LENGTH;
     }
@@ -113,7 +137,8 @@ export class SnapshotPacket {
 
     const tick = view.getUint32(1, false);
     const phaseNum = view.getUint8(5);
-    const matchPhase: MatchPhase = (phaseNum in MatchPhase) ? (phaseNum as MatchPhase) : MatchPhase.STOPPED;
+    const matchPhase: MatchPhase =
+      phaseNum in MatchPhase ? (phaseNum as MatchPhase) : MatchPhase.STOPPED;
     const timerSeconds = view.getUint16(6, false);
     const subStateTimer = view.getFloat32(8, false);
     if (!Number.isFinite(subStateTimer)) return false;
@@ -134,16 +159,21 @@ export class SnapshotPacket {
     const soundMask = view.getUint8(15);
     const discCount = view.getUint8(16);
 
-    const discStride = discCount > 0
-      ? Math.floor((view.byteLength - SnapshotPacket.HEADER_LENGTH) / discCount)
-      : SnapshotPacket.DISC_LENGTH;
+    const discStride =
+      discCount > 0
+        ? Math.floor((view.byteLength - SnapshotPacket.HEADER_LENGTH) / discCount)
+        : SnapshotPacket.DISC_LENGTH;
 
     if (discStride < 18) return false;
     const expectedMinLength = SnapshotPacket.HEADER_LENGTH + discCount * discStride;
     if (view.byteLength < expectedMinLength) return false;
 
     const isV2 = discStride >= 34;
-    for (let i = 0, checkOffset = SnapshotPacket.HEADER_LENGTH; i < discCount; i++, checkOffset += discStride) {
+    for (
+      let i = 0, checkOffset = SnapshotPacket.HEADER_LENGTH;
+      i < discCount;
+      i++, checkOffset += discStride
+    ) {
       const x = view.getFloat32(checkOffset + 4, false);
       const y = view.getFloat32(checkOffset + 8, false);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
@@ -172,9 +202,10 @@ export class SnapshotPacket {
     target.blueScore = scoreBlue;
     target.countdownSeconds = Math.ceil(subStateTimer);
 
-    const activeCfg = typeof SnapshotPacket.activeConfig === 'function'
-      ? SnapshotPacket.activeConfig()
-      : SnapshotPacket.activeConfig;
+    const activeCfg =
+      typeof SnapshotPacket.activeConfig === 'function'
+        ? SnapshotPacket.activeConfig()
+        : SnapshotPacket.activeConfig;
     const ballRadius = activeCfg?.ballRadius ?? DEFAULT_GAMEPLAY_CONFIG.ballRadius;
     const playerRadius = activeCfg?.playerRadius ?? DEFAULT_GAMEPLAY_CONFIG.playerRadius;
 
@@ -195,8 +226,12 @@ export class SnapshotPacket {
 
       const x = view.getFloat32(offset + 4, false);
       const y = view.getFloat32(offset + 8, false);
-      const vx = isV2 ? view.getFloat32(offset + 12, false) : view.getInt16(offset + 12, false) / 20;
-      const vy = isV2 ? view.getFloat32(offset + 16, false) : view.getInt16(offset + 14, false) / 20;
+      const vx = isV2
+        ? view.getFloat32(offset + 12, false)
+        : view.getInt16(offset + 12, false) / 20;
+      const vy = isV2
+        ? view.getFloat32(offset + 16, false)
+        : view.getInt16(offset + 14, false) / 20;
 
       let avatar = '';
       let lastKickerId: number | undefined = undefined;
@@ -244,7 +279,17 @@ export class SnapshotPacket {
 
       let slot = discs[i];
       if (!slot) {
-        slot = { id: 0, team: 0, x: 0, y: 0, vx: 0, vy: 0, radius: ballRadius, kicking: false, avatar: '' };
+        slot = {
+          id: 0,
+          team: 0,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: ballRadius,
+          kicking: false,
+          avatar: ''
+        };
         discs[i] = slot;
       }
 
@@ -266,7 +311,7 @@ export class SnapshotPacket {
       slot.isPowerShot = team === 0 ? isPowerShot : undefined;
       slot.lastKickerId = team === 0 ? lastKickerId : undefined;
       slot.curveFactor = team === 0 ? curveFactor : undefined;
-      slot.spin = team === 0 ? (curveFactor / 10) : undefined;
+      slot.spin = team === 0 ? curveFactor / 10 : undefined;
       slot.lastAckedInputSeq = team !== 0 ? lastAckedInputSeq : undefined;
       slot.dashTimer = team !== 0 ? dashTimer : undefined;
       slot.dashCooldown = team !== 0 ? dashCooldown : undefined;

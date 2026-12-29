@@ -110,5 +110,3 @@ describe('Match Finite State Machine (GameFSM) - 3-Phase Model', () => {
     expect(blueDisc!.vel.y).toBe(0);
   });
 });
-
-

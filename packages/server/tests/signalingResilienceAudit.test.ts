@@ -170,7 +170,14 @@ describe('Phase 5 Audit Suite — Signaling Heartbeat, Host Grace/Reclaim, Zombi
     const guest = await connectWs(srv.url);
     cleanups.push(() => guest.ws.close());
 
-    host.ws.send(JSON.stringify({ type: 'ROOM_CREATE', name: 'Expire Room', stadiumId: 'mediano', maxPlayers: 2 }));
+    host.ws.send(
+      JSON.stringify({
+        type: 'ROOM_CREATE',
+        name: 'Expire Room',
+        stadiumId: 'mediano',
+        maxPlayers: 2
+      })
+    );
     const created = await host.waitFor((m) => m.type === 'ROOM_CREATED');
     const roomId = created.roomId as string;
 
@@ -243,8 +250,10 @@ describe('Phase 5 Audit Suite — Signaling Heartbeat, Host Grace/Reclaim, Zombi
       expect(r.length).toBe(2);
     }
 
-    process.env.METERED_DOMAIN = prevDomain;
-    process.env.METERED_API_KEY = prevKey;
+    if (prevDomain === undefined) delete process.env.METERED_DOMAIN;
+    else process.env.METERED_DOMAIN = prevDomain;
+    if (prevKey === undefined) delete process.env.METERED_API_KEY;
+    else process.env.METERED_API_KEY = prevKey;
     resetCachedIceServers();
   });
 });

@@ -19,11 +19,14 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     BREVO_API_KEY: process.env.BREVO_API_KEY,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
     MATCH_TOKEN_SECRET: process.env.MATCH_TOKEN_SECRET
   };
 
   beforeEach(() => {
     process.env.NODE_ENV = 'production';
+    process.env.SUPABASE_URL = 'https://test-auth-verification.supabase.co';
+    process.env.SUPABASE_PUBLISHABLE_KEY = 'test-supabase-publishable-key';
     process.env.MATCH_TOKEN_SECRET = 'test-match-token-secret-auth-verification';
     process.env.BREVO_API_KEY = '';
     process.env.RESEND_API_KEY = '';
@@ -34,7 +37,11 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     process.env.NODE_ENV = originalEnv.NODE_ENV;
     process.env.BREVO_API_KEY = originalEnv.BREVO_API_KEY;
     process.env.RESEND_API_KEY = originalEnv.RESEND_API_KEY;
-    process.env.SUPABASE_URL = originalEnv.SUPABASE_URL;
+    if (originalEnv.SUPABASE_URL === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = originalEnv.SUPABASE_URL;
+    if (originalEnv.SUPABASE_PUBLISHABLE_KEY === undefined)
+      delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = originalEnv.SUPABASE_PUBLISHABLE_KEY;
     if (originalEnv.MATCH_TOKEN_SECRET === undefined) delete process.env.MATCH_TOKEN_SECRET;
     else process.env.MATCH_TOKEN_SECRET = originalEnv.MATCH_TOKEN_SECRET;
     vi.restoreAllMocks();
@@ -133,7 +140,10 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
         });
       }
       if (url.includes('/auth/v1/token?grant_type=password')) {
-        return jsonResponse({ error: 'invalid_grant', error_description: 'Invalid login credentials' }, 400);
+        return jsonResponse(
+          { error: 'invalid_grant', error_description: 'Invalid login credentials' },
+          400
+        );
       }
       return jsonResponse({}, 404);
     }) as any;
@@ -167,7 +177,11 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
       }
       if (url.includes('/auth/v1/token?grant_type=password')) {
         return jsonResponse(
-          { error: 'invalid_grant', error_code: 'email_not_confirmed', error_description: 'Email not confirmed' },
+          {
+            error: 'invalid_grant',
+            error_code: 'email_not_confirmed',
+            error_description: 'Email not confirmed'
+          },
           400
         );
       }
@@ -252,7 +266,17 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
   });
 
   it('HTTP auth endpoints pass production reproduction check without leaking verificationCode or account email', async () => {
-    const accounts = new Map<string, { id: string; username: string; email: string; password: string; is_verified: boolean; code: string }>();
+    const accounts = new Map<
+      string,
+      {
+        id: string;
+        username: string;
+        email: string;
+        password: string;
+        is_verified: boolean;
+        code: string;
+      }
+    >();
 
     const mockSupabase = http.createServer(async (req, res) => {
       const chunks: Buffer[] = [];
@@ -290,7 +314,13 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
         return res.end(
           JSON.stringify(
             found
-              ? { found: true, id: found.id, username: found.username, email: found.email, is_verified: found.is_verified }
+              ? {
+                  found: true,
+                  id: found.id,
+                  username: found.username,
+                  email: found.email,
+                  is_verified: found.is_verified
+                }
               : { found: false }
           )
         );
@@ -299,10 +329,21 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
         const acct = accounts.get(String(body.email || '').toLowerCase());
         if (!acct || acct.password !== body.password) {
           res.writeHead(400);
-          return res.end(JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials' }));
+          return res.end(
+            JSON.stringify({
+              error: 'invalid_grant',
+              error_description: 'Invalid login credentials'
+            })
+          );
         }
         res.writeHead(200);
-        return res.end(JSON.stringify({ access_token: 'mock-jwt', refresh_token: 'mock-refresh', user: { id: acct.id } }));
+        return res.end(
+          JSON.stringify({
+            access_token: 'mock-jwt',
+            refresh_token: 'mock-refresh',
+            user: { id: acct.id }
+          })
+        );
       }
       if (url === '/auth/v1/resend') {
         res.writeHead(200);

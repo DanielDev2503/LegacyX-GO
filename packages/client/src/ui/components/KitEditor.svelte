@@ -20,7 +20,7 @@
     onChange: (local: TeamKitConfig, visitor: TeamKitConfig) => void;
   }
 
-  let {
+  const {
     localKit,
     visitorKit,
     showIdentityInputs = true,
@@ -37,8 +37,8 @@
   let activeKitTab = $state<'local' | 'visitor'>('local');
   let activeKitColorChannel = $state<KitColorChannel>('primaryColor');
 
-  let currentKit = $derived(activeKitTab === 'local' ? localKit : visitorKit);
-  let activeChannelHex = $derived(
+  const currentKit = $derived(activeKitTab === 'local' ? localKit : visitorKit);
+  const activeChannelHex = $derived(
     activeKitColorChannel === 'primaryColor'
       ? currentKit.primaryColor
       : activeKitColorChannel === 'secondaryColor'
@@ -46,26 +46,28 @@
         : currentKit.tertiaryColor || '#ffffff'
   );
 
-  let hasOutline = $derived(
+  const hasOutline = $derived(
     Boolean(
       currentKit.outline === true ||
-        currentKit.hasOutline === true ||
-        (currentKit.outlineColor !== 'none' &&
-          currentKit.outlineColor !== '' &&
-          currentKit.outlineColor !== undefined &&
-          currentKit.outline !== false &&
-          currentKit.hasOutline !== false)
+      currentKit.hasOutline === true ||
+      (currentKit.outlineColor !== 'none' &&
+        currentKit.outlineColor !== '' &&
+        currentKit.outlineColor !== undefined &&
+        currentKit.outline !== false &&
+        currentKit.hasOutline !== false)
     )
   );
 
-  let previewLabel = $derived(
+  const previewLabel = $derived(
     (showIdentityInputs ? currentKit.tag || localKit.tag : clubBadgeTag || currentKit.tag) ||
       (activeKitTab === 'local' ? 'RED' : 'BLU')
   );
 
   function getPaletteColorName(hex?: string): string {
     const norm = (hex || '').toLowerCase();
-    return KIT_COLOR_PALETTE.find((c) => c.hex.toLowerCase() === norm)?.name || hex || 'Personalizado';
+    return (
+      KIT_COLOR_PALETTE.find((c) => c.hex.toLowerCase() === norm)?.name || hex || 'Personalizado'
+    );
   }
 
   function emitUpdate(nextLocal: TeamKitConfig, nextVisitor: TeamKitConfig) {
@@ -84,18 +86,12 @@
 
   function handleTeamNameInput(e: Event) {
     const nextName = (e.currentTarget as HTMLInputElement).value;
-    emitUpdate(
-      { ...localKit, name: nextName },
-      { ...visitorKit, name: nextName }
-    );
+    emitUpdate({ ...localKit, name: nextName }, { ...visitorKit, name: nextName });
   }
 
   function handleTeamTagInput(e: Event) {
     const nextTag = (e.currentTarget as HTMLInputElement).value.toUpperCase();
-    emitUpdate(
-      { ...localKit, tag: nextTag },
-      { ...visitorKit, tag: nextTag }
-    );
+    emitUpdate({ ...localKit, tag: nextTag }, { ...visitorKit, tag: nextTag });
   }
 
   function selectPaletteColor(hex: string) {
@@ -204,13 +200,22 @@
               activeKitColorChannel = 'tertiaryColor';
             }}
           >
-            <span class="channel-dot" style="background-color: {currentKit.tertiaryColor || '#ffffff'};"></span>
+            <span
+              class="channel-dot"
+              style="background-color: {currentKit.tertiaryColor || '#ffffff'};"
+            ></span>
             <span>Dorsal</span>
           </button>
         </div>
 
         <div class="palette-meta">
-          <span>{activeKitColorChannel === 'primaryColor' ? 'Primario' : activeKitColorChannel === 'secondaryColor' ? 'Secundario' : 'Borde / Dorsal'}</span>
+          <span
+            >{activeKitColorChannel === 'primaryColor'
+              ? 'Primario'
+              : activeKitColorChannel === 'secondaryColor'
+                ? 'Secundario'
+                : 'Borde / Dorsal'}</span
+          >
           <strong>{getPaletteColorName(activeChannelHex)}</strong>
         </div>
 
@@ -243,7 +248,9 @@
 
       <div class="patterns-block">
         <span class="patterns-title">
-          Patrón: <strong>{KIT_PATTERN_CATALOG.find((p) => p.id === currentKit.pattern)?.name || 'Liso'}</strong>
+          Patrón: <strong
+            >{KIT_PATTERN_CATALOG.find((p) => p.id === currentKit.pattern)?.name || 'Liso'}</strong
+          >
         </span>
         <div class="patterns-grid">
           {#each KIT_PATTERN_CATALOG as pattern (pattern.id)}
@@ -304,16 +311,20 @@
             <span class="preview-cell-label">Camiseta</span>
             <div
               class="kit-live-disc"
-              style="background: {getKitPatternCss(currentKit)}; border-color: {currentKit.tertiaryColor || currentKit.secondaryColor};"
+              style="background: {getKitPatternCss(
+                currentKit
+              )}; border-color: {currentKit.tertiaryColor || currentKit.secondaryColor};"
             >
               <span
                 class="captain-num"
                 style="
                   color: {currentKit.tertiaryColor || '#ffffff'};
                   -webkit-text-stroke: {hasOutline ? '1.4px #000000' : 'none'};
-                  text-shadow: {hasOutline ? '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000' : 'none'};
-                "
-              >10</span>
+                  text-shadow: {hasOutline
+                  ? '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000'
+                  : 'none'};
+                ">10</span
+              >
             </div>
           </div>
 
@@ -337,14 +348,34 @@
             <span class="sync-dot"></span>
             <span>Guardando...</span>
           {:else if syncStatus === 'saved'}
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="12"
+              height="12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
             </svg>
             <span>Guardado en la nube</span>
           {:else if syncStatus === 'error'}
             <span>⚠ {syncError || 'Error al sincronizar'}</span>
           {:else}
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="12"
+              height="12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
             </svg>
             <span>Auto-guardado nube</span>
@@ -558,7 +589,9 @@
 
   .palette-swatch.active {
     border-color: #00e5ff;
-    box-shadow: 0 0 0 2px #050811, 0 0 0 3px #00e5ff;
+    box-shadow:
+      0 0 0 2px #050811,
+      0 0 0 3px #00e5ff;
     z-index: 2;
   }
 
@@ -826,8 +859,13 @@
   }
 
   @keyframes syncPulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.4;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 
   /* Compact Mobile Landscape (740x360, 667x375): 2 columnas SIEMPRE visibles */

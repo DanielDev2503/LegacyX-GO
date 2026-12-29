@@ -2,7 +2,13 @@
 import { InputPacket } from '../src/protocol/InputPacket';
 import { SnapshotPacket } from '../src/protocol/SnapshotPacket';
 import { GameSnapshot } from '../src/game/GameState';
-import { INPUT_UP, INPUT_KICK, INPUT_TURBO, INPUT_DASH, INPUT_MAGNUS_LEFT } from '../src/game/Player';
+import {
+  INPUT_UP,
+  INPUT_KICK,
+  INPUT_TURBO,
+  INPUT_DASH,
+  INPUT_MAGNUS_LEFT
+} from '../src/game/Player';
 import { MatchPhase } from '../src/game/GameFSM';
 import { OP_INPUT, OP_SNAPSHOT } from '../src/protocol/BinaryProtocol';
 
@@ -23,7 +29,9 @@ describe('Extended Binary Protocol Serialization (Magnus, Stamina, Turbo, Dash)'
     const decoded = InputPacket.decode(buffer);
     expect(decoded).not.toBeNull();
     expect(decoded!.sequence).toBe(550);
-    expect(decoded!.inputMask).toBe(INPUT_UP | INPUT_KICK | INPUT_TURBO | INPUT_DASH | INPUT_MAGNUS_LEFT);
+    expect(decoded!.inputMask).toBe(
+      INPUT_UP | INPUT_KICK | INPUT_TURBO | INPUT_DASH | INPUT_MAGNUS_LEFT
+    );
     expect(decoded!.clientTimestamp).toBe(60000);
     expect(decoded!.curveX).toBe(-1);
     expect(decoded!.curveY).toBe(0);
@@ -187,4 +195,3 @@ describe('Extended Binary Protocol Serialization (Magnus, Stamina, Turbo, Dash)'
     expect(disc.isTurbo).toBe(false);
   });
 });
-

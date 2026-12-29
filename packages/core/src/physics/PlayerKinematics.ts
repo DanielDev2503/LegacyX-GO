@@ -9,18 +9,23 @@ import {
   INPUT_MOUSE_AIM,
   INPUT_MOUSE_ACTIVE,
   DASH_TICKS
-} from '../game/Player';
+} from '../game/Player.js';
 import {
   resolveGoalAndPitchBoundaries,
   resolveDiscSegmentCollision,
   resolveDiscDiscCollision,
   KickoffPhysicsContext,
   StadiumBoundariesConfig
-} from './ContinuousCollision';
-import { PhysicsWorld } from './PhysicsWorld';
-import { Stadium } from '../stadiums/Stadium';
-import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE, COLLISION_GROUP_ALL } from '../entities/Disc';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+} from './ContinuousCollision.js';
+import { PhysicsWorld } from './PhysicsWorld.js';
+import { Stadium } from '../stadiums/Stadium.js';
+import {
+  Disc,
+  COLLISION_GROUP_RED,
+  COLLISION_GROUP_BLUE,
+  COLLISION_GROUP_ALL
+} from '../entities/Disc.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface KinematicsConfig {
   playerAcceleration?: number;
@@ -129,7 +134,7 @@ export function stepPlayerKinematics(
     ((mask & INPUT_MOUSE_ACTIVE) !== 0 || (mask & INPUT_MOUSE_AIM) !== 0) &&
     input.aimAngle !== null &&
     input.aimAngle !== undefined &&
-    input.aimAngle !== 0xFF &&
+    input.aimAngle !== 0xff &&
     (input.aimThrottle ?? 0) > 0;
 
   if (isMouseActive && typeof input.aimAngle === 'number') {
@@ -162,9 +167,10 @@ export function stepPlayerKinematics(
   const hasExplicitDashCost =
     typeof config?.dashStaminaCost === 'number' && Number.isFinite(config.dashStaminaCost);
   const dashCost = hasExplicitDashCost
-    ? (config!.dashStaminaCost !== DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost || dashesPerFullBar === DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar
+    ? config!.dashStaminaCost !== DEFAULT_GAMEPLAY_CONFIG.dashStaminaCost ||
+      dashesPerFullBar === DEFAULT_GAMEPLAY_CONFIG.dashesPerFullBar
       ? Math.max(10, Math.min(100, config!.dashStaminaCost!))
-      : 100 / Math.max(1, Math.min(6, dashesPerFullBar)))
+      : 100 / Math.max(1, Math.min(6, dashesPerFullBar))
     : 100 / Math.max(1, Math.min(6, dashesPerFullBar));
   const canDash = config?.dashEnabled !== false;
   const dashCooldownCfg = config?.dashCooldown ?? DEFAULT_GAMEPLAY_CONFIG.dashCooldown;
@@ -191,7 +197,7 @@ export function stepPlayerKinematics(
       player.dashDirX = uMoveX;
       player.dashDirY = uMoveY;
     } else {
-      player.dashDirX = (player.team === 'red' || player.team === 1) ? 1 : -1;
+      player.dashDirX = player.team === 'red' || player.team === 1 ? 1 : -1;
       player.dashDirY = 0;
     }
   }
@@ -242,22 +248,25 @@ export function stepPlayerKinematics(
     }
 
     const pMaxSpeed = config?.playerMaxSpeed ?? DEFAULT_GAMEPLAY_CONFIG.playerMaxSpeed;
-    const baseMaxSpeed = (pMaxSpeed / 2.8) * 168.0 * postDashScale * (hasMoveInput ? moveThrottle : 1.0);
-    const kSpeedTurbo = config?.boostMultiplier ?? config?.turboMultiplier ?? DEFAULT_GAMEPLAY_CONFIG.boostMultiplier;
+    const baseMaxSpeed =
+      (pMaxSpeed / 2.8) * 168.0 * postDashScale * (hasMoveInput ? moveThrottle : 1.0);
+    const kSpeedTurbo =
+      config?.boostMultiplier ?? config?.turboMultiplier ?? DEFAULT_GAMEPLAY_CONFIG.boostMultiplier;
     const turboMaxSpeed = baseMaxSpeed * kSpeedTurbo;
     const kAccelTurbo = Math.max(2.8, kSpeedTurbo * 1.5);
     const turboAccel = effectiveAccel * postDashScale * kAccelTurbo;
     const slowedBaseAccel = effectiveAccel * postDashScale;
 
     const canTurbo = config?.turboEnabled !== false;
-    const wantsTurbo = canTurbo && ((mask & INPUT_TURBO) !== 0);
+    const wantsTurbo = canTurbo && (mask & INPUT_TURBO) !== 0;
 
     if (wantsTurbo && hasMoveInput && player.stamina > 0) {
       spentStaminaThisTick = true;
       player.isTurbo = true;
-      const turboDrain = (typeof config?.turboStaminaDrain === 'number' && Number.isFinite(config.turboStaminaDrain))
-        ? Math.max(5, Math.min(100, config.turboStaminaDrain))
-        : DEFAULT_GAMEPLAY_CONFIG.turboStaminaDrain;
+      const turboDrain =
+        typeof config?.turboStaminaDrain === 'number' && Number.isFinite(config.turboStaminaDrain)
+          ? Math.max(5, Math.min(100, config.turboStaminaDrain))
+          : DEFAULT_GAMEPLAY_CONFIG.turboStaminaDrain;
       player.stamina = Math.max(0, player.stamina - turboDrain * dt);
       if (player.stamina <= 0) {
         player.isTurbo = false;
@@ -296,7 +305,10 @@ export function stepPlayerKinematics(
           if (postSpeed > 1e-6) {
             const targetCap =
               !options?.suppressSpeedClamp && postDashScale < 0.999
-                ? Math.min(curSpeed, baseMaxSpeed > 0 ? Math.max(baseMaxSpeed, curSpeed * 0.88) : curSpeed)
+                ? Math.min(
+                    curSpeed,
+                    baseMaxSpeed > 0 ? Math.max(baseMaxSpeed, curSpeed * 0.88) : curSpeed
+                  )
                 : curSpeed;
             player.vel.x = (player.vel.x / postSpeed) * targetCap;
             player.vel.y = (player.vel.y / postSpeed) * targetCap;
@@ -314,7 +326,10 @@ export function stepPlayerKinematics(
   }
 
   // 5. Stamina regeneration con retardo en reposo (staminaRechargeDelay)
-  const regenDelay = Math.max(0, config?.staminaRechargeDelay ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay);
+  const regenDelay = Math.max(
+    0,
+    config?.staminaRechargeDelay ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay
+  );
   const regenMoving = config?.staminaRegenMoving ?? DEFAULT_GAMEPLAY_CONFIG.staminaRegenMoving;
   const isUsingStamina = spentStaminaThisTick || player.isDashing || wasDashing || player.isTurbo;
 
@@ -328,7 +343,8 @@ export function stepPlayerKinematics(
       if (canRegenNow) {
         player.staminaRegenUnlocked = true;
         if (player.stamina < 100) {
-          const staminaRechargeRate = config?.staminaRechargeRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeRate;
+          const staminaRechargeRate =
+            config?.staminaRechargeRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeRate;
           player.stamina = Math.min(100, player.stamina + staminaRechargeRate * dt);
         }
       } else {
@@ -342,10 +358,21 @@ export function stepPlayerKinematics(
       if (player.staminaRegenUnlocked || regenDelay <= 1e-6) {
         player.staminaRegenUnlocked = true;
         if (player.stamina < 100) {
-          const staminaRechargeRate = config?.staminaRechargeRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeRate;
-          const movingFactor = Math.max(0, Math.min(200, config?.staminaRegenMovingRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRegenMovingRate)) / 100;
+          const staminaRechargeRate =
+            config?.staminaRechargeRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRechargeRate;
+          const movingFactor =
+            Math.max(
+              0,
+              Math.min(
+                200,
+                config?.staminaRegenMovingRate ?? DEFAULT_GAMEPLAY_CONFIG.staminaRegenMovingRate
+              )
+            ) / 100;
           if (movingFactor > 0) {
-            player.stamina = Math.min(100, player.stamina + staminaRechargeRate * movingFactor * dt);
+            player.stamina = Math.min(
+              100,
+              player.stamina + staminaRechargeRate * movingFactor * dt
+            );
           }
         }
       } else {
@@ -368,7 +395,7 @@ export function stepPlayerKinematics(
   const playerFriction = config?.playerFriction ?? DEFAULT_GAMEPLAY_CONFIG.playerFriction;
   const subDamping = Math.pow(playerFriction, 1 / SUBSTEPS);
 
-  const teamStr: 'red' | 'blue' = (player.team === 'blue' || player.team === 2) ? 'blue' : 'red';
+  const teamStr: 'red' | 'blue' = player.team === 'blue' || player.team === 2 ? 'blue' : 'red';
   SCRATCH_BOUNDARIES.halfWidth = (stadium as any)?.halfWidth ?? 600;
   SCRATCH_BOUNDARIES.halfHeight = (stadium as any)?.halfHeight ?? 270;
   SCRATCH_BOUNDARIES.goalHalfHeight = (stadium as any)?.goalHalfHeight ?? 85;
@@ -376,16 +403,18 @@ export function stepPlayerKinematics(
   SCRATCH_BOUNDARIES.runOff = (stadium as any)?.runOff ?? 0;
   SCRATCH_BOUNDARIES.postRadius = (stadium as any)?.postRadius ?? 8;
 
-  const centerRadius = kickoff?.centerRadius ?? ((stadium as any)?.centerRadius ?? 80);
+  const centerRadius = kickoff?.centerRadius ?? (stadium as any)?.centerRadius ?? 80;
 
   // Reutilizar SCRATCH_KINEMATICS_DISC preasignado (Zero-GC) si el estadio tiene segmentos explícitos
   let scratchDisc: Disc | null = null;
-  const stadiumSegments = (stadium && 'segments' in stadium && Array.isArray((stadium as any).segments))
-    ? (stadium as any).segments
-    : null;
-  const stadiumPosts = (stadium && 'posts' in stadium && Array.isArray((stadium as any).posts))
-    ? (stadium as any).posts
-    : null;
+  const stadiumSegments =
+    stadium && 'segments' in stadium && Array.isArray((stadium as any).segments)
+      ? (stadium as any).segments
+      : null;
+  const stadiumPosts =
+    stadium && 'posts' in stadium && Array.isArray((stadium as any).posts)
+      ? (stadium as any).posts
+      : null;
 
   if (stadiumSegments && stadiumSegments.length > 0) {
     scratchDisc = SCRATCH_KINEMATICS_DISC;
@@ -435,7 +464,13 @@ export function stepPlayerKinematics(
       if (kickoff.possessingTeam === null) {
         PhysicsWorld.enforceMidfieldBarrierStatic(player.pos, player.vel, player.radius, teamStr);
       } else if (isPossessing) {
-        PhysicsWorld.enforceKickoffPossessionBarrierStatic(player.pos, player.vel, player.radius, teamStr, centerRadius);
+        PhysicsWorld.enforceKickoffPossessionBarrierStatic(
+          player.pos,
+          player.vel,
+          player.radius,
+          teamStr,
+          centerRadius
+        );
       } else {
         // Defending team: Midfield barrier + Center circle exclusion
         if (teamStr === 'red') {

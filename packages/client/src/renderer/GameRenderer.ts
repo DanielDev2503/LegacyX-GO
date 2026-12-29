@@ -180,8 +180,7 @@ export class GameRenderer {
   public resolutionMode: CanvasResolutionMode = 'auto';
 
   public setResolutionMode(mode: CanvasResolutionMode): void {
-    const next: CanvasResolutionMode =
-      mode === 'performance' || mode === 'native' ? mode : 'auto';
+    const next: CanvasResolutionMode = mode === 'performance' || mode === 'native' ? mode : 'auto';
     if (next === this.resolutionMode) return;
     this.resolutionMode = next;
     this.handleResize();
@@ -221,7 +220,11 @@ export class GameRenderer {
       if (opts?.playerInfos) {
         this.playerInfos = opts.playerInfos;
       }
-      if (typeof opts?.overrideDpr === 'number' && Number.isFinite(opts.overrideDpr) && opts.overrideDpr > 0) {
+      if (
+        typeof opts?.overrideDpr === 'number' &&
+        Number.isFinite(opts.overrideDpr) &&
+        opts.overrideDpr > 0
+      ) {
         this.overrideDpr = opts.overrideDpr;
       }
       if (opts?.theme === 'dark' || opts?.theme === 'light') {
@@ -381,11 +384,17 @@ export class GameRenderer {
   }
 
   private getEffectiveDpr(): number {
-    if (typeof this.overrideDpr === 'number' && Number.isFinite(this.overrideDpr) && this.overrideDpr > 0) {
+    if (
+      typeof this.overrideDpr === 'number' &&
+      Number.isFinite(this.overrideDpr) &&
+      this.overrideDpr > 0
+    ) {
       return this.overrideDpr;
     }
     const rawDpr =
-      typeof window !== 'undefined' && typeof window.devicePixelRatio === 'number' && window.devicePixelRatio > 0
+      typeof window !== 'undefined' &&
+      typeof window.devicePixelRatio === 'number' &&
+      window.devicePixelRatio > 0
         ? window.devicePixelRatio
         : 1;
     if (this.resolutionMode === 'native') {
@@ -466,9 +475,17 @@ export class GameRenderer {
       }
     }
 
-    if (minimapActive && viewportWidth && viewportHeight && viewportWidth > 0 && viewportHeight > 0) {
+    if (
+      minimapActive &&
+      viewportWidth &&
+      viewportHeight &&
+      viewportWidth > 0 &&
+      viewportHeight > 0
+    ) {
       const targetSize =
-        minimapSizeOverride !== undefined && minimapSizeOverride > 0 ? minimapSizeOverride : this.minimapSize;
+        minimapSizeOverride !== undefined && minimapSizeOverride > 0
+          ? minimapSizeOverride
+          : this.minimapSize;
       if (targetSize > 0) {
         this.minimapRenderer.setSize(targetSize);
       }
@@ -496,9 +513,13 @@ export class GameRenderer {
   public handleResize(): void {
     const dpr = this.getEffectiveDpr();
     const displayWidth =
-      this.canvas.clientWidth || this.canvas.width || (typeof window !== 'undefined' ? window.innerWidth : 800);
+      this.canvas.clientWidth ||
+      this.canvas.width ||
+      (typeof window !== 'undefined' ? window.innerWidth : 800);
     const displayHeight =
-      this.canvas.clientHeight || this.canvas.height || (typeof window !== 'undefined' ? window.innerHeight : 600);
+      this.canvas.clientHeight ||
+      this.canvas.height ||
+      (typeof window !== 'undefined' ? window.innerHeight : 600);
 
     if (this.canvas.clientWidth && this.canvas.clientHeight) {
       this.canvas.width = Math.round(displayWidth * dpr);
@@ -508,7 +529,7 @@ export class GameRenderer {
     const vWidth = this.canvas.width / dpr;
     const vHeight = this.canvas.height / dpr;
     const effectiveSafeBottom = this.getEffectiveSafeAreaBottom();
-    const topHud = this._isMobileLayout ? (this.camera.topHudHeightPx || 0) : 0;
+    const topHud = this._isMobileLayout ? this.camera.topHudHeightPx || 0 : 0;
 
     this.offsetX = vWidth / 2;
     if (this._isMobileLayout) {
@@ -642,7 +663,11 @@ export class GameRenderer {
     if (this.isDestroyed || !prevOrSnapshot) return;
 
     // Detect single-snapshot CanvasRenderer call signature
-    if (currOrLocalId === undefined || currOrLocalId === null || typeof currOrLocalId === 'number') {
+    if (
+      currOrLocalId === undefined ||
+      currOrLocalId === null ||
+      typeof currOrLocalId === 'number'
+    ) {
       const snap = prevOrSnapshot as GameSnapshot;
       const localId = typeof currOrLocalId === 'number' ? currOrLocalId : null;
       const settings = typeof alphaOrSettings === 'object' ? alphaOrSettings : undefined;
@@ -655,7 +680,10 @@ export class GameRenderer {
     const alpha = typeof alphaOrSettings === 'number' ? alphaOrSettings : 1.0;
 
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const dt = this.lastRenderTimestamp > 0 ? Math.min(0.1, (now - this.lastRenderTimestamp) / 1000) : 1 / 60;
+    const dt =
+      this.lastRenderTimestamp > 0
+        ? Math.min(0.1, (now - this.lastRenderTimestamp) / 1000)
+        : 1 / 60;
     this.lastRenderTimestamp = now;
 
     this.renderInterpolatedSnapshots(prevSnapshot, currSnapshot, alpha, localPlayerId, dt);
@@ -675,7 +703,8 @@ export class GameRenderer {
     if (this.isDestroyed || (!s0 && !s1)) return;
     const prevSnapshot = (s0 ?? s1)!;
     const currSnapshot = (s1 ?? s0)!;
-    const fixedDt = typeof dtSec === 'number' && Number.isFinite(dtSec) && dtSec > 0 ? dtSec : 1 / 60;
+    const fixedDt =
+      typeof dtSec === 'number' && Number.isFinite(dtSec) && dtSec > 0 ? dtSec : 1 / 60;
     this.renderInterpolatedSnapshots(
       prevSnapshot,
       currSnapshot,
@@ -779,8 +808,9 @@ export class GameRenderer {
       snapDisc.y = iy;
       snapDisc.vx = ivx;
       snapDisc.vy = ivy;
-      snapDisc.radius = d1.team === 0 ? this.discRenderer.ballRadius : this.discRenderer.playerRadius;
-      snapDisc.avatar = d1.team === 0 ? '' : (info?.avatar || String(info?.number ?? d1.id));
+      snapDisc.radius =
+        d1.team === 0 ? this.discRenderer.ballRadius : this.discRenderer.playerRadius;
+      snapDisc.avatar = d1.team === 0 ? '' : info?.avatar || String(info?.number ?? d1.id);
       snapDisc.kicking = (flags & 1) !== 0;
       snapDisc.isDashing = (flags & 2) !== 0;
       snapDisc.isSpinActive = d1.team === 0 && Math.abs(d1.spin ?? 0) > 0.001;
@@ -807,7 +837,8 @@ export class GameRenderer {
           this.lastMagnusOwnerId = d1.id;
         }
         if (d1.team === 0 && snapDisc.isSpinActive) {
-          const packedOwnerId = d1.inputMask && d1.inputMask > 0 ? d1.inputMask : this.lastMagnusOwnerId;
+          const packedOwnerId =
+            d1.inputMask && d1.inputMask > 0 ? d1.inputMask : this.lastMagnusOwnerId;
           if (packedOwnerId != null) {
             this.lastMagnusOwnerId = packedOwnerId;
           }
@@ -859,7 +890,8 @@ export class GameRenderer {
       this.lastProcessedSoundMask = s1.soundMask;
     }
 
-    const enteredGoalReplay = s1.phase === MatchPhase.GOAL_REPLAY && this.lastPhase !== MatchPhase.GOAL_REPLAY;
+    const enteredGoalReplay =
+      s1.phase === MatchPhase.GOAL_REPLAY && this.lastPhase !== MatchPhase.GOAL_REPLAY;
     const replayBallTeleported =
       s1.phase === MatchPhase.GOAL_REPLAY &&
       hasBall &&
@@ -933,7 +965,7 @@ export class GameRenderer {
     ctx.fillStyle = getPitchOuterBgColor(this.stadiumRenderer.pitchDesign, this.theme);
     ctx.fillRect(0, 0, vWidth, vHeight);
 
-    const topHud = this._isMobileLayout ? (this.camera.topHudHeightPx || 0) : 0;
+    const topHud = this._isMobileLayout ? this.camera.topHudHeightPx || 0 : 0;
     const usableHeight = Math.max(100, vHeight - topHud - effectiveSafeBottom);
     const cx = vWidth / 2;
     const cy = topHud + usableHeight / 2;
@@ -986,7 +1018,13 @@ export class GameRenderer {
         vWidth,
         vHeight,
         this._isMobileLayout ? 0 : this.chatHeight,
-        this.getOffscreenOptions(effectiveZoom, vWidth, vHeight, this.minimapEnabled, this.minimapSize)
+        this.getOffscreenOptions(
+          effectiveZoom,
+          vWidth,
+          vHeight,
+          this.minimapEnabled,
+          this.minimapSize
+        )
       );
     }
 
@@ -1129,7 +1167,9 @@ export class GameRenderer {
 
     const ball = snapshot.discs?.find((d) => d.team === 0);
     const localPlayer =
-      localDiscId !== null && localDiscId !== undefined ? snapshot.discs?.find((d) => d.id === localDiscId) : null;
+      localDiscId !== null && localDiscId !== undefined
+        ? snapshot.discs?.find((d) => d.id === localDiscId)
+        : null;
 
     if (this.focusBallOnly && ball) {
       this.camera.follow(ball.x, ball.y);
@@ -1159,7 +1199,7 @@ export class GameRenderer {
       effectiveMinimapEnabled !== false,
       settings?.minimapSize
     );
-    const topHud = this._isMobileLayout ? (this.camera.topHudHeightPx || 0) : 0;
+    const topHud = this._isMobileLayout ? this.camera.topHudHeightPx || 0 : 0;
     const usableHeight = Math.max(100, vHeight - topHud - effectiveSafeBottom);
     this.offsetX = vWidth / 2;
     this.offsetY = topHud + usableHeight / 2;
@@ -1233,7 +1273,8 @@ export class GameRenderer {
           );
         } else if (d.team === 0 && (d.isSpinActive || Math.abs(d.spin ?? 0) > 0.001)) {
           const explicitOwnerId = (d.inputMask ?? 0) > 0 ? d.inputMask! : this.lastMagnusOwnerId;
-          const ownerInfo = explicitOwnerId != null ? this.playerInfos.get(explicitOwnerId) : undefined;
+          const ownerInfo =
+            explicitOwnerId != null ? this.playerInfos.get(explicitOwnerId) : undefined;
           this.vfxRegistry.emitMagnus(
             d.x,
             d.y,
@@ -1326,7 +1367,8 @@ export class GameRenderer {
     const targetTeam = snapshot.targetTeam ?? 0;
     const targetTeamColor = targetTeam === 1 ? '#FF0055' : targetTeam === 2 ? '#00E5FF' : '#00E599';
     const winningTeam = targetTeam === 1 ? 'EQUIPO ROJO' : targetTeam === 2 ? 'EQUIPO AZUL' : '';
-    const winningTeamColor = targetTeam === 1 ? '#FF0055' : targetTeam === 2 ? '#00E5FF' : '#00E599';
+    const winningTeamColor =
+      targetTeam === 1 ? '#FF0055' : targetTeam === 2 ? '#00E5FF' : '#00E599';
 
     ctx.save();
 
@@ -1410,7 +1452,10 @@ export class GameRenderer {
     this.drawBannerBox(ctx, text, sub, color);
   }
 
-  public drawCountdownNumber(ctxOrCount: CanvasRenderingContext2D | number, countNum?: number): void {
+  public drawCountdownNumber(
+    ctxOrCount: CanvasRenderingContext2D | number,
+    countNum?: number
+  ): void {
     const ctx = typeof ctxOrCount === 'number' ? this.ctx : ctxOrCount;
     const count = typeof ctxOrCount === 'number' ? ctxOrCount : (countNum ?? 0);
     const text = count > 0 ? count.toString() : '¡PLAY!';
@@ -1448,12 +1493,14 @@ export class GameRenderer {
     ctx.textBaseline = 'middle';
 
     ctx.font = '900 38px "Zen Dots", "Inter", sans-serif';
-    const textMetrics = typeof ctx.measureText === 'function' ? ctx.measureText(text) : { width: 200 };
+    const textMetrics =
+      typeof ctx.measureText === 'function' ? ctx.measureText(text) : { width: 200 };
     let bannerWidth = Math.max(textMetrics.width + 64, 280);
 
     if (subtext) {
       ctx.font = '600 16px "Inter", sans-serif';
-      const subMetrics = typeof ctx.measureText === 'function' ? ctx.measureText(subtext) : { width: 150 };
+      const subMetrics =
+        typeof ctx.measureText === 'function' ? ctx.measureText(subtext) : { width: 150 };
       bannerWidth = Math.max(bannerWidth, subMetrics.width + 48);
     }
 
@@ -1499,10 +1546,12 @@ export class GameRenderer {
     const subtitle = 'Presiona P o usa el menú de administrador para reanudar';
 
     ctx.font = '900 36px "Zen Dots", "Inter", sans-serif';
-    const titleMetrics = typeof ctx.measureText === 'function' ? ctx.measureText(title) : { width: 240 };
+    const titleMetrics =
+      typeof ctx.measureText === 'function' ? ctx.measureText(title) : { width: 240 };
 
     ctx.font = '600 15px "Zen Dots", "Inter", sans-serif';
-    const subMetrics = typeof ctx.measureText === 'function' ? ctx.measureText(subtitle) : { width: 320 };
+    const subMetrics =
+      typeof ctx.measureText === 'function' ? ctx.measureText(subtitle) : { width: 320 };
 
     const cardWidth = Math.max(titleMetrics.width, subMetrics.width) + 64;
     const cardHeight = 112;

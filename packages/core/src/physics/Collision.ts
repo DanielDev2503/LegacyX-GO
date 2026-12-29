@@ -8,4 +8,4 @@ export {
   type KickoffPhysicsContext,
   type CollisionEvent,
   type StadiumBoundariesConfig
-} from './ContinuousCollision';
+} from './ContinuousCollision.js';

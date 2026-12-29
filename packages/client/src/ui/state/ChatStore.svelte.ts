@@ -117,7 +117,7 @@ class ChatStore {
         username: nick,
         online: presenceStore.isOnline(peerId),
         unread: this.unreadDmByUserId[peerId] ?? 0,
-        lastActivityAt: lastMsg ? lastMsg.createdAt : existing?.lastActivityAt ?? 0
+        lastActivityAt: lastMsg ? lastMsg.createdAt : (existing?.lastActivityAt ?? 0)
       });
     }
     return Array.from(map.values()).sort((a, b) => {
@@ -218,7 +218,8 @@ class ChatStore {
       const myId = userProfile.id;
       const peerId = String(msg?.peerUserId || '').trim();
       if (!myId || !peerId || peerId === myId) return;
-      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId) return;
+      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId)
+        return;
       const rawList = Array.isArray(msg?.messages) ? msg.messages : [];
       const list = rawList.filter(
         (m) =>
@@ -248,7 +249,8 @@ class ChatStore {
         this.resetSession();
         return;
       }
-      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId) return;
+      if (typeof msg?.ownerUserId === 'string' && msg.ownerUserId && msg.ownerUserId !== myId)
+        return;
       this.ownerUserId = myId;
       const threads = msg?.threadsByPeerId ?? {};
       const names = msg?.usernamesById ?? {};
@@ -319,10 +321,15 @@ class ChatStore {
   }
 
   public normalizeRegion(raw?: string | null): GlobalChatRegion {
-    const clean = String(raw || '').trim().toLowerCase();
-    if (clean === 'canal_1' || clean === 'canal 1' || clean === '1' || clean === 'latam') return 'canal_1';
-    if (clean === 'canal_2' || clean === 'canal 2' || clean === '2' || clean === 'na') return 'canal_2';
-    if (clean === 'canal_3' || clean === 'canal 3' || clean === '3' || clean === 'eu') return 'canal_3';
+    const clean = String(raw || '')
+      .trim()
+      .toLowerCase();
+    if (clean === 'canal_1' || clean === 'canal 1' || clean === '1' || clean === 'latam')
+      return 'canal_1';
+    if (clean === 'canal_2' || clean === 'canal 2' || clean === '2' || clean === 'na')
+      return 'canal_2';
+    if (clean === 'canal_3' || clean === 'canal 3' || clean === '3' || clean === 'eu')
+      return 'canal_3';
     return 'canal_1';
   }
 
@@ -441,7 +448,13 @@ class ChatStore {
   }
 
   public joinClubChat(): void {
-    if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt || !clubStore.myClub) return;
+    if (
+      userProfile.isGuest ||
+      !userProfile.isAuthenticated ||
+      !userProfile.jwt ||
+      !clubStore.myClub
+    )
+      return;
     void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
       .then(([token]) => {
         sharedSignaling.send({
@@ -562,7 +575,10 @@ class ChatStore {
     }
   }
 
-  public sendGlobalMessage(rawText: string, nowMs: number = Date.now()): { ok: boolean; error?: string } {
+  public sendGlobalMessage(
+    rawText: string,
+    nowMs: number = Date.now()
+  ): { ok: boolean; error?: string } {
     this.lastGlobalError = null;
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.isVerified) {
       const err = 'Solo cuentas verificadas pueden escribir en el Chat Global.';
@@ -787,8 +803,7 @@ class ChatStore {
 
   public isSenderMuted(accountId?: string | null, nickname?: string | null): boolean {
     return (
-      playerCardStore.isMuted(accountId, nickname) ||
-      presenceStore.isBlocked(accountId, nickname)
+      playerCardStore.isMuted(accountId, nickname) || presenceStore.isBlocked(accountId, nickname)
     );
   }
 
@@ -805,7 +820,8 @@ class ChatStore {
   }
 
   public syncSessionOwner(accountId: string | null): void {
-    const next = typeof accountId === 'string' && accountId.trim().length > 0 ? accountId.trim() : null;
+    const next =
+      typeof accountId === 'string' && accountId.trim().length > 0 ? accountId.trim() : null;
     if (this.ownerUserId !== next) {
       this.resetSession();
       this.ownerUserId = next;

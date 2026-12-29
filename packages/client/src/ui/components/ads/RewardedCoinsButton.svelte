@@ -4,7 +4,7 @@
   import { userProfile } from '../../state/userProfile.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
 
-  let {
+  const {
     onGoCreateAccount,
     compact = false
   }: {
@@ -59,7 +59,9 @@
       {:else if adManager.cooldownSecondsLeft > 0}
         {formattedCooldown}
       {:else}
-        {compact ? `${adManager.usedToday}/${adManager.dailyLimit}` : `Ver anuncio (${adManager.usedToday}/${adManager.dailyLimit} hoy)`}
+        {compact
+          ? `${adManager.usedToday}/${adManager.dailyLimit}`
+          : `Ver anuncio (${adManager.usedToday}/${adManager.dailyLimit} hoy)`}
       {/if}
     </span>
   </button>

@@ -10,7 +10,8 @@ export type LeaderboardScope = 'season' | 'all_time';
 export type GlobalChatRegion = 'canal_1' | 'canal_2' | 'canal_3';
 export type UserPresenceStatus = 'lobby' | 'in_room' | 'training';
 export type ClubRole = 'president' | 'captain' | 'member';
-export type ReportReason = 'toxic_chat' | 'offensive_avatar' | 'cheating' | 'griefing_afk' | 'other';
+export type ReportReason =
+  'toxic_chat' | 'offensive_avatar' | 'cheating' | 'griefing_afk' | 'other';
 
 export interface LeaderboardEntry {
   position: number;

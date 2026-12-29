@@ -263,7 +263,11 @@ export class SharedSimSync {
       return false;
     }
 
-    if (this.hasAppliedSnapshot && snapshot.tick > this.lastAppliedServerTick && this.prevSnapshotArrivalMs > 0) {
+    if (
+      this.hasAppliedSnapshot &&
+      snapshot.tick > this.lastAppliedServerTick &&
+      this.prevSnapshotArrivalMs > 0
+    ) {
       const arrivalDelta = nowMs - this.prevSnapshotArrivalMs;
       const tickDeltaMs = (snapshot.tick - this.prevServerTickForJitter) * SharedSimSync.TICK_MS;
       const instantJitter = Math.abs(arrivalDelta - tickDeltaMs);
@@ -376,7 +380,9 @@ export class SharedSimSync {
     this.lastMatchTimer = snapshot.matchTimer;
     this.lastRedScore = snapshot.redScore;
     this.lastBlueScore = snapshot.blueScore;
-    this.lastKickoffActive = Boolean(snapshot.kickoffActive ?? (snapshot.phase === MatchPhase.KICKOFF));
+    this.lastKickoffActive = Boolean(
+      snapshot.kickoffActive ?? snapshot.phase === MatchPhase.KICKOFF
+    );
     this.lastIsGoldenGoal = Boolean(snapshot.isGoldenGoal);
     this.lastIsNeutralKickoff = snapshot.isNeutralKickoff !== false;
     this.lastKickoffPossessingTeam = snapshot.kickoffPossessingTeam ?? 'red';
@@ -476,7 +482,10 @@ export class SharedSimSync {
    * acumulador fijo de 60 Hz (`MAX_STEPS_PER_FRAME = 4`, cap de corte de red = 250 ms).
    */
   public update(rawFrameDtSec: number, nowMs: number = performance.now()): void {
-    const frameDt = Math.max(0, Math.min(SharedSimSync.MAX_RAW_DELTA_SEC, Number.isFinite(rawFrameDtSec) ? rawFrameDtSec : 0));
+    const frameDt = Math.max(
+      0,
+      Math.min(SharedSimSync.MAX_RAW_DELTA_SEC, Number.isFinite(rawFrameDtSec) ? rawFrameDtSec : 0)
+    );
 
     const decay = frameDt > 0 ? Math.exp(-SharedSimSync.OFFSET_DECAY_RATE * frameDt) : 1;
     if (decay < 1) {
@@ -517,7 +526,10 @@ export class SharedSimSync {
       steps++;
     }
 
-    if (steps >= SharedSimSync.MAX_STEPS_PER_FRAME && this.accumulatorSec >= SharedSimSync.FIXED_DT) {
+    if (
+      steps >= SharedSimSync.MAX_STEPS_PER_FRAME &&
+      this.accumulatorSec >= SharedSimSync.FIXED_DT
+    ) {
       this.accumulatorSec = 0;
     }
   }
@@ -652,8 +664,14 @@ export class SharedSimSync {
       const renderBaseY = useMultiStepExtrap
         ? ballSlot.stepAY + (ballSlot.stepBY - ballSlot.stepAY) * frac
         : ballSlot.prevY + (ballSlot.currY - ballSlot.prevY) * singleTickFraction;
-      const offX = Math.max(-SharedSimSync.HARD_SNAP_DIST_PX, Math.min(SharedSimSync.HARD_SNAP_DIST_PX, ballSlot.offsetX));
-      const offY = Math.max(-SharedSimSync.HARD_SNAP_DIST_PX, Math.min(SharedSimSync.HARD_SNAP_DIST_PX, ballSlot.offsetY));
+      const offX = Math.max(
+        -SharedSimSync.HARD_SNAP_DIST_PX,
+        Math.min(SharedSimSync.HARD_SNAP_DIST_PX, ballSlot.offsetX)
+      );
+      const offY = Math.max(
+        -SharedSimSync.HARD_SNAP_DIST_PX,
+        Math.min(SharedSimSync.HARD_SNAP_DIST_PX, ballSlot.offsetY)
+      );
       outBall.x = renderBaseX + offX;
       outBall.y = renderBaseY + offY;
     } else {
@@ -664,13 +682,17 @@ export class SharedSimSync {
     outBall.vy = isFrozenVel ? 0 : activeBall.vel.y;
     let ballFlags = 0;
     if (Math.abs(activeBall.spin) > 0.001) ballFlags |= (1 << 1) | (1 << 2);
-    if (activeBall.isPowerShot || activeBall.vel.len() >= POWER_SHOT_SPEED_THRESHOLD) ballFlags |= 1 << 3;
+    if (activeBall.isPowerShot || activeBall.vel.len() >= POWER_SHOT_SPEED_THRESHOLD)
+      ballFlags |= 1 << 3;
     outBall.flags = ballFlags;
     outBall.spin = activeBall.spin;
     outBall.stamina = 100;
-    outBall.dashTimer = Math.max(0, Math.min(255, Math.ceil(Math.max(0, activeBall.magnusTimer) * 60)));
+    outBall.dashTimer = Math.max(
+      0,
+      Math.min(255, Math.ceil(Math.max(0, activeBall.magnusTimer) * 60))
+    );
     const rawOwnerNum = Number(activeBall.magnusControllerId ?? activeBall.lastKickerId ?? 0);
-    outBall.inputMask = Number.isFinite(rawOwnerNum) && rawOwnerNum > 0 ? (rawOwnerNum & 0xffff) : 0;
+    outBall.inputMask = Number.isFinite(rawOwnerNum) && rawOwnerNum > 0 ? rawOwnerNum & 0xffff : 0;
     outBall.aimAngleByte = AIM_ANGLE_BYTE_NONE;
 
     for (const [id, simDisc] of this.simWorld.players.entries()) {
@@ -691,8 +713,14 @@ export class SharedSimSync {
         const renderBaseY = useMultiStepExtrap
           ? slot.stepAY + (slot.stepBY - slot.stepAY) * frac
           : slot.prevY + (slot.currY - slot.prevY) * singleTickFraction;
-        const offX = Math.max(-SharedSimSync.HARD_SNAP_DIST_PX, Math.min(SharedSimSync.HARD_SNAP_DIST_PX, slot.offsetX));
-        const offY = Math.max(-SharedSimSync.HARD_SNAP_DIST_PX, Math.min(SharedSimSync.HARD_SNAP_DIST_PX, slot.offsetY));
+        const offX = Math.max(
+          -SharedSimSync.HARD_SNAP_DIST_PX,
+          Math.min(SharedSimSync.HARD_SNAP_DIST_PX, slot.offsetX)
+        );
+        const offY = Math.max(
+          -SharedSimSync.HARD_SNAP_DIST_PX,
+          Math.min(SharedSimSync.HARD_SNAP_DIST_PX, slot.offsetY)
+        );
         outP.x = renderBaseX + offX;
         outP.y = renderBaseY + offY;
       } else {
@@ -725,7 +753,8 @@ export class SharedSimSync {
     this.renderSnapshot.redScore = this.lastRedScore;
     this.renderSnapshot.blueScore = this.lastBlueScore;
     this.renderSnapshot.soundMask = 0;
-    this.renderSnapshot.kickoffActive = this.simWorld.fsm.state === MatchPhase.KICKOFF && this.lastKickoffActive;
+    this.renderSnapshot.kickoffActive =
+      this.simWorld.fsm.state === MatchPhase.KICKOFF && this.lastKickoffActive;
     this.renderSnapshot.isGoldenGoal = this.lastIsGoldenGoal;
     this.renderSnapshot.isNeutralKickoff = this.lastIsNeutralKickoff;
     this.renderSnapshot.kickoffPossessingTeam = this.lastKickoffPossessingTeam;
@@ -734,7 +763,10 @@ export class SharedSimSync {
     return this.renderSnapshot;
   }
 
-  public getTelemetry(out?: SharedSimSyncTelemetry, nowMs: number = performance.now()): SharedSimSyncTelemetry {
+  public getTelemetry(
+    out?: SharedSimSyncTelemetry,
+    nowMs: number = performance.now()
+  ): SharedSimSyncTelemetry {
     let sum = 0;
     let max = 0;
     for (let i = 0; i < this.correctionCount; i++) {

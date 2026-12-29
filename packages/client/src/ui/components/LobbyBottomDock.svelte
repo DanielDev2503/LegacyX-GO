@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { gameUI, LOBBY_TABS, COMPACT_LOBBY_MEDIA_QUERY, type LobbyTabType } from '../state/gameUI.svelte.js';
+  import {
+    gameUI,
+    LOBBY_TABS,
+    COMPACT_LOBBY_MEDIA_QUERY,
+    type LobbyTabType
+  } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { tooltip } from '../actions/tooltip.js';
@@ -60,7 +65,11 @@
           </span>
         {:else}
           <span class="icon-wrap">
-            <LobbyIcons name={getTabIcon(tab.id)} size={isCompactDock ? 18 : 22} active={isActive} />
+            <LobbyIcons
+              name={getTabIcon(tab.id)}
+              size={isCompactDock ? 18 : 22}
+              active={isActive}
+            />
           </span>
         {/if}
 
@@ -105,7 +114,9 @@
     align-items: center;
     justify-content: center;
     outline: none;
-    transition: color 0.14s ease, filter 0.14s ease;
+    transition:
+      color 0.14s ease,
+      filter 0.14s ease;
   }
 
   .dock-tab:focus-visible .dock-bevel {
@@ -302,7 +313,9 @@
     border: 1px solid #04121b;
   }
 
-  @media (max-width: 960px) and (max-height: 540px), (max-width: 960px), (max-height: 500px) and (pointer: coarse) {
+  @media (max-width: 960px) and (max-height: 540px),
+    (max-width: 960px),
+    (max-height: 500px) and (pointer: coarse) {
     .bottom-dock {
       --slant-base: 8px;
       --slant-mid: 9px;

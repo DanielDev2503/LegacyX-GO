@@ -199,7 +199,8 @@ export class SettingsModal {
     try {
       let data = localStorage.getItem(SETTINGS_STORAGE_KEY);
       if (!data) {
-        data = localStorage.getItem('haxball_settings_v1') || localStorage.getItem('haxball_settings');
+        data =
+          localStorage.getItem('haxball_settings_v1') || localStorage.getItem('haxball_settings');
       }
       if (data) {
         const parsed = JSON.parse(data);
@@ -274,8 +275,15 @@ export class SettingsModal {
     }
 
     // 3. CSS Variables
-    if (typeof document !== 'undefined' && document.documentElement?.style && typeof document.documentElement.style.setProperty === 'function') {
-      document.documentElement.style.setProperty('--chat-bg-opacity', this.settings.chatBgOpacity.toString());
+    if (
+      typeof document !== 'undefined' &&
+      document.documentElement?.style &&
+      typeof document.documentElement.style.setProperty === 'function'
+    ) {
+      document.documentElement.style.setProperty(
+        '--chat-bg-opacity',
+        this.settings.chatBgOpacity.toString()
+      );
     }
   }
 
@@ -631,7 +639,10 @@ export class SettingsModal {
     });
 
     // 3. Navegación de pestañas en Sidebar
-    const navBtns = typeof this.modalEl.querySelectorAll === 'function' ? this.modalEl.querySelectorAll<HTMLButtonElement>('.modal-sidebar-nav-btn') : [];
+    const navBtns =
+      typeof this.modalEl.querySelectorAll === 'function'
+        ? this.modalEl.querySelectorAll<HTMLButtonElement>('.modal-sidebar-nav-btn')
+        : [];
     navBtns.forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -657,7 +668,9 @@ export class SettingsModal {
     });
 
     // 5. Inputs de Audio
-    const rngVol = this.modalEl.querySelector('#rngSettingsMasterVolume') as HTMLInputElement | null;
+    const rngVol = this.modalEl.querySelector(
+      '#rngSettingsMasterVolume'
+    ) as HTMLInputElement | null;
     const txtVol = this.modalEl.querySelector('#txtSettingsMasterVolume');
     rngVol?.addEventListener('input', () => {
       const val = parseFloat(rngVol.value);
@@ -692,7 +705,9 @@ export class SettingsModal {
       this.saveSettings();
     });
 
-    const rngOpacity = this.modalEl.querySelector('#rngSettingsChatOpacity') as HTMLInputElement | null;
+    const rngOpacity = this.modalEl.querySelector(
+      '#rngSettingsChatOpacity'
+    ) as HTMLInputElement | null;
     const txtOpacity = this.modalEl.querySelector('#txtSettingsChatOpacity');
     rngOpacity?.addEventListener('input', () => {
       const val = parseFloat(rngOpacity.value);
@@ -701,7 +716,9 @@ export class SettingsModal {
       this.saveSettings();
     });
 
-    const rngExtrap = this.modalEl.querySelector('#rngSettingsExtrapolation') as HTMLInputElement | null;
+    const rngExtrap = this.modalEl.querySelector(
+      '#rngSettingsExtrapolation'
+    ) as HTMLInputElement | null;
     const txtExtrap = this.modalEl.querySelector('#txtSettingsExtrapolation');
     rngExtrap?.addEventListener('input', () => {
       const val = parseInt(rngExtrap.value, 10);
@@ -717,14 +734,17 @@ export class SettingsModal {
     bindCheck('chkVideoShotFire', 'shotFireEnabled');
 
     // Tarjetas de skin
-    const skinCards = typeof this.modalEl.querySelectorAll === 'function' ? this.modalEl.querySelectorAll<HTMLElement>('.ball-skin-card') : [];
+    const skinCards =
+      typeof this.modalEl.querySelectorAll === 'function'
+        ? this.modalEl.querySelectorAll<HTMLElement>('.ball-skin-card')
+        : [];
     skinCards.forEach((card) => {
       card.addEventListener('click', (e) => {
         e.stopPropagation();
         const skin = card.getAttribute('data-skin') as any;
         if (skin) {
           this.settings.ballSkin = skin;
-          skinCards.forEach(c => c.classList.remove('active'));
+          skinCards.forEach((c) => c.classList.remove('active'));
           card.classList.add('active');
           this.saveSettings();
         }
@@ -751,35 +771,50 @@ export class SettingsModal {
       this.renderKitPreview();
     });
 
-    const primaryColorInput = this.modalEl.querySelector('#inputKitPrimaryColor') as HTMLInputElement | null;
-    const secondaryColorInput = this.modalEl.querySelector('#inputKitSecondaryColor') as HTMLInputElement | null;
-    const patternSelect = this.modalEl.querySelector('#selectKitPattern') as HTMLSelectElement | null;
+    const primaryColorInput = this.modalEl.querySelector(
+      '#inputKitPrimaryColor'
+    ) as HTMLInputElement | null;
+    const secondaryColorInput = this.modalEl.querySelector(
+      '#inputKitSecondaryColor'
+    ) as HTMLInputElement | null;
+    const patternSelect = this.modalEl.querySelector(
+      '#selectKitPattern'
+    ) as HTMLSelectElement | null;
 
     primaryColorInput?.addEventListener('input', () => {
-      const currentKit = this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
+      const currentKit =
+        this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
       currentKit.primary = primaryColorInput.value;
       this.saveSettings();
       this.renderKitPreview();
     });
 
     secondaryColorInput?.addEventListener('input', () => {
-      const currentKit = this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
+      const currentKit =
+        this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
       currentKit.secondary = secondaryColorInput.value;
       this.saveSettings();
       this.renderKitPreview();
     });
 
     patternSelect?.addEventListener('change', () => {
-      const currentKit = this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
+      const currentKit =
+        this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
       currentKit.pattern = patternSelect.value as any;
       this.saveSettings();
       this.renderKitPreview();
     });
 
     // 8. Club & Avatar
-    const clubNameInput = this.modalEl.querySelector('#inputSettingsClubName') as HTMLInputElement | null;
-    const clubTagInput = this.modalEl.querySelector('#inputSettingsClubTag') as HTMLInputElement | null;
-    const avatarInput = this.modalEl.querySelector('#inputSettingsAvatar') as HTMLInputElement | null;
+    const clubNameInput = this.modalEl.querySelector(
+      '#inputSettingsClubName'
+    ) as HTMLInputElement | null;
+    const clubTagInput = this.modalEl.querySelector(
+      '#inputSettingsClubTag'
+    ) as HTMLInputElement | null;
+    const avatarInput = this.modalEl.querySelector(
+      '#inputSettingsAvatar'
+    ) as HTMLInputElement | null;
 
     clubNameInput?.addEventListener('change', () => {
       this.settings.clubName = clubNameInput.value.trim() || 'Legacy FC';
@@ -800,7 +835,10 @@ export class SettingsModal {
     if (!this.modalEl) return;
 
     // Alternar clase activa en botones del sidebar
-    const navBtns = typeof this.modalEl.querySelectorAll === 'function' ? this.modalEl.querySelectorAll('.modal-sidebar-nav-btn') : [];
+    const navBtns =
+      typeof this.modalEl.querySelectorAll === 'function'
+        ? this.modalEl.querySelectorAll('.modal-sidebar-nav-btn')
+        : [];
     navBtns.forEach((btn) => {
       const t = btn.getAttribute('data-tab');
       if (t === tabName) btn.classList.add('active');
@@ -837,10 +875,17 @@ export class SettingsModal {
 
   private syncKitInputs(): void {
     if (!this.modalEl) return;
-    const currentKit = this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
-    const primaryInput = this.modalEl.querySelector('#inputKitPrimaryColor') as HTMLInputElement | null;
-    const secondaryInput = this.modalEl.querySelector('#inputKitSecondaryColor') as HTMLInputElement | null;
-    const patternSelect = this.modalEl.querySelector('#selectKitPattern') as HTMLSelectElement | null;
+    const currentKit =
+      this.activeKitSubtab === 'home' ? this.settings.kitHome : this.settings.kitAway;
+    const primaryInput = this.modalEl.querySelector(
+      '#inputKitPrimaryColor'
+    ) as HTMLInputElement | null;
+    const secondaryInput = this.modalEl.querySelector(
+      '#inputKitSecondaryColor'
+    ) as HTMLInputElement | null;
+    const patternSelect = this.modalEl.querySelector(
+      '#selectKitPattern'
+    ) as HTMLSelectElement | null;
 
     if (primaryInput) primaryInput.value = currentKit.primary;
     if (secondaryInput) secondaryInput.value = currentKit.secondary;
@@ -901,7 +946,9 @@ export class SettingsModal {
 
   public syncInputsWithSettings(): void {
     if (!this.modalEl) return;
-    const rngVol = this.modalEl.querySelector('#rngSettingsMasterVolume') as HTMLInputElement | null;
+    const rngVol = this.modalEl.querySelector(
+      '#rngSettingsMasterVolume'
+    ) as HTMLInputElement | null;
     const txtVol = this.modalEl.querySelector('#txtSettingsMasterVolume');
     if (rngVol) rngVol.value = this.settings.masterVolume.toString();
     if (txtVol) txtVol.textContent = `${Math.round(this.settings.masterVolume * 100)}%`;
@@ -924,12 +971,16 @@ export class SettingsModal {
     if (rngZoom) rngZoom.value = this.settings.cameraZoom.toString();
     if (txtZoom) txtZoom.textContent = `${this.settings.cameraZoom.toFixed(2)}x`;
 
-    const rngOpacity = this.modalEl.querySelector('#rngSettingsChatOpacity') as HTMLInputElement | null;
+    const rngOpacity = this.modalEl.querySelector(
+      '#rngSettingsChatOpacity'
+    ) as HTMLInputElement | null;
     const txtOpacity = this.modalEl.querySelector('#txtSettingsChatOpacity');
     if (rngOpacity) rngOpacity.value = this.settings.chatBgOpacity.toString();
     if (txtOpacity) txtOpacity.textContent = `${Math.round(this.settings.chatBgOpacity * 100)}%`;
 
-    const rngExtrap = this.modalEl.querySelector('#rngSettingsExtrapolation') as HTMLInputElement | null;
+    const rngExtrap = this.modalEl.querySelector(
+      '#rngSettingsExtrapolation'
+    ) as HTMLInputElement | null;
     const txtExtrap = this.modalEl.querySelector('#txtSettingsExtrapolation');
     if (rngExtrap) rngExtrap.value = this.settings.visualExtrapolation.toString();
     if (txtExtrap) txtExtrap.textContent = `${this.settings.visualExtrapolation} ms`;
@@ -946,7 +997,9 @@ export class SettingsModal {
 
   public renderKeybinds(): void {
     if (!this.listContainer) {
-      this.listContainer = this.modalEl?.querySelector('#settingsKeybindsList') as HTMLElement | null;
+      this.listContainer = this.modalEl?.querySelector(
+        '#settingsKeybindsList'
+      ) as HTMLElement | null;
     }
     if (!this.listContainer) return;
     this.listContainer.innerHTML = '';
@@ -1034,7 +1087,7 @@ export class SettingsModal {
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', this.keydownListener, true);
     }
-    this.unsubs.forEach(unsub => unsub());
+    this.unsubs.forEach((unsub) => unsub());
     this.unsubs = [];
   }
 }

@@ -27,7 +27,7 @@ import type {
   ReportReason,
   UserProfileRecord,
   UserRole
-} from './DomainDtos';
+} from './DomainDtos.js';
 
 export interface ApiErrorResponse {
   success: false;

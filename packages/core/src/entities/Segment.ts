@@ -1,5 +1,5 @@
-import { Vec2 } from '../math/Vec2';
-import { COLLISION_GROUP_ALL, COLLISION_GROUP_WALL } from './Disc';
+import { Vec2 } from '../math/Vec2.js';
+import { COLLISION_GROUP_ALL, COLLISION_GROUP_WALL } from './Disc.js';
 
 export interface SegmentOptions {
   id: number;

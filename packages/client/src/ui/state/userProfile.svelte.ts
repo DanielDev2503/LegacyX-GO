@@ -6,13 +6,21 @@
 
 import { gameUI, type BallSkinType, type TeamKitConfig } from './gameUI.svelte.js';
 import {
+  AVATAR_MAX_BYTES,
+  CANONICAL_COSMETIC_CATALOG,
   callTypedRpc,
-  selectFromTable,
-  insertIntoTable,
-  updateTable,
+  canUploadCustomAvatar,
+  computeLevelProgress,
   deleteFromTable,
+  evaluateNewUnlocks,
   fetchProfileRowWithFallback,
+  getDailyMissionsForDate,
+  insertIntoTable,
+  selectFromTable,
+  updateTable,
+  type DailyMissionTemplate,
   type Json,
+  type LevelProgressInfo,
   type LeaderboardCategory,
   type LeaderboardEntry,
   type PostgrestRequestConfig,
@@ -27,20 +35,6 @@ import { apiFetch } from '../../net/apiClient.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
-import {
-  AVATAR_MAX_BYTES,
-  canUploadCustomAvatar,
-  computeLevelProgress,
-  evaluateNewUnlocks,
-  type LevelProgressInfo
-} from '../utils/progression.js';
-import {
-  ALL_COSMETIC_CATALOG,
-  FRAME_CATALOG,
-  TAG_CATALOG,
-  getDailyMissionsForDate,
-  type DailyMissionTemplate
-} from '../config/cosmeticsCatalog.js';
 
 export type { UserRole, LeaderboardCategory, LeaderboardEntry };
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
@@ -155,9 +149,7 @@ function decodeJwtExpirationMs(token: string | null): number | null {
     const padLength = (4 - (normalized.length % 4)) % 4;
     const padded = normalized + '='.repeat(padLength);
     const decoded =
-      typeof atob === 'function'
-        ? atob(padded)
-        : Buffer.from(padded, 'base64').toString('utf8');
+      typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('utf8');
     const payload = JSON.parse(decoded) as { exp?: unknown };
     return typeof payload.exp === 'number' && Number.isFinite(payload.exp)
       ? payload.exp * 1000
@@ -270,7 +262,9 @@ class UserProfileStore {
     assists: false,
     saves: false
   });
-  public personalSeasonRankByCategory = $state<Record<LeaderboardCategory, PersonalRankSummary | null>>({
+  public personalSeasonRankByCategory = $state<
+    Record<LeaderboardCategory, PersonalRankSummary | null>
+  >({
     elo: null,
     goals: null,
     assists: null,
@@ -296,7 +290,7 @@ class UserProfileStore {
 
   public readonly unlockedCosmeticSet = $derived.by(() => {
     const set = new Set<string>(this.inventoryIds);
-    for (const item of ALL_COSMETIC_CATALOG) {
+    for (const item of CANONICAL_COSMETIC_CATALOG) {
       if (item.unlockSource === 'free') set.add(item.id);
     }
     if (this.isAuthenticated && !this.isGuest && this.isVerified) {
@@ -448,7 +442,10 @@ class UserProfileStore {
     window.location.href = `${this.supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl)}`;
   }
 
-  private async completeOAuthSession(accessToken: string, refreshToken: string | null): Promise<boolean> {
+  private async completeOAuthSession(
+    accessToken: string,
+    refreshToken: string | null
+  ): Promise<boolean> {
     const userRes = await fetch(`${this.supabaseUrl}/auth/v1/user`, {
       headers: this.supabaseHeaders(accessToken)
     });
@@ -469,14 +466,10 @@ class UserProfileStore {
 
     if (!profile) return false;
 
-    const rankRes = await selectFromTable(
-      this.getSupabaseConfig(accessToken),
-      'player_rankings',
-      {
-        filter: `player_id=eq.${encodeURIComponent(userId)}`,
-        select: '*'
-      }
-    );
+    const rankRes = await selectFromTable(this.getSupabaseConfig(accessToken), 'player_rankings', {
+      filter: `player_id=eq.${encodeURIComponent(userId)}`,
+      select: '*'
+    });
     const ranking = rankRes.ok && rankRes.data?.[0] ? rankRes.data[0] : {};
 
     this.applyServerProfilePayload({
@@ -535,10 +528,14 @@ class UserProfileStore {
       const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
       const isNative = Boolean(cap?.isNativePlatform?.());
       if (!isNative) {
-        const hasSessionMarker = Boolean(window.sessionStorage?.getItem('legacyx_native_oauth_return'));
-        const hasCookieMarker = typeof document !== 'undefined' && document.cookie.includes('legacyx_native_oauth=1');
+        const hasSessionMarker = Boolean(
+          window.sessionStorage?.getItem('legacyx_native_oauth_return')
+        );
+        const hasCookieMarker =
+          typeof document !== 'undefined' && document.cookie.includes('legacyx_native_oauth=1');
         const params = new URLSearchParams(window.location.search || '');
-        const hasParamMarker = params.get('native_oauth') === '1' || params.get('native_oauth') === 'start';
+        const hasParamMarker =
+          params.get('native_oauth') === '1' || params.get('native_oauth') === 'start';
         if (hasSessionMarker || hasCookieMarker || hasParamMarker) {
           return false;
         }
@@ -759,7 +756,9 @@ class UserProfileStore {
         this.equippedBallId = parsed.equippedBallId || 'classic';
         this.equippedPitchId = normalizePitchDesignId(parsed.equippedPitchId);
         this.allowDmFrom =
-          parsed.allowDmFrom === 'all' || parsed.allowDmFrom === 'none' ? parsed.allowDmFrom : 'friends';
+          parsed.allowDmFrom === 'all' || parsed.allowDmFrom === 'none'
+            ? parsed.allowDmFrom
+            : 'friends';
         if (parsed.stats) {
           this.stats = { ...this.stats, ...parsed.stats };
         }
@@ -810,14 +809,10 @@ class UserProfileStore {
 
       let ranking: TableRow<'player_rankings'> | undefined = undefined;
       try {
-        const rankRes = await selectFromTable(
-          this.getSupabaseConfig(token),
-          'player_rankings',
-          {
-            filter: `player_id=eq.${encodeURIComponent(this.id!)}`,
-            select: '*'
-          }
-        );
+        const rankRes = await selectFromTable(this.getSupabaseConfig(token), 'player_rankings', {
+          filter: `player_id=eq.${encodeURIComponent(this.id!)}`,
+          select: '*'
+        });
         if (rankRes.ok && rankRes.data?.[0]) {
           ranking = rankRes.data[0];
         }
@@ -867,11 +862,13 @@ class UserProfileStore {
     this.inventoryIds = [];
     this.achievements = [];
     this.notifications = [];
-    this.dailyMissions = getDailyMissionsForDate(new Date().toISOString().slice(0, 10)).map((m) => ({
-      ...m,
-      progress: 0,
-      claimed: false
-    }));
+    this.dailyMissions = getDailyMissionsForDate(new Date().toISOString().slice(0, 10)).map(
+      (m) => ({
+        ...m,
+        progress: 0,
+        claimed: false
+      })
+    );
     this.personalRank = null;
     this.personalSeasonRankByCategory = { elo: null, goals: null, assists: null, saves: null };
     this.authError = null;
@@ -988,7 +985,8 @@ class UserProfileStore {
       this.prestige = Math.max(0, Number(profile.prestige ?? computed.prestige));
     } else {
       if (profile.level !== undefined) this.level = Math.max(1, Number(profile.level ?? 1));
-      if (profile.prestige !== undefined) this.prestige = Math.max(0, Number(profile.prestige ?? 0));
+      if (profile.prestige !== undefined)
+        this.prestige = Math.max(0, Number(profile.prestige ?? 0));
     }
     if (profile.coins !== undefined) {
       this.coins = Math.max(0, Number(profile.coins ?? 0));
@@ -1006,13 +1004,17 @@ class UserProfileStore {
       this.equippedMagnusId = String(profile.equipped_magnus_id ?? profile.equippedMagnusId);
     }
     if (profile.equipped_explosion_id || profile.equippedExplosionId) {
-      this.equippedExplosionId = String(profile.equipped_explosion_id ?? profile.equippedExplosionId);
+      this.equippedExplosionId = String(
+        profile.equipped_explosion_id ?? profile.equippedExplosionId
+      );
     }
     if (profile.equipped_ball_id || profile.equippedBallId) {
       this.equippedBallId = String(profile.equipped_ball_id ?? profile.equippedBallId);
     }
     if (profile.equipped_pitch_id || profile.equippedPitchId) {
-      this.equippedPitchId = normalizePitchDesignId(profile.equipped_pitch_id ?? profile.equippedPitchId);
+      this.equippedPitchId = normalizePitchDesignId(
+        profile.equipped_pitch_id ?? profile.equippedPitchId
+      );
       gameUI.settings.pitchDesign = this.equippedPitchId as any;
     }
     if (profile.allow_dm_from || profile.allowDmFrom) {
@@ -1062,7 +1064,10 @@ class UserProfileStore {
     }
   }
 
-  private async tryServerApi(path: string, init?: RequestInit): Promise<{ handled: boolean; ok: boolean; status: number; data: any }> {
+  private async tryServerApi(
+    path: string,
+    init?: RequestInit
+  ): Promise<{ handled: boolean; ok: boolean; status: number; data: any }> {
     if (typeof fetch === 'undefined') {
       return { handled: false, ok: false, status: 0, data: null };
     }
@@ -1137,11 +1142,10 @@ class UserProfileStore {
       }
 
       // Fallback directo contra Supabase Auth + RPC check_account_availability
-      const availRes = await callTypedRpc(
-        this.getSupabaseConfig(),
-        'check_account_availability',
-        { p_username: cleanUsername, p_email: cleanEmail }
-      );
+      const availRes = await callTypedRpc(this.getSupabaseConfig(), 'check_account_availability', {
+        p_username: cleanUsername,
+        p_email: cleanEmail
+      });
       if (availRes.ok && availRes.data) {
         const row = Array.isArray(availRes.data) ? availRes.data[0] : availRes.data;
         if (row?.username_taken) {
@@ -1171,8 +1175,13 @@ class UserProfileStore {
 
       const signupData = await signupRes.json();
       if (!signupRes.ok) {
-        const rawErr = signupData?.msg || signupData?.error_description || signupData?.message || '';
-        if (rawErr.toLowerCase().includes('mail') || rawErr.toLowerCase().includes('smtp') || signupRes.status >= 500) {
+        const rawErr =
+          signupData?.msg || signupData?.error_description || signupData?.message || '';
+        if (
+          rawErr.toLowerCase().includes('mail') ||
+          rawErr.toLowerCase().includes('smtp') ||
+          signupRes.status >= 500
+        ) {
           this.authError =
             'Error al enviar el correo (SMTP): Verifica en Supabase la clave SMTP de Brevo (o desactiva "Confirm email" en Authentication > Providers > Email para permitir registro directo).';
         } else {
@@ -1185,7 +1194,8 @@ class UserProfileStore {
       this.pendingPasswordCache = password;
       this.devVerificationCodeHint = null;
       this.gatekeeperTab = 'verify';
-      this.authNotice = 'Cuenta creada. Revisa tu correo e ingresa el código de verificación de 6 dígitos.';
+      this.authNotice =
+        'Cuenta creada. Revisa tu correo e ingresa el código de verificación de 6 dígitos.';
       return { ok: true };
     } catch {
       this.authError = 'Error de conexión al registrar tu cuenta.';
@@ -1264,9 +1274,7 @@ class UserProfileStore {
       const verifyRow = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
       if (!rpcRes.ok || !verifyRow?.success) {
         this.authError =
-          verifyRow?.error ||
-          verifyRow?.message ||
-          'Código de verificación inválido o expirado.';
+          verifyRow?.error || verifyRow?.message || 'Código de verificación inválido o expirado.';
         return { ok: false, error: this.authError ?? undefined };
       }
 
@@ -1418,14 +1426,11 @@ class UserProfileStore {
         }
       }
 
-      const tokenRes = await fetch(
-        `${this.supabaseUrl}/auth/v1/token?grant_type=password`,
-        {
-          method: 'POST',
-          headers: this.supabaseHeaders(),
-          body: JSON.stringify({ email: loginEmail, password })
-        }
-      );
+      const tokenRes = await fetch(`${this.supabaseUrl}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: this.supabaseHeaders(),
+        body: JSON.stringify({ email: loginEmail, password })
+      });
       const tokenData = await tokenRes.json();
       if (!tokenRes.ok || !tokenData?.access_token) {
         this.authError = 'Usuario/correo o contraseña incorrectos.';
@@ -1821,35 +1826,30 @@ class UserProfileStore {
                 saves: Number(pr.saves ?? 0)
               };
             } else {
-              this.personalSeasonRankByCategory[category] = this.buildPersonalRankFromList(mapped, false);
+              this.personalSeasonRankByCategory[category] = this.buildPersonalRankFromList(
+                mapped,
+                false
+              );
             }
             return;
           }
         }
 
-        const lbPromise = callTypedRpc(
-          this.getSupabaseConfig(this.jwt),
-          'get_leaderboard_v3',
-          {
-            p_category: category,
-            p_scope: 'season',
-            p_season_id: this.activeSeasonId,
-            p_limit: 50
-          }
-        ).then((r) => (r.ok ? r.data : null));
+        const lbPromise = callTypedRpc(this.getSupabaseConfig(this.jwt), 'get_leaderboard_v3', {
+          p_category: category,
+          p_scope: 'season',
+          p_season_id: this.activeSeasonId,
+          p_limit: 50
+        }).then((r) => (r.ok ? r.data : null));
 
         const prPromise =
           this.isAuthenticated && this.id
-            ? callTypedRpc(
-                this.getSupabaseConfig(this.jwt),
-                'get_player_rank_summary_v3',
-                {
-                  p_target_player_id: this.id,
-                  p_category: category,
-                  p_scope: 'season',
-                  p_season_id: this.activeSeasonId
-                }
-              ).then((r) => (r.ok ? r.data : null))
+            ? callTypedRpc(this.getSupabaseConfig(this.jwt), 'get_player_rank_summary_v3', {
+                p_target_player_id: this.id,
+                p_category: category,
+                p_scope: 'season',
+                p_season_id: this.activeSeasonId
+              }).then((r) => (r.ok ? r.data : null))
             : Promise.resolve(null);
 
         const [rows, prData] = await Promise.all([lbPromise, prPromise]);
@@ -1905,7 +1905,8 @@ class UserProfileStore {
       throw new Error(msg);
     }
     if (this.nameChanged) {
-      const msg = 'El nombre de usuario ya ha sido cambiado anteriormente y no puede modificarse más.';
+      const msg =
+        'El nombre de usuario ya ha sido cambiado anteriormente y no puede modificarse más.';
       this.authError = msg;
       throw new Error(msg);
     }
@@ -1952,9 +1953,7 @@ class UserProfileStore {
     }
 
     if (!result || result.success !== true) {
-      const msg = String(
-        result?.error || 'No se pudo actualizar el nombre de usuario.'
-      );
+      const msg = String(result?.error || 'No se pudo actualizar el nombre de usuario.');
       this.authError = msg;
       throw new Error(msg);
     }
@@ -1987,14 +1986,10 @@ class UserProfileStore {
     }
     this.isLoadingReplays = true;
     try {
-      const res = await selectFromTable(
-        this.getSupabaseConfig(token),
-        'user_replays',
-        {
-          filter: `user_id=eq.${encodeURIComponent(this.id)}`,
-          order: 'created_at.desc'
-        }
-      );
+      const res = await selectFromTable(this.getSupabaseConfig(token), 'user_replays', {
+        filter: `user_id=eq.${encodeURIComponent(this.id)}`,
+        order: 'created_at.desc'
+      });
       if (res.ok && res.data) {
         this.userReplays = res.data as UserReplayRow[];
         return this.userReplays;
@@ -2008,7 +2003,10 @@ class UserProfileStore {
     }
   }
 
-  public async uploadUserReplay(replayFile: LxrReplayFile, customName?: string): Promise<UserReplayRow> {
+  public async uploadUserReplay(
+    replayFile: LxrReplayFile,
+    customName?: string
+  ): Promise<UserReplayRow> {
     if (!this.isAuthenticated || !this.id) {
       throw new Error('Debes iniciar sesión con Google para guardar repeticiones en la nube.');
     }
@@ -2060,7 +2058,8 @@ class UserProfileStore {
 
     // 4. Insertar fila en public.user_replays
     const safeName =
-      (customName || replayFile.roomName || 'Partida grabada').trim().slice(0, 60) || 'Partida grabada';
+      (customName || replayFile.roomName || 'Partida grabada').trim().slice(0, 60) ||
+      'Partida grabada';
     const rowPayload = {
       user_id: this.id,
       name: safeName,
@@ -2177,11 +2176,7 @@ class UserProfileStore {
         replaysToRemove.map((r) => this.deleteUserReplay(r.id, r.storage_path))
       );
 
-      let rpcRes = await callTypedRpc(
-        this.getSupabaseConfig(token),
-        'delete_own_account',
-        {}
-      );
+      let rpcRes = await callTypedRpc(this.getSupabaseConfig(token), 'delete_own_account', {});
 
       if (rpcRes.status === 401) {
         const refreshed = await this.ensureValidAccessToken(true);
@@ -2189,11 +2184,7 @@ class UserProfileStore {
           return { ok: false, error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
         }
         token = refreshed;
-        rpcRes = await callTypedRpc(
-          this.getSupabaseConfig(token),
-          'delete_own_account',
-          {}
-        );
+        rpcRes = await callTypedRpc(this.getSupabaseConfig(token), 'delete_own_account', {});
       }
 
       if (rpcRes.ok) {
@@ -2231,7 +2222,11 @@ class UserProfileStore {
     }
   }
 
-  public pushNotification(title: string, body: string, kind: UserNotification['kind'] = 'system'): void {
+  public pushNotification(
+    title: string,
+    body: string,
+    kind: UserNotification['kind'] = 'system'
+  ): void {
     const note: UserNotification = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       title,
@@ -2402,7 +2397,7 @@ class UserProfileStore {
     if (this.unlockedCosmeticSet.has(cleanId)) {
       return { ok: false, error: 'Ya posees este cosmético.' };
     }
-    const item = ALL_COSMETIC_CATALOG.find((c) => c.id === cleanId);
+    const item = CANONICAL_COSMETIC_CATALOG.find((c) => c.id === cleanId);
     if (!item || item.unlockSource !== 'shop') {
       return { ok: false, error: 'Este artículo no está disponible en Tienda.' };
     }
@@ -2455,7 +2450,9 @@ class UserProfileStore {
     }
   }
 
-  public async uploadCustomAvatar(webpBlob: Blob): Promise<{ ok: boolean; avatarUrl?: string; error?: string }> {
+  public async uploadCustomAvatar(
+    webpBlob: Blob
+  ): Promise<{ ok: boolean; avatarUrl?: string; error?: string }> {
     const gate = canUploadCustomAvatar({
       isGuest: this.isGuest,
       isVerified: this.isVerified,
@@ -2507,15 +2504,16 @@ class UserProfileStore {
 
       if (!uploadRes.ok) {
         const err = await uploadRes.json().catch(() => ({}));
-        return { ok: false, error: String(err?.message || err?.error || 'Error al subir la imagen a Storage.') };
+        return {
+          ok: false,
+          error: String(err?.message || err?.error || 'Error al subir la imagen a Storage.')
+        };
       }
 
       const publicUrl = `${this.supabaseUrl}/storage/v1/object/public/avatars/${storagePath}?v=${Date.now()}`;
-      const rpcRes = await callTypedRpc(
-        this.getSupabaseConfig(token),
-        'update_avatar_metadata',
-        { p_avatar_url: publicUrl }
-      );
+      const rpcRes = await callTypedRpc(this.getSupabaseConfig(token), 'update_avatar_metadata', {
+        p_avatar_url: publicUrl
+      });
 
       if (!rpcRes.ok) {
         return {
@@ -2536,11 +2534,16 @@ class UserProfileStore {
       gameUI.onProfileUpdated?.();
       return { ok: true, avatarUrl: publicUrl };
     } catch (err: unknown) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Error de red subiendo avatar.' };
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Error de red subiendo avatar.'
+      };
     }
   }
 
-  public async claimDailyMission(missionId: string): Promise<{ ok: boolean; error?: string; xpGained?: number; coinsGained?: number }> {
+  public async claimDailyMission(
+    missionId: string
+  ): Promise<{ ok: boolean; error?: string; xpGained?: number; coinsGained?: number }> {
     if (this.isGuest || !this.isAuthenticated) {
       return { ok: false, error: 'Inicia sesión para reclamar misiones diarias.' };
     }
@@ -2611,14 +2614,17 @@ class UserProfileStore {
     if (this.kitsSaveTimer) {
       clearTimeout(this.kitsSaveTimer);
     }
-    this.kitsSaveTimer = setTimeout(() => {
-      this.kitsSaveTimer = null;
-      const pending = this.pendingKitsPayload;
-      this.pendingKitsPayload = null;
-      if (pending) {
-        void this.saveUserKitsToCloud(pending.localKit, pending.visitorKit);
-      }
-    }, Math.max(0, delayMs));
+    this.kitsSaveTimer = setTimeout(
+      () => {
+        this.kitsSaveTimer = null;
+        const pending = this.pendingKitsPayload;
+        this.pendingKitsPayload = null;
+        if (pending) {
+          void this.saveUserKitsToCloud(pending.localKit, pending.visitorKit);
+        }
+      },
+      Math.max(0, delayMs)
+    );
   }
 
   public async saveUserKitsToCloud(
@@ -2664,8 +2670,7 @@ class UserProfileStore {
       });
       const rpcData = rpcRes.data;
       if (!rpcRes.ok || rpcData?.success === false) {
-        const msg =
-          rpcData?.error || rpcRes.errorMessage || 'Error al guardar equipaciones.';
+        const msg = rpcData?.error || rpcRes.errorMessage || 'Error al guardar equipaciones.';
         this.kitsCloudSyncStatus = 'error';
         this.kitsCloudSyncError = msg;
         return { ok: false, error: msg };
@@ -2695,7 +2700,11 @@ class UserProfileStore {
     const xpGained = Number(mine.xp_gained ?? 0);
     const coinsGained = Number(mine.coins_gained ?? 0);
     if (xpGained > 0 || coinsGained > 0) {
-      this.pushNotification('Recompensa de Partido', `+${xpGained} XP · +${coinsGained} Créditos Legacy`, 'system');
+      this.pushNotification(
+        'Recompensa de Partido',
+        `+${xpGained} XP · +${coinsGained} Créditos Legacy`,
+        'system'
+      );
     }
     if (this.level > prevLevel || this.prestige > prevPrestige) {
       this.pushNotification('¡Nuevo Nivel!', `Ahora eres Nivel ${this.level}`, 'level_up');

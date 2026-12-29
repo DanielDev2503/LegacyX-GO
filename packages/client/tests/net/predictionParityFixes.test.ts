@@ -259,7 +259,9 @@ describe('Goal 4 SharedSimSync & Netcode Parity Fixes', () => {
           hostEngine.step(new Map([[2, { inputMask: arrived.mask }]]));
           snapshotsInFlight.push({
             deliverAtTick: tick + 6,
-            snap: BinaryProtocol.decodeSnapshot(BinaryProtocol.encodeSnapshot(hostEngine.getState()))!
+            snap: BinaryProtocol.decodeSnapshot(
+              BinaryProtocol.encodeSnapshot(hostEngine.getState())
+            )!
           });
         }
 

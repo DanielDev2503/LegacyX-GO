@@ -1,12 +1,24 @@
 ﻿import { describe, it, expect } from 'vitest';
 import { GoalNet, NetBall } from '../src/entities/GoalNet';
 
-const makeLeft = (): GoalNet => new GoalNet({
-  side: 'left', mouthX: -600, backX: -636, depth: 36, topY: -85, bottomY: 85
-});
-const makeRight = (): GoalNet => new GoalNet({
-  side: 'right', mouthX: 600, backX: 636, depth: 36, topY: -85, bottomY: 85
-});
+const makeLeft = (): GoalNet =>
+  new GoalNet({
+    side: 'left',
+    mouthX: -600,
+    backX: -636,
+    depth: 36,
+    topY: -85,
+    bottomY: 85
+  });
+const makeRight = (): GoalNet =>
+  new GoalNet({
+    side: 'right',
+    mouthX: 600,
+    backX: 636,
+    depth: 36,
+    topY: -85,
+    bottomY: 85
+  });
 
 /** X of the curtain at a given Y (linear interpolation over the chain). */
 const curtainXAt = (net: GoalNet, y: number): number => {
@@ -76,7 +88,12 @@ describe('Underdamped Elastic Goal Net (harmonic vibration, zero plasticine, uni
 
   it('decelerates the ball progressively, bulges, keeps it inside and then vibrates back to rest', () => {
     const net = makeLeft();
-    const ball: NetBall = { pos: { x: -615, y: 0 }, vel: { x: -400, y: 0 }, radius: 5.8, isBall: true };
+    const ball: NetBall = {
+      pos: { x: -615, y: 0 },
+      vel: { x: -400, y: 0 },
+      radius: 5.8,
+      isBall: true
+    };
 
     const speeds: number[] = [];
     let maxBulge = 0;
@@ -90,7 +107,7 @@ describe('Underdamped Elastic Goal Net (harmonic vibration, zero plasticine, uni
     }
 
     // Progressive: the first contact tick does not wipe out the velocity
-    const firstContact = speeds.findIndex(v => v < 400);
+    const firstContact = speeds.findIndex((v) => v < 400);
     expect(firstContact).toBeGreaterThanOrEqual(0);
     expect(speeds[firstContact]).toBeGreaterThan(40);
     // Velocity decreases monotonically over several frames
@@ -105,7 +122,12 @@ describe('Underdamped Elastic Goal Net (harmonic vibration, zero plasticine, uni
 
   it('never lets a very fast ball tunnel through the right net', () => {
     const net = makeRight();
-    const ball: NetBall = { pos: { x: 625, y: 20 }, vel: { x: 1500, y: -60 }, radius: 5.8, isBall: true };
+    const ball: NetBall = {
+      pos: { x: 625, y: 20 },
+      vel: { x: 1500, y: -60 },
+      radius: 5.8,
+      isBall: true
+    };
     for (let tick = 0; tick < 60; tick++) {
       net.step(ball, 1 / 60);
       expect(ball.pos.x).toBeLessThanOrEqual(curtainXAt(net, ball.pos.y) - 5.8 + 1e-3);
@@ -117,7 +139,12 @@ describe('Underdamped Elastic Goal Net (harmonic vibration, zero plasticine, uni
   it('keeps anti-loop bending and monotonic Y under repeated impacts', () => {
     const net = makeLeft();
     for (let shot = 0; shot < 6; shot++) {
-      const ball: NetBall = { pos: { x: -612, y: -60 + shot * 24 }, vel: { x: -900, y: (shot % 2 ? 1 : -1) * 200 }, radius: 5.8, isBall: true };
+      const ball: NetBall = {
+        pos: { x: -612, y: -60 + shot * 24 },
+        vel: { x: -900, y: (shot % 2 ? 1 : -1) * 200 },
+        radius: 5.8,
+        isBall: true
+      };
       for (let tick = 0; tick < 25; tick++) {
         net.step(ball, 1 / 60);
         for (let i = 0; i < net.nodeCount - 1; i++) {
@@ -135,8 +162,18 @@ describe('Underdamped Elastic Goal Net (harmonic vibration, zero plasticine, uni
   it('is fully deterministic for identical input sequences', () => {
     const a = makeLeft();
     const b = makeLeft();
-    const ba: NetBall = { pos: { x: -610, y: 12 }, vel: { x: -520, y: 35 }, radius: 5.8, isBall: true };
-    const bb: NetBall = { pos: { x: -610, y: 12 }, vel: { x: -520, y: 35 }, radius: 5.8, isBall: true };
+    const ba: NetBall = {
+      pos: { x: -610, y: 12 },
+      vel: { x: -520, y: 35 },
+      radius: 5.8,
+      isBall: true
+    };
+    const bb: NetBall = {
+      pos: { x: -610, y: 12 },
+      vel: { x: -520, y: 35 },
+      radius: 5.8,
+      isBall: true
+    };
     for (let tick = 0; tick < 200; tick++) {
       a.step(ba, 1 / 60);
       b.step(bb, 1 / 60);
@@ -150,10 +187,14 @@ describe('Underdamped Elastic Goal Net (harmonic vibration, zero plasticine, uni
 
   it('is fully permeable for player discs', () => {
     const net = makeLeft();
-    const player: NetBall = { pos: { x: -640, y: 0 }, vel: { x: -100, y: 0 }, radius: 15, isBall: false };
+    const player: NetBall = {
+      pos: { x: -640, y: 0 },
+      vel: { x: -100, y: 0 },
+      radius: 15,
+      isBall: false
+    };
     net.checkBallCollision(player);
     expect(player.pos.x).toBe(-640);
     expect(net.maxDeviation()).toBe(0);
   });
 });
-

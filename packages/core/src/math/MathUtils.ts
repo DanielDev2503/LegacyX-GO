@@ -1,4 +1,4 @@
-import { Vec2 } from './Vec2';
+import { Vec2 } from './Vec2.js';
 
 export const EPSILON = 1e-6;
 

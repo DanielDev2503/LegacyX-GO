@@ -1,8 +1,8 @@
-import { Vec2 } from '../math/Vec2';
-import { closestPointOnSegment } from '../math/MathUtils';
-import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../entities/Disc';
-import { Segment } from '../entities/Segment';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+import { Vec2 } from '../math/Vec2.js';
+import { closestPointOnSegment } from '../math/MathUtils.js';
+import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../entities/Disc.js';
+import { Segment } from '../entities/Segment.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export interface KickoffPhysicsContext {
   active: boolean;
@@ -91,14 +91,22 @@ export function resolveDiscDiscCollision(
   const velAlongNormal = relVel.dot(normal);
 
   // Extinción instantánea de la comba del balón al colisionar con cualquier disco (poste o jugador)
-  if (d1.isBall && (d1.isCurving || d1.isCurvingAllowed || d1.spin !== 0 || d1.magnusTimer > 0) && d2.id !== d1.lastKickerDiscId) {
+  if (
+    d1.isBall &&
+    (d1.isCurving || d1.isCurvingAllowed || d1.spin !== 0 || d1.magnusTimer > 0) &&
+    d2.id !== d1.lastKickerDiscId
+  ) {
     d1.resetCurve();
   }
-  if (d2.isBall && (d2.isCurving || d2.isCurvingAllowed || d2.spin !== 0 || d2.magnusTimer > 0) && d1.id !== d2.lastKickerDiscId) {
+  if (
+    d2.isBall &&
+    (d2.isCurving || d2.isCurvingAllowed || d2.spin !== 0 || d2.magnusTimer > 0) &&
+    d1.id !== d2.lastKickerDiscId
+  ) {
     d2.resetCurve();
   }
 
-  const ballDisc = d1.isBall ? d1 : (d2.isBall ? d2 : null);
+  const ballDisc = d1.isBall ? d1 : d2.isBall ? d2 : null;
   const preBallVx = ballDisc ? ballDisc.vel.x : undefined;
   const preBallVy = ballDisc ? ballDisc.vel.y : undefined;
 
@@ -138,14 +146,22 @@ export function resolveDiscSegmentCollision(
   if ((disc.cGroup & seg.cMask) === 0 || (seg.cGroup & disc.cMask) === 0) return false;
 
   const closest = Vec2.t0;
-  const t = closestPointOnSegment(disc.pos.x, disc.pos.y, seg.p0.x, seg.p0.y, seg.p1.x, seg.p1.y, closest);
+  const t = closestPointOnSegment(
+    disc.pos.x,
+    disc.pos.y,
+    seg.p0.x,
+    seg.p0.y,
+    seg.p1.x,
+    seg.p1.y,
+    closest
+  );
 
   const diff = Vec2.t1.copy(disc.pos).sub(closest);
   const distSq = diff.lenSq();
 
   if (distSq >= disc.radius * disc.radius) return false;
 
-  const isEndpoint = (t <= 1e-6 || t >= 1 - 1e-6);
+  const isEndpoint = t <= 1e-6 || t >= 1 - 1e-6;
 
   // Eliminación de Impulsos de Vértice Espurios en círculo de saque:
   if (isEndpoint && kickoffContext?.active && kickoffContext.possessingTeam && !disc.isBall) {
@@ -164,7 +180,10 @@ export function resolveDiscSegmentCollision(
   }
 
   // Extinción instantánea de la comba al chocar contra segmentos o paredes
-  if (disc.isBall && (disc.isCurving || disc.isCurvingAllowed || disc.spin !== 0 || disc.magnusTimer > 0)) {
+  if (
+    disc.isBall &&
+    (disc.isCurving || disc.isCurvingAllowed || disc.spin !== 0 || disc.magnusTimer > 0)
+  ) {
     disc.resetCurve();
   }
 
@@ -211,12 +230,12 @@ export function resolveDiscSegmentCollision(
 }
 
 export interface StadiumBoundariesConfig {
-  halfWidth?: number;       // default 600
-  halfHeight?: number;      // default 270
-  goalHalfHeight?: number;  // default 85
-  goalDepth?: number;       // default 35 (fondo de red X = ±635)
-  runOff?: number;          // default 45 (zona de escape para jugadores)
-  postRadius?: number;      // default 8 (radio de postes)
+  halfWidth?: number; // default 600
+  halfHeight?: number; // default 270
+  goalHalfHeight?: number; // default 85
+  goalDepth?: number; // default 35 (fondo de red X = ±635)
+  runOff?: number; // default 45 (zona de escape para jugadores)
+  postRadius?: number; // default 8 (radio de postes)
 }
 
 /**
@@ -489,7 +508,7 @@ export function clampDiscToGoalAwareBounds(
           const dSq = dx * dx + dy * dy;
           if (dSq < minPostDistSq) {
             const dist = Math.sqrt(dSq);
-            const nx = dist > 1e-9 ? dx / dist : (px <= 0 ? 1 : -1);
+            const nx = dist > 1e-9 ? dx / dist : px <= 0 ? 1 : -1;
             const ny = dist > 1e-9 ? dy / dist : 0;
             disc.x = px + nx * minPostDist;
             disc.y = py + ny * minPostDist;
@@ -541,7 +560,8 @@ export function clampDiscToGoalAwareBounds(
     const hasGoalPocket = goalHalfHeight > 0 && goalDepth > 0;
 
     if (hasGoalPocket) {
-      const clampedGoalHalfH = arenaHalfH > 0 ? Math.min(goalHalfHeight, arenaHalfH) : goalHalfHeight;
+      const clampedGoalHalfH =
+        arenaHalfH > 0 ? Math.min(goalHalfHeight, arenaHalfH) : goalHalfHeight;
       const goalMaxY = Math.max(0, clampedGoalHalfH - r);
       const goalMaxX = Math.max(0, arenaHalfW + goalDepth - r);
 
@@ -648,13 +668,29 @@ function separateBallAndDisc(
   const ballShare = overlap * ballShareFraction;
   ball.x += nx * ballShare;
   ball.y += ny * ballShare;
-  clampDiscToGoalAwareBounds(ball, arenaHalfW, arenaHalfH, goalHalfHeight, goalDepth, 0, postRadius);
+  clampDiscToGoalAwareBounds(
+    ball,
+    arenaHalfW,
+    arenaHalfH,
+    goalHalfHeight,
+    goalDepth,
+    0,
+    postRadius
+  );
 
   const actualBallShift = Math.max(0, (ball.x - prevBallX) * nx + (ball.y - prevBallY) * ny);
   const discShare = Math.max(0, overlap - actualBallShift);
   disc.x -= nx * discShare;
   disc.y -= ny * discShare;
-  clampDiscToGoalAwareBounds(disc, arenaHalfW, arenaHalfH, goalHalfHeight, goalDepth, discRunOff, postRadius);
+  clampDiscToGoalAwareBounds(
+    disc,
+    arenaHalfW,
+    arenaHalfH,
+    goalHalfHeight,
+    goalDepth,
+    discRunOff,
+    postRadius
+  );
 
   // If clamping either disc left residual overlap, push the unconstrained side out to ensure 100% separation
   const remDx = ball.x - disc.x;
@@ -669,13 +705,29 @@ function separateBallAndDisc(
     const prevBY2 = ball.y;
     ball.x += rNx * remOverlap;
     ball.y += rNy * remOverlap;
-    clampDiscToGoalAwareBounds(ball, arenaHalfW, arenaHalfH, goalHalfHeight, goalDepth, 0, postRadius);
+    clampDiscToGoalAwareBounds(
+      ball,
+      arenaHalfW,
+      arenaHalfH,
+      goalHalfHeight,
+      goalDepth,
+      0,
+      postRadius
+    );
     const ballMoved2 = Math.max(0, (ball.x - prevBX2) * rNx + (ball.y - prevBY2) * rNy);
     const discRem = Math.max(0, remOverlap - ballMoved2);
     if (discRem > 1e-6) {
       disc.x -= rNx * discRem;
       disc.y -= rNy * discRem;
-      clampDiscToGoalAwareBounds(disc, arenaHalfW, arenaHalfH, goalHalfHeight, goalDepth, discRunOff, postRadius);
+      clampDiscToGoalAwareBounds(
+        disc,
+        arenaHalfW,
+        arenaHalfH,
+        goalHalfHeight,
+        goalDepth,
+        discRunOff,
+        postRadius
+      );
     }
   }
 
@@ -696,7 +748,15 @@ function separateBallAndDisc(
  */
 export function applyPredictiveRenderSeparation(
   localDisc: { x: number; y: number; vx: number; vy: number; radius: number },
-  otherDiscs: Array<{ id: number; team: number; x: number; y: number; vx: number; vy: number; radius: number }>,
+  otherDiscs: Array<{
+    id: number;
+    team: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    radius: number;
+  }>,
   arenaHalfW: number,
   arenaHalfH: number,
   goalHalfHeight?: number,
@@ -707,14 +767,25 @@ export function applyPredictiveRenderSeparation(
   ballMass?: number
 ): void {
   const effectiveGoalHalfH =
-    goalHalfHeight !== undefined ? goalHalfHeight : (arenaHalfH > 0 ? Math.min(85, arenaHalfH * 0.4) : 0);
-  const effectiveGoalDepth =
-    goalDepth !== undefined ? goalDepth : (arenaHalfW > 0 ? 35 : 0);
+    goalHalfHeight !== undefined
+      ? goalHalfHeight
+      : arenaHalfH > 0
+        ? Math.min(85, arenaHalfH * 0.4)
+        : 0;
+  const effectiveGoalDepth = goalDepth !== undefined ? goalDepth : arenaHalfW > 0 ? 35 : 0;
 
   _sepLocalVel.x = localDisc.vx;
   _sepLocalVel.y = localDisc.vy;
 
-  let ballDisc: { id: number; team: number; x: number; y: number; vx: number; vy: number; radius: number } | null = null;
+  let ballDisc: {
+    id: number;
+    team: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    radius: number;
+  } | null = null;
   for (let i = 0; i < otherDiscs.length; i++) {
     const d = otherDiscs[i]!;
     if (d.id === 0 || d.team === 0) {
@@ -772,13 +843,29 @@ export function applyPredictiveRenderSeparation(
         _sepOtherVel,
         other.radius
       );
-      clampDiscToGoalAwareBounds(other, arenaHalfW, arenaHalfH, effectiveGoalHalfH, effectiveGoalDepth, runOff, postRadius);
+      clampDiscToGoalAwareBounds(
+        other,
+        arenaHalfW,
+        arenaHalfH,
+        effectiveGoalHalfH,
+        effectiveGoalDepth,
+        runOff,
+        postRadius
+      );
     }
   }
 
   localDisc.vx = _sepLocalVel.x;
   localDisc.vy = _sepLocalVel.y;
-  clampDiscToGoalAwareBounds(localDisc, arenaHalfW, arenaHalfH, effectiveGoalHalfH, effectiveGoalDepth, runOff, postRadius);
+  clampDiscToGoalAwareBounds(
+    localDisc,
+    arenaHalfW,
+    arenaHalfH,
+    effectiveGoalHalfH,
+    effectiveGoalDepth,
+    runOff,
+    postRadius
+  );
 
   // Pass 3: Reconcile any residual overlap with ball induced by player-player separation or wall clamping
   if (ballDisc) {

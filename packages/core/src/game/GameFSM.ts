@@ -5,4 +5,4 @@ export {
   LegacyGameFSM as GameFSM,
   LegacyGameFSM as MatchManager,
   type LegacyFSMConfig as FSMConfig
-} from '../fsm/GameFSM';
+} from '../fsm/GameFSM.js';

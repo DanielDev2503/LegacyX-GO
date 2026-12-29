@@ -7,7 +7,7 @@ import { NetworkClient } from '../../src/net/NetworkClient.js';
 import { GameApp } from '../../src/net/GameApp.js';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 
-const CLIENT_SRC_DIR = resolve(process.cwd(), 'src');
+const CLIENT_SRC_DIR = resolve(import.meta.dirname, '../../src');
 
 function readClientFile(relPath: string): string {
   return readFileSync(resolve(CLIENT_SRC_DIR, relPath), 'utf8');
@@ -66,7 +66,10 @@ interface MockDataChannel {
   onmessage: ((ev: { data: any }) => void) | null;
 }
 
-function createMockDataChannel(label: string, init?: { ordered?: boolean; maxRetransmits?: number }): MockDataChannel {
+function createMockDataChannel(
+  label: string,
+  init?: { ordered?: boolean; maxRetransmits?: number }
+): MockDataChannel {
   const ch: MockDataChannel = {
     label,
     ordered: init?.ordered,
@@ -164,7 +167,10 @@ describe('Hover Ping Parity, Ephemeral RTC Probe & Host/Guest Telemetry', () => 
     (globalThis as any).RTCIceCandidate = originalIceCandidate;
   });
 
-  async function connectMockClient(url: string, peerId: string): Promise<{
+  async function connectMockClient(
+    url: string,
+    peerId: string
+  ): Promise<{
     client: SignalingClient;
     ws: MockWebSocket;
   }> {
@@ -179,7 +185,10 @@ describe('Hover Ping Parity, Ephemeral RTC Probe & Host/Guest Telemetry', () => 
 
   it('NetworkHost handles RTC_PING_SIGNAL on isolated probePeers (max 8, 4s TTL, cleaned on destroy) without joining players, bans blocked, and echoes PONG_PROBE on unreliable DC', async () => {
     vi.useFakeTimers();
-    const { client: hostSignaling, ws: hostWs } = await connectMockClient('ws://localhost:8080', 'host-peer');
+    const { client: hostSignaling, ws: hostWs } = await connectMockClient(
+      'ws://localhost:8080',
+      'host-peer'
+    );
     const host = new NetworkHost(hostSignaling, 'Anfitrion', {
       peerId: 'host-peer'
     });
@@ -237,12 +246,22 @@ describe('Hover Ping Parity, Ephemeral RTC Probe & Host/Guest Telemetry', () => 
       });
     }
     await vi.waitFor(() => {
-      expect(hostWs.sentMessages.filter((m) => m.type === 'RTC_PING_SIGNAL').length).toBeGreaterThanOrEqual(9);
+      expect(
+        hostWs.sentMessages.filter((m) => m.type === 'RTC_PING_SIGNAL').length
+      ).toBeGreaterThanOrEqual(9);
     });
     expect((host as any).probePeers.size).toBeLessThanOrEqual(8);
 
     // 3. Banned peer is rejected from creating a probe peer
-    const testPlayer = { id: 2, peerId: 'banned-peer', nickname: 'Bad', isHost: false, isAdmin: false, team: 'spectator' as const, joinIndex: 2 };
+    const testPlayer = {
+      id: 2,
+      peerId: 'banned-peer',
+      nickname: 'Bad',
+      isHost: false,
+      isAdmin: false,
+      team: 'spectator' as const,
+      joinIndex: 2
+    };
     (host as any).players.set(2, testPlayer);
     host.kickPlayer(2, true, true);
     const pcCountBeforeBan = mockPcList.length;

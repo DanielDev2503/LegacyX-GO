@@ -5,7 +5,13 @@ import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember, type SignalingServerOptions } from './signalingServer.js';
+import {
+  setupSignalingServer,
+  registry,
+  notifyUserSocket,
+  evictClubChatMember,
+  type SignalingServerOptions
+} from './signalingServer.js';
 import {
   authService,
   isValidUserRole,
@@ -15,6 +21,12 @@ import {
   type SupabaseHealthCheckResult
 } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
+import {
+  validateServerEnv,
+  type EnvValidationIssue,
+  type EnvValidationResult,
+  type ValidateServerEnvOptions
+} from './envValidation.js';
 import {
   CANONICAL_ORIGIN,
   isKnownServerRoute,
@@ -34,7 +46,8 @@ const possibleClientDistPaths = [
   path.resolve(process.cwd(), 'dist')
 ];
 
-export const clientDistPath = possibleClientDistPaths.find((p) => fs.existsSync(p)) || possibleClientDistPaths[0];
+export const clientDistPath =
+  possibleClientDistPaths.find((p) => fs.existsSync(p)) || possibleClientDistPaths[0];
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -147,7 +160,9 @@ interface CachedSsrBodies {
   bodies: Record<string, string>;
 }
 
-const staticCompressedCache = new LruCache<string, StaticCompressedEntry>(MAX_STATIC_COMPRESSED_CACHE_ENTRIES);
+const staticCompressedCache = new LruCache<string, StaticCompressedEntry>(
+  MAX_STATIC_COMPRESSED_CACHE_ENTRIES
+);
 const staticCompressedInFlight = new Map<string, Promise<StaticCompressedEntry>>();
 const ssrHtmlCache = new LruCache<string, PrecompressedHtmlEntry>(MAX_SSR_HTML_CACHE_ENTRIES);
 const ssrHtmlInFlight = new Map<string, Promise<PrecompressedHtmlEntry>>();
@@ -170,7 +185,10 @@ export function getHttpCacheStats(): {
   };
 }
 
-async function loadIndexHtml(htmlPath: string, knownMtimeMs?: number): Promise<CachedIndexHtml | null> {
+async function loadIndexHtml(
+  htmlPath: string,
+  knownMtimeMs?: number
+): Promise<CachedIndexHtml | null> {
   let mtimeMs: number;
   if (knownMtimeMs !== undefined) {
     mtimeMs = knownMtimeMs;
@@ -263,7 +281,7 @@ async function loadSsrBodies(distPath: string): Promise<CachedSsrBodies> {
 function pickEncoding(acceptEncodingHeader: string | string[] | undefined): 'br' | 'gzip' | null {
   const raw = Array.isArray(acceptEncodingHeader)
     ? acceptEncodingHeader.join(',')
-    : (acceptEncodingHeader || '');
+    : acceptEncodingHeader || '';
   const lower = raw.toLowerCase();
   if (lower.includes('br')) return 'br';
   if (lower.includes('gzip')) return 'gzip';
@@ -437,13 +455,15 @@ function resolveMediaDir(distPath: string, folder: 'video intro' | 'musica'): st
     path.resolve(__dirname, `../../${folder}`),
     path.join(path.resolve(distPath), 'media', distSubfolder)
   ];
-  return candidates.find((p) => {
-    try {
-      return fs.statSync(p).isDirectory();
-    } catch {
-      return false;
-    }
-  }) || null;
+  return (
+    candidates.find((p) => {
+      try {
+        return fs.statSync(p).isDirectory();
+      } catch {
+        return false;
+      }
+    }) || null
+  );
 }
 
 function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefix: string) {
@@ -506,10 +526,7 @@ function serveMediaWithRange(
 
   const normalizedBase = path.resolve(baseDir);
   const resolvedFile = path.resolve(normalizedBase, decodedName);
-  if (
-    resolvedFile === normalizedBase ||
-    !resolvedFile.startsWith(normalizedBase + path.sep)
-  ) {
+  if (resolvedFile === normalizedBase || !resolvedFile.startsWith(normalizedBase + path.sep)) {
     res.writeHead(404);
     res.end('Media not found');
     return true;
@@ -643,13 +660,16 @@ export interface StartSignalingServerOptions {
 
 const serverLifecycleMap = new WeakMap<http.Server, ServerLifecycleController>();
 
-export function getServerLifecycle(target: http.Server | WebSocketServer): ServerLifecycleController | undefined {
+export function getServerLifecycle(
+  target: http.Server | WebSocketServer
+): ServerLifecycleController | undefined {
   if ((target as any)?.lifecycle instanceof ServerLifecycleController) {
     return (target as any).lifecycle as ServerLifecycleController;
   }
-  const httpServer = (target as any)?.httpServer instanceof http.Server
-    ? ((target as any).httpServer as http.Server)
-    : (target as http.Server);
+  const httpServer =
+    (target as any)?.httpServer instanceof http.Server
+      ? ((target as any).httpServer as http.Server)
+      : (target as http.Server);
   return serverLifecycleMap.get(httpServer);
 }
 
@@ -701,7 +721,9 @@ class RequestAbortedError extends Error {
 function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
   const contentLengthHeader = req.headers['content-length'];
   if (contentLengthHeader !== undefined) {
-    const declaredLength = Number(Array.isArray(contentLengthHeader) ? contentLengthHeader[0] : contentLengthHeader);
+    const declaredLength = Number(
+      Array.isArray(contentLengthHeader) ? contentLengthHeader[0] : contentLengthHeader
+    );
     if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BODY_BYTES) {
       req.pause();
       return Promise.reject(new PayloadTooLargeError());
@@ -793,9 +815,14 @@ function readNullableStringField(obj: Record<string, unknown>, key: string): str
   return typeof val === 'string' ? val : String(val);
 }
 
-function readOptionalRecordField(obj: Record<string, unknown>, key: string): Record<string, unknown> | null {
+function readOptionalRecordField(
+  obj: Record<string, unknown>,
+  key: string
+): Record<string, unknown> | null {
   const val = obj[key];
-  return val && typeof val === 'object' && !Array.isArray(val) ? (val as Record<string, unknown>) : null;
+  return val && typeof val === 'object' && !Array.isArray(val)
+    ? (val as Record<string, unknown>)
+    : null;
 }
 
 function sendJson(
@@ -833,693 +860,745 @@ export function createHttpServer(
 ): http.Server {
   const lifecycle = options?.lifecycle ?? new ServerLifecycleController();
   const activeAuthService = options?.authService ?? authService;
-  const checkSupabase = options?.checkSupabaseHealth ?? (() => activeAuthService.checkSupabaseHealth());
+  const checkSupabase =
+    options?.checkSupabaseHealth ?? (() => activeAuthService.checkSupabaseHealth());
   const normalizedDistPath = path.resolve(distPath);
   const indexHtmlPath = path.join(normalizedDistPath, 'index.html');
 
   // Preload index.html and ssr-bodies.json asynchronously at startup
-  void Promise.allSettled([
-    loadIndexHtml(indexHtmlPath),
-    loadSsrBodies(normalizedDistPath)
-  ]);
+  void Promise.allSettled([loadIndexHtml(indexHtmlPath), loadSsrBodies(normalizedDistPath)]);
 
   const server = http.createServer(async (req, res) => {
     try {
-    if (!req.url) {
-      res.writeHead(400);
-      return res.end('Bad Request');
-    }
-
-    // Canonical 301 redirect: legacyxgo.com (apex) -> https://www.legacyxgo.com
-    const rawHost = String(req.headers.host || '').split(':')[0].toLowerCase();
-    if (rawHost === 'legacyxgo.com') {
-      res.writeHead(301, {
-        Location: `${CANONICAL_ORIGIN}${req.url}`,
-        'Cache-Control': 'public, max-age=3600'
-      });
-      return res.end();
-    }
-
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    } catch {
-      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('Bad Request');
-    }
-
-    // Fast liveness probe: does not call external services
-    if (parsedUrl.pathname === '/healthz') {
-      if (lifecycle.isAlive()) {
-        return sendJson(
-          res,
-          200,
-          { status: 'ok', state: lifecycle.state, time: Date.now() },
-          { 'Cache-Control': 'no-store' }
-        );
+      if (!req.url) {
+        res.writeHead(400);
+        return res.end('Bad Request');
       }
-      return sendJson(
-        res,
-        503,
-        { status: 'stopped', state: lifecycle.state, time: Date.now() },
-        { 'Cache-Control': 'no-store', Connection: 'close' }
-      );
-    }
 
-    // Readiness probes: require ready state, listening HTTP server, client assets, and cached Supabase reachability
-    if (parsedUrl.pathname === '/readyz' || parsedUrl.pathname === '/api/health') {
-      const listening = server.listening;
-      const clientAssets = await hasClientAssets(distPath);
-      if (!lifecycle.isReady()) {
+      // Canonical 301 redirect: legacyxgo.com (apex) -> https://www.legacyxgo.com
+      const rawHost = String(req.headers.host || '')
+        .split(':')[0]
+        .toLowerCase();
+      if (rawHost === 'legacyxgo.com') {
+        res.writeHead(301, {
+          Location: `${CANONICAL_ORIGIN}${req.url}`,
+          'Cache-Control': 'public, max-age=3600'
+        });
+        return res.end();
+      }
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Bad Request');
+      }
+
+      // Fast liveness probe: does not call external services
+      if (parsedUrl.pathname === '/healthz') {
+        if (lifecycle.isAlive()) {
+          return sendJson(
+            res,
+            200,
+            { status: 'ok', state: lifecycle.state, time: Date.now() },
+            { 'Cache-Control': 'no-store' }
+          );
+        }
         return sendJson(
           res,
           503,
+          { status: 'stopped', state: lifecycle.state, time: Date.now() },
+          { 'Cache-Control': 'no-store', Connection: 'close' }
+        );
+      }
+
+      // Readiness probes: require ready state, listening HTTP server, client assets, and cached Supabase reachability
+      if (parsedUrl.pathname === '/readyz' || parsedUrl.pathname === '/api/health') {
+        const listening = server.listening;
+        const clientAssets = await hasClientAssets(distPath);
+        if (!lifecycle.isReady()) {
+          return sendJson(
+            res,
+            503,
+            {
+              status: 'not_ready',
+              state: lifecycle.state,
+              checks: {
+                listening,
+                clientAssets,
+                supabase: { ok: false, skipped: true }
+              },
+              time: Date.now()
+            },
+            {
+              'Cache-Control': 'no-store',
+              ...(lifecycle.state === 'draining' || lifecycle.state === 'stopped'
+                ? { Connection: 'close' }
+                : {})
+            }
+          );
+        }
+
+        const supabase = await checkSupabase();
+        const readyNow = lifecycle.isReady() && server.listening && clientAssets && supabase.ok;
+        return sendJson(
+          res,
+          readyNow ? 200 : 503,
           {
-            status: 'not_ready',
+            status: readyNow ? 'ok' : 'not_ready',
             state: lifecycle.state,
             checks: {
-              listening,
+              listening: server.listening,
               clientAssets,
-              supabase: { ok: false, skipped: true }
+              supabase
             },
             time: Date.now()
           },
           {
             'Cache-Control': 'no-store',
-            ...(lifecycle.state === 'draining' || lifecycle.state === 'stopped' ? { Connection: 'close' } : {})
+            ...(!lifecycle.isAcceptingTraffic() ? { Connection: 'close' } : {})
           }
         );
       }
 
-      const supabase = await checkSupabase();
-      const readyNow = lifecycle.isReady() && server.listening && clientAssets && supabase.ok;
-      return sendJson(
-        res,
-        readyNow ? 200 : 503,
-        {
-          status: readyNow ? 'ok' : 'not_ready',
-          state: lifecycle.state,
-          checks: {
-            listening: server.listening,
-            clientAssets,
-            supabase
-          },
-          time: Date.now()
-        },
-        {
-          'Cache-Control': 'no-store',
-          ...(!lifecycle.isAcceptingTraffic() ? { Connection: 'close' } : {})
-        }
-      );
-    }
+      if (!lifecycle.isAcceptingTraffic()) {
+        return sendJson(
+          res,
+          503,
+          { success: false, status: lifecycle.state, error: 'Server is shutting down' },
+          { 'Cache-Control': 'no-store', Connection: 'close' }
+        );
+      }
 
-    if (!lifecycle.isAcceptingTraffic()) {
-      return sendJson(
-        res,
-        503,
-        { success: false, status: lifecycle.state, error: 'Server is shutting down' },
-        { 'Cache-Control': 'no-store', Connection: 'close' }
-      );
-    }
+      if (req.method === 'OPTIONS' && parsedUrl.pathname.startsWith('/api/')) {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+        });
+        return res.end();
+      }
 
-    if (req.method === 'OPTIONS' && parsedUrl.pathname.startsWith('/api/')) {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-      });
-      return res.end();
-    }
-
-    // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
-    if (parsedUrl.pathname.startsWith('/api/')) {
-      try {
-        if (parsedUrl.pathname === '/api/auth/register' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.register({
-            username: readStringField(body, 'username'),
-            email: readStringField(body, 'email'),
-            password: readStringField(body, 'password')
-          });
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        if (parsedUrl.pathname === '/api/auth/verify' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.verifyCode({
-            email: readStringField(body, 'email'),
-            code: readStringField(body, 'code'),
-            password: readOptionalStringField(body, 'password')
-          });
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        if ((parsedUrl.pathname === '/api/auth/resend' || parsedUrl.pathname === '/api/auth/resend-code') && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.resendVerificationCode(readStringField(body, 'email'));
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        if (parsedUrl.pathname === '/api/auth/login' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.login({
-            identifier:
-              readOptionalStringField(body, 'identifier') ??
-              readOptionalStringField(body, 'username') ??
-              readStringField(body, 'email'),
-            password: readStringField(body, 'password')
-          });
-          return sendJson(res, result.success ? 200 : 401, result);
-        }
-
-        if (parsedUrl.pathname === '/api/auth/session' && req.method === 'GET') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-          const profile = await authService.verifySession(token);
-          if (!profile) {
-            return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
-          }
-          return sendJson(res, 200, { success: true, profile });
-        }
-
-        if (parsedUrl.pathname === '/api/auth/role' && req.method === 'POST') {
-          const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-          const token = /^Bearer\s+/i.test(authHeader) ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-          if (!token) {
-            return sendJson(res, 401, { success: false, error: 'Token de sesión requerido.' });
+      // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
+      if (parsedUrl.pathname.startsWith('/api/')) {
+        try {
+          if (parsedUrl.pathname === '/api/auth/register' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.register({
+              username: readStringField(body, 'username'),
+              email: readStringField(body, 'email'),
+              password: readStringField(body, 'password')
+            });
+            return sendJson(res, result.success ? 200 : 400, result);
           }
 
-          const profile = await authService.verifySession(token);
-          if (!profile) {
-            return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
-          }
-          if (profile.role !== 'superadmin') {
-            return sendJson(res, 403, { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' });
+          if (parsedUrl.pathname === '/api/auth/verify' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.verifyCode({
+              email: readStringField(body, 'email'),
+              code: readStringField(body, 'code'),
+              password: readOptionalStringField(body, 'password')
+            });
+            return sendJson(res, result.success ? 200 : 400, result);
           }
 
-          const rawBody = await readJsonBody(req);
-          const body = asJsonRecord(rawBody);
-          const targetUsername =
-            typeof body.username === 'string'
-              ? body.username.trim()
+          if (
+            (parsedUrl.pathname === '/api/auth/resend' ||
+              parsedUrl.pathname === '/api/auth/resend-code') &&
+            req.method === 'POST'
+          ) {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.resendVerificationCode(readStringField(body, 'email'));
+            return sendJson(res, result.success ? 200 : 400, result);
+          }
+
+          if (parsedUrl.pathname === '/api/auth/login' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.login({
+              identifier:
+                readOptionalStringField(body, 'identifier') ??
+                readOptionalStringField(body, 'username') ??
+                readStringField(body, 'email'),
+              password: readStringField(body, 'password')
+            });
+            return sendJson(res, result.success ? 200 : 401, result);
+          }
+
+          if (parsedUrl.pathname === '/api/auth/session' && req.method === 'GET') {
+            const authHeader = req.headers.authorization || '';
+            const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            const profile = await authService.verifySession(token);
+            if (!profile) {
+              return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
+            }
+            return sendJson(res, 200, { success: true, profile });
+          }
+
+          if (parsedUrl.pathname === '/api/auth/role' && req.method === 'POST') {
+            const authHeader =
+              typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+            const token = /^Bearer\s+/i.test(authHeader)
+              ? authHeader.replace(/^Bearer\s+/i, '').trim()
               : '';
-          if (!targetUsername) {
-            return sendJson(res, 400, { success: false, error: 'Nombre de usuario objetivo requerido.' });
+            if (!token) {
+              return sendJson(res, 401, { success: false, error: 'Token de sesión requerido.' });
+            }
+
+            const profile = await authService.verifySession(token);
+            if (!profile) {
+              return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
+            }
+            if (profile.role !== 'superadmin') {
+              return sendJson(res, 403, {
+                success: false,
+                error: 'Permisos insuficientes. Se requiere rol superadmin.'
+              });
+            }
+
+            const rawBody = await readJsonBody(req);
+            const body = asJsonRecord(rawBody);
+            const targetUsername = typeof body.username === 'string' ? body.username.trim() : '';
+            if (!targetUsername) {
+              return sendJson(res, 400, {
+                success: false,
+                error: 'Nombre de usuario objetivo requerido.'
+              });
+            }
+            if (!isValidUserRole(body.role)) {
+              return sendJson(res, 400, {
+                success: false,
+                error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+              });
+            }
+
+            const result = await authService.setUserRole({
+              accessToken: token,
+              targetUsername,
+              newRole: body.role
+            });
+            return sendJson(res, result.success ? 200 : 403, result);
           }
-          if (!isValidUserRole(body.role)) {
-            return sendJson(res, 400, {
-              success: false,
-              error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+
+          if (parsedUrl.pathname === '/api/auth/delete-account' && req.method === 'POST') {
+            const authHeader = req.headers.authorization || '';
+            const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            const result = await authService.deleteAccount(token);
+            return sendJson(res, result.success ? 200 : 401, result);
+          }
+
+          if (parsedUrl.pathname === '/api/config/public' && req.method === 'GET') {
+            return sendJson(res, 200, {
+              success: true,
+              recaptchaSiteKey: getPublicRecaptchaSiteKey()
             });
           }
 
-          const result = await authService.setUserRole({
-            accessToken: token,
-            targetUsername,
-            newRole: body.role
-          });
-          return sendJson(res, result.success ? 200 : 403, result);
-        }
-
-        if (parsedUrl.pathname === '/api/auth/delete-account' && req.method === 'POST') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-          const result = await authService.deleteAccount(token);
-          return sendJson(res, result.success ? 200 : 401, result);
-        }
-
-        if (parsedUrl.pathname === '/api/config/public' && req.method === 'GET') {
-          return sendJson(res, 200, {
-            success: true,
-            recaptchaSiteKey: getPublicRecaptchaSiteKey()
-          });
-        }
-
-        if (parsedUrl.pathname === '/api/leaderboard' && req.method === 'GET') {
-          const category = (parsedUrl.searchParams.get('category') || 'elo') as LeaderboardCategory;
-          const scopeParam = parsedUrl.searchParams.get('scope');
-          const scope: 'season' | 'all_time' = scopeParam === 'all_time' ? 'all_time' : 'season';
-          const seasonId = parsedUrl.searchParams.get('seasonId') || undefined;
-          const limit = Number(parsedUrl.searchParams.get('limit') || 50);
-          const playerId = parsedUrl.searchParams.get('playerId') || undefined;
-          const data = await activeAuthService.getLeaderboard(category, limit, playerId, scope, seasonId);
-          const cacheControl = playerId
-            ? 'private, max-age=15'
-            : 'public, max-age=15, stale-while-revalidate=30';
-          return sendJson(res, 200, { success: true, ...data }, { 'Cache-Control': cacheControl });
-        }
-
-        if (parsedUrl.pathname === '/api/players/search' && req.method === 'GET') {
-          const q = parsedUrl.searchParams.get('q') || '';
-          const players = await authService.searchPlayers(q, 15);
-          return sendJson(res, 200, { success: true, players });
-        }
-
-        const playerCardMatch = parsedUrl.pathname.match(/^\/api\/players\/([^/]+)\/card$/);
-        if (playerCardMatch && req.method === 'GET') {
-          const accountId = decodeURIComponent(playerCardMatch[1] || '');
-          const card = await authService.getPlayerCard(accountId);
-          if (!card) {
-            return sendJson(res, 404, { success: false, error: 'Jugador no encontrado.' });
-          }
-          return sendJson(res, 200, { success: true, card });
-        }
-
-        if (parsedUrl.pathname === '/api/reports' && req.method === 'POST') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.submitPlayerReport(token, {
-            reportedId: readNullableStringField(body, 'reportedId'),
-            reportedNickname: readNullableStringField(body, 'reportedNickname'),
-            roomId: readNullableStringField(body, 'roomId'),
-            reason: readStringField(body, 'reason') || 'other',
-            details: readNullableStringField(body, 'details')
-          });
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        const bearer = (req.headers.authorization || '').startsWith('Bearer ')
-          ? (req.headers.authorization || '').slice(7).trim()
-          : '';
-
-        if (parsedUrl.pathname === '/api/shop/purchase' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.purchaseCosmetic(bearer, readStringField(body, 'cosmeticId'));
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        if (parsedUrl.pathname === '/api/social/state' && req.method === 'GET') {
-          const state = await authService.fetchSocialState(bearer);
-          const status = state.success ? 200 : state.error === 'No autenticado.' || !bearer ? 401 : 500;
-          return sendJson(res, status, state);
-        }
-
-        if (parsedUrl.pathname === '/api/social/dm-privacy' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const mode = body.allowDmFrom === 'all' || body.allowDmFrom === 'none' ? body.allowDmFrom : 'friends';
-          const result = await authService.updateDmPrivacy(bearer, mode);
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/social/dm/conversations' && req.method === 'GET') {
-          const conv = await authService.fetchDirectMessageConversations(bearer);
-          return sendJson(res, conv.success ? 200 : 401, conv);
-        }
-
-        if (parsedUrl.pathname === '/api/social/friends/request' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const targetId = readStringField(body, 'targetUserId');
-          const result = await authService.sendFriendRequest(bearer, targetId);
-          if (result?.success && targetId) {
-            notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_request' });
-          }
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/social/friends/respond' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.respondFriendRequest(
-            bearer,
-            readStringField(body, 'friendshipId'),
-            body.action === 'accept' ? 'accept' : 'reject'
-          );
-          const targetUserId = readStringField(body, 'targetUserId');
-          if (result?.success && targetUserId) {
-            notifyUserSocket(targetUserId, { type: 'SOCIAL_UPDATED', reason: 'friend_response' });
-          }
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/social/friends/remove' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const targetId = readStringField(body, 'targetUserId');
-          const result = await authService.removeFriend(bearer, targetId);
-          if (result?.success && targetId) {
-            notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_removed' });
-          }
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/social/block' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const targetId = readStringField(body, 'targetUserId');
-          const result = await authService.blockUser(bearer, targetId);
-          if (result?.success && targetId) {
-            notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'blocked' });
-          }
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/social/unblock' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const targetId = readStringField(body, 'targetUserId');
-          const result = await authService.unblockUser(bearer, targetId);
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs' && req.method === 'GET') {
-          const q = parsedUrl.searchParams.get('q') || '';
-          const clubs = await authService.fetchClubsDirectory(q);
-          return sendJson(res, 200, { success: true, clubs });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/me' && req.method === 'GET') {
-          const state = await authService.fetchMyClubState(bearer);
-          return sendJson(res, state.success ? 200 : 401, state);
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/leaderboard' && req.method === 'GET') {
-          const limit = Number(parsedUrl.searchParams.get('limit') || 50);
-          const clubs = await authService.getClubLeaderboard(limit);
-          return sendJson(res, 200, { success: true, clubs });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/create' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.createClub(bearer, {
-            name: readStringField(body, 'name'),
-            acronym: readStringField(body, 'acronym'),
-            crestId: readOptionalStringField(body, 'crestId'),
-            primaryColor: readOptionalStringField(body, 'primaryColor'),
-            secondaryColor: readOptionalStringField(body, 'secondaryColor'),
-            accentColor: readOptionalStringField(body, 'accentColor'),
-            description: readOptionalStringField(body, 'description')
-          });
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/invite' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.inviteToClub(bearer, readStringField(body, 'targetUserId'));
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/invite/respond' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.respondClubInvite(
-            bearer,
-            readStringField(body, 'inviteId'),
-            Boolean(body.accept)
-          );
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/profile/kits' && req.method === 'POST') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.saveUserKits(
-            token,
-            readOptionalRecordField(body, 'localKit') ?? readOptionalRecordField(body, 'local_kit'),
-            readOptionalRecordField(body, 'visitorKit') ?? readOptionalRecordField(body, 'visitor_kit')
-          );
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/identity' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.updateClubIdentity(bearer, {
-            description: 'description' in body ? readNullableStringField(body, 'description') : undefined,
-            crestId: 'crestId' in body ? readNullableStringField(body, 'crestId') : undefined,
-            primaryColor: 'primaryColor' in body ? readNullableStringField(body, 'primaryColor') : undefined,
-            secondaryColor: 'secondaryColor' in body ? readNullableStringField(body, 'secondaryColor') : undefined,
-            accentColor: 'accentColor' in body ? readNullableStringField(body, 'accentColor') : undefined,
-            outlineColor: 'outlineColor' in body ? readNullableStringField(body, 'outlineColor') : undefined,
-            kitHome: 'kitHome' in body ? readOptionalRecordField(body, 'kitHome') : undefined,
-            kitAway: 'kitAway' in body ? readOptionalRecordField(body, 'kitAway') : undefined
-          });
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/promote' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.promoteClubMember(
-            bearer,
-            readStringField(body, 'targetUserId'),
-            body.role === 'captain' ? 'captain' : 'member'
-          );
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/member/remove' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const rawTargetUserId = readStringField(body, 'targetUserId').trim();
-          const targetUserId = rawTargetUserId || null;
-          const result = await authService.leaveOrKickClubMember(
-            bearer,
-            targetUserId
-          );
-          if (result?.success) {
-            let removedUserId = targetUserId;
-            if (!removedUserId && bearer) {
-              try {
-                const callerProfile = await authService.verifySession(bearer);
-                removedUserId = callerProfile?.id ? String(callerProfile.id) : null;
-              } catch {
-                removedUserId = null;
-              }
-            }
-            if (removedUserId) {
-              evictClubChatMember(removedUserId);
-            }
-          }
-          return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
-        }
-
-        if (parsedUrl.pathname === '/api/clubs/announcements' && req.method === 'POST') {
-          const body = asJsonRecord(await readJsonBody(req));
-          const result = await authService.postClubAnnouncement(
-            bearer,
-            readStringField(body, 'title'),
-            readStringField(body, 'content')
-          );
-          return sendJson(res, result.success ? 200 : 400, result);
-        }
-
-        if (parsedUrl.pathname === '/api/media/list' && req.method === 'GET') {
-          const introDir = resolveMediaDir(distPath, 'video intro');
-          const musicDir = resolveMediaDir(distPath, 'musica');
-          const lobbyMusicDir = musicDir && fs.existsSync(path.join(musicDir, 'lobby')) ? path.join(musicDir, 'lobby') : null;
-          const matchMusicDir = musicDir && fs.existsSync(path.join(musicDir, 'match')) ? path.join(musicDir, 'match') : null;
-          return sendJson(res, 200, {
-            success: true,
-            intros: listMediaEntries(introDir, INTRO_EXTENSIONS, '/media/intro'),
-            music: listMediaEntries(musicDir, MUSIC_EXTENSIONS, '/media/musica'),
-            lobbyMusic: listMediaEntries(lobbyMusicDir, MUSIC_EXTENSIONS, '/media/musica/lobby'),
-            matchMusic: listMediaEntries(matchMusicDir, MUSIC_EXTENSIONS, '/media/musica/match')
-          });
-        }
-
-        return sendJson(res, 404, { success: false, error: 'Endpoint API no encontrado.' });
-      } catch (err: any) {
-        if (err instanceof PayloadTooLargeError) {
-          req.on('error', () => {});
-          const destroyStream = () => {
-            if (!req.destroyed) {
-              req.destroy();
-            }
-            if (req.socket && !req.socket.destroyed) {
-              req.socket.destroy();
-            }
-          };
-          if (!res.writableEnded && !res.destroyed) {
+          if (parsedUrl.pathname === '/api/leaderboard' && req.method === 'GET') {
+            const category = (parsedUrl.searchParams.get('category') ||
+              'elo') as LeaderboardCategory;
+            const scopeParam = parsedUrl.searchParams.get('scope');
+            const scope: 'season' | 'all_time' = scopeParam === 'all_time' ? 'all_time' : 'season';
+            const seasonId = parsedUrl.searchParams.get('seasonId') || undefined;
+            const limit = Number(parsedUrl.searchParams.get('limit') || 50);
+            const playerId = parsedUrl.searchParams.get('playerId') || undefined;
+            const data = await activeAuthService.getLeaderboard(
+              category,
+              limit,
+              playerId,
+              scope,
+              seasonId
+            );
+            const cacheControl = playerId
+              ? 'private, max-age=15'
+              : 'public, max-age=15, stale-while-revalidate=30';
             return sendJson(
               res,
-              err.statusCode,
-              { success: false, error: err.message },
-              { Connection: 'close' },
-              () => {
-                if (req.socket && !req.socket.destroyed) {
-                  req.socket.end();
-                }
-                const forceCloseTimer = setTimeout(destroyStream, 50);
-                forceCloseTimer.unref?.();
-              }
+              200,
+              { success: true, ...data },
+              { 'Cache-Control': cacheControl }
             );
           }
-          setImmediate(destroyStream);
-          return;
-        }
-        if (err instanceof RequestAbortedError) {
-          return;
-        }
-        if (err instanceof InvalidJsonError) {
+
+          if (parsedUrl.pathname === '/api/players/search' && req.method === 'GET') {
+            const q = parsedUrl.searchParams.get('q') || '';
+            const players = await authService.searchPlayers(q, 15);
+            return sendJson(res, 200, { success: true, players });
+          }
+
+          const playerCardMatch = parsedUrl.pathname.match(/^\/api\/players\/([^/]+)\/card$/);
+          if (playerCardMatch && req.method === 'GET') {
+            const accountId = decodeURIComponent(playerCardMatch[1] || '');
+            const card = await authService.getPlayerCard(accountId);
+            if (!card) {
+              return sendJson(res, 404, { success: false, error: 'Jugador no encontrado.' });
+            }
+            return sendJson(res, 200, { success: true, card });
+          }
+
+          if (parsedUrl.pathname === '/api/reports' && req.method === 'POST') {
+            const authHeader = req.headers.authorization || '';
+            const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.submitPlayerReport(token, {
+              reportedId: readNullableStringField(body, 'reportedId'),
+              reportedNickname: readNullableStringField(body, 'reportedNickname'),
+              roomId: readNullableStringField(body, 'roomId'),
+              reason: readStringField(body, 'reason') || 'other',
+              details: readNullableStringField(body, 'details')
+            });
+            return sendJson(res, result.success ? 200 : 400, result);
+          }
+
+          const bearer = (req.headers.authorization || '').startsWith('Bearer ')
+            ? (req.headers.authorization || '').slice(7).trim()
+            : '';
+
+          if (parsedUrl.pathname === '/api/shop/purchase' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.purchaseCosmetic(
+              bearer,
+              readStringField(body, 'cosmeticId')
+            );
+            return sendJson(res, result.success ? 200 : 400, result);
+          }
+
+          if (parsedUrl.pathname === '/api/social/state' && req.method === 'GET') {
+            const state = await authService.fetchSocialState(bearer);
+            const status = state.success
+              ? 200
+              : state.error === 'No autenticado.' || !bearer
+                ? 401
+                : 500;
+            return sendJson(res, status, state);
+          }
+
+          if (parsedUrl.pathname === '/api/social/dm-privacy' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const mode =
+              body.allowDmFrom === 'all' || body.allowDmFrom === 'none'
+                ? body.allowDmFrom
+                : 'friends';
+            const result = await authService.updateDmPrivacy(bearer, mode);
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/social/dm/conversations' && req.method === 'GET') {
+            const conv = await authService.fetchDirectMessageConversations(bearer);
+            return sendJson(res, conv.success ? 200 : 401, conv);
+          }
+
+          if (parsedUrl.pathname === '/api/social/friends/request' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const targetId = readStringField(body, 'targetUserId');
+            const result = await authService.sendFriendRequest(bearer, targetId);
+            if (result?.success && targetId) {
+              notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_request' });
+            }
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/social/friends/respond' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.respondFriendRequest(
+              bearer,
+              readStringField(body, 'friendshipId'),
+              body.action === 'accept' ? 'accept' : 'reject'
+            );
+            const targetUserId = readStringField(body, 'targetUserId');
+            if (result?.success && targetUserId) {
+              notifyUserSocket(targetUserId, { type: 'SOCIAL_UPDATED', reason: 'friend_response' });
+            }
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/social/friends/remove' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const targetId = readStringField(body, 'targetUserId');
+            const result = await authService.removeFriend(bearer, targetId);
+            if (result?.success && targetId) {
+              notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'friend_removed' });
+            }
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/social/block' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const targetId = readStringField(body, 'targetUserId');
+            const result = await authService.blockUser(bearer, targetId);
+            if (result?.success && targetId) {
+              notifyUserSocket(targetId, { type: 'SOCIAL_UPDATED', reason: 'blocked' });
+            }
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/social/unblock' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const targetId = readStringField(body, 'targetUserId');
+            const result = await authService.unblockUser(bearer, targetId);
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs' && req.method === 'GET') {
+            const q = parsedUrl.searchParams.get('q') || '';
+            const clubs = await authService.fetchClubsDirectory(q);
+            return sendJson(res, 200, { success: true, clubs });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/me' && req.method === 'GET') {
+            const state = await authService.fetchMyClubState(bearer);
+            return sendJson(res, state.success ? 200 : 401, state);
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/leaderboard' && req.method === 'GET') {
+            const limit = Number(parsedUrl.searchParams.get('limit') || 50);
+            const clubs = await authService.getClubLeaderboard(limit);
+            return sendJson(res, 200, { success: true, clubs });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/create' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.createClub(bearer, {
+              name: readStringField(body, 'name'),
+              acronym: readStringField(body, 'acronym'),
+              crestId: readOptionalStringField(body, 'crestId'),
+              primaryColor: readOptionalStringField(body, 'primaryColor'),
+              secondaryColor: readOptionalStringField(body, 'secondaryColor'),
+              accentColor: readOptionalStringField(body, 'accentColor'),
+              description: readOptionalStringField(body, 'description')
+            });
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/invite' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.inviteToClub(
+              bearer,
+              readStringField(body, 'targetUserId')
+            );
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/invite/respond' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.respondClubInvite(
+              bearer,
+              readStringField(body, 'inviteId'),
+              Boolean(body.accept)
+            );
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/profile/kits' && req.method === 'POST') {
+            const authHeader = req.headers.authorization || '';
+            const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.saveUserKits(
+              token,
+              readOptionalRecordField(body, 'localKit') ??
+                readOptionalRecordField(body, 'local_kit'),
+              readOptionalRecordField(body, 'visitorKit') ??
+                readOptionalRecordField(body, 'visitor_kit')
+            );
+            return sendJson(res, result.success ? 200 : 400, result);
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/identity' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.updateClubIdentity(bearer, {
+              description:
+                'description' in body ? readNullableStringField(body, 'description') : undefined,
+              crestId: 'crestId' in body ? readNullableStringField(body, 'crestId') : undefined,
+              primaryColor:
+                'primaryColor' in body ? readNullableStringField(body, 'primaryColor') : undefined,
+              secondaryColor:
+                'secondaryColor' in body
+                  ? readNullableStringField(body, 'secondaryColor')
+                  : undefined,
+              accentColor:
+                'accentColor' in body ? readNullableStringField(body, 'accentColor') : undefined,
+              outlineColor:
+                'outlineColor' in body ? readNullableStringField(body, 'outlineColor') : undefined,
+              kitHome: 'kitHome' in body ? readOptionalRecordField(body, 'kitHome') : undefined,
+              kitAway: 'kitAway' in body ? readOptionalRecordField(body, 'kitAway') : undefined
+            });
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/promote' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.promoteClubMember(
+              bearer,
+              readStringField(body, 'targetUserId'),
+              body.role === 'captain' ? 'captain' : 'member'
+            );
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/member/remove' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const rawTargetUserId = readStringField(body, 'targetUserId').trim();
+            const targetUserId = rawTargetUserId || null;
+            const result = await authService.leaveOrKickClubMember(bearer, targetUserId);
+            if (result?.success) {
+              let removedUserId = targetUserId;
+              if (!removedUserId && bearer) {
+                try {
+                  const callerProfile = await authService.verifySession(bearer);
+                  removedUserId = callerProfile?.id ? String(callerProfile.id) : null;
+                } catch {
+                  removedUserId = null;
+                }
+              }
+              if (removedUserId) {
+                evictClubChatMember(removedUserId);
+              }
+            }
+            return sendJson(res, result?.success ? 200 : 400, result ?? { success: false });
+          }
+
+          if (parsedUrl.pathname === '/api/clubs/announcements' && req.method === 'POST') {
+            const body = asJsonRecord(await readJsonBody(req));
+            const result = await authService.postClubAnnouncement(
+              bearer,
+              readStringField(body, 'title'),
+              readStringField(body, 'content')
+            );
+            return sendJson(res, result.success ? 200 : 400, result);
+          }
+
+          if (parsedUrl.pathname === '/api/media/list' && req.method === 'GET') {
+            const introDir = resolveMediaDir(distPath, 'video intro');
+            const musicDir = resolveMediaDir(distPath, 'musica');
+            const lobbyMusicDir =
+              musicDir && fs.existsSync(path.join(musicDir, 'lobby'))
+                ? path.join(musicDir, 'lobby')
+                : null;
+            const matchMusicDir =
+              musicDir && fs.existsSync(path.join(musicDir, 'match'))
+                ? path.join(musicDir, 'match')
+                : null;
+            return sendJson(res, 200, {
+              success: true,
+              intros: listMediaEntries(introDir, INTRO_EXTENSIONS, '/media/intro'),
+              music: listMediaEntries(musicDir, MUSIC_EXTENSIONS, '/media/musica'),
+              lobbyMusic: listMediaEntries(lobbyMusicDir, MUSIC_EXTENSIONS, '/media/musica/lobby'),
+              matchMusic: listMediaEntries(matchMusicDir, MUSIC_EXTENSIONS, '/media/musica/match')
+            });
+          }
+
+          return sendJson(res, 404, { success: false, error: 'Endpoint API no encontrado.' });
+        } catch (err: any) {
+          if (err instanceof PayloadTooLargeError) {
+            req.on('error', () => {});
+            const destroyStream = () => {
+              if (!req.destroyed) {
+                req.destroy();
+              }
+              if (req.socket && !req.socket.destroyed) {
+                req.socket.destroy();
+              }
+            };
+            if (!res.writableEnded && !res.destroyed) {
+              return sendJson(
+                res,
+                err.statusCode,
+                { success: false, error: err.message },
+                { Connection: 'close' },
+                () => {
+                  if (req.socket && !req.socket.destroyed) {
+                    req.socket.end();
+                  }
+                  const forceCloseTimer = setTimeout(destroyStream, 50);
+                  forceCloseTimer.unref?.();
+                }
+              );
+            }
+            setImmediate(destroyStream);
+            return;
+          }
+          if (err instanceof RequestAbortedError) {
+            return;
+          }
+          if (err instanceof InvalidJsonError) {
+            if (!res.writableEnded && !res.destroyed) {
+              return sendJson(res, err.statusCode, { success: false, error: err.message });
+            }
+            return;
+          }
           if (!res.writableEnded && !res.destroyed) {
-            return sendJson(res, err.statusCode, { success: false, error: err.message });
+            return sendJson(res, 500, {
+              success: false,
+              error: err?.message || 'Error interno del servidor.'
+            });
           }
           return;
         }
-        if (!res.writableEnded && !res.destroyed) {
-          return sendJson(res, 500, { success: false, error: err?.message || 'Error interno del servidor.' });
+      }
+
+      if (parsedUrl.pathname.startsWith('/media/intro/')) {
+        const rel = parsedUrl.pathname.slice('/media/intro/'.length);
+        if (serveMediaWithRange(req, res, resolveMediaDir(distPath, 'video intro'), rel)) {
+          return;
         }
-        return;
+        res.writeHead(404);
+        return res.end('Intro media not found');
       }
-    }
 
-    if (parsedUrl.pathname.startsWith('/media/intro/')) {
-      const rel = parsedUrl.pathname.slice('/media/intro/'.length);
-      if (serveMediaWithRange(req, res, resolveMediaDir(distPath, 'video intro'), rel)) {
-        return;
+      if (parsedUrl.pathname.startsWith('/media/musica/')) {
+        const rel = parsedUrl.pathname.slice('/media/musica/'.length);
+        if (serveMediaWithRange(req, res, resolveMediaDir(distPath, 'musica'), rel)) {
+          return;
+        }
+        res.writeHead(404);
+        return res.end('Music media not found');
       }
-      res.writeHead(404);
-      return res.end('Intro media not found');
-    }
 
-    if (parsedUrl.pathname.startsWith('/media/musica/')) {
-      const rel = parsedUrl.pathname.slice('/media/musica/'.length);
-      if (serveMediaWithRange(req, res, resolveMediaDir(distPath, 'musica'), rel)) {
-        return;
+      const filePath = path.join(normalizedDistPath, parsedUrl.pathname);
+
+      let normalizedFilePath = path.resolve(filePath);
+      if (!normalizedFilePath.startsWith(normalizedDistPath)) {
+        res.writeHead(403);
+        return res.end('Forbidden');
       }
-      res.writeHead(404);
-      return res.end('Music media not found');
-    }
 
-    const filePath = path.join(normalizedDistPath, parsedUrl.pathname);
-
-    let normalizedFilePath = path.resolve(filePath);
-    if (!normalizedFilePath.startsWith(normalizedDistPath)) {
-      res.writeHead(403);
-      return res.end('Forbidden');
-    }
-
-    let fileExists = false;
-    let fileStat: fs.Stats | null = null;
-    try {
-      const stat = await fs.promises.stat(normalizedFilePath);
-      if (stat.isDirectory()) {
-        normalizedFilePath = path.join(normalizedFilePath, 'index.html');
-        const dirIndexStat = await fs.promises.stat(normalizedFilePath);
-        if (dirIndexStat.isFile()) {
+      let fileExists = false;
+      let fileStat: fs.Stats | null = null;
+      try {
+        const stat = await fs.promises.stat(normalizedFilePath);
+        if (stat.isDirectory()) {
+          normalizedFilePath = path.join(normalizedFilePath, 'index.html');
+          const dirIndexStat = await fs.promises.stat(normalizedFilePath);
+          if (dirIndexStat.isFile()) {
+            fileExists = true;
+            fileStat = dirIndexStat;
+          }
+        } else if (stat.isFile()) {
           fileExists = true;
-          fileStat = dirIndexStat;
+          fileStat = stat;
         }
-      } else if (stat.isFile()) {
-        fileExists = true;
-        fileStat = stat;
+      } catch {
+        fileExists = false;
+        fileStat = null;
       }
-    } catch {
-      fileExists = false;
-      fileStat = null;
-    }
 
-    let isUnknownRoute = false;
-    if (!fileExists) {
-      isUnknownRoute = !isKnownServerRoute(parsedUrl.pathname);
-      normalizedFilePath = indexHtmlPath;
-    }
+      let isUnknownRoute = false;
+      if (!fileExists) {
+        isUnknownRoute = !isKnownServerRoute(parsedUrl.pathname);
+        normalizedFilePath = indexHtmlPath;
+      }
 
-    const ext = path.extname(normalizedFilePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const ext = path.extname(normalizedFilePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-    const headers: Record<string, string> = {
-      'Content-Type': contentType
-    };
-    applySecurityHeaders(req, headers);
+      const headers: Record<string, string> = {
+        'Content-Type': contentType
+      };
+      applySecurityHeaders(req, headers);
 
-    if (ext === '.html') {
-      const indexData = await loadIndexHtml(normalizedFilePath, fileStat?.mtimeMs);
-      if (!indexData) {
+      if (ext === '.html') {
+        const indexData = await loadIndexHtml(normalizedFilePath, fileStat?.mtimeMs);
+        if (!indexData) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          return res.end('404 Not Found - Build client not found');
+        }
+
+        headers['Cache-Control'] = 'no-cache, must-revalidate';
+        const cleanPathname = normalizePathname(parsedUrl.pathname);
+        const routeKey = cleanPathname.toLowerCase();
+
+        // Dynamic /room/:id routes depend on live room player counts, so bypass the static SSR cache
+        if (!isUnknownRoute && DYNAMIC_ROOM_ROUTE_RE.test(cleanPathname)) {
+          const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
+            const r = registry.getRoomById(roomId);
+            if (!r) return undefined;
+            return {
+              id: r.id,
+              name: r.name,
+              stadiumId: r.stadiumId,
+              currentPlayers: r.currentPlayers,
+              maxPlayers: r.maxPlayers,
+              roomType: r.roomType
+            };
+          });
+          const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
+          const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
+          const injectedHtml = injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
+          return await sendCompressed(
+            req,
+            res,
+            200,
+            headers,
+            Buffer.from(injectedHtml, 'utf8'),
+            ext
+          );
+        }
+
+        if (isUnknownRoute) {
+          const notFoundCacheKey = `${normalizedFilePath}|__404__|${indexData.mtimeMs}`;
+          const entry = await getOrBuildCachedSsrHtml(notFoundCacheKey, () => {
+            const routeMeta = resolveRouteSeoMeta('/__404__');
+            return injectRouteMetadata(indexData.content, routeMeta);
+          });
+          return sendPrecompressedHtml(req, res, 404, headers, entry);
+        }
+
+        const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
+        const ssrCacheKey = `${normalizedFilePath}|${routeKey}|${indexData.mtimeMs}|${ssrBodiesData.mtimeMs}`;
+        const entry = await getOrBuildCachedSsrHtml(ssrCacheKey, () => {
+          const routeMeta = resolveRouteSeoMeta(routeKey);
+          const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
+          return injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
+        });
+        return sendPrecompressedHtml(req, res, 200, headers, entry);
+      }
+
+      let statMtimeMs = 0;
+      try {
+        const st = fileStat ?? (await fs.promises.stat(normalizedFilePath));
+        statMtimeMs = Math.floor(st.mtimeMs);
+        const etag = `W/"${st.size}-${statMtimeMs}"`;
+        headers['ETag'] = etag;
+        if (req.headers['if-none-match'] === etag) {
+          res.writeHead(304, headers);
+          return res.end();
+        }
+      } catch {
+        // Ignore stat error
+      }
+
+      let data: Buffer;
+      try {
+        data = await fs.promises.readFile(normalizedFilePath);
+      } catch {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         return res.end('404 Not Found - Build client not found');
       }
 
-      headers['Cache-Control'] = 'no-cache, must-revalidate';
-      const cleanPathname = normalizePathname(parsedUrl.pathname);
-      const routeKey = cleanPathname.toLowerCase();
-
-      // Dynamic /room/:id routes depend on live room player counts, so bypass the static SSR cache
-      if (!isUnknownRoute && DYNAMIC_ROOM_ROUTE_RE.test(cleanPathname)) {
-        const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
-          const r = registry.getRoomById(roomId);
-          if (!r) return undefined;
-          return {
-            id: r.id,
-            name: r.name,
-            stadiumId: r.stadiumId,
-            currentPlayers: r.currentPlayers,
-            maxPlayers: r.maxPlayers,
-            roomType: r.roomType
-          };
-        });
-        const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
-        const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
-        const injectedHtml = injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
-        return await sendCompressed(
-          req,
-          res,
-          200,
-          headers,
-          Buffer.from(injectedHtml, 'utf8'),
-          ext
-        );
+      if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
+        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      } else if (
+        normalizedFilePath.includes('/.well-known/') ||
+        normalizedFilePath.includes('\\.well-known\\')
+      ) {
+        headers['Cache-Control'] = 'public, max-age=3600';
+      } else if (
+        ext === '.webp' ||
+        ext === '.png' ||
+        ext === '.jpg' ||
+        ext === '.jpeg' ||
+        ext === '.svg' ||
+        ext === '.ico' ||
+        ext === '.webmanifest' ||
+        ext === '.txt' ||
+        ext === '.xml' ||
+        ext === '.woff2'
+      ) {
+        headers['Cache-Control'] = 'public, max-age=604800';
       }
 
-      if (isUnknownRoute) {
-        const notFoundCacheKey = `${normalizedFilePath}|__404__|${indexData.mtimeMs}`;
-        const entry = await getOrBuildCachedSsrHtml(notFoundCacheKey, () => {
-          const routeMeta = resolveRouteSeoMeta('/__404__');
-          return injectRouteMetadata(indexData.content, routeMeta);
-        });
-        return sendPrecompressedHtml(req, res, 404, headers, entry);
-      }
-
-      const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
-      const ssrCacheKey = `${normalizedFilePath}|${routeKey}|${indexData.mtimeMs}|${ssrBodiesData.mtimeMs}`;
-      const entry = await getOrBuildCachedSsrHtml(ssrCacheKey, () => {
-        const routeMeta = resolveRouteSeoMeta(routeKey);
-        const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
-        return injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
-      });
-      return sendPrecompressedHtml(req, res, 200, headers, entry);
-    }
-
-    let statMtimeMs = 0;
-    try {
-      const st = fileStat ?? (await fs.promises.stat(normalizedFilePath));
-      statMtimeMs = Math.floor(st.mtimeMs);
-      const etag = `W/"${st.size}-${statMtimeMs}"`;
-      headers['ETag'] = etag;
-      if (req.headers['if-none-match'] === etag) {
-        res.writeHead(304, headers);
-        return res.end();
-      }
-    } catch {
-      // Ignore stat error
-    }
-
-    let data: Buffer;
-    try {
-      data = await fs.promises.readFile(normalizedFilePath);
-    } catch {
-      res.writeHead(404, { 'Content-Type': 'text/plain' });
-      return res.end('404 Not Found - Build client not found');
-    }
-
-    if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
-      headers['Cache-Control'] = 'public, max-age=31536000, immutable';
-    } else if (
-      normalizedFilePath.includes('/.well-known/') ||
-      normalizedFilePath.includes('\\.well-known\\')
-    ) {
-      headers['Cache-Control'] = 'public, max-age=3600';
-    } else if (
-      ext === '.webp' ||
-      ext === '.png' ||
-      ext === '.jpg' ||
-      ext === '.jpeg' ||
-      ext === '.svg' ||
-      ext === '.ico' ||
-      ext === '.webmanifest' ||
-      ext === '.txt' ||
-      ext === '.xml' ||
-      ext === '.woff2'
-    ) {
-      headers['Cache-Control'] = 'public, max-age=604800';
-    }
-
-    const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
-    await sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
+      const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
+      await sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
     } catch (err) {
       handleUnhandledRequestError(res, err);
     }
@@ -1543,7 +1622,8 @@ export function startSignalingServer(
   customHttpServer?: http.Server,
   options?: StartSignalingServerOptions
 ): WebSocketServer {
-  const server = customHttpServer || createHttpServer(options?.distPath ?? clientDistPath, options?.httpOptions);
+  const server =
+    customHttpServer || createHttpServer(options?.distPath ?? clientDistPath, options?.httpOptions);
   server.on('error', (err) => {
     console.error('[LegacyX-GO Server] HTTP server error:', err);
   });
@@ -1578,7 +1658,9 @@ export function startSignalingServer(
     server.listen(port, '0.0.0.0', () => {
       lifecycle!.markReady();
       console.log(`[LegacyX-GO Server] HTTP & WebSockets escuchando en puerto ${port}`);
-      console.log(`[LegacyX-GO Server] Sirviendo frontend desde: ${options?.distPath ?? clientDistPath}`);
+      console.log(
+        `[LegacyX-GO Server] Sirviendo frontend desde: ${options?.distPath ?? clientDistPath}`
+      );
     });
   }
 
@@ -1602,13 +1684,17 @@ export function startSignalingServer(
       return activeShutdownPromise;
     }
 
-    const timeoutMs = resolveShutdownTimeoutMs(shutdownOpts?.timeoutMs ?? options?.shutdownTimeoutMs);
+    const timeoutMs = resolveShutdownTimeoutMs(
+      shutdownOpts?.timeoutMs ?? options?.shutdownTimeoutMs
+    );
     const signalLabel = shutdownOpts?.signal ?? 'MANUAL';
     const exitProcess = shutdownOpts?.exitProcess ?? false;
     const onExit = shutdownOpts?.onExit ?? ((code: number) => process.exit(code));
 
     lifecycle!.markDraining();
-    console.log(`[LegacyX-GO Server] Señal de apagado (${signalLabel}) recibida. Drenando conexiones (timeout ${timeoutMs}ms)...`);
+    console.log(
+      `[LegacyX-GO Server] Señal de apagado (${signalLabel}) recibida. Drenando conexiones (timeout ${timeoutMs}ms)...`
+    );
 
     activeShutdownPromise = new Promise<ShutdownResult>((resolve) => {
       let settled = false;
@@ -1625,7 +1711,9 @@ export function startSignalingServer(
       };
 
       const forceTimer = setTimeout(() => {
-        console.error(`[LegacyX-GO Server] Tiempo de apagado (${timeoutMs}ms) excedido. Forzando salida.`);
+        console.error(
+          `[LegacyX-GO Server] Tiempo de apagado (${timeoutMs}ms) excedido. Forzando salida.`
+        );
         for (const client of wss.clients) {
           try {
             client.terminate();
@@ -1701,7 +1789,8 @@ export function shutdownSignalingServer(
   wss: WebSocketServer,
   options?: ShutdownOptions
 ): Promise<ShutdownResult> {
-  const shutdownFn = (wss as any)?.shutdown as ((opts?: ShutdownOptions) => Promise<ShutdownResult>) | undefined;
+  const shutdownFn = (wss as any)?.shutdown as
+    ((opts?: ShutdownOptions) => Promise<ShutdownResult>) | undefined;
   if (typeof shutdownFn === 'function') {
     return shutdownFn(options);
   }
@@ -1711,7 +1800,12 @@ export function shutdownSignalingServer(
 }
 
 export { registry };
-export { isKnownServerRoute, injectRouteMetadata, injectRouteBody, resolveRouteSeoMeta } from './seo/routeMetadata.js';
+export {
+  isKnownServerRoute,
+  injectRouteMetadata,
+  injectRouteBody,
+  resolveRouteSeoMeta
+} from './seo/routeMetadata.js';
 export {
   authService,
   AuthService,
@@ -1775,12 +1869,18 @@ export {
   type RTCIceServer
 } from './signalingServer.js';
 
-const isDirectExecution = process.argv[1] && (
-  process.argv[1].endsWith('index.ts') ||
-  process.argv[1].endsWith('index.js')
-);
+const isDirectExecution =
+  process.argv[1] && (process.argv[1].endsWith('index.ts') || process.argv[1].endsWith('index.js'));
+
+export {
+  validateServerEnv,
+  type EnvValidationIssue,
+  type EnvValidationResult,
+  type ValidateServerEnvOptions
+};
 
 if (isDirectExecution) {
+  validateServerEnv();
   process.on('unhandledRejection', (reason) => {
     console.error('[LegacyX-GO Server] Unhandled promise rejection:', reason);
   });

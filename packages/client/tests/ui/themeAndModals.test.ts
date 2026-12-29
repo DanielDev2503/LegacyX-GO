@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { $theme, setTheme, toggleTheme, applyThemeToDOM } from '../../src/controllers/stores/gameStore';
+import {
+  $theme,
+  setTheme,
+  toggleTheme,
+  applyThemeToDOM
+} from '../../src/controllers/stores/gameStore';
 import { ScoreboardHUD } from '../../src/controllers/components/ScoreboardHUD';
 import { GameplayModifierModal } from '../../src/controllers/components/GameplayModifierModal';
 import { DEFAULT_GAMEPLAY_CONFIG, GAMEPLAY_CONFIG_LIMITS } from '../../../core/src/game/GameConfig';
@@ -23,11 +28,11 @@ function createMockElement(id: string = '', tag: string = 'div') {
     disabled: false,
     classList: {
       add: vi.fn((...classes: string[]) => {
-        classes.forEach(c => classSet.add(c));
+        classes.forEach((c) => classSet.add(c));
         el.className = Array.from(classSet).join(' ');
       }),
       remove: vi.fn((...classes: string[]) => {
-        classes.forEach(c => classSet.delete(c));
+        classes.forEach((c) => classSet.delete(c));
         el.className = Array.from(classSet).join(' ');
       }),
       toggle: vi.fn((c: string, force?: boolean) => {
@@ -56,7 +61,7 @@ function createMockElement(id: string = '', tag: string = 'div') {
     }),
     removeEventListener: vi.fn((event: string, cb: Function) => {
       if (listeners[event]) {
-        listeners[event] = listeners[event].filter(fn => fn !== cb);
+        listeners[event] = listeners[event].filter((fn) => fn !== cb);
       }
     }),
     querySelector: vi.fn((_sel: string) => null),
@@ -101,18 +106,18 @@ describe('Theme Synchronization & ScoreboardHUD Tokens', () => {
     themeToggleBtnEl = createMockElement('theme-toggle-btn', 'button');
 
     const domRegistry: Record<string, any> = {
-      'html': docEl,
-      'body': bodyEl,
-      'app': appEl,
+      html: docEl,
+      body: bodyEl,
+      app: appEl,
       'app-root': appEl,
-      'redScore': redScoreEl,
-      'blueScore': blueScoreEl,
-      'matchTimer': matchTimerEl,
-      'goldenGoalBadge': goldenGoalBadgeEl,
-      'pingValue': pingValueEl,
-      'fpsValue': fpsValueEl,
-      'clockIconSlot': clockSlot,
-      'wifiIconSlot': wifiSlot,
+      redScore: redScoreEl,
+      blueScore: blueScoreEl,
+      matchTimer: matchTimerEl,
+      goldenGoalBadge: goldenGoalBadgeEl,
+      pingValue: pingValueEl,
+      fpsValue: fpsValueEl,
+      clockIconSlot: clockSlot,
+      wifiIconSlot: wifiSlot,
       'theme-toggle-btn': themeToggleBtnEl,
       'scoreboard-capsule': scoreboardCapsule,
       'match-clock-container': matchClockContainer
@@ -214,15 +219,15 @@ describe('Modal Lifecycle & Orphan Body Lock Prevention', () => {
       'menu-close-btn': closeBtnEl,
       'btn-return-game': returnGameBtnEl,
       'btn-match-toggle': matchToggleBtnEl,
-      'redPlayersList': createMockElement('redPlayersList'),
-      'bluePlayersList': createMockElement('bluePlayersList'),
-      'specPlayersList': createMockElement('specPlayersList'),
-      'redCount': createMockElement('redCount'),
-      'blueCount': createMockElement('blueCount'),
-      'specCount': createMockElement('specCount'),
-      'joinRedBtn': createMockElement('joinRedBtn', 'button'),
-      'joinBlueBtn': createMockElement('joinBlueBtn', 'button'),
-      'joinSpecBtn': createMockElement('joinSpecBtn', 'button'),
+      redPlayersList: createMockElement('redPlayersList'),
+      bluePlayersList: createMockElement('bluePlayersList'),
+      specPlayersList: createMockElement('specPlayersList'),
+      redCount: createMockElement('redCount'),
+      blueCount: createMockElement('blueCount'),
+      specCount: createMockElement('specCount'),
+      joinRedBtn: createMockElement('joinRedBtn', 'button'),
+      joinBlueBtn: createMockElement('joinBlueBtn', 'button'),
+      joinSpecBtn: createMockElement('joinSpecBtn', 'button')
     };
 
     (globalThis as any).document = {
@@ -280,9 +285,9 @@ describe('GameplayModifierModal Numerical Limits & Sanitization', () => {
 
     // Try setting values beyond max and below min using real GameplayConfig properties
     modifierModal.setConfig({
-      playerMaxSpeed: 9999,      // Exceeds max (9.0)
-      kickStrength: 0.1,         // Below min (2.0)
-      ballRestitution: 2.5       // Exceeds max (0.95)
+      playerMaxSpeed: 9999, // Exceeds max (9.0)
+      kickStrength: 0.1, // Below min (2.0)
+      ballRestitution: 2.5 // Exceeds max (0.95)
     });
 
     const config = modifierModal.getConfig();

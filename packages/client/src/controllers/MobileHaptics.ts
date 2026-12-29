@@ -56,7 +56,10 @@ export class MobileHapticsService {
     this.vibrateWeb(WEB_VIBRATE_MS.selection);
   }
 
-  private async trigger(kind: Exclude<HapticStrength, 'selection'>, style: ImpactStyle): Promise<void> {
+  private async trigger(
+    kind: Exclude<HapticStrength, 'selection'>,
+    style: ImpactStyle
+  ): Promise<void> {
     if (!this.isEnabled()) return;
     if (safeIsNativePlatform()) {
       try {

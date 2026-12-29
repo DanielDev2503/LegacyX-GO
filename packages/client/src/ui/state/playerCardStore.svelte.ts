@@ -91,7 +91,9 @@ class PlayerCardStore {
 
   private getMuteKey(accountId?: string | null, nickname?: string | null): string {
     if (accountId && accountId.trim()) return `uid:${accountId.trim()}`;
-    return `nick:${String(nickname || '').trim().toLowerCase()}`;
+    return `nick:${String(nickname || '')
+      .trim()
+      .toLowerCase()}`;
   }
 
   public isMuted(accountId?: string | null, nickname?: string | null): boolean {
@@ -196,10 +198,7 @@ class PlayerCardStore {
     this.visible = true;
 
     const isGuestTarget = Boolean(
-      target.isGuest ||
-        target.isBot ||
-        !target.accountId ||
-        /^inv_/i.test(target.nickname)
+      target.isGuest || target.isBot || !target.accountId || /^inv_/i.test(target.nickname)
     );
     if (isGuestTarget) {
       this.cardData = null;
@@ -314,7 +313,8 @@ class PlayerCardStore {
       prestige: Math.max(0, Number(c.prestige ?? 0)),
       equippedFrameId: String(c.equipped_frame_id ?? 'frame_default'),
       equippedTagId: c.equipped_tag_id ?? null,
-      allowDmFrom: c.allow_dm_from === 'all' || c.allow_dm_from === 'none' ? c.allow_dm_from : 'friends',
+      allowDmFrom:
+        c.allow_dm_from === 'all' || c.allow_dm_from === 'none' ? c.allow_dm_from : 'friends',
       club,
       elo: Number(c.elo ?? 1000),
       matchesPlayed: Number(c.matches_played ?? 0),
@@ -329,7 +329,10 @@ class PlayerCardStore {
     };
   }
 
-  public async submitReport(reason: ReportReason, details: string): Promise<{ ok: boolean; error?: string }> {
+  public async submitReport(
+    reason: ReportReason,
+    details: string
+  ): Promise<{ ok: boolean; error?: string }> {
     if (!this.target) return { ok: false, error: 'Sin objetivo seleccionado.' };
     if (userProfile.isGuest || !userProfile.isAuthenticated) {
       const err = 'Debes iniciar sesión con una cuenta verificada para enviar reportes.';

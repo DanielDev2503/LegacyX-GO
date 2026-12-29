@@ -1,14 +1,14 @@
-import { Disc, COLLISION_GROUP_BALL, copyDiscPrimitives } from '../entities/Disc';
-import { Segment } from '../entities/Segment';
-import { GoalNet } from './GoalNet';
-import { Stadium } from '../stadiums/Stadium';
+import { Disc, COLLISION_GROUP_BALL, copyDiscPrimitives } from '../entities/Disc.js';
+import { Segment } from '../entities/Segment.js';
+import { GoalNet } from './GoalNet.js';
+import { Stadium } from '../stadiums/Stadium.js';
 import {
   resolveDiscDiscCollision,
   resolveDiscSegmentCollision,
   CollisionEvent,
   KickoffPhysicsContext
-} from './ContinuousCollision';
-import { clamp } from '../math/MathUtils';
+} from './ContinuousCollision.js';
+import { clamp } from '../math/MathUtils.js';
 
 export interface PhysicsWorldConfig {
   gravityX?: number;
@@ -90,7 +90,7 @@ export class PhysicsWorld {
   public loadStadium(stadium: Stadium): void {
     this.clearSegments();
     if (this.discs.length > 0) {
-      this.discs = this.discs.filter(d => !d.isPost);
+      this.discs = this.discs.filter((d) => !d.isPost);
     }
 
     let leftXPost = -stadium.halfWidth;
@@ -99,8 +99,8 @@ export class PhysicsWorld {
     let rightYPost = stadium.goalHalfHeight;
 
     if (stadium.goals && stadium.goals.length >= 2) {
-      const gRed = stadium.goals.find(g => g.team === 'red') || stadium.goals[0];
-      const gBlue = stadium.goals.find(g => g.team === 'blue') || stadium.goals[1];
+      const gRed = stadium.goals.find((g) => g.team === 'red') || stadium.goals[0];
+      const gBlue = stadium.goals.find((g) => g.team === 'blue') || stadium.goals[1];
       leftXPost = Math.min(gRed.p0.x, gRed.p1.x);
       leftYPost = Math.max(Math.abs(gRed.p0.y), Math.abs(gRed.p1.y));
       rightXPost = Math.max(gBlue.p0.x, gBlue.p1.x);
@@ -113,8 +113,8 @@ export class PhysicsWorld {
       const maxX = Math.max(seg.p0.x, seg.p1.x);
       const maxY = Math.max(Math.abs(seg.p0.y), Math.abs(seg.p1.y));
 
-      const isLeftGoalArea = maxX < (leftXPost + 1) && maxY <= (leftYPost + 30);
-      const isRightGoalArea = minX > (rightXPost - 1) && maxY <= (rightYPost + 30);
+      const isLeftGoalArea = maxX < leftXPost + 1 && maxY <= leftYPost + 30;
+      const isRightGoalArea = minX > rightXPost - 1 && maxY <= rightYPost + 30;
 
       if (isLeftGoalArea || isRightGoalArea) {
         seg.cMask = seg.cMask & ~COLLISION_GROUP_BALL;
@@ -356,7 +356,7 @@ export class PhysicsWorld {
     const maxDist = player.radius + ball.radius + margin;
     const dx = ball.pos.x - player.pos.x;
     const dy = ball.pos.y - player.pos.y;
-    return (dx * dx + dy * dy) <= maxDist * maxDist;
+    return dx * dx + dy * dy <= maxDist * maxDist;
   }
 
   public resetNets(smooth: boolean = false): void {
@@ -434,7 +434,13 @@ export class PhysicsWorld {
     kickoffTeamCount?: number
   ): void {
     if (this.shouldBypassKickoffBarrier(kickoffTeam, kickoffTeamCount)) return;
-    PhysicsWorld.enforceKickoffPossessionBarrierStatic(disc.pos, disc.vel, disc.radius, team, centerRadius);
+    PhysicsWorld.enforceKickoffPossessionBarrierStatic(
+      disc.pos,
+      disc.vel,
+      disc.radius,
+      team,
+      centerRadius
+    );
   }
 
   public static enforceMidfieldBarrierStatic(

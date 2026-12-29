@@ -35,7 +35,10 @@ export async function fetchWithTimeout(
   init: RequestInit = {},
   timeoutMs: number = getUpstreamHttpTimeoutMs()
 ): Promise<Response> {
-  const budgetMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : DEFAULT_UPSTREAM_TIMEOUT_MS;
+  const budgetMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.floor(timeoutMs)
+      : DEFAULT_UPSTREAM_TIMEOUT_MS;
   const timeoutSignal = AbortSignal.timeout(budgetMs);
   const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
   return fetch(url, {
@@ -45,8 +48,7 @@ export async function fetchWithTimeout(
 }
 
 export type SafeJsonParseResult<T = unknown> =
-  | { ok: true; data: T; rawText: string }
-  | { ok: false; data: null; rawText: string; error: Error };
+  { ok: true; data: T; rawText: string } | { ok: false; data: null; rawText: string; error: Error };
 
 export async function readResponseTextSafe(res: Pick<Response, 'text' | 'json'>): Promise<string> {
   if (typeof res.text === 'function') {

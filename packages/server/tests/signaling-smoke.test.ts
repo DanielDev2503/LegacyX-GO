@@ -109,11 +109,13 @@ describe('Signaling Server - Shift-Left Smoke Test', () => {
       hostWs.on('message', handler);
     });
 
-    guestWs.send(JSON.stringify({
-      type: 'ROOM_JOIN',
-      roomId: createdRoomId,
-      nickname: 'SmokeTesterGuest'
-    } as ClientSignalMessage));
+    guestWs.send(
+      JSON.stringify({
+        type: 'ROOM_JOIN',
+        roomId: createdRoomId,
+        nickname: 'SmokeTesterGuest'
+      } as ClientSignalMessage)
+    );
 
     await Promise.all([guestJoinedPromise, hostPeerJoinedPromise]);
 
@@ -132,11 +134,13 @@ describe('Signaling Server - Shift-Left Smoke Test', () => {
       hostWs.on('message', handler);
     });
 
-    guestWs.send(JSON.stringify({
-      type: 'SIGNAL_OFFER',
-      targetId: hostPeerId,
-      data: sdpPayload
-    } as ClientSignalMessage));
+    guestWs.send(
+      JSON.stringify({
+        type: 'SIGNAL_OFFER',
+        targetId: hostPeerId,
+        data: sdpPayload
+      } as ClientSignalMessage)
+    );
 
     await offerReceivedPromise;
 

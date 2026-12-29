@@ -6,7 +6,7 @@
     children?: Snippet;
   }
 
-  let { children }: Props = $props();
+  const { children }: Props = $props();
 
   function handleBoundaryError(error: unknown): void {
     console.error('[AppErrorBoundary] Uncaught component render error:', error);
@@ -32,7 +32,8 @@
         <span class="error-boundary-badge">LEGACYX-GO</span>
         <h1 class="error-boundary-title">Ocurrió un error inesperado</h1>
         <p class="error-boundary-copy">
-          La interfaz encontró un problema al renderizar. Puedes recargar la página o intentar recuperar la sesión.
+          La interfaz encontró un problema al renderizar. Puedes recargar la página o intentar
+          recuperar la sesión.
         </p>
         {#if error instanceof Error && error.message}
           <pre class="error-boundary-detail">{error.message}</pre>
@@ -60,7 +61,13 @@
     padding: 24px;
     background: radial-gradient(circle at top, #0f1b33 0%, #050811 70%);
     color: #e2e8f0;
-    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family:
+      'Space Grotesk',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
   }
 
   .error-boundary-card {
@@ -134,7 +141,9 @@
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
-    transition: transform 0.12s ease, opacity 0.12s ease;
+    transition:
+      transform 0.12s ease,
+      opacity 0.12s ease;
   }
 
   .error-boundary-btn:hover {

@@ -1,4 +1,9 @@
-import { BinaryProtocol, MatchPhase, type GameStateSnapshot, type PlayerPosition } from '@legacyx/core';
+import {
+  BinaryProtocol,
+  MatchPhase,
+  type GameStateSnapshot,
+  type PlayerPosition
+} from '@legacyx/core';
 import { PeerConnection, type IceRouteLabel } from './PeerConnection';
 import { SignalingClient } from './SignalingClient';
 import { NetworkImpairmentSimulator } from './NetworkImpairmentSimulator';
@@ -106,7 +111,9 @@ export class NetworkClient {
 
   // Simulador sintético de red 4G en vivo (/simlag)
   private uplinkImpairment: NetworkImpairmentSimulator<ArrayBuffer | string> | null = null;
-  private downlinkImpairment: NetworkImpairmentSimulator<ArrayBuffer | Record<string, unknown>> | null = null;
+  private downlinkImpairment: NetworkImpairmentSimulator<
+    ArrayBuffer | Record<string, unknown>
+  > | null = null;
   private impairmentTimer: ReturnType<typeof setInterval> | null = null;
 
   private highestSnapshotTick: number = -1;
@@ -126,7 +133,13 @@ export class NetworkClient {
   public onPlayerListUpdated?: (players: PlayerInfo[]) => void;
   public onRoomStateSync?: (msg: Record<string, unknown>) => void;
   public onGoalScorerIdChanged?: (id: number | null) => void;
-  public onChatMessage?: (sender: string, text: string, team?: string, isHost?: boolean, id?: string) => void;
+  public onChatMessage?: (
+    sender: string,
+    text: string,
+    team?: string,
+    isHost?: boolean,
+    id?: string
+  ) => void;
   public onEmote?: (playerId: number, emoji: string) => void;
   public onGameFx?: (fx: string, intensity?: number, countdownValue?: number) => void;
   public onGoalExplosion?: (
@@ -159,10 +172,18 @@ export class NetworkClient {
   ];
   private inputHistoryCount: number = 0;
   private readonly reusableBundleBuffers: [ArrayBuffer, ArrayBuffer, ArrayBuffer, ArrayBuffer] = [
-    new ArrayBuffer(BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE),
-    new ArrayBuffer(BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 2),
-    new ArrayBuffer(BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 3),
-    new ArrayBuffer(BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 4)
+    new ArrayBuffer(
+      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE
+    ),
+    new ArrayBuffer(
+      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 2
+    ),
+    new ArrayBuffer(
+      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 3
+    ),
+    new ArrayBuffer(
+      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 4
+    )
   ];
   private pingIntervalId: ReturnType<typeof setInterval> | null = null;
 
@@ -203,11 +224,14 @@ export class NetworkClient {
         clearTimeout(timer);
         resolve(ok);
       };
-      const timer = setTimeout(() => {
-        const idx = this.handshakeWaiters.indexOf(done);
-        if (idx !== -1) this.handshakeWaiters.splice(idx, 1);
-        done(false);
-      }, Math.max(1000, timeoutMs));
+      const timer = setTimeout(
+        () => {
+          const idx = this.handshakeWaiters.indexOf(done);
+          if (idx !== -1) this.handshakeWaiters.splice(idx, 1);
+          done(false);
+        },
+        Math.max(1000, timeoutMs)
+      );
       this.handshakeWaiters.push(done);
     });
   }
@@ -529,8 +553,7 @@ export class NetworkClient {
     if (!ok) return;
 
     const phaseChangedToSpecial =
-      incoming.phase !== this.lastSnapshotPhase &&
-      (incoming.phase === 0 || incoming.phase === 3.5);
+      incoming.phase !== this.lastSnapshotPhase && (incoming.phase === 0 || incoming.phase === 3.5);
     const isTickReset =
       this.highestSnapshotTick >= 0 && incoming.tick + 100 < this.highestSnapshotTick;
     const isMonotonic =
@@ -551,7 +574,10 @@ export class NetworkClient {
     if (this.lastLossTrackTick >= 0 && snapshot.tick > this.lastLossTrackTick) {
       const deltaTicks = snapshot.tick - this.lastLossTrackTick;
       if (deltaTicks < 120) {
-        if ((this.prevDeltaTick === 1 && deltaTicks === 2) || (this.prevDeltaTick === 2 && deltaTicks === 1)) {
+        if (
+          (this.prevDeltaTick === 1 && deltaTicks === 2) ||
+          (this.prevDeltaTick === 2 && deltaTicks === 1)
+        ) {
           this.stride40HzPairCount = Math.min(10, this.stride40HzPairCount + 1);
           this.consecutiveStride2Count = 0;
           if (this.stride40HzPairCount >= 4) {
@@ -740,7 +766,11 @@ export class NetworkClient {
       if (this.downlinkImpairment) {
         const pongCopy = { type: 'PONG_PROBE', t: Number(msg.t || 0) };
         this.downlinkImpairment.send(pongCopy, performance.now(), (delayedMsg, arrivedAt) => {
-          if (delayedMsg && typeof delayedMsg === 'object' && !(delayedMsg instanceof ArrayBuffer)) {
+          if (
+            delayedMsg &&
+            typeof delayedMsg === 'object' &&
+            !(delayedMsg instanceof ArrayBuffer)
+          ) {
             this.processPongProbe(Number(delayedMsg.t || 0), arrivedAt);
           }
         });

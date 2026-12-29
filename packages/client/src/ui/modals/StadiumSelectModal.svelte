@@ -4,7 +4,7 @@
   import { $roomConfig as roomConfigStore } from '../../controllers/stores/gameStore.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
 
-  let {
+  const {
     onSelectStadium = (_id: StadiumPresetKey) => {}
   }: {
     onSelectStadium?: (id: StadiumPresetKey) => void;
@@ -110,18 +110,18 @@
   let showConfirmationToast = $state(false);
   let isSelecting = $state(false);
 
-  let inspectedArena = $derived(
+  const inspectedArena = $derived(
     ARENA_CATALOG.find((a) => a.id === inspectedId) ?? ARENA_CATALOG[2]!
   );
 
   // Regla B.2: Bloqueo Justificado
   // En ROOM_CREATOR o LOBBY: NUNCA se bloquea
   // En IN_GAME: Solo se bloquea si el partido está en juego activo (matchPhase !== 0 y fsmPhase !== 'STOPPED')
-  let isMatchLocked = $derived(
+  const isMatchLocked = $derived(
     gameUI.currentScreen === 'IN_GAME' && gameUI.matchPhase !== 0 && gameUI.fsmPhase !== 'STOPPED'
   );
 
-  let canSelect = $derived(
+  const canSelect = $derived(
     (gameUI.currentScreen === 'ROOM_CREATOR' || gameUI.isHost || gameUI.isAdmin) && !isMatchLocked
   );
 
@@ -164,7 +164,8 @@
 
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      e.preventDefault();      handleClose();
+      e.preventDefault();
+      handleClose();
       e.stopPropagation();
     }
   }
@@ -173,13 +174,14 @@
 <svelte:window onkeydown={handleKeyDown} />
 
 <!-- OVERLAY BACKDROP (Condición #) -->
-<div
-  class="modal-backdrop"
-  role="presentation"
-  onclick={handleBackdropClick}
->
+<div class="modal-backdrop" role="presentation" onclick={handleBackdropClick}>
   <!-- MODAL CONTAINER -->
-  <div class="stadium-modal-card" role="dialog" aria-modal="true" aria-labelledby="stadium-dialog-title">
+  <div
+    class="stadium-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="stadium-dialog-title"
+  >
     <!-- Top Ribbon & Header Limpio con Volver integrado (zero overlap) -->
     <header class="modal-header-ribbon">
       <div class="header-left">
@@ -191,7 +193,15 @@
           aria-label="Volver a la pantalla anterior"
           title="Volver [Esc]"
         >
-          <svg class="back-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            class="back-arrow-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
@@ -200,7 +210,15 @@
 
         <!-- Glifo reglamentario de cancha / estadio de fútbol -->
         <div class="stadium-icon-box" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="stadium-pitch-glyph" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            viewBox="0 0 24 24"
+            class="stadium-pitch-glyph"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <rect x="2" y="4" width="20" height="16" rx="2" />
             <line x1="12" y1="4" x2="12" y2="20" />
             <circle cx="12" cy="12" r="3.5" />
@@ -217,8 +235,20 @@
       <div class="header-right">
         {#if isMatchLocked}
           <span class="warning-pill">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px;">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              style="display:inline-block;vertical-align:-2px;margin-right:4px;"
+            >
+              <path
+                d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+              />
               <line x1="12" y1="9" x2="12" y2="13" />
               <line x1="12" y1="17" x2="12.01" y2="17" />
             </svg>
@@ -232,7 +262,10 @@
     <div class="subtitle-bar">
       <div class="subtitle-content">
         <span class="info-icon">ℹ</span>
-        <span>Haz clic para inspeccionar cualquier cancha y confirma tu selección con el botón principal.</span>
+        <span
+          >Haz clic para inspeccionar cualquier cancha y confirma tu selección con el botón
+          principal.</span
+        >
       </div>
     </div>
 
@@ -261,7 +294,9 @@
                 <span class="custom-checkbox" class:checked={isConfirmed}>
                   {#if isConfirmed}
                     <svg viewBox="0 0 16 16" class="check-icon" fill="currentColor">
-                      <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
+                      <path
+                        d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"
+                      />
                     </svg>
                   {/if}
                 </span>
@@ -281,10 +316,7 @@
 
       <!-- RIGHT COLUMN: Vista Previa Táctica a Escala Real e Información del Mapa -->
       <section class="stadium-detail-panel">
-        <div
-          class="tactical-pitch-surface"
-          style="background-color: {inspectedArena.colorHue};"
-        >
+        <div class="tactical-pitch-surface" style="background-color: {inspectedArena.colorHue};">
           <StadiumPreviewCanvas stadiumId={inspectedArena.canonicalId} />
         </div>
 
@@ -292,7 +324,16 @@
         <div class="technical-specs-panel">
           <div class="specs-header">
             <span class="terminal-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="#00e5ff"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
                 <rect x="2" y="4" width="20" height="16" rx="2" />
                 <line x1="12" y1="4" x2="12" y2="20" />
                 <circle cx="12" cy="12" r="3.2" />
@@ -346,7 +387,9 @@
       </button>
 
       {#if !canSelect && !isMatchLocked}
-        <p class="guest-notice">Solo el anfitrión de la sala tiene permisos para cambiar el estadio.</p>
+        <p class="guest-notice">
+          Solo el anfitrión de la sala tiene permisos para cambiar el estadio.
+        </p>
       {/if}
     </footer>
 
@@ -403,7 +446,11 @@
     box-sizing: border-box;
     pointer-events: auto;
     user-select: none;
-    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    font-family:
+      'Space Grotesk',
+      system-ui,
+      -apple-system,
+      sans-serif;
   }
 
   /* Main Modal Card */
@@ -417,7 +464,9 @@
     background: rgba(10, 16, 26, 0.95);
     border: 1px solid rgba(0, 229, 255, 0.6);
     border-radius: 0.5rem;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35), inset 0 0 12px rgba(0, 229, 255, 0.15);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.35),
+      inset 0 0 12px rgba(0, 229, 255, 0.15);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -609,9 +658,10 @@
 
   .arena-card.inspected {
     background: rgba(0, 229, 255, 0.12);
-    box-shadow: inset 2px 0 0 #00e5ff, 0 0 12px rgba(0, 229, 255, 0.15);
+    box-shadow:
+      inset 2px 0 0 #00e5ff,
+      0 0 12px rgba(0, 229, 255, 0.15);
   }
-
 
   /* Custom Checkbox */
   .checkbox-container {
@@ -855,7 +905,9 @@
   }
 
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .guest-notice {
@@ -909,8 +961,12 @@
 
     .stadium-modal-card {
       width: min(98vw, 920px);
-      height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      max-height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(
+        100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
+      max-height: calc(
+        100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
     }
 
     .modal-header-ribbon {

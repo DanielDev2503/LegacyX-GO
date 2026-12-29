@@ -17,12 +17,7 @@ export const MAX_PRESENCE_SUBSCRIPTIONS = 500;
 
 export type OnlinePresenceStatus = UserPresenceStatus;
 export type OnlinePresenceInfo = UserPresenceRecord;
-export type {
-  FriendEntry,
-  IncomingFriendRequest,
-  OutgoingFriendRequest,
-  BlockedUserEntry
-};
+export type { FriendEntry, IncomingFriendRequest, OutgoingFriendRequest, BlockedUserEntry };
 
 export type FriendRelationship = 'self' | 'none' | 'friends' | 'outgoing' | 'incoming' | 'blocked';
 
@@ -262,7 +257,10 @@ class PresenceStore {
     }
   }
 
-  public async sendFriendRequest(targetUserId: string, targetUsername?: string): Promise<{ ok: boolean; error?: string }> {
+  public async sendFriendRequest(
+    targetUserId: string,
+    targetUsername?: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (userProfile.isGuest || !userProfile.isAuthenticated || !token) {
       return { ok: false, error: 'Inicia sesión con una cuenta verificada para añadir amigos.' };
@@ -276,7 +274,10 @@ class PresenceStore {
       if (!ok || !data?.success) {
         return { ok: false, error: data?.error || 'No se pudo enviar la solicitud.' };
       }
-      if (data.status === 'pending' && !this.outgoingRequests.some((r) => r.userId === targetUserId)) {
+      if (
+        data.status === 'pending' &&
+        !this.outgoingRequests.some((r) => r.userId === targetUserId)
+      ) {
         this.outgoingRequests = [
           ...this.outgoingRequests,
           {
@@ -335,7 +336,10 @@ class PresenceStore {
     }
   }
 
-  public async blockUser(targetUserId: string, username?: string): Promise<{ ok: boolean; error?: string }> {
+  public async blockUser(
+    targetUserId: string,
+    username?: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (userProfile.isGuest || !token) {
       return { ok: false, error: 'Requiere cuenta verificada.' };
@@ -346,9 +350,13 @@ class PresenceStore {
         token,
         body: { targetUserId }
       });
-      if (!ok || !data?.success) return { ok: false, error: data?.error || 'Error bloqueando usuario.' };
+      if (!ok || !data?.success)
+        return { ok: false, error: data?.error || 'Error bloqueando usuario.' };
       if (!this.blockedUsers.some((b) => b.userId === targetUserId)) {
-        this.blockedUsers = [...this.blockedUsers, { userId: targetUserId, username: username || 'Usuario' }];
+        this.blockedUsers = [
+          ...this.blockedUsers,
+          { userId: targetUserId, username: username || 'Usuario' }
+        ];
       }
       this.friends = this.friends.filter((f) => f.userId !== targetUserId);
       this.incomingRequests = this.incomingRequests.filter((r) => r.userId !== targetUserId);

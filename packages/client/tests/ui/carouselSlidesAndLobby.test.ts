@@ -52,11 +52,11 @@ describe('FASE 2: Carousel Slides (Stats + Room Lobby) & Floating Buttons', () =
       checked: false,
       classList: {
         add: (...cls: string[]) => {
-          cls.forEach(c => classSet.add(c));
+          cls.forEach((c) => classSet.add(c));
           el.className = Array.from(classSet).join(' ');
         },
         remove: (...cls: string[]) => {
-          cls.forEach(c => classSet.delete(c));
+          cls.forEach((c) => classSet.delete(c));
           el.className = Array.from(classSet).join(' ');
         },
         toggle: (c: string, force?: boolean) => {
@@ -96,12 +96,12 @@ describe('FASE 2: Carousel Slides (Stats + Room Lobby) & Floating Buttons', () =
       },
       removeEventListener: (event: string, cb: Function) => {
         if (listeners[event]) {
-          listeners[event] = listeners[event].filter(fn => fn !== cb);
+          listeners[event] = listeners[event].filter((fn) => fn !== cb);
         }
       },
       dispatchEvent: (event: any) => {
         const cbs = listeners[event.type || 'click'] || [];
-        cbs.forEach(cb => cb(event));
+        cbs.forEach((cb) => cb(event));
       },
       click: () => {
         const cbs = listeners['click'] || [];
@@ -112,15 +112,21 @@ describe('FASE 2: Carousel Slides (Stats + Room Lobby) & Floating Buttons', () =
           stopImmediatePropagation: vi.fn(),
           target: el
         };
-        cbs.forEach(cb => cb(evt));
+        cbs.forEach((cb) => cb(evt));
       },
       querySelector: (sel: string) => {
         if (sel.startsWith('#')) return createdElements[sel.substring(1)] || null;
         if (sel.startsWith('.')) {
           const cls = sel.substring(1).split('#')[0].split('[')[0];
-          return createdElements[cls] || el.children.find((c: any) => c.classList?.contains?.(cls)) || null;
+          return (
+            createdElements[cls] ||
+            el.children.find((c: any) => c.classList?.contains?.(cls)) ||
+            null
+          );
         }
-        return el.children.find((c: any) => c.id === sel || c.tagName?.toLowerCase() === sel) || null;
+        return (
+          el.children.find((c: any) => c.id === sel || c.tagName?.toLowerCase() === sel) || null
+        );
       },
       querySelectorAll: (sel: string) => {
         const results: any[] = [];

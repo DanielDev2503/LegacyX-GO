@@ -96,7 +96,8 @@ export class SoundFX {
 
     if (!this.ctx) {
       const AudioCtxClass =
-        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtxClass) return null;
 
       this.ctx = new AudioCtxClass();
@@ -250,9 +251,27 @@ export class SoundFX {
       const s = Math.max(0.25, Math.min(2.0, strength));
 
       // Sub punch body
-      this.scheduleNote(ctx, dest, 'sine', 165 * (0.9 + s * 0.1), 42, t, 0.095, Math.min(0.95, 0.72 * s));
+      this.scheduleNote(
+        ctx,
+        dest,
+        'sine',
+        165 * (0.9 + s * 0.1),
+        42,
+        t,
+        0.095,
+        Math.min(0.95, 0.72 * s)
+      );
       // Leather snap transient
-      this.scheduleNote(ctx, dest, 'triangle', 460 * (0.85 + s * 0.15), 115, t, 0.045, Math.min(0.7, 0.45 * s));
+      this.scheduleNote(
+        ctx,
+        dest,
+        'triangle',
+        460 * (0.85 + s * 0.15),
+        115,
+        t,
+        0.045,
+        Math.min(0.7, 0.45 * s)
+      );
 
       // High-energy air burst on strong kicks
       if (s >= 1.15) {
@@ -371,7 +390,13 @@ export class SoundFX {
     this.playGoalCelebration();
   }
 
-  private fireWhistleBlast(ctx: AudioContext, dest: AudioNode, startTime: number, duration: number, peak: number): void {
+  private fireWhistleBlast(
+    ctx: AudioContext,
+    dest: AudioNode,
+    startTime: number,
+    duration: number,
+    peak: number
+  ): void {
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const lfo = ctx.createOscillator();
@@ -453,10 +478,10 @@ export class SoundFX {
 
       if (kind === 'fulltime') {
         this.fireWhistleBlast(ctx, dest, t, 0.22, 0.48);
-        this.fireWhistleBlast(ctx, dest, t + 0.30, 0.22, 0.48);
-        this.fireWhistleBlast(ctx, dest, t + 0.60, 0.68, 0.56);
+        this.fireWhistleBlast(ctx, dest, t + 0.3, 0.22, 0.48);
+        this.fireWhistleBlast(ctx, dest, t + 0.6, 0.68, 0.56);
       } else if (kind === 'goal') {
-        this.fireWhistleBlast(ctx, dest, t, 0.20, 0.48);
+        this.fireWhistleBlast(ctx, dest, t, 0.2, 0.48);
         this.fireWhistleBlast(ctx, dest, t + 0.26, 0.52, 0.56);
       } else {
         this.fireWhistleBlast(ctx, dest, t, 0.42, 0.48);
@@ -493,7 +518,7 @@ export class SoundFX {
       osc2.type = 'sawtooth';
       osc2.frequency.setValueAtTime(164.81, t); // E3
       osc3.type = 'sawtooth';
-      osc3.frequency.setValueAtTime(196.00, t); // G3
+      osc3.frequency.setValueAtTime(196.0, t); // G3
 
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(280, t);
@@ -737,7 +762,7 @@ export class SoundFX {
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.20, t + 0.18);
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.18);
       gain.gain.setValueAtTime(0.24, t + 0.65);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.75);
 
@@ -846,16 +871,13 @@ export class SoundFX {
         t
       );
       filter.Q.setValueAtTime(
-        skinId === 'turbo_lightning'
-          ? 1.65
-          : skinId === 'turbo_frost'
-            ? 1.35
-            : 1.0,
+        skinId === 'turbo_lightning' ? 1.65 : skinId === 'turbo_frost' ? 1.35 : 1.0,
         t
       );
 
       const osc = ctx.createOscillator();
-      osc.type = skinId === 'turbo_cyber_glitch' || skinId === 'turbo_lightning' ? 'sawtooth' : 'triangle';
+      osc.type =
+        skinId === 'turbo_cyber_glitch' || skinId === 'turbo_lightning' ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(
         skinId === 'turbo_solar_fire'
           ? 115
@@ -1080,7 +1102,16 @@ export class SoundFX {
     try {
       const t = ctx.currentTime;
       const dest = this.envGain || this.masterGain;
-      this.scheduleNote(ctx, dest, 'triangle', urgent ? 987.77 : 783.99, urgent ? 920 : 740, t, 0.11, urgent ? 0.34 : 0.22);
+      this.scheduleNote(
+        ctx,
+        dest,
+        'triangle',
+        urgent ? 987.77 : 783.99,
+        urgent ? 920 : 740,
+        t,
+        0.11,
+        urgent ? 0.34 : 0.22
+      );
     } catch {
       // AudioContext fallback
     }
@@ -1101,7 +1132,7 @@ export class SoundFX {
         this.scheduleNote(ctx, dest, 'triangle', 783.99, 783.99, t, 0.36, 0.34);
         this.scheduleNote(ctx, dest, 'sine', 1174.66, 1174.66, t + 0.02, 0.34, 0.24);
       } else {
-        this.scheduleNote(ctx, dest, 'triangle', 587.33, 554.37, t, 0.16, 0.30);
+        this.scheduleNote(ctx, dest, 'triangle', 587.33, 554.37, t, 0.16, 0.3);
       }
     } catch {
       // AudioContext fallback
@@ -1154,8 +1185,8 @@ export class SoundFX {
     try {
       const t = ctx.currentTime;
       const dest = this.chatGain || this.masterGain;
-      this.scheduleNote(ctx, dest, 'sine', 587.33, 1046.5, t, 0.10, 0.20);
-      this.scheduleNote(ctx, dest, 'triangle', 880, 1318.5, t + 0.02, 0.09, 0.10);
+      this.scheduleNote(ctx, dest, 'sine', 587.33, 1046.5, t, 0.1, 0.2);
+      this.scheduleNote(ctx, dest, 'triangle', 880, 1318.5, t + 0.02, 0.09, 0.1);
     } catch {
       // AudioContext fallback
     }

@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  JitterBuffer,
-  type GameStateSnapshot,
-  MatchPhase
-} from '../src/index';
+import { JitterBuffer, type GameStateSnapshot, MatchPhase } from '../src/index';
 
 function createSnapshot(tick: number, x: number, vx: number = 10): GameStateSnapshot {
   return {
@@ -38,7 +34,7 @@ describe('JitterBuffer Resiliency & Interpolation', () => {
       const tick = 100 + i;
       const expectedTime = baseTime + i * 16.666;
       // Añadir jitter variable de hasta 30 ms
-      const arrivalTime = expectedTime + ((i % 3 === 0) ? 25 : (i % 2 === 0 ? -15 : 10));
+      const arrivalTime = expectedTime + (i % 3 === 0 ? 25 : i % 2 === 0 ? -15 : 10);
       snapshots.push({
         snapshot: createSnapshot(tick, i * 10),
         arrivalTime

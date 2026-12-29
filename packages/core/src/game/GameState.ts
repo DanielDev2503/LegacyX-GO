@@ -1,4 +1,4 @@
-import { MatchPhase, MatchState } from './GameFSM';
+import { MatchPhase, MatchState } from './GameFSM.js';
 
 export interface DiscSnapshot {
   id: number;

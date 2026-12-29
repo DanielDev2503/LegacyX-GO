@@ -13,7 +13,7 @@ import type {
   MatchProgressionPlayerResult,
   UserPresenceRecord,
   UserPresenceStatus
-} from './DomainDtos';
+} from './DomainDtos.js';
 
 export type RoomCategory = 'casual' | 'ranked';
 
@@ -90,13 +90,7 @@ export interface RankedParticipantStat {
 export type SignalType = 'SIGNAL_OFFER' | 'SIGNAL_ANSWER' | 'SIGNAL_ICE_CANDIDATE';
 
 export type LegacySignalType =
-  | 'OFFER'
-  | 'offer'
-  | 'ANSWER'
-  | 'answer'
-  | 'SIGNAL_ICE'
-  | 'ICE_CANDIDATE'
-  | 'ice_candidate';
+  'OFFER' | 'offer' | 'ANSWER' | 'answer' | 'SIGNAL_ICE' | 'ICE_CANDIDATE' | 'ice_candidate';
 
 export interface ClientSignalEnvelopeBase {
   peerId?: string;
@@ -202,7 +196,14 @@ export type ClientSignalMessage =
       reason?: string;
     })
   | (ClientSignalEnvelopeBase & {
-      type: 'IDENTIFY' | 'ROOM_LIST' | 'room_list' | 'LIST_ROOMS' | 'list_rooms' | 'GET_ROOMS' | 'JOIN_LOBBY';
+      type:
+        | 'IDENTIFY'
+        | 'ROOM_LIST'
+        | 'room_list'
+        | 'LIST_ROOMS'
+        | 'list_rooms'
+        | 'GET_ROOMS'
+        | 'JOIN_LOBBY';
       singleSession?: boolean;
     })
   | (ClientSignalEnvelopeBase & {
@@ -693,4 +694,7 @@ export type ServerSignalMessage =
     };
 
 export type ServerSignalEventType = ServerSignalMessage['type'];
-export type ServerSignalPayload<T extends ServerSignalEventType> = Extract<ServerSignalMessage, { type: T }>;
+export type ServerSignalPayload<T extends ServerSignalEventType> = Extract<
+  ServerSignalMessage,
+  { type: T }
+>;

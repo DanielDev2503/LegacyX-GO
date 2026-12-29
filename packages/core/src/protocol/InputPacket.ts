@@ -1,4 +1,4 @@
-import { BinaryProtocol, OP_INPUT, getCachedDataView, type PlayerInput } from './BinaryProtocol';
+import { BinaryProtocol, OP_INPUT, getCachedDataView, type PlayerInput } from './BinaryProtocol.js';
 import {
   INPUT_TURBO,
   INPUT_DASH,
@@ -7,9 +7,9 @@ import {
   INPUT_TYPING,
   INPUT_MOUSE_AIM,
   INPUT_MOUSE_ACTIVE
-} from '../game/Player';
+} from '../game/Player.js';
 
-export const AIM_ANGLE_NULL_SENTINEL = 0xFF; // Sentinel para indicar aimAngle = null
+export const AIM_ANGLE_NULL_SENTINEL = 0xff; // Sentinel para indicar aimAngle = null
 
 export interface InputData {
   sequence: number;
@@ -21,7 +21,7 @@ export interface InputData {
   isTurbo?: boolean | undefined;
   triggerDash?: boolean | undefined;
   isTyping?: boolean | undefined;
-  aimAngle?: number | null | undefined;    // Ángulo continuo en radianes [-PI, PI] o null si teclado/inactivo
+  aimAngle?: number | null | undefined; // Ángulo continuo en radianes [-PI, PI] o null si teclado/inactivo
   aimThrottle?: number | undefined; // Magnitud proporcional [0..1] (amortiguación fina cerca del cursor)
 }
 
@@ -62,7 +62,7 @@ export class InputPacket {
     if (data.isTyping) mask |= INPUT_TYPING;
 
     const hasMouseAim =
-      Boolean((mask & (INPUT_MOUSE_AIM | INPUT_MOUSE_ACTIVE))) &&
+      Boolean(mask & (INPUT_MOUSE_AIM | INPUT_MOUSE_ACTIVE)) &&
       data.aimAngle !== null &&
       data.aimAngle !== undefined &&
       (data.aimThrottle ?? 0) > 0;
@@ -74,10 +74,7 @@ export class InputPacket {
     }
 
     const neededBytes = hasMouseAim ? InputPacket.MOUSE_BYTE_LENGTH : InputPacket.BYTE_LENGTH;
-    const buf =
-      buffer && buffer.byteLength === neededBytes
-        ? buffer
-        : new ArrayBuffer(neededBytes);
+    const buf = buffer && buffer.byteLength === neededBytes ? buffer : new ArrayBuffer(neededBytes);
     const view = getCachedDataView(buf);
 
     view.setUint8(0, OP_INPUT);
@@ -122,10 +119,12 @@ export class InputPacket {
     const magnusLeft = (inputMask & INPUT_MAGNUS_LEFT) !== 0;
     const magnusRight = (inputMask & INPUT_MAGNUS_RIGHT) !== 0;
     const isTyping = (inputMask & INPUT_TYPING) !== 0;
-    const hasMouseAim = (inputMask & (INPUT_MOUSE_AIM | INPUT_MOUSE_ACTIVE)) !== 0 && view.byteLength >= InputPacket.MOUSE_BYTE_LENGTH;
+    const hasMouseAim =
+      (inputMask & (INPUT_MOUSE_AIM | INPUT_MOUSE_ACTIVE)) !== 0 &&
+      view.byteLength >= InputPacket.MOUSE_BYTE_LENGTH;
 
-    const curveInput = magnusLeft ? 1 : (magnusRight ? 2 : 0);
-    const curveX = magnusLeft ? -1 : (magnusRight ? 1 : 0);
+    const curveInput = magnusLeft ? 1 : magnusRight ? 2 : 0;
+    const curveX = magnusLeft ? -1 : magnusRight ? 1 : 0;
     const curveY = 0;
 
     let aimAngle: number | null = null;

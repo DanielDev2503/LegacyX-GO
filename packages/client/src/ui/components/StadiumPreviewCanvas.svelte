@@ -6,7 +6,7 @@
     compact?: boolean;
   }
 
-  let { stadiumId = 'mediano', compact = false }: Props = $props();
+  const { stadiumId = 'mediano', compact = false }: Props = $props();
 
   const stadium = $derived(StadiumRegistry.getStadium(stadiumId || 'mediano'));
   const w = $derived(stadium.width || stadium.halfWidth * 2 || 1200);
@@ -179,7 +179,14 @@
     <!-- 2 Jugadores a escala física real (Radio = 15 px) en posiciones iniciales de saque -->
     <!-- Jugador Rojo (1) -->
     <g class="preview-scale-player red-player">
-      <circle cx={-Math.round(hw * 0.45)} cy={0} r={15} fill="#ff0055" stroke="#ffffff" stroke-width="2.5" />
+      <circle
+        cx={-Math.round(hw * 0.45)}
+        cy={0}
+        r={15}
+        fill="#ff0055"
+        stroke="#ffffff"
+        stroke-width="2.5"
+      />
       <text
         x={-Math.round(hw * 0.45)}
         y={4.5}
@@ -187,13 +194,20 @@
         fill="#ffffff"
         font-family="'Space Grotesk', sans-serif"
         font-size="12"
-        font-weight="800"
-      >1</text>
+        font-weight="800">1</text
+      >
     </g>
 
     <!-- Jugador Azul (2) -->
     <g class="preview-scale-player blue-player">
-      <circle cx={Math.round(hw * 0.45)} cy={0} r={15} fill="#00e5ff" stroke="#ffffff" stroke-width="2.5" />
+      <circle
+        cx={Math.round(hw * 0.45)}
+        cy={0}
+        r={15}
+        fill="#00e5ff"
+        stroke="#ffffff"
+        stroke-width="2.5"
+      />
       <text
         x={Math.round(hw * 0.45)}
         y={4.5}
@@ -201,12 +215,19 @@
         fill="#081221"
         font-family="'Space Grotesk', sans-serif"
         font-size="12"
-        font-weight="800"
-      >2</text>
+        font-weight="800">2</text
+      >
     </g>
 
     <!-- Balón central a escala física real -->
-    <circle cx={0} cy={0} r={previewBallRadius} fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
+    <circle
+      cx={0}
+      cy={0}
+      r={previewBallRadius}
+      fill="#ffffff"
+      stroke="#0284c7"
+      stroke-width="1.6"
+    />
   </svg>
 
   {#if !compact}

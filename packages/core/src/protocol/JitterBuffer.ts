@@ -1,9 +1,9 @@
-import { lerp } from '../math/MathUtils';
-import { BinaryProtocol, type GameStateSnapshot } from './BinaryProtocol';
-import { type GameSnapshot, type DiscSnapshot } from '../game/GameState';
-import { MatchPhase, toMatchPhase } from '../game/GameFSM';
-import { clampDiscToGoalAwareBounds } from '../physics/ContinuousCollision';
-import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig';
+import { lerp } from '../math/MathUtils.js';
+import { BinaryProtocol, type GameStateSnapshot } from './BinaryProtocol.js';
+import { type GameSnapshot, type DiscSnapshot } from '../game/GameState.js';
+import { MatchPhase, toMatchPhase } from '../game/GameFSM.js';
+import { clampDiscToGoalAwareBounds } from '../physics/ContinuousCollision.js';
+import { DEFAULT_GAMEPLAY_CONFIG } from '../game/GameConfig.js';
 
 export type AnySnapshot = GameSnapshot | GameStateSnapshot;
 export type InterpolationMode = 'linear' | 'hermite';
@@ -18,7 +18,14 @@ export interface BufferedSnapshot<T extends AnySnapshot = any> {
  * Spline cúbico Hermite con tangentes continuas de velocidad (C^1).
  * Suprime oscilaciones y saltos visuales durante transmisiones adaptativas a 30 Hz.
  */
-export function hermite(p0: number, p1: number, v0: number, v1: number, t: number, dtSec: number): number {
+export function hermite(
+  p0: number,
+  p1: number,
+  v0: number,
+  v1: number,
+  t: number,
+  dtSec: number
+): number {
   const t2 = t * t;
   const t3 = t2 * t;
   const m0 = v0 * dtSec;
@@ -67,12 +74,12 @@ export class JitterBuffer<T extends AnySnapshot = any> {
   // Pools Zero-GC (anillo de 4 slots para evitar aliasing entre referencias simultáneas sin alocar)
   private readonly scratchDiscLookup = new Map<number, any>();
   private readonly scratchClampProxy = { x: 0, y: 0, vx: 0, vy: 0, radius: 15 };
-  private readonly outSnapSlots: [Record<string, any>, Record<string, any>, Record<string, any>, Record<string, any>] = [
-    { discs: [] },
-    { discs: [] },
-    { discs: [] },
-    { discs: [] }
-  ];
+  private readonly outSnapSlots: [
+    Record<string, any>,
+    Record<string, any>,
+    Record<string, any>,
+    Record<string, any>
+  ] = [{ discs: [] }, { discs: [] }, { discs: [] }, { discs: [] }];
   private readonly outDiscListSlots: [any[], any[], any[], any[]] = [[], [], [], []];
   private readonly outDiscPools: [any[], any[], any[], any[]] = [[], [], [], []];
   private outSlotIndex = 0;
@@ -88,7 +95,11 @@ export class JitterBuffer<T extends AnySnapshot = any> {
     playerRadius?: number;
   } | null = null;
 
-  constructor(interpolationDelayMs: number = 25, maxBufferSize: number = 30, isAdaptive: boolean = false) {
+  constructor(
+    interpolationDelayMs: number = 25,
+    maxBufferSize: number = 30,
+    isAdaptive: boolean = false
+  ) {
     this.interpolationDelayMs = interpolationDelayMs;
     this.maxBufferSize = maxBufferSize;
     this.isAdaptive = isAdaptive;
@@ -109,17 +120,18 @@ export class JitterBuffer<T extends AnySnapshot = any> {
     ballRadius?: number,
     playerRadius?: number
   ): void {
-    this.arenaBounds = halfWidth > 0 && halfHeight > 0
-      ? {
-          halfWidth,
-          halfHeight,
-          runOff,
-          goalHalfHeight,
-          goalDepth,
-          ...(ballRadius !== undefined ? { ballRadius } : {}),
-          ...(playerRadius !== undefined ? { playerRadius } : {})
-        }
-      : null;
+    this.arenaBounds =
+      halfWidth > 0 && halfHeight > 0
+        ? {
+            halfWidth,
+            halfHeight,
+            runOff,
+            goalHalfHeight,
+            goalDepth,
+            ...(ballRadius !== undefined ? { ballRadius } : {}),
+            ...(playerRadius !== undefined ? { playerRadius } : {})
+          }
+        : null;
   }
 
   public setAdaptive(enabled: boolean): void {
@@ -206,7 +218,11 @@ export class JitterBuffer<T extends AnySnapshot = any> {
     dst.dashCooldown = src.dashCooldown;
   }
 
-  private copySnapshotHeaderInto(dst: Record<string, any>, src: Record<string, any>, discs: any[]): any {
+  private copySnapshotHeaderInto(
+    dst: Record<string, any>,
+    src: Record<string, any>,
+    discs: any[]
+  ): any {
     dst.tick = src.tick;
     dst.phase = src.phase;
     dst.matchTimer = src.matchTimer;
@@ -248,9 +264,11 @@ export class JitterBuffer<T extends AnySnapshot = any> {
 
   public push(
     raw: T | ArrayBuffer,
-    now: number = (typeof performance !== 'undefined' ? performance.now() : Date.now())
+    now: number = typeof performance !== 'undefined' ? performance.now() : Date.now()
   ): void {
-    const snapshot = (raw instanceof ArrayBuffer ? BinaryProtocol.decodeSnapshot(raw) : raw) as T | null;
+    const snapshot = (
+      raw instanceof ArrayBuffer ? BinaryProtocol.decodeSnapshot(raw) : raw
+    ) as T | null;
     if (!snapshot) return;
 
     // Descarte de paquetes obsoletos una vez iniciada la reproducción
@@ -267,9 +285,12 @@ export class JitterBuffer<T extends AnySnapshot = any> {
     const isGameSnapshot = snapAny.matchPhase !== undefined || snapAny.matchState !== undefined;
 
     if (isGameSnapshot) {
-      const newPhase = snapAny.matchPhase !== undefined
-        ? snapAny.matchPhase
-        : (snapAny.matchState !== undefined ? toMatchPhase(snapAny.matchState) : this.currentMatchState);
+      const newPhase =
+        snapAny.matchPhase !== undefined
+          ? snapAny.matchPhase
+          : snapAny.matchState !== undefined
+            ? toMatchPhase(snapAny.matchState)
+            : this.currentMatchState;
       this.currentMatchState = newPhase;
 
       if (newPhase === MatchPhase.STOPPED) {
@@ -368,25 +389,36 @@ export class JitterBuffer<T extends AnySnapshot = any> {
   }
 
   public getInterpolatedSnapshot(
-    now: number = (typeof performance !== 'undefined' ? performance.now() : Date.now()),
-    arenaBounds?: { halfWidth: number; halfHeight: number; runOff?: number; goalHalfHeight?: number; goalDepth?: number } | null
+    now: number = typeof performance !== 'undefined' ? performance.now() : Date.now(),
+    arenaBounds?: {
+      halfWidth: number;
+      halfHeight: number;
+      runOff?: number;
+      goalHalfHeight?: number;
+      goalDepth?: number;
+    } | null
   ): T | null {
     if (this.buffer.length === 0) return null;
 
     const latestSnapshot = this.buffer[this.buffer.length - 1].snapshot as any;
-    const isGameSnapshot = latestSnapshot.matchPhase !== undefined || latestSnapshot.matchState !== undefined;
+    const isGameSnapshot =
+      latestSnapshot.matchPhase !== undefined || latestSnapshot.matchState !== undefined;
     const isBinarySnapshot = !isGameSnapshot && typeof latestSnapshot.phase === 'number';
 
     if (isGameSnapshot) {
-      const effectivePhase = typeof this.currentMatchState === 'number'
-        ? this.currentMatchState
-        : (this.currentMatchState ? toMatchPhase(this.currentMatchState) : (latestSnapshot.matchPhase ?? toMatchPhase(latestSnapshot.matchState)));
+      const effectivePhase =
+        typeof this.currentMatchState === 'number'
+          ? this.currentMatchState
+          : this.currentMatchState
+            ? toMatchPhase(this.currentMatchState)
+            : (latestSnapshot.matchPhase ?? toMatchPhase(latestSnapshot.matchState));
 
       const isGoalReplay = Math.abs(Number(effectivePhase) - 3.5) < 0.01;
-      const isSimulationActive = effectivePhase === MatchPhase.PLAYING ||
-                                 effectivePhase === MatchPhase.GOAL_CELEBRATION ||
-                                 effectivePhase === MatchPhase.VICTORY_CELEBRATION ||
-                                 isGoalReplay;
+      const isSimulationActive =
+        effectivePhase === MatchPhase.PLAYING ||
+        effectivePhase === MatchPhase.GOAL_CELEBRATION ||
+        effectivePhase === MatchPhase.VICTORY_CELEBRATION ||
+        isGoalReplay;
 
       if (!isSimulationActive) {
         const { outSnap, outDiscs, pool } = this.acquireSlot();
@@ -404,7 +436,11 @@ export class JitterBuffer<T extends AnySnapshot = any> {
     } else if (isBinarySnapshot) {
       const p = latestSnapshot.phase as number;
       const isGoalReplay = Math.abs(p - 3.5) < 0.01;
-      const isForcedPaused = !isGoalReplay && (this.currentMatchState === 'PAUSED' || this.currentMatchState === 2.1 || this.currentMatchState === 2.2);
+      const isForcedPaused =
+        !isGoalReplay &&
+        (this.currentMatchState === 'PAUSED' ||
+          this.currentMatchState === 2.1 ||
+          this.currentMatchState === 2.2);
       const isBinarySimActive =
         !isForcedPaused && (p === 1 || p === 2 || p === 3 || isGoalReplay || p === 4);
 
@@ -435,7 +471,9 @@ export class JitterBuffer<T extends AnySnapshot = any> {
       }
       return this.clockOffsetMs !== null
         ? b.snapshot.tick * JitterBuffer.TICK_MS + this.clockOffsetMs
-        : (b.timelineAt !== undefined ? b.timelineAt : b.receivedAt);
+        : b.timelineAt !== undefined
+          ? b.timelineAt
+          : b.receivedAt;
     };
 
     if (this.isAdaptive) {
@@ -511,7 +549,10 @@ export class JitterBuffer<T extends AnySnapshot = any> {
       if (this.isAdaptive) {
         // Underflow de emergencia 4G: máx 60 ms con amortiguación exponencial continua e integral acotada
         const maxEmergencySec =
-          Math.max(0, Math.min(JitterBuffer.EMERGENCY_EXTRAPOLATION_MS, this.emergencyExtrapolationCapMs)) / 1000;
+          Math.max(
+            0,
+            Math.min(JitterBuffer.EMERGENCY_EXTRAPOLATION_MS, this.emergencyExtrapolationCapMs)
+          ) / 1000;
         if (maxEmergencySec <= 0) return latest.snapshot;
         const lambda = JitterBuffer.EMERGENCY_DAMPING_LAMBDA;
         const clampedDt = Math.min(rawDeltaSec, maxEmergencySec);
@@ -520,7 +561,9 @@ export class JitterBuffer<T extends AnySnapshot = any> {
         decay = rawDecay < 0.01 ? 0 : rawDecay;
       } else {
         // Extrapolación cinemática suave hasta autoExtrapolationMs (máx 200 ms) para modo no-adaptativo
-        const maxExtrapSec = Math.max(0, Math.min(JitterBuffer.MAX_AUTO_EXTRAPOLATION_MS, this.autoExtrapolationMs)) / 1000;
+        const maxExtrapSec =
+          Math.max(0, Math.min(JitterBuffer.MAX_AUTO_EXTRAPOLATION_MS, this.autoExtrapolationMs)) /
+          1000;
         if (maxExtrapSec <= 0) return latest.snapshot;
 
         const fullSpeedSec = maxExtrapSec * 0.5;
@@ -556,9 +599,12 @@ export class JitterBuffer<T extends AnySnapshot = any> {
         let nextVy = vy * decay;
 
         if (bounds && bounds.halfWidth > 0 && bounds.halfHeight > 0) {
-          const r = typeof d.radius === 'number' && d.radius > 0
-            ? d.radius
-            : (d.id === 0 || d.team === 0 ? defaultBallR : defaultPlayerR);
+          const r =
+            typeof d.radius === 'number' && d.radius > 0
+              ? d.radius
+              : d.id === 0 || d.team === 0
+                ? defaultBallR
+                : defaultPlayerR;
           const isPlayer = d.id !== 0 && d.team !== 0;
           const runOff = isPlayer ? (bounds.runOff ?? 0) : 0;
           const goalHalfHeight = bounds.goalHalfHeight ?? 0;
@@ -569,7 +615,14 @@ export class JitterBuffer<T extends AnySnapshot = any> {
           proxy.vx = nextVx;
           proxy.vy = nextVy;
           proxy.radius = r;
-          clampDiscToGoalAwareBounds(proxy, bounds.halfWidth, bounds.halfHeight, goalHalfHeight, goalDepth, runOff);
+          clampDiscToGoalAwareBounds(
+            proxy,
+            bounds.halfWidth,
+            bounds.halfHeight,
+            goalHalfHeight,
+            goalDepth,
+            runOff
+          );
           nextX = proxy.x;
           nextY = proxy.y;
           nextVx = proxy.vx;
@@ -612,7 +665,7 @@ export class JitterBuffer<T extends AnySnapshot = any> {
         const dst = this.borrowDisc(pool, i);
         if (d1) {
           const jumpDist = Math.hypot(d1.x - d0.x, d1.y - d0.y);
-          const sameDirection = (d0.vx * d1.vx + d0.vy * d1.vy) >= 0;
+          const sameDirection = d0.vx * d1.vx + d0.vy * d1.vy >= 0;
           const useHermite =
             jumpDist < 80 &&
             sameDirection &&
@@ -622,8 +675,12 @@ export class JitterBuffer<T extends AnySnapshot = any> {
             Number.isFinite(d1.vy);
           this.copyDiscInto(dst, d1);
           dst.id = d0.id;
-          dst.x = useHermite ? hermite(d0.x, d1.x, d0.vx, d1.vx, alpha, dtSec) : lerp(d0.x, d1.x, alpha);
-          dst.y = useHermite ? hermite(d0.y, d1.y, d0.vy, d1.vy, alpha, dtSec) : lerp(d0.y, d1.y, alpha);
+          dst.x = useHermite
+            ? hermite(d0.x, d1.x, d0.vx, d1.vx, alpha, dtSec)
+            : lerp(d0.x, d1.x, alpha);
+          dst.y = useHermite
+            ? hermite(d0.y, d1.y, d0.vy, d1.vy, alpha, dtSec)
+            : lerp(d0.y, d1.y, alpha);
           dst.vx = lerp(d0.vx, d1.vx, alpha);
           dst.vy = lerp(d0.vy, d1.vy, alpha);
         } else {
@@ -661,7 +718,7 @@ export class JitterBuffer<T extends AnySnapshot = any> {
         if (d0) {
           const jumpDist = Math.hypot(d1.x - d0.x, d1.y - d0.y);
           if (jumpDist <= 120) {
-            const sameDirection = (d0.vx * d1.vx + d0.vy * d1.vy) >= 0;
+            const sameDirection = d0.vx * d1.vx + d0.vy * d1.vy >= 0;
             const useHermite =
               jumpDist < 80 &&
               sameDirection &&
@@ -669,11 +726,18 @@ export class JitterBuffer<T extends AnySnapshot = any> {
               Number.isFinite(d1.vx) &&
               Number.isFinite(d0.vy) &&
               Number.isFinite(d1.vy);
-            dst.x = useHermite ? hermite(d0.x, d1.x, d0.vx, d1.vx, alpha, dtSec) : lerp(d0.x, d1.x, alpha);
-            dst.y = useHermite ? hermite(d0.y, d1.y, d0.vy, d1.vy, alpha, dtSec) : lerp(d0.y, d1.y, alpha);
+            dst.x = useHermite
+              ? hermite(d0.x, d1.x, d0.vx, d1.vx, alpha, dtSec)
+              : lerp(d0.x, d1.x, alpha);
+            dst.y = useHermite
+              ? hermite(d0.y, d1.y, d0.vy, d1.vy, alpha, dtSec)
+              : lerp(d0.y, d1.y, alpha);
             dst.vx = lerp(d0.vx, d1.vx, alpha);
             dst.vy = lerp(d0.vy, d1.vy, alpha);
-            dst.spin = d1.spin !== undefined && d0.spin !== undefined ? lerp(d0.spin, d1.spin, alpha) : d1.spin;
+            dst.spin =
+              d1.spin !== undefined && d0.spin !== undefined
+                ? lerp(d0.spin, d1.spin, alpha)
+                : d1.spin;
             dst.stamina =
               d1.stamina !== undefined && d0.stamina !== undefined
                 ? lerp(d0.stamina, d1.stamina, alpha)
@@ -690,8 +754,14 @@ export class JitterBuffer<T extends AnySnapshot = any> {
   }
 
   public getInterpolatedState(
-    now: number = (typeof performance !== 'undefined' ? performance.now() : Date.now()),
-    arenaBounds?: { halfWidth: number; halfHeight: number; runOff?: number; goalHalfHeight?: number; goalDepth?: number } | null
+    now: number = typeof performance !== 'undefined' ? performance.now() : Date.now(),
+    arenaBounds?: {
+      halfWidth: number;
+      halfHeight: number;
+      runOff?: number;
+      goalHalfHeight?: number;
+      goalDepth?: number;
+    } | null
   ): T | null {
     return this.getInterpolatedSnapshot(now, arenaBounds);
   }

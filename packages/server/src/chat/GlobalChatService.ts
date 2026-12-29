@@ -3,7 +3,11 @@ import type { GlobalChatMessage, GlobalChatRegion, UserRole } from '@legacyx/cor
 
 export type { GlobalChatMessage, GlobalChatRegion, UserRole };
 
-export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = ['canal_1', 'canal_2', 'canal_3'] as const;
+export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = [
+  'canal_1',
+  'canal_2',
+  'canal_3'
+] as const;
 export const GLOBAL_CHAT_CHANNEL_LABELS: Readonly<Record<GlobalChatRegion, string>> = {
   canal_1: 'Canal 1',
   canal_2: 'Canal 2',
@@ -15,7 +19,9 @@ export const GLOBAL_CHAT_HISTORY_LIMIT = 50;
 export const GLOBAL_CHAT_MIN_LEVEL = 3;
 
 export function normalizeGlobalChatRegion(raw?: string | null): GlobalChatRegion {
-  const lower = String(raw || '').trim().toLowerCase();
+  const lower = String(raw || '')
+    .trim()
+    .toLowerCase();
   if (lower === 'canal_1' || lower === '1' || lower === 'latam') return 'canal_1';
   if (lower === 'canal_2' || lower === '2' || lower === 'na') return 'canal_2';
   if (lower === 'canal_3' || lower === '3' || lower === 'eu') return 'canal_3';
@@ -51,7 +57,13 @@ export type GlobalChatPublishResult =
   | { ok: true; message: GlobalChatMessage }
   | {
       ok: false;
-      code: 'GUEST_READ_ONLY' | 'LEVEL_REQUIRED' | 'MUTED' | 'SLOW_MODE' | 'INVALID_MESSAGE' | 'SPAM_DUPLICATE';
+      code:
+        | 'GUEST_READ_ONLY'
+        | 'LEVEL_REQUIRED'
+        | 'MUTED'
+        | 'SLOW_MODE'
+        | 'INVALID_MESSAGE'
+        | 'SPAM_DUPLICATE';
       error: string;
       retryAfterMs?: number;
     };
@@ -96,7 +108,12 @@ export class GlobalChatService {
     return rec;
   }
 
-  public setMuteFromRecord(userId: string, expiresAtMs: number, reason?: string, mutedBy?: string): void {
+  public setMuteFromRecord(
+    userId: string,
+    expiresAtMs: number,
+    reason?: string,
+    mutedBy?: string
+  ): void {
     if (!userId || expiresAtMs <= Date.now()) return;
     this.mutesByUserId.set(userId, { userId, expiresAt: expiresAtMs, reason, mutedBy });
   }

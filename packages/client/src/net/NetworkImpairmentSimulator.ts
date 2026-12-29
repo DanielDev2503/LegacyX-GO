@@ -118,7 +118,9 @@ export class NetworkImpairmentSimulator<T = ArrayBuffer> {
     }
     this.queue = remaining;
 
-    ready.sort((a, b) => (a.deliverAtMs !== b.deliverAtMs ? a.deliverAtMs - b.deliverAtMs : a.seqOrder - b.seqOrder));
+    ready.sort((a, b) =>
+      a.deliverAtMs !== b.deliverAtMs ? a.deliverAtMs - b.deliverAtMs : a.seqOrder - b.seqOrder
+    );
 
     for (let i = 0; i < ready.length; i++) {
       const pkt = ready[i]!;

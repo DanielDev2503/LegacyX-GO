@@ -1,11 +1,13 @@
-import type {
-  ClubAnnouncementEntry,
-  ClubInviteEntry,
-  ClubKitSpec,
-  ClubLeaderboardEntry,
-  ClubMemberEntry,
-  ClubRecord,
-  ClubRole
+import {
+  CLUB_CREATION_COST_COINS,
+  CLUB_CREATION_MIN_LEVEL,
+  type ClubAnnouncementEntry,
+  type ClubInviteEntry,
+  type ClubKitSpec,
+  type ClubLeaderboardEntry,
+  type ClubMemberEntry,
+  type ClubRecord,
+  type ClubRole
 } from '@legacyx/core';
 import { userProfile } from './userProfile.svelte.js';
 import { gameUI } from './gameUI.svelte.js';
@@ -22,8 +24,7 @@ export type {
   ClubRole
 };
 
-export const CLUB_CREATION_COST_COINS = 500;
-export const CLUB_CREATION_MIN_LEVEL = 5;
+export { CLUB_CREATION_COST_COINS, CLUB_CREATION_MIN_LEVEL };
 
 class ClubStore {
   public myClub = $state<ClubRecord | null>(null);
@@ -141,13 +142,18 @@ class ClubStore {
         token,
         body: { targetUserId }
       });
-      return ok && data?.success ? { ok: true } : { ok: false, error: data?.error || 'No se pudo invitar.' };
+      return ok && data?.success
+        ? { ok: true }
+        : { ok: false, error: data?.error || 'No se pudo invitar.' };
     } catch {
       return { ok: false, error: 'Error de red.' };
     }
   }
 
-  public async respondClubInvite(inviteId: string, accept: boolean): Promise<{ ok: boolean; error?: string }> {
+  public async respondClubInvite(
+    inviteId: string,
+    accept: boolean
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
@@ -182,7 +188,8 @@ class ClubStore {
         token,
         body: payload
       });
-      if (!ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo guardar identidad.' };
+      if (!ok || !data?.success)
+        return { ok: false, error: data?.error || 'No se pudo guardar identidad.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -190,7 +197,10 @@ class ClubStore {
     }
   }
 
-  public async promoteMember(targetUserId: string, role: 'captain' | 'member'): Promise<{ ok: boolean; error?: string }> {
+  public async promoteMember(
+    targetUserId: string,
+    role: 'captain' | 'member'
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
@@ -199,7 +209,8 @@ class ClubStore {
         token,
         body: { targetUserId, role }
       });
-      if (!ok || !data?.success) return { ok: false, error: data?.error || 'No se pudo actualizar el cargo.' };
+      if (!ok || !data?.success)
+        return { ok: false, error: data?.error || 'No se pudo actualizar el cargo.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -224,7 +235,10 @@ class ClubStore {
     }
   }
 
-  public async postAnnouncement(title: string, content: string): Promise<{ ok: boolean; error?: string }> {
+  public async postAnnouncement(
+    title: string,
+    content: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const token = await this.getToken();
     if (!token) return { ok: false, error: 'Sesión requerida.' };
     try {
@@ -233,7 +247,8 @@ class ClubStore {
         token,
         body: { title, content }
       });
-      if (!ok || !data?.success) return { ok: false, error: data?.error || 'Error publicando anuncio.' };
+      if (!ok || !data?.success)
+        return { ok: false, error: data?.error || 'Error publicando anuncio.' };
       await this.loadClubState();
       return { ok: true };
     } catch {
@@ -264,13 +279,16 @@ class ClubStore {
     if (this.clubKitsSaveTimer) {
       clearTimeout(this.clubKitsSaveTimer);
     }
-    this.clubKitsSaveTimer = setTimeout(() => {
-      this.clubKitsSaveTimer = null;
-      const pending = this.pendingClubKits;
-      this.pendingClubKits = null;
-      if (!pending) return;
-      void this.flushClubKitsToCloud(pending.kitHome, pending.kitAway);
-    }, Math.max(0, delayMs));
+    this.clubKitsSaveTimer = setTimeout(
+      () => {
+        this.clubKitsSaveTimer = null;
+        const pending = this.pendingClubKits;
+        this.pendingClubKits = null;
+        if (!pending) return;
+        void this.flushClubKitsToCloud(pending.kitHome, pending.kitAway);
+      },
+      Math.max(0, delayMs)
+    );
   }
 
   private async flushClubKitsToCloud(

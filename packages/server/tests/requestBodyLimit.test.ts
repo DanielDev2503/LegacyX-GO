@@ -158,7 +158,10 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
     expect(responseText).toMatch(/^HTTP\/1\.1 413 /);
     expect(responseText.toLowerCase()).toContain('connection: close');
     expect(responseText.toLowerCase()).toContain('access-control-allow-origin: *');
-    expect(JSON.parse(parseRawHttpBody(responseText))).toEqual({ success: false, error: 'Payload demasiado grande' });
+    expect(JSON.parse(parseRawHttpBody(responseText))).toEqual({
+      success: false,
+      error: 'Payload demasiado grande'
+    });
     expect(loginSpy).not.toHaveBeenCalled();
   });
 
@@ -269,7 +272,8 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
           // Wait 300 ms for the limit-exceeded response
           await new Promise((r) => setTimeout(r, 300));
 
-          const socketClosedBeforeExtraWrites = socketClosed || socket.destroyed || !socket.writable;
+          const socketClosedBeforeExtraWrites =
+            socketClosed || socket.destroyed || !socket.writable;
 
           // Attempt to send 12 more 64 KB chunks (768 KB)
           for (let i = 0; i < 12; i++) {
@@ -307,7 +311,10 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
 
     expect(result.statusCode).toBe(413);
     expect(result.hasConnectionClose).toBe(true);
-    expect(JSON.parse(result.bodyText)).toEqual({ success: false, error: 'Payload demasiado grande' });
+    expect(JSON.parse(result.bodyText)).toEqual({
+      success: false,
+      error: 'Payload demasiado grande'
+    });
     expect(result.socketClosedBeforeExtraWrites || result.extraWriteFailed).toBe(true);
     expect(loginSpy).not.toHaveBeenCalled();
   });

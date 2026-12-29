@@ -162,7 +162,11 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
     const host = await connectClient(srv.url);
     const attacker = await connectClient(srv.url);
     const victimGuest = await connectClient(srv.url);
-    cleanups.push(() => host.ws.close(), () => attacker.ws.close(), () => victimGuest.ws.close());
+    cleanups.push(
+      () => host.ws.close(),
+      () => attacker.ws.close(),
+      () => victimGuest.ws.close()
+    );
 
     host.ws.send(
       JSON.stringify({
@@ -218,35 +222,40 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
     const srv = await createTestServer();
     cleanups.push(() => srv.close());
 
-    const verifySpy = vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
-      if (token === 'secret-host-jwt-token') {
-        return {
-          id: 'rep-host-uuid',
-          username: 'HostRep',
-          displayName: 'HostRep',
-          email: 'rep@legacyx.gg',
-          role: 'representante',
-          isVerified: true,
-          nameChanged: false
-        } as any;
-      }
-      if (token === 'verified-player-jwt-token') {
-        return {
-          id: 'player-attacker-uuid',
-          username: 'AttackerPlayer',
-          displayName: 'AttackerPlayer',
-          email: 'attacker@legacyx.gg',
-          role: 'jugador',
-          isVerified: true,
-          nameChanged: false
-        } as any;
-      }
-      return null;
-    });
+    const verifySpy = vi
+      .spyOn(authService, 'verifySession')
+      .mockImplementation(async (token?: string | null) => {
+        if (token === 'secret-host-jwt-token') {
+          return {
+            id: 'rep-host-uuid',
+            username: 'HostRep',
+            displayName: 'HostRep',
+            email: 'rep@legacyx.gg',
+            role: 'representante',
+            isVerified: true,
+            nameChanged: false
+          } as any;
+        }
+        if (token === 'verified-player-jwt-token') {
+          return {
+            id: 'player-attacker-uuid',
+            username: 'AttackerPlayer',
+            displayName: 'AttackerPlayer',
+            email: 'attacker@legacyx.gg',
+            role: 'jugador',
+            isVerified: true,
+            nameChanged: false
+          } as any;
+        }
+        return null;
+      });
 
     const host = await connectClient(srv.url);
     const attacker = await connectClient(srv.url);
-    cleanups.push(() => host.ws.close(), () => attacker.ws.close());
+    cleanups.push(
+      () => host.ws.close(),
+      () => attacker.ws.close()
+    );
 
     host.ws.send(
       JSON.stringify({
@@ -282,7 +291,9 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
         participantUserIds: ['rep-host-uuid', 'player-attacker-uuid']
       })
     );
-    const startErr = await attacker.waitFor((m) => m.type === 'ERROR' && m.code === 'RANKED_START_DENIED');
+    const startErr = await attacker.waitFor(
+      (m) => m.type === 'ERROR' && m.code === 'RANKED_START_DENIED'
+    );
     expect(startErr.code).toBe('RANKED_START_DENIED');
 
     // 2. Spoofed START_MATCH_TOKEN
@@ -294,7 +305,9 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
         participantUserIds: ['rep-host-uuid', 'player-attacker-uuid']
       })
     );
-    const tokenErr = await attacker.waitFor((m) => m.type === 'ERROR' && m.code === 'MATCH_TOKEN_DENIED');
+    const tokenErr = await attacker.waitFor(
+      (m) => m.type === 'ERROR' && m.code === 'MATCH_TOKEN_DENIED'
+    );
     expect(tokenErr.code).toBe('MATCH_TOKEN_DENIED');
 
     // 3. Spoofed REPORT_MATCH_PROGRESSION
@@ -324,7 +337,14 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
         winner: 'red',
         participants: [
           { userId: 'rep-host-uuid', team: 'red', goals: 1, assists: 0, saves: 0, isMvp: true },
-          { userId: 'player-attacker-uuid', team: 'blue', goals: 0, assists: 0, saves: 0, isMvp: false }
+          {
+            userId: 'player-attacker-uuid',
+            team: 'blue',
+            goals: 0,
+            assists: 0,
+            saves: 0,
+            isMvp: false
+          }
         ]
       })
     );
@@ -351,7 +371,10 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
 
     const host = await connectClient(srv.url);
     const guest = await connectClient(srv.url);
-    cleanups.push(() => host.ws.close(), () => guest.ws.close());
+    cleanups.push(
+      () => host.ws.close(),
+      () => guest.ws.close()
+    );
 
     // Even if guest sends a spoofed peerId field on SIGNAL, server stamps fromPeerId with guest's immutable peerId
     guest.ws.send(

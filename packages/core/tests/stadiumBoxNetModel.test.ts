@@ -39,7 +39,7 @@ describe('Stadium Box Net Model (4 Rigid Anchors, Anti-Loop Bending & Unilateral
 
       // Dynamic nodes have mass m = 0.40 => invMass = 2.5
       for (let i = 1; i <= 11; i++) {
-        expect(netLeft.invMass[i]).toBeCloseTo(1 / 0.40, 2);
+        expect(netLeft.invMass[i]).toBeCloseTo(1 / 0.4, 2);
       }
 
       // Middle node has gentle concavity towards rear (X <= -636) and Y â‰ˆ 0
@@ -79,7 +79,7 @@ describe('Stadium Box Net Model (4 Rigid Anchors, Anti-Loop Bending & Unilateral
       const distBend = Math.hypot(dxb, dyb);
       const minAllowed = net.restLenBend[5] * 0.85;
 
-      expect(distBend).toBeGreaterThanOrEqual(minAllowed * 0.90);
+      expect(distBend).toBeGreaterThanOrEqual(minAllowed * 0.9);
     });
 
     it('strictly maintains monotonic Y order (y_i < y_{i+1}) under any perturbation', () => {
@@ -330,4 +330,3 @@ describe('Stadium Box Net Model (4 Rigid Anchors, Anti-Loop Bending & Unilateral
     });
   });
 });
-

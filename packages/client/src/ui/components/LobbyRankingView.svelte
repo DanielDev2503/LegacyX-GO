@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { userProfile, type LeaderboardCategory, type LeaderboardEntry, type PersonalRankSummary } from '../state/userProfile.svelte.js';
+  import {
+    userProfile,
+    type LeaderboardCategory,
+    type LeaderboardEntry,
+    type PersonalRankSummary
+  } from '../state/userProfile.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import {
@@ -16,7 +21,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   const FILTER_CARDS: ReadonlyArray<{
     id: LeaderboardCategory;
@@ -144,7 +149,9 @@
           <div class="rank-skeleton-row"></div>
         {/each}
       {:else if seasonEntries.length === 0}
-        <div class="empty-note">Juega partidas Clasificatorias (Ranked) en JUGAR para aparecer aquí.</div>
+        <div class="empty-note">
+          Juega partidas Clasificatorias (Ranked) en JUGAR para aparecer aquí.
+        </div>
       {:else if seasonRestEntries.length === 0}
         <div class="empty-note">Más jugadores aparecerán a partir del puesto #4.</div>
       {:else}
@@ -269,7 +276,9 @@
           <div class="rank-skeleton-row"></div>
         {/each}
       {:else if allTimeEntries.length === 0}
-        <div class="empty-note">Juega partidas Clasificatorias (Ranked) en JUGAR para aparecer aquí.</div>
+        <div class="empty-note">
+          Juega partidas Clasificatorias (Ranked) en JUGAR para aparecer aquí.
+        </div>
       {:else}
         {#each allTimeEntries as entry (entry.playerId)}
           <button
@@ -563,7 +572,10 @@
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
-    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    transition:
+      border-color 0.14s ease,
+      color 0.14s ease,
+      background 0.14s ease;
   }
 
   .filter-tile-btn.is-active {
@@ -776,7 +788,10 @@
     font-weight: 800;
     letter-spacing: 0.03em;
     cursor: pointer;
-    transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      transform 0.12s ease;
   }
 
   .pg-action-btn:hover {

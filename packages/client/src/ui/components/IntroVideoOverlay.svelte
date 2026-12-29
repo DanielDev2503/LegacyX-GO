@@ -3,7 +3,7 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { resolveApiUrl } from '../../net/apiBase.js';
 
-  let { onFinish }: { onFinish: () => void } = $props();
+  const { onFinish }: { onFinish: () => void } = $props();
 
   const FALLBACK_INTRO_URL = '/media/intro/Neon_lines_drawing_sports_arena_5df3ac64_1080p.mp4';
   const DARK_POSTER_SVG =
@@ -25,7 +25,10 @@
     const swallow = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
-      if (typeof (e as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation === 'function') {
+      if (
+        typeof (e as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation ===
+        'function'
+      ) {
         e.stopImmediatePropagation();
       }
     };
@@ -83,7 +86,11 @@
           const res = await fetch(resolveApiUrl('/api/media/list'));
           if (res.ok) {
             const data = await res.json();
-            if (Array.isArray(data?.intros) && data.intros.length > 0 && typeof data.intros[0]?.url === 'string') {
+            if (
+              Array.isArray(data?.intros) &&
+              data.intros.length > 0 &&
+              typeof data.intros[0]?.url === 'string'
+            ) {
               introUrl = data.intros[0].url;
             }
           }
@@ -95,7 +102,9 @@
       if (!active || !videoEl) return;
       try {
         videoEl.muted = false;
-        videoEl.volume = gameUI.settings.isMuted ? 0 : Math.max(0, Math.min(1, gameUI.settings.masterVolume));
+        videoEl.volume = gameUI.settings.isMuted
+          ? 0
+          : Math.max(0, Math.min(1, gameUI.settings.masterVolume));
         await videoEl.play();
       } catch {
         try {

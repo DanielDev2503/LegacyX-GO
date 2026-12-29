@@ -237,12 +237,7 @@ describe('Phase 2 VFXRegistry Object Pooling, Competitive Modes & Zero shadowBlu
 
     renderer.render(snap, snap, 1, 1);
 
-    expect(callOrder).toEqual([
-      'renderUnder',
-      'discRenderer.render',
-      'renderPosts',
-      'renderOver'
-    ]);
+    expect(callOrder).toEqual(['renderUnder', 'discRenderer.render', 'renderPosts', 'renderOver']);
     expect(shadowMutations).toEqual([]);
   });
 
@@ -256,11 +251,15 @@ describe('Phase 2 VFXRegistry Object Pooling, Competitive Modes & Zero shadowBlu
     expect(vfx.resolveSkinForActor('turbo', 'turbo_prismatic', 1, 1)).toBe('turbo_prismatic');
     expect(vfx.resolveSkinForActor('turbo', 'turbo_prismatic', 2, 1)).toBe('turbo_classic');
     expect(vfx.resolveSkinForActor('magnus', 'magnus_violet_flame', 2, 1)).toBe('magnus_cyan');
-    expect(vfx.resolveSkinForActor('explosion', 'explosion_supernova', 2, 1)).toBe('explosion_cyber_wave');
+    expect(vfx.resolveSkinForActor('explosion', 'explosion_supernova', 2, 1)).toBe(
+      'explosion_cyber_wave'
+    );
 
     vfx.setCosmeticMode('basic');
     expect(vfx.resolveSkinForActor('turbo', 'turbo_prismatic', 1, 1)).toBe('turbo_classic');
     expect(vfx.resolveSkinForActor('magnus', 'magnus_violet_flame', 1, 1)).toBe('magnus_cyan');
-    expect(vfx.resolveSkinForActor('explosion', 'explosion_supernova', 1, 1)).toBe('explosion_cyber_wave');
+    expect(vfx.resolveSkinForActor('explosion', 'explosion_supernova', 1, 1)).toBe(
+      'explosion_cyber_wave'
+    );
   });
 });

@@ -27,7 +27,9 @@ describe('handle_new_auth_user trigger username deduplication migration', () => 
     // Sanitization & derivation order
     expect(sql).toMatch(/NEW\.raw_user_meta_data->>'username'/);
     expect(sql).toMatch(/NEW\.raw_user_meta_data->>'preferred_username'/);
-    expect(sql).toMatch(/SPLIT_PART\s*\(\s*COALESCE\s*\(\s*NEW\.email,\s*''\s*\)\s*,\s*'@',\s*1\s*\)/i);
+    expect(sql).toMatch(
+      /SPLIT_PART\s*\(\s*COALESCE\s*\(\s*NEW\.email,\s*''\s*\)\s*,\s*'@',\s*1\s*\)/i
+    );
     expect(sql).toMatch(/REGEXP_REPLACE\s*\([\s\S]*?'[^a-zA-Z0-9_]'/i);
 
     // inv_ guest prefix stripping and candidate guard
@@ -39,7 +41,9 @@ describe('handle_new_auth_user trigger username deduplication migration', () => 
 
     // VARCHAR(15) bounds when trimming base string before appending suffix
     expect(sql).toMatch(/v_username\s+VARCHAR\(15\)/i);
-    expect(sql).toMatch(/LEFT\s*\(\s*v_base_username\s*,\s*15\s*-\s*LENGTH\s*\(\s*v_suffix\s*\)\s*\)\s*\|\|\s*v_suffix/i);
+    expect(sql).toMatch(
+      /LEFT\s*\(\s*v_base_username\s*,\s*15\s*-\s*LENGTH\s*\(\s*v_suffix\s*\)\s*\)\s*\|\|\s*v_suffix/i
+    );
     expect(sql).toMatch(/v_username\s*:=\s*LEFT\s*\(\s*v_candidate\s*,\s*15\s*\)/i);
 
     // 15-character usr_ + NEW.id hex fallback when bounded retries exhaust
@@ -74,7 +78,9 @@ describe('handle_new_auth_user trigger username deduplication migration', () => 
     );
 
     // OAuth / confirmed_at auto-verification
-    expect(sql).toMatch(/IF\s+v_provider\s*!=\s*'email'\s+OR\s+NEW\.email_confirmed_at\s+IS\s+NOT\s+NULL\s+THEN/i);
+    expect(sql).toMatch(
+      /IF\s+v_provider\s*!=\s*'email'\s+OR\s+NEW\.email_confirmed_at\s+IS\s+NOT\s+NULL\s+THEN/i
+    );
 
     // ON CONFLICT (id) DO UPDATE preserving placeholder upgrade behavior
     expect(sql).toMatch(/ON\s+CONFLICT\s*\(\s*id\s*\)\s+DO\s+UPDATE/i);

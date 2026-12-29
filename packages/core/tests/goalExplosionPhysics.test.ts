@@ -27,7 +27,9 @@ function runCelebrationScenario(
 
   engine.startMatch(false);
   p1.pos.set(-18, 0);
-  engine.step(new Map<number, PlayerInput>([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_KICK }]]));
+  engine.step(
+    new Map<number, PlayerInput>([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_KICK }]])
+  );
   expect(engine.fsm.state).toBe(MatchPhase.PLAYING);
 
   // Place players symmetrically near right goal before triggering GOAL

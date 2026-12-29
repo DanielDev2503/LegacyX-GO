@@ -81,18 +81,25 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     fs.writeFileSync(
       path.join(tmpDir, 'ssr-bodies.json'),
       JSON.stringify({
-        '/juegos-como-haxball': '<div class="ssr-shell"><h1>Guía SSR HaxBall</h1><p>Contenido único pre-renderizado.</p></div>',
+        '/juegos-como-haxball':
+          '<div class="ssr-shell"><h1>Guía SSR HaxBall</h1><p>Contenido único pre-renderizado.</p></div>',
         '/guias/efecto-magnus': '<div class="ssr-shell"><h1>Guía Efecto Magnus SSR</h1></div>',
-        '/novedades/motor-fisico-60hz-ccd': '<div class="ssr-shell"><h1>Artículo 60 Hz CCD SSR</h1></div>',
+        '/novedades/motor-fisico-60hz-ccd':
+          '<div class="ssr-shell"><h1>Artículo 60 Hz CCD SSR</h1></div>',
         '/acerca-de': '<div class="ssr-shell"><h1>Acerca de SSR</h1></div>',
         '/contacto': '<div class="ssr-shell"><h1>Contacto SSR</h1></div>',
         '/legal': '<div class="ssr-shell"><h1>Centro Legal y Documentación — LegacyX-GO</h1></div>',
-        '/legal/privacy': '<div class="ssr-shell"><h1>Política de Privacidad — LegacyX-GO</h1></div>',
+        '/legal/privacy':
+          '<div class="ssr-shell"><h1>Política de Privacidad — LegacyX-GO</h1></div>',
         '/legal/cookies': '<div class="ssr-shell"><h1>Política de Cookies — LegacyX-GO</h1></div>',
-        '/legal/terms': '<div class="ssr-shell"><h1>Condiciones del Servicio — LegacyX-GO</h1></div>',
-        '/legal/legal': '<div class="ssr-shell"><h1>Aviso Legal y Titularidad — LegacyX-GO</h1></div>',
-        '/legal/rights': '<div class="ssr-shell"><h1>Derechos de Usuario (ARCO y GDPR) — LegacyX-GO</h1></div>',
-        '/delete-account': '<div class="ssr-shell"><h1>Eliminar Cuenta y Datos — LegacyX-GO</h1></div>'
+        '/legal/terms':
+          '<div class="ssr-shell"><h1>Condiciones del Servicio — LegacyX-GO</h1></div>',
+        '/legal/legal':
+          '<div class="ssr-shell"><h1>Aviso Legal y Titularidad — LegacyX-GO</h1></div>',
+        '/legal/rights':
+          '<div class="ssr-shell"><h1>Derechos de Usuario (ARCO y GDPR) — LegacyX-GO</h1></div>',
+        '/delete-account':
+          '<div class="ssr-shell"><h1>Eliminar Cuenta y Datos — LegacyX-GO</h1></div>'
       }),
       'utf8'
     );
@@ -251,7 +258,14 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     expect(missing.status).toBe(404);
     expect(missing.body.toString('utf8')).toContain('noindex, nofollow');
 
-    const legalRoutes = ['/legal', '/legal/privacy', '/legal/cookies', '/legal/terms', '/legal/legal', '/legal/rights'];
+    const legalRoutes = [
+      '/legal',
+      '/legal/privacy',
+      '/legal/cookies',
+      '/legal/terms',
+      '/legal/legal',
+      '/legal/rights'
+    ];
     const titles = new Set<string>();
     const descs = new Set<string>();
     const h1s = new Set<string>();
@@ -390,7 +404,9 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
       const secondHtml = zlib.brotliDecompressSync(secondBr.body).toString('utf8');
       expect(secondHtml).toContain('2/6 jugadores');
 
-      const secondGz = await requestRaw(port, `/room/${liveRoom.id}`, { 'Accept-Encoding': 'gzip' });
+      const secondGz = await requestRaw(port, `/room/${liveRoom.id}`, {
+        'Accept-Encoding': 'gzip'
+      });
       expect(secondGz.status).toBe(200);
       expect(secondGz.headers['content-encoding']).toBe('gzip');
       expect(zlib.gunzipSync(secondGz.body).toString('utf8')).toContain('2/6 jugadores');
@@ -405,7 +421,9 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     const first404 = await requestRaw(port, '/unknown-crawler-seed-0', { 'Accept-Encoding': 'br' });
     expect(first404.status).toBe(404);
     expect(first404.headers['content-encoding']).toBe('br');
-    expect(zlib.brotliDecompressSync(first404.body).toString('utf8')).toContain('noindex, nofollow');
+    expect(zlib.brotliDecompressSync(first404.body).toString('utf8')).toContain(
+      'noindex, nofollow'
+    );
 
     const sizeAfterFirst404 = getHttpCacheStats().ssrHtmlSize;
 

@@ -19,9 +19,15 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       localStorageMock = {};
       (globalThis as any).localStorage = {
         getItem: (k: string) => localStorageMock[k] ?? null,
-        setItem: (k: string, v: string) => { localStorageMock[k] = v; },
-        removeItem: (k: string) => { delete localStorageMock[k]; },
-        clear: () => { localStorageMock = {}; }
+        setItem: (k: string, v: string) => {
+          localStorageMock[k] = v;
+        },
+        removeItem: (k: string) => {
+          delete localStorageMock[k];
+        },
+        clear: () => {
+          localStorageMock = {};
+        }
       };
 
       container = {
@@ -83,7 +89,9 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       const handled = chatBox.handleLocalCommand('/extrapolation');
       expect(handled).toBe(true);
       expect(messages.length).toBe(1);
-      expect(messages[0].textContent).toContain('[Ajustes] Extrapolación actual: 60 ms. Uso: /extrapolation <0-250>');
+      expect(messages[0].textContent).toContain(
+        '[Ajustes] Extrapolación actual: 60 ms. Uso: /extrapolation <0-250>'
+      );
     });
 
     it('updates extrapolation value and localStorage when valid number is passed (0 - 250)', () => {
@@ -103,7 +111,9 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       expect(onExtrapSpy).toHaveBeenCalledWith(50);
       expect(localStorageMock['haxball_extrapolation_ms']).toBe('50');
       expect(chatBox.getCurrentExtrapolation()).toBe(50);
-      expect(messages[0].textContent).toContain('[Ajustes] Tu extrapolación visual ha sido fijada en 50 ms (Afecta únicamente a tu pantalla).');
+      expect(messages[0].textContent).toContain(
+        '[Ajustes] Tu extrapolación visual ha sido fijada en 50 ms (Afecta únicamente a tu pantalla).'
+      );
     });
 
     it('supports /extra alias and rejects extrapolation values outside 0 - 250 range', () => {
@@ -121,16 +131,24 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       expect(chatBox.handleLocalCommand('/extra 120')).toBe(true);
       expect(onExtrapSpy).toHaveBeenCalledWith(120);
       expect(localStorageMock['haxball_extrapolation_ms']).toBe('120');
-      expect(messages[0].textContent).toContain('[Ajustes] Tu extrapolación visual ha sido fijada en 120 ms (Afecta únicamente a tu pantalla).');
+      expect(messages[0].textContent).toContain(
+        '[Ajustes] Tu extrapolación visual ha sido fijada en 120 ms (Afecta únicamente a tu pantalla).'
+      );
 
       expect(chatBox.handleLocalCommand('/extrapolation 300')).toBe(true);
-      expect(messages[messages.length - 1].textContent).toContain('[Ajustes] Extrapolación actual:');
+      expect(messages[messages.length - 1].textContent).toContain(
+        '[Ajustes] Extrapolación actual:'
+      );
 
       expect(chatBox.handleLocalCommand('/extrapolation -10')).toBe(true);
-      expect(messages[messages.length - 1].textContent).toContain('[Ajustes] Extrapolación actual:');
+      expect(messages[messages.length - 1].textContent).toContain(
+        '[Ajustes] Extrapolación actual:'
+      );
 
       expect(chatBox.handleLocalCommand('/extrapolation abc')).toBe(true);
-      expect(messages[messages.length - 1].textContent).toContain('[Ajustes] Extrapolación actual:');
+      expect(messages[messages.length - 1].textContent).toContain(
+        '[Ajustes] Extrapolación actual:'
+      );
     });
 
     it('ensures /extrapolation does not trigger onSendMessage (no WebRTC propagation)', () => {
@@ -150,11 +168,15 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       const clientChatB = new ChatBox();
       const mockGameAppA = {
         extrapolationMs: 0,
-        setExtrapolation(ms: number) { this.extrapolationMs = ms; }
+        setExtrapolation(ms: number) {
+          this.extrapolationMs = ms;
+        }
       };
       const mockGameAppB = {
         extrapolationMs: 0,
-        setExtrapolation(ms: number) { this.extrapolationMs = ms; }
+        setExtrapolation(ms: number) {
+          this.extrapolationMs = ms;
+        }
       };
       clientChatA.gameApp = mockGameAppA;
       clientChatB.gameApp = mockGameAppB;
@@ -181,7 +203,9 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
 
       chatBox.printControlsGuide();
       expect(messages.length).toBe(1);
-      expect(messages[0].textContent).toBe('Controles: WASD (Moverse) | Espacio (Patear) | Shift (Turbo) | Flecha Arriba (Dash) | Flechas Izq/Der (Efecto)');
+      expect(messages[0].textContent).toBe(
+        'Controles: WASD (Moverse) | Espacio (Patear) | Shift (Turbo) | Flecha Arriba (Dash) | Flechas Izq/Der (Efecto)'
+      );
       expect(messages[0].className).toContain('chat-msg--guide');
     });
   });
@@ -205,8 +229,20 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
     it('authorizes non-host admin to start and stop match on GameEngine', () => {
       const engine = new GameEngine();
       const host = new Player({ id: 'host', name: 'HostPlayer', team: 'red', isHost: true });
-      const admin = new Player({ id: 'admin1', name: 'AdminPlayer', team: 'blue', isHost: false, isAdmin: true });
-      const guest = new Player({ id: 'guest1', name: 'GuestPlayer', team: 'spec', isHost: false, isAdmin: false });
+      const admin = new Player({
+        id: 'admin1',
+        name: 'AdminPlayer',
+        team: 'blue',
+        isHost: false,
+        isAdmin: true
+      });
+      const guest = new Player({
+        id: 'guest1',
+        name: 'GuestPlayer',
+        team: 'spec',
+        isHost: false,
+        isAdmin: false
+      });
 
       engine.addPlayer(host);
       engine.addPlayer(admin);
@@ -240,7 +276,9 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
         getElementById: (id: string) => {
           if (id === 'ingame-menu' || id === 'ingameMenu') return menuEl;
           return {
-            addEventListener: (ev: string, cb: Function) => { listeners[ev] = cb; },
+            addEventListener: (ev: string, cb: Function) => {
+              listeners[ev] = cb;
+            },
             classList: { add: vi.fn(), remove: vi.fn(), toggle: vi.fn(), contains: () => false },
             style: {},
             disabled: false
@@ -263,7 +301,11 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       modal.updateMatchState(MatchPhase.PLAYING);
       expect(modal.getMatchState()).toBe(MatchPhase.PLAYING);
       modal.open(false);
-      expect(menuEl.classList.remove).toHaveBeenCalledWith('hidden', 'u-hidden', 'ui-screen-hidden');
+      expect(menuEl.classList.remove).toHaveBeenCalledWith(
+        'hidden',
+        'u-hidden',
+        'ui-screen-hidden'
+      );
 
       modal.close(false);
       expect(menuEl.classList.add).toHaveBeenCalledWith('hidden');
@@ -309,7 +351,15 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
           blueScore: 0,
           soundMask: 0,
           discs: [
-            { id: 0, team: 0, x: sync.simWorld.stadium.halfWidth - 15, y: 260, vx: 1200, vy: 0, flags: 0 },
+            {
+              id: 0,
+              team: 0,
+              x: sync.simWorld.stadium.halfWidth - 15,
+              y: 260,
+              vx: 1200,
+              vy: 0,
+              flags: 0
+            },
             {
               id: 3,
               team: 2,
@@ -328,8 +378,12 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       const clampedBall = clampedSnap.discs.find((d) => d.id === 0)!;
       const clampedPlayer = clampedSnap.discs.find((d) => d.id === 3)!;
       const runOff = sync.simWorld.stadium.runOff ?? 0;
-      expect(clampedBall.x).toBeLessThanOrEqual(sync.simWorld.stadium.halfWidth - sync.simWorld.ball.radius + 0.01);
-      expect(clampedPlayer.x).toBeLessThanOrEqual(sync.simWorld.stadium.halfWidth + runOff - 15 + 0.01);
+      expect(clampedBall.x).toBeLessThanOrEqual(
+        sync.simWorld.stadium.halfWidth - sync.simWorld.ball.radius + 0.01
+      );
+      expect(clampedPlayer.x).toBeLessThanOrEqual(
+        sync.simWorld.stadium.halfWidth + runOff - 15 + 0.01
+      );
     });
   });
 
@@ -357,9 +411,9 @@ describe('Comprehensive Validation: Controls, Rope Net, Universal Extrapolation 
       expect(net.invMass[net.nodeCount - 1]).toBe(0);
 
       // Dynamic nodes: invMass = 1 / 0.40 = 2.5 (m = 0.40)
-      expect(net.invMass[1]).toBeCloseTo(1 / 0.40, 2);
-      expect(net.invMass[8]).toBeCloseTo(1 / 0.40, 2);
-      expect(net.invMass[net.nodeCount - 2]).toBeCloseTo(1 / 0.40, 2);
+      expect(net.invMass[1]).toBeCloseTo(1 / 0.4, 2);
+      expect(net.invMass[8]).toBeCloseTo(1 / 0.4, 2);
+      expect(net.invMass[net.nodeCount - 2]).toBeCloseTo(1 / 0.4, 2);
     });
 
     it('transfers momentum to rope nodes, creates deep pocket and dissipates ball energy smoothly without NaN', () => {

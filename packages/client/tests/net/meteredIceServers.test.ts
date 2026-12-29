@@ -6,11 +6,7 @@ import {
   resetCachedIceServers,
   setupSignalingServer
 } from '../../../server/src/signalingServer';
-import {
-  setDynamicIceServers,
-  getIceServers,
-  PeerConnection
-} from '../../src/net/PeerConnection';
+import { setDynamicIceServers, getIceServers, PeerConnection } from '../../src/net/PeerConnection';
 import { SignalingClient } from '../../src/net/SignalingClient';
 import { WebSocketServer } from 'ws';
 
@@ -51,7 +47,11 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
 
       const mockResponseServers = [
         { urls: 'stun:subdomain.metered.live:3478' },
-        { urls: 'turn:subdomain.metered.live:80', username: 'temp_user', credential: 'temp_password' }
+        {
+          urls: 'turn:subdomain.metered.live:80',
+          username: 'temp_user',
+          credential: 'temp_password'
+        }
       ];
 
       const fetchSpy = vi.fn().mockResolvedValue({
@@ -67,7 +67,9 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
       const firstResult = await getMeteredIceServers();
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       const calledUrl = fetchSpy.mock.calls[0][0];
-      expect(calledUrl).toBe('https://subdomain.metered.live/api/v1/turn/credentials?apiKey=secret_api_key_123');
+      expect(calledUrl).toBe(
+        'https://subdomain.metered.live/api/v1/turn/credentials?apiKey=secret_api_key_123'
+      );
       expect(firstResult).toEqual(mockResponseServers);
       expect(logSpy).toHaveBeenCalledWith(
         expect.stringContaining('2 servidores ICE cacheados exitosamente.')
@@ -83,8 +85,12 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
       process.env.METERED_DOMAIN = 'metered-app.metered.live';
       process.env.METERED_API_KEY = 'api_key_expiry';
 
-      const initialServers = [{ urls: 'turn:initial.metered.live:80', username: 'u1', credential: 'p1' }];
-      const refreshedServers = [{ urls: 'turn:refreshed.metered.live:80', username: 'u2', credential: 'p2' }];
+      const initialServers = [
+        { urls: 'turn:initial.metered.live:80', username: 'u1', credential: 'p1' }
+      ];
+      const refreshedServers = [
+        { urls: 'turn:refreshed.metered.live:80', username: 'u2', credential: 'p2' }
+      ];
 
       let fetchCount = 0;
       const fetchSpy = vi.fn().mockImplementation(async () => {
@@ -105,7 +111,7 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
       // Avanzamos 12 horas y 1 segundo
-      dateSpy.mockReturnValue(now + (12 * 60 * 60 * 1000) + 1000);
+      dateSpy.mockReturnValue(now + 12 * 60 * 60 * 1000 + 1000);
 
       const res2 = await getMeteredIceServers();
       expect(res2).toEqual(refreshedServers);
@@ -116,11 +122,14 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
       process.env.METERED_DOMAIN = 'fail.metered.live';
       process.env.METERED_API_KEY = 'invalid_key';
 
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: false,
-        status: 401,
-        text: async () => 'Unauthorized'
-      }));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 401,
+          text: async () => 'Unauthorized'
+        })
+      );
 
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const servers = await getMeteredIceServers();
@@ -138,7 +147,10 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
       process.env.METERED_DOMAIN = 'timeout.metered.live';
       process.env.METERED_API_KEY = 'key';
 
-      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('AbortError: The operation was aborted')));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockRejectedValue(new Error('AbortError: The operation was aborted'))
+      );
 
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const servers = await getMeteredIceServers();
@@ -165,11 +177,14 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
         { urls: 'turn:server.metered.live:80', username: 'server_u', credential: 'server_p' }
       ];
 
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => mockServers
-      }));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => mockServers
+        })
+      );
 
       const mockWss = {
         clients: new Set(),
@@ -179,7 +194,9 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
 
       setupSignalingServer(mockWss);
 
-      const connectionHandler = (mockWss.on as any).mock.calls.find((c: any) => c[0] === 'connection')?.[1];
+      const connectionHandler = (mockWss.on as any).mock.calls.find(
+        (c: any) => c[0] === 'connection'
+      )?.[1];
       expect(connectionHandler).toBeDefined();
 
       const sentMessages: string[] = [];
@@ -239,9 +256,14 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
 
       const resolvedServers = await client.iceConfigReady;
       expect(resolvedServers).toEqual(testServers);
-      expect(consoleSpy).toHaveBeenCalledWith('[WebRTC] Servidores ICE recibidos de señalización:', testServers);
+      expect(consoleSpy).toHaveBeenCalledWith(
+        '[WebRTC] Servidores ICE recibidos de señalización:',
+        testServers
+      );
       expect(getIceServers()).toEqual(testServers);
-      expect(consoleSpy).toHaveBeenCalledWith('[WebRTC] Credenciales TURN activadas desde Metered.ca API.');
+      expect(consoleSpy).toHaveBeenCalledWith(
+        '[WebRTC] Credenciales TURN activadas desde Metered.ca API.'
+      );
     });
 
     it('iceConfigReady blocks until ice_config is received, preventing premature PeerConnection', async () => {
@@ -302,7 +324,10 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
         createDataChannel: vi.fn(() => ({ readyState: 'open', close: vi.fn() })),
         close: vi.fn()
       };
-      vi.stubGlobal('RTCPeerConnection', vi.fn(() => mockPc));
+      vi.stubGlobal(
+        'RTCPeerConnection',
+        vi.fn(() => mockPc)
+      );
 
       const consoleSpy = vi.spyOn(console, 'log');
       const mockServers = [
@@ -310,7 +335,9 @@ describe('Metered.ca Dynamic REST ICE Provisioning & Race Condition Guard', () =
       ];
       const peer = new PeerConnection('peer_direct', true, { iceServers: mockServers });
       expect(peer).toBeDefined();
-      expect(consoleSpy).toHaveBeenCalledWith('[WebRTC] Credenciales TURN activadas desde Metered.ca API.');
+      expect(consoleSpy).toHaveBeenCalledWith(
+        '[WebRTC] Credenciales TURN activadas desde Metered.ca API.'
+      );
     });
   });
 });

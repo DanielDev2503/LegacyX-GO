@@ -4,7 +4,7 @@
  * - Ejecutado exclusivamente fuera de PLAYING.
  */
 
-import type { GoalExplosionPhysicsType } from '../protocol/ControlMessages';
+import type { GoalExplosionPhysicsType } from '../protocol/ControlMessages.js';
 
 export interface ExplosionBody {
   pos: { x: number; y: number };
@@ -59,7 +59,10 @@ export function triggerGoalExplosionState(
   state.explosionId = explosionId || 'explosion_cyber_wave';
   state.scorerPlayerId = scorerPlayerId;
   state.tickElapsed = 0;
-  state.durationTicks = Math.max(1, Math.floor(durationTicks || DEFAULT_GOAL_EXPLOSION_DURATION_TICKS));
+  state.durationTicks = Math.max(
+    1,
+    Math.floor(durationTicks || DEFAULT_GOAL_EXPLOSION_DURATION_TICKS)
+  );
 }
 
 function applyRadialImpulseToDisc(
@@ -92,7 +95,10 @@ function applyRadialImpulseToDisc(
   disc.vel.y += ny * imp;
 }
 
-export function stepGoalExplosionImpulse(state: GoalExplosionState, discs: Iterable<ExplosionBody>): void {
+export function stepGoalExplosionImpulse(
+  state: GoalExplosionState,
+  discs: Iterable<ExplosionBody>
+): void {
   if (!state.active) return;
 
   const t = state.tickElapsed;
