@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { RankedParticipantStat } from '@legacyx/core';
 import {
   fetchWithTimeout,
@@ -382,6 +382,32 @@ interface CachedLeaderboardSlice {
   expiresAt: number;
 }
 
+const SESSION_CACHE_MAX_ENTRIES = 2_000;
+const SESSION_CACHE_TTL_MS = 45_000;
+const CLUB_MEMBERSHIP_CACHE_MAX_ENTRIES = 2_000;
+const CLUB_MEMBERSHIP_CACHE_TTL_MS = 30_000;
+const MUTE_CACHE_MAX_ENTRIES = 2_000;
+const MUTE_NEGATIVE_CACHE_TTL_MS = 20_000;
+
+export interface UserClubMembership {
+  clubId: string;
+  role: string;
+}
+
+interface SessionCacheEntry {
+  profile: UserProfileRecord;
+  expiresAt: number;
+}
+
+interface ClubMembershipCacheEntry {
+  membership: UserClubMembership | null;
+  expiresAt: number;
+}
+
+interface MuteNegativeCacheEntry {
+  expiresAt: number;
+}
+
 export class AuthService {
   private readonly supabaseUrl: string;
   private readonly apiKey: string;
@@ -395,6 +421,11 @@ export class AuthService {
   private cachedHealthResult: SupabaseHealthCheckResult | null = null;
   private cachedHealthExpiresAt: number = 0;
   private inFlightHealthCheck: Promise<SupabaseHealthCheckResult> | null = null;
+  private readonly sessionCache = new Map<string, SessionCacheEntry>();
+  private readonly inFlightSessionVerifications = new Map<string, Promise<UserProfileRecord | null>>();
+  private readonly clubMembershipCache = new Map<string, ClubMembershipCacheEntry>();
+  private readonly inFlightClubMembership = new Map<string, Promise<UserClubMembership | null>>();
+  private readonly globalMuteNegativeCache = new Map<string, MuteNegativeCacheEntry>();
 
   constructor(options?: { leaderboardCacheTtlMs?: number }) {
     this.supabaseUrl = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
@@ -430,6 +461,130 @@ export class AuthService {
     this.cachedHealthResult = null;
     this.cachedHealthExpiresAt = 0;
     this.inFlightHealthCheck = null;
+  }
+
+  public clearCaches(): void {
+    this.sessionCache.clear();
+    this.inFlightSessionVerifications.clear();
+    this.clubMembershipCache.clear();
+    this.inFlightClubMembership.clear();
+    this.globalMuteNegativeCache.clear();
+    this.clearLeaderboardCache();
+  }
+
+  private hashAccessToken(accessToken: string): string {
+    return createHash('sha256').update(accessToken).digest('hex');
+  }
+
+  private extractJwtClaims(accessToken: string): { expMs?: number; sub?: string } {
+    const parts = accessToken.split('.');
+    if (parts.length !== 3 || !parts[1]) return {};
+    try {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+        exp?: unknown;
+        sub?: unknown;
+      };
+      const expMs =
+        typeof payload.exp === 'number' && Number.isFinite(payload.exp)
+          ? payload.exp * 1000
+          : undefined;
+      const sub = typeof payload.sub === 'string' && payload.sub.trim() ? payload.sub.trim() : undefined;
+      return { expMs, sub };
+    } catch {
+      return {};
+    }
+  }
+
+  private setBoundedCacheEntry<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): void {
+    if (map.has(key)) {
+      map.delete(key);
+    } else if (map.size >= maxSize) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) {
+        map.delete(oldestKey);
+      }
+    }
+    map.set(key, value);
+  }
+
+  private cacheVerifiedSession(accessToken: string, profile: UserProfileRecord): void {
+    const cleanToken = String(accessToken ?? '').trim();
+    if (!cleanToken || !profile || !profile.isVerified) return;
+    const now = Date.now();
+    const { expMs } = this.extractJwtClaims(cleanToken);
+    if (expMs !== undefined && expMs <= now) {
+      return;
+    }
+    const expiresAt = expMs !== undefined ? Math.min(now + SESSION_CACHE_TTL_MS, expMs) : now + SESSION_CACHE_TTL_MS;
+    if (expiresAt <= now) return;
+    const tokenKey = this.hashAccessToken(cleanToken);
+    this.setBoundedCacheEntry(
+      this.sessionCache,
+      tokenKey,
+      { profile: { ...profile }, expiresAt },
+      SESSION_CACHE_MAX_ENTRIES
+    );
+  }
+
+  private invalidateSessionCacheForToken(accessToken?: string | null): void {
+    const cleanToken = String(accessToken ?? '').trim();
+    if (!cleanToken) return;
+    const tokenKey = this.hashAccessToken(cleanToken);
+    const existing = this.sessionCache.get(tokenKey);
+    this.sessionCache.delete(tokenKey);
+    if (existing?.profile.id) {
+      this.invalidateSessionCacheForUser(existing.profile.id);
+    }
+  }
+
+  private invalidateSessionCacheForUser(userId?: string | null): void {
+    const cleanId = String(userId ?? '').trim();
+    if (!cleanId) return;
+    for (const [key, entry] of this.sessionCache.entries()) {
+      if (entry.profile.id === cleanId) {
+        this.sessionCache.delete(key);
+      }
+    }
+  }
+
+  private invalidateSessionCacheForUsername(username?: string | null): void {
+    const cleanLower = String(username ?? '').trim().toLowerCase();
+    if (!cleanLower) return;
+    for (const [key, entry] of this.sessionCache.entries()) {
+      if (entry.profile.username.toLowerCase() === cleanLower) {
+        this.sessionCache.delete(key);
+      }
+    }
+  }
+
+  private resolveCachedUserIdFromToken(accessToken?: string | null): string | null {
+    const cleanToken = String(accessToken ?? '').trim();
+    if (!cleanToken) return null;
+    const cached = this.sessionCache.get(this.hashAccessToken(cleanToken));
+    if (cached?.profile.id) return cached.profile.id;
+    const { sub } = this.extractJwtClaims(cleanToken);
+    return sub ?? null;
+  }
+
+  public invalidateClubMembershipCache(userId?: string | null): void {
+    const cleanId = String(userId ?? '').trim();
+    if (!cleanId) return;
+    this.clubMembershipCache.delete(cleanId);
+  }
+
+  private invalidateClubMembershipForToken(accessToken?: string | null): void {
+    const userId = this.resolveCachedUserIdFromToken(accessToken);
+    if (userId) {
+      this.clubMembershipCache.delete(userId);
+    } else {
+      this.clubMembershipCache.clear();
+    }
+  }
+
+  public invalidateGlobalMuteCache(userId?: string | null): void {
+    const cleanId = String(userId ?? '').trim();
+    if (!cleanId) return;
+    this.globalMuteNegativeCache.delete(cleanId);
   }
 
   public async checkSupabaseHealth(options?: {
@@ -673,40 +828,50 @@ export class AuthService {
 
     const cleanBearer = this.normalizeBearer(bearerToken);
     try {
-      let profileRes = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${extendedSelect}`,
-        { headers: this.buildHeaders(cleanBearer, Boolean(this.serviceRoleKey)) },
-        getUpstreamHttpTimeoutMs()
-      );
-      if (!profileRes.ok && profileRes.status === 400) {
-        profileRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${baseSelect}`,
-          { headers: this.buildHeaders(cleanBearer, Boolean(this.serviceRoleKey)) },
-          getUpstreamHttpTimeoutMs()
-        );
-      }
-      if (!profileRes.ok) return null;
-      const parsedProfiles = await safeParseJson<any[]>(profileRes);
-      if (!parsedProfiles.ok || !Array.isArray(parsedProfiles.data)) return null;
-      const p = parsedProfiles.data[0];
-      if (!p) return null;
+      const encodedUserId = encodeURIComponent(userId);
+      const profileHeaders = this.buildHeaders(cleanBearer, Boolean(this.serviceRoleKey));
+      const rankHeaders = this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey));
 
-      let ranks: any[] = [];
-      try {
-        const rankRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodeURIComponent(userId)}&select=*`,
-          { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) },
+      const profileTask = (async (): Promise<any | null> => {
+        let profileRes = await fetchWithTimeout(
+          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodedUserId}&select=${extendedSelect}`,
+          { headers: profileHeaders },
           getUpstreamHttpTimeoutMs()
         );
-        if (rankRes.ok) {
-          const parsedRanks = await safeParseJson<any[]>(rankRes);
-          if (parsedRanks.ok && Array.isArray(parsedRanks.data)) {
-            ranks = parsedRanks.data;
-          }
+        if (!profileRes.ok && profileRes.status === 400) {
+          profileRes = await fetchWithTimeout(
+            `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodedUserId}&select=${baseSelect}`,
+            { headers: profileHeaders },
+            getUpstreamHttpTimeoutMs()
+          );
         }
-      } catch {
-        ranks = [];
-      }
+        if (!profileRes.ok) return null;
+        const parsedProfiles = await safeParseJson<any[]>(profileRes);
+        if (!parsedProfiles.ok || !Array.isArray(parsedProfiles.data)) return null;
+        return parsedProfiles.data[0] ?? null;
+      })();
+
+      const rankTask = (async (): Promise<any[]> => {
+        try {
+          const rankRes = await fetchWithTimeout(
+            `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodedUserId}&select=*`,
+            { headers: rankHeaders },
+            getUpstreamHttpTimeoutMs()
+          );
+          if (rankRes.ok) {
+            const parsedRanks = await safeParseJson<any[]>(rankRes);
+            if (parsedRanks.ok && Array.isArray(parsedRanks.data)) {
+              return parsedRanks.data;
+            }
+          }
+        } catch {
+          return [];
+        }
+        return [];
+      })();
+
+      const [p, ranks] = await Promise.all([profileTask, rankTask]);
+      if (!p) return null;
       const r = ranks[0] || {};
 
       const nameChanged = Boolean(p.name_changed);
@@ -1135,6 +1300,8 @@ export class AuthService {
       };
     }
 
+    this.cacheVerifiedSession(tokenBody.access_token, profile);
+
     return {
       success: true,
       accessToken: tokenBody.access_token,
@@ -1143,27 +1310,75 @@ export class AuthService {
     };
   }
 
-  public async verifySession(accessToken?: string | null): Promise<UserProfileRecord | null> {
+  public async verifySession(
+    accessToken?: string | null,
+    options?: { bypassCache?: boolean }
+  ): Promise<UserProfileRecord | null> {
     const cleanToken = String(accessToken ?? '').trim();
     if (!cleanToken) return null;
-    try {
-      const userRes = await fetchWithTimeout(
-        `${this.supabaseUrl}/auth/v1/user`,
-        {
-          headers: this.buildHeaders(cleanToken)
-        },
-        getUpstreamHttpTimeoutMs()
-      );
-      if (!userRes.ok) return null;
-      const parsedUser = await safeParseJson<any>(userRes);
-      const user = parsedUser.ok ? parsedUser.data : null;
-      if (!user?.id) return null;
-      const profile = await this.fetchFullProfile(user.id, cleanToken);
-      if (!profile || !profile.isVerified) return null;
-      return profile;
-    } catch {
-      return null;
+
+    const tokenKey = this.hashAccessToken(cleanToken);
+    const bypassCache = Boolean(options?.bypassCache);
+    const now = Date.now();
+
+    if (!bypassCache) {
+      const cached = this.sessionCache.get(tokenKey);
+      if (cached) {
+        if (now < cached.expiresAt) {
+          // Refresh insertion order for LRU eviction
+          this.sessionCache.delete(tokenKey);
+          this.sessionCache.set(tokenKey, cached);
+          return { ...cached.profile };
+        }
+        this.sessionCache.delete(tokenKey);
+      }
+
+      const inFlight = this.inFlightSessionVerifications.get(tokenKey);
+      if (inFlight) {
+        const shared = await inFlight;
+        return shared ? { ...shared } : null;
+      }
     }
+
+    const verifyTask = (async (): Promise<UserProfileRecord | null> => {
+      try {
+        const userRes = await fetchWithTimeout(
+          `${this.supabaseUrl}/auth/v1/user`,
+          {
+            headers: this.buildHeaders(cleanToken)
+          },
+          getUpstreamHttpTimeoutMs()
+        );
+        if (!userRes.ok) {
+          if (bypassCache) this.sessionCache.delete(tokenKey);
+          return null;
+        }
+        const parsedUser = await safeParseJson<any>(userRes);
+        const user = parsedUser.ok ? parsedUser.data : null;
+        if (!user?.id) {
+          if (bypassCache) this.sessionCache.delete(tokenKey);
+          return null;
+        }
+        const profile = await this.fetchFullProfile(user.id, cleanToken);
+        if (!profile || !profile.isVerified) {
+          if (bypassCache) this.sessionCache.delete(tokenKey);
+          return null;
+        }
+        this.cacheVerifiedSession(cleanToken, profile);
+        return { ...profile };
+      } catch {
+        return null;
+      } finally {
+        if (!bypassCache) {
+          this.inFlightSessionVerifications.delete(tokenKey);
+        }
+      }
+    })();
+
+    if (!bypassCache) {
+      this.inFlightSessionVerifications.set(tokenKey, verifyTask);
+    }
+    return verifyTask;
   }
 
   private async callSafeRpc<T = any>(
@@ -1618,7 +1833,7 @@ export class AuthService {
     }
 
     try {
-      return await this.callRpc<{ success: boolean; error?: string }>(
+      const res = await this.callRpc<{ success: boolean; error?: string }>(
         'admin_set_user_role',
         {
           p_target_username: cleanUsername,
@@ -1627,6 +1842,10 @@ export class AuthService {
         cleanToken,
         false
       );
+      if (res?.success) {
+        this.invalidateSessionCacheForUsername(cleanUsername);
+      }
+      return res;
     } catch (err: any) {
       return { success: false, error: err?.message || 'Error al actualizar rol.' };
     }
@@ -1661,6 +1880,10 @@ export class AuthService {
         false
       );
       if (rpcRes?.success) {
+        this.invalidateSessionCacheForToken(cleanToken);
+        this.invalidateSessionCacheForUser(user.id);
+        this.invalidateClubMembershipCache(user.id);
+        this.invalidateGlobalMuteCache(user.id);
         this.clearLeaderboardCache();
         return { success: true };
       }
@@ -1675,6 +1898,10 @@ export class AuthService {
           getUpstreamHttpTimeoutMs()
         );
         if (adminDelRes.ok) {
+          this.invalidateSessionCacheForToken(cleanToken);
+          this.invalidateSessionCacheForUser(user.id);
+          this.invalidateClubMembershipCache(user.id);
+          this.invalidateGlobalMuteCache(user.id);
           this.clearLeaderboardCache();
           return { success: true };
         }
@@ -1924,11 +2151,24 @@ export class AuthService {
   }
 
   public async checkGlobalMute(userId: string): Promise<{ muted: boolean; expiresAtMs?: number; reason?: string }> {
-    if (!userId) return { muted: false };
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return { muted: false };
+
+    const now = Date.now();
+    const cachedNeg = this.globalMuteNegativeCache.get(cleanUserId);
+    if (cachedNeg) {
+      if (now < cachedNeg.expiresAt) {
+        this.globalMuteNegativeCache.delete(cleanUserId);
+        this.globalMuteNegativeCache.set(cleanUserId, cachedNeg);
+        return { muted: false };
+      }
+      this.globalMuteNegativeCache.delete(cleanUserId);
+    }
+
     try {
       const nowIso = new Date().toISOString();
       const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/user_mutes?user_id=eq.${encodeURIComponent(userId)}&expires_at=gt.${encodeURIComponent(nowIso)}&select=expires_at,reason&order=expires_at.desc&limit=1`,
+        `${this.supabaseUrl}/rest/v1/user_mutes?user_id=eq.${encodeURIComponent(cleanUserId)}&expires_at=gt.${encodeURIComponent(nowIso)}&select=expires_at,reason&order=expires_at.desc&limit=1`,
         { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) },
         getUpstreamHttpTimeoutMs()
       );
@@ -1936,7 +2176,16 @@ export class AuthService {
       const parsed = await safeParseJson<Array<{ expires_at?: string; reason?: string }>>(res);
       if (!parsed.ok || !Array.isArray(parsed.data)) return { muted: false };
       const row = parsed.data[0];
-      if (!row?.expires_at) return { muted: false };
+      if (!row?.expires_at) {
+        this.setBoundedCacheEntry(
+          this.globalMuteNegativeCache,
+          cleanUserId,
+          { expiresAt: Date.now() + MUTE_NEGATIVE_CACHE_TTL_MS },
+          MUTE_CACHE_MAX_ENTRIES
+        );
+        return { muted: false };
+      }
+      this.globalMuteNegativeCache.delete(cleanUserId);
       return {
         muted: true,
         expiresAtMs: Date.parse(row.expires_at),
@@ -1968,6 +2217,9 @@ export class AuthService {
         accessToken,
         false
       );
+      if (res?.success && res?.user_id) {
+        this.invalidateGlobalMuteCache(String(res.user_id));
+      }
       return {
         success: Boolean(res?.success),
         userId: res?.user_id,
@@ -2084,6 +2336,9 @@ export class AuthService {
         cleanToken,
         false
       );
+      if (res?.success) {
+        this.invalidateSessionCacheForToken(cleanToken);
+      }
       return res ?? { success: false, error: 'No se pudo completar la compra.' };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Error procesando la compra.' };
@@ -2350,6 +2605,63 @@ export class AuthService {
     }
   }
 
+  public async fetchUserClubMembership(
+    userId: string,
+    accessToken?: string | null
+  ): Promise<UserClubMembership | null> {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return null;
+
+    const now = Date.now();
+    const cached = this.clubMembershipCache.get(cleanUserId);
+    if (cached) {
+      if (now < cached.expiresAt) {
+        this.clubMembershipCache.delete(cleanUserId);
+        this.clubMembershipCache.set(cleanUserId, cached);
+        return cached.membership ? { ...cached.membership } : null;
+      }
+      this.clubMembershipCache.delete(cleanUserId);
+    }
+
+    const inFlight = this.inFlightClubMembership.get(cleanUserId);
+    if (inFlight) {
+      const shared = await inFlight;
+      return shared ? { ...shared } : null;
+    }
+
+    const task = (async (): Promise<UserClubMembership | null> => {
+      try {
+        const headers = this.buildHeaders(this.normalizeBearer(accessToken), Boolean(this.serviceRoleKey));
+        const res = await fetchWithTimeout(
+          `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${encodeURIComponent(cleanUserId)}&select=club_id,role&limit=1`,
+          { headers },
+          getUpstreamHttpTimeoutMs()
+        );
+        if (!res.ok) return null;
+        const parsed = await safeParseJson<Array<{ club_id?: string; role?: string }>>(res);
+        if (!parsed.ok || !Array.isArray(parsed.data)) return null;
+        const row = parsed.data[0];
+        const membership: UserClubMembership | null = row?.club_id
+          ? { clubId: String(row.club_id), role: String(row.role || 'member') }
+          : null;
+        this.setBoundedCacheEntry(
+          this.clubMembershipCache,
+          cleanUserId,
+          { membership, expiresAt: Date.now() + CLUB_MEMBERSHIP_CACHE_TTL_MS },
+          CLUB_MEMBERSHIP_CACHE_MAX_ENTRIES
+        );
+        return membership ? { ...membership } : null;
+      } catch {
+        return null;
+      } finally {
+        this.inFlightClubMembership.delete(cleanUserId);
+      }
+    })();
+
+    this.inFlightClubMembership.set(cleanUserId, task);
+    return task;
+  }
+
   public async fetchMyClubState(accessToken: string | null | undefined): Promise<{
     success: boolean;
     club: any | null;
@@ -2365,40 +2677,75 @@ export class AuthService {
     const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
     const uid = encodeURIComponent(profile.id);
     try {
-      const invRes = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/club_invites?invitee_id=eq.${uid}&status=eq.pending&select=id,club_id,created_at`,
-        { headers },
-        getUpstreamHttpTimeoutMs()
-      );
-      const parsedInvites = invRes.ok ? await safeParseJson<any[]>(invRes) : null;
+      const [invRes, memRes] = await Promise.all([
+        fetchWithTimeout(
+          `${this.supabaseUrl}/rest/v1/club_invites?invitee_id=eq.${uid}&status=eq.pending&select=id,club_id,created_at`,
+          { headers },
+          getUpstreamHttpTimeoutMs()
+        ),
+        fetchWithTimeout(
+          `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${uid}&select=club_id,role&limit=1`,
+          { headers },
+          getUpstreamHttpTimeoutMs()
+        )
+      ]);
+
+      const [parsedInvites, parsedMem] = await Promise.all([
+        invRes.ok ? safeParseJson<any[]>(invRes) : Promise.resolve(null),
+        memRes.ok ? safeParseJson<any[]>(memRes) : Promise.resolve(null)
+      ]);
+
       const rawInvites = parsedInvites?.ok && Array.isArray(parsedInvites.data) ? parsedInvites.data : [];
-      const invites: any[] = [];
-      for (const inv of rawInvites) {
+      const myMemRows = parsedMem?.ok && Array.isArray(parsedMem.data) ? parsedMem.data : [];
+
+      if (memRes.ok && parsedMem?.ok && Array.isArray(parsedMem.data)) {
+        const membership: UserClubMembership | null = myMemRows[0]?.club_id
+          ? { clubId: String(myMemRows[0].club_id), role: String(myMemRows[0].role || 'member') }
+          : null;
+        this.setBoundedCacheEntry(
+          this.clubMembershipCache,
+          profile.id,
+          { membership, expiresAt: Date.now() + CLUB_MEMBERSHIP_CACHE_TTL_MS },
+          CLUB_MEMBERSHIP_CACHE_MAX_ENTRIES
+        );
+      }
+
+      const uniqueInviteClubIds = Array.from(
+        new Set(rawInvites.map((inv) => String(inv?.club_id || '').trim()).filter(Boolean))
+      );
+      const fetchInviteClubsTask = async (): Promise<Map<string, any>> => {
+        const clubMap = new Map<string, any>();
+        if (uniqueInviteClubIds.length === 0) return clubMap;
+        const inClause = uniqueInviteClubIds.map((id) => encodeURIComponent(id)).join(',');
         const cRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/clubs?id=eq.${encodeURIComponent(inv.club_id)}&select=id,name,acronym,crest_id,primary_color,accent_color&limit=1`,
+          `${this.supabaseUrl}/rest/v1/clubs?id=in.(${inClause})&select=id,name,acronym,crest_id,primary_color,accent_color`,
           { headers },
           getUpstreamHttpTimeoutMs()
         );
-        const parsedClub = cRes.ok ? await safeParseJson<any[]>(cRes) : null;
-        const cRows = parsedClub?.ok && Array.isArray(parsedClub.data) ? parsedClub.data : [];
-        invites.push({ ...inv, club: cRows[0] ?? null });
-      }
+        const parsedClubs = cRes.ok ? await safeParseJson<any[]>(cRes) : null;
+        const cRows = parsedClubs?.ok && Array.isArray(parsedClubs.data) ? parsedClubs.data : [];
+        for (const c of cRows) {
+          if (c?.id !== undefined && c?.id !== null) {
+            clubMap.set(String(c.id), c);
+          }
+        }
+        return clubMap;
+      };
 
-      const memRes = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${uid}&select=club_id,role&limit=1`,
-        { headers },
-        getUpstreamHttpTimeoutMs()
-      );
-      const parsedMem = memRes.ok ? await safeParseJson<any[]>(memRes) : null;
-      const myMemRows = parsedMem?.ok && Array.isArray(parsedMem.data) ? parsedMem.data : [];
       if (!myMemRows[0]) {
+        const inviteClubMap = await fetchInviteClubsTask();
+        const invites = rawInvites.map((inv) => ({
+          ...inv,
+          club: inviteClubMap.get(String(inv?.club_id || '')) ?? null
+        }));
         return { success: true, club: null, myRole: null, members: [], announcements: [], invites };
       }
 
       const clubId = myMemRows[0].club_id;
       const myRole = myMemRows[0].role;
 
-      const [clubRes, membersRes, annRes] = await Promise.all([
+      const [inviteClubMap, clubRes, membersRes, annRes] = await Promise.all([
+        fetchInviteClubsTask(),
         fetchWithTimeout(
           `${this.supabaseUrl}/rest/v1/clubs?id=eq.${encodeURIComponent(clubId)}&select=*&limit=1`,
           { headers },
@@ -2416,9 +2763,16 @@ export class AuthService {
         )
       ]);
 
-      const parsedClubRows = clubRes.ok ? await safeParseJson<any[]>(clubRes) : null;
-      const parsedMemList = membersRes.ok ? await safeParseJson<any[]>(membersRes) : null;
-      const parsedAnn = annRes.ok ? await safeParseJson<any[]>(annRes) : null;
+      const invites = rawInvites.map((inv) => ({
+        ...inv,
+        club: inviteClubMap.get(String(inv?.club_id || '')) ?? null
+      }));
+
+      const [parsedClubRows, parsedMemList, parsedAnn] = await Promise.all([
+        clubRes.ok ? safeParseJson<any[]>(clubRes) : Promise.resolve(null),
+        membersRes.ok ? safeParseJson<any[]>(membersRes) : Promise.resolve(null),
+        annRes.ok ? safeParseJson<any[]>(annRes) : Promise.resolve(null)
+      ]);
       const clubRows = parsedClubRows?.ok && Array.isArray(parsedClubRows.data) ? parsedClubRows.data : [];
       const memList = parsedMemList?.ok && Array.isArray(parsedMemList.data) ? parsedMemList.data : [];
       const announcements = parsedAnn?.ok && Array.isArray(parsedAnn.data) ? parsedAnn.data : [];
@@ -2472,7 +2826,7 @@ export class AuthService {
       description?: string;
     }
   ) {
-    return this.callSafeRpc<any>(
+    const res = await this.callSafeRpc<any>(
       'create_club',
       {
         p_name: payload.name,
@@ -2486,6 +2840,10 @@ export class AuthService {
       accessToken,
       'No se pudo fundar el club.'
     );
+    if (res?.success) {
+      this.invalidateClubMembershipForToken(accessToken);
+    }
+    return res;
   }
 
   public async inviteToClub(accessToken: string | null | undefined, targetUserId: string) {
@@ -2493,12 +2851,16 @@ export class AuthService {
   }
 
   public async respondClubInvite(accessToken: string | null | undefined, inviteId: string, accept: boolean) {
-    return this.callSafeRpc<any>(
+    const res = await this.callSafeRpc<any>(
       'respond_club_invite',
       { p_invite_id: inviteId, p_accept: accept },
       accessToken,
       'No se pudo responder la invitación.'
     );
+    if (res?.success) {
+      this.invalidateClubMembershipForToken(accessToken);
+    }
+    return res;
   }
 
   public async saveUserKits(
@@ -2571,12 +2933,16 @@ export class AuthService {
     targetUserId: string,
     role: 'captain' | 'member'
   ) {
-    return this.callSafeRpc<any>(
+    const res = await this.callSafeRpc<any>(
       'promote_club_member',
       { p_target_user_id: targetUserId, p_role: role },
       accessToken,
       'No se pudo actualizar el cargo.'
     );
+    if (res?.success) {
+      this.invalidateClubMembershipCache(targetUserId);
+    }
+    return res;
   }
 
   public async leaveOrKickClubMember(
@@ -2589,7 +2955,14 @@ export class AuthService {
       accessToken,
       'LEAVE_OR_KICK_RPC_FAILED'
     );
-    if (rpcRes?.success) return rpcRes;
+    if (rpcRes?.success) {
+      if (targetUserId) {
+        this.invalidateClubMembershipCache(targetUserId);
+      } else {
+        this.invalidateClubMembershipForToken(accessToken);
+      }
+      return rpcRes;
+    }
     if (!accessToken || !String(rpcRes?.error || '').includes('Could not find the function')) {
       return rpcRes;
     }
@@ -2605,7 +2978,11 @@ export class AuthService {
         },
         getUpstreamHttpTimeoutMs()
       );
-      return res.ok ? { success: true } : { success: false, error: 'No se pudo completar la operación.' };
+      if (res.ok) {
+        this.invalidateClubMembershipCache(uid);
+        return { success: true };
+      }
+      return { success: false, error: 'No se pudo completar la operación.' };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Error en miembro de club.' };
     }
@@ -2618,8 +2995,8 @@ export class AuthService {
   ): Promise<{ success: boolean; error?: string }> {
     const profile = await this.verifySession(accessToken);
     if (!profile) return { success: false, error: 'No autenticado.' };
-    const clubState = await this.fetchMyClubState(accessToken);
-    if (!clubState.club || (clubState.myRole !== 'president' && clubState.myRole !== 'captain')) {
+    const membership = await this.fetchUserClubMembership(profile.id, accessToken);
+    if (!membership?.clubId || (membership.role !== 'president' && membership.role !== 'captain')) {
       return { success: false, error: 'Solo Presidente o Capitanes pueden fijar anuncios.' };
     }
     try {
@@ -2629,7 +3006,7 @@ export class AuthService {
           method: 'POST',
           headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)),
           body: JSON.stringify({
-            club_id: clubState.club.id,
+            club_id: membership.clubId,
             author_id: profile.id,
             title: String(title || '').trim().slice(0, 80),
             content: String(content || '').trim().slice(0, 400),
@@ -2709,31 +3086,31 @@ export class AuthService {
 
   public async fetchDirectMessages(accessToken: string | null | undefined, peerUserId: string): Promise<any[]> {
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRe.test(String(peerUserId || '').trim())) return [];
-    const profile = await this.verifySession(accessToken);
+    const cleanPeerId = String(peerUserId || '').trim();
+    const cleanToken = this.normalizeBearer(accessToken);
+    if (!cleanToken || !uuidRe.test(cleanPeerId)) return [];
+    const profile = await this.verifySession(cleanToken);
     if (!profile || !uuidRe.test(String(profile.id || '').trim())) return [];
     try {
-      const a = encodeURIComponent(profile.id);
-      const b = encodeURIComponent(peerUserId.trim());
-      const [msgRes, peerRes] = await Promise.all([
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/direct_messages?or=(and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a}))&order=created_at.desc&limit=80`,
-          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) },
-          getUpstreamHttpTimeoutMs()
+      const b = encodeURIComponent(cleanPeerId);
+      const [rpcRows, peerRes] = await Promise.all([
+        this.callRpc<any[]>(
+          'get_direct_messages',
+          { p_peer_user_id: cleanPeerId, p_limit: 80 },
+          cleanToken,
+          false
         ),
         fetchWithTimeout(
           `${this.supabaseUrl}/rest/v1/profiles?id=eq.${b}&select=id,username&limit=1`,
-          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) },
+          { headers: this.buildHeaders(cleanToken, Boolean(this.serviceRoleKey)) },
           getUpstreamHttpTimeoutMs()
         )
       ]);
-      if (!msgRes.ok) return [];
+      if (!Array.isArray(rpcRows)) return [];
       const parsedPeer = peerRes.ok ? await safeParseJson<any[]>(peerRes) : null;
       const peerRows = parsedPeer?.ok && Array.isArray(parsedPeer.data) ? parsedPeer.data : [];
       const peerUsername = String(peerRows[0]?.username || 'Jugador');
-      const parsedMsgs = await safeParseJson<any[]>(msgRes);
-      if (!parsedMsgs.ok || !Array.isArray(parsedMsgs.data)) return [];
-      const rows = parsedMsgs.data.reverse();
+      const rows = [...rpcRows].reverse();
       return rows.map((r) => ({
         ...r,
         senderUsername: String(r.sender_id) === profile.id ? profile.username : peerUsername

@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember, type SignalingServerOptions } from './signalingServer.js';
@@ -71,23 +72,192 @@ const COMPRESSIBLE_EXTS = new Set([
   '.webmanifest'
 ]);
 
-const staticCompressedCache = new Map<string, { br: Buffer; gz: Buffer; etag: string }>();
-const ssrBodiesCache = new Map<string, { mtimeMs: number; bodies: Record<string, string> }>();
+const brotliCompressAsync = promisify(zlib.brotliCompress);
+const gzipAsync = promisify(zlib.gzip);
 
-function loadSsrBodies(distPath: string): Record<string, string> {
-  const ssrPath = path.join(path.resolve(distPath), 'ssr-bodies.json');
-  try {
-    const stat = fs.statSync(ssrPath);
-    const cached = ssrBodiesCache.get(ssrPath);
-    if (cached && cached.mtimeMs === stat.mtimeMs) {
-      return cached.bodies;
-    }
-    const parsed = JSON.parse(fs.readFileSync(ssrPath, 'utf8')) as Record<string, string>;
-    ssrBodiesCache.set(ssrPath, { mtimeMs: stat.mtimeMs, bodies: parsed });
-    return parsed;
-  } catch {
-    return {};
+const MAX_STATIC_COMPRESSED_CACHE_ENTRIES = 150;
+const MAX_SSR_HTML_CACHE_ENTRIES = 128;
+const DYNAMIC_ROOM_ROUTE_RE = /^\/room\/[A-Za-z0-9_-]+$/;
+
+export class LruCache<K, V> {
+  private readonly map = new Map<K, V>();
+
+  constructor(private readonly maxEntries: number) {}
+
+  get size(): number {
+    return this.map.size;
   }
+
+  get(key: K): V | undefined {
+    const value = this.map.get(key);
+    if (value === undefined) return undefined;
+    this.map.delete(key);
+    this.map.set(key, value);
+    return value;
+  }
+
+  set(key: K, value: V): void {
+    if (this.map.has(key)) {
+      this.map.delete(key);
+    } else if (this.map.size >= this.maxEntries) {
+      const oldestKey = this.map.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.map.delete(oldestKey);
+      }
+    }
+    this.map.set(key, value);
+  }
+
+  has(key: K): boolean {
+    return this.map.has(key);
+  }
+
+  delete(key: K): boolean {
+    return this.map.delete(key);
+  }
+
+  clear(): void {
+    this.map.clear();
+  }
+
+  keys(): IterableIterator<K> {
+    return this.map.keys();
+  }
+}
+
+interface StaticCompressedEntry {
+  br: Buffer;
+  gz: Buffer;
+  etag: string;
+}
+
+interface PrecompressedHtmlEntry {
+  raw: Buffer;
+  br: Buffer | null;
+  gz: Buffer | null;
+}
+
+interface CachedIndexHtml {
+  mtimeMs: number;
+  content: string;
+}
+
+interface CachedSsrBodies {
+  mtimeMs: number;
+  bodies: Record<string, string>;
+}
+
+const staticCompressedCache = new LruCache<string, StaticCompressedEntry>(MAX_STATIC_COMPRESSED_CACHE_ENTRIES);
+const staticCompressedInFlight = new Map<string, Promise<StaticCompressedEntry>>();
+const ssrHtmlCache = new LruCache<string, PrecompressedHtmlEntry>(MAX_SSR_HTML_CACHE_ENTRIES);
+const ssrHtmlInFlight = new Map<string, Promise<PrecompressedHtmlEntry>>();
+const indexHtmlCache = new Map<string, CachedIndexHtml>();
+const indexHtmlInFlight = new Map<string, Promise<CachedIndexHtml | null>>();
+const ssrBodiesCache = new Map<string, CachedSsrBodies>();
+const ssrBodiesInFlight = new Map<string, Promise<CachedSsrBodies>>();
+
+export function getHttpCacheStats(): {
+  staticCompressedSize: number;
+  ssrHtmlSize: number;
+  indexHtmlSize: number;
+  ssrBodiesSize: number;
+} {
+  return {
+    staticCompressedSize: staticCompressedCache.size,
+    ssrHtmlSize: ssrHtmlCache.size,
+    indexHtmlSize: indexHtmlCache.size,
+    ssrBodiesSize: ssrBodiesCache.size
+  };
+}
+
+async function loadIndexHtml(htmlPath: string, knownMtimeMs?: number): Promise<CachedIndexHtml | null> {
+  let mtimeMs: number;
+  if (knownMtimeMs !== undefined) {
+    mtimeMs = knownMtimeMs;
+  } else {
+    try {
+      const stat = await fs.promises.stat(htmlPath);
+      if (!stat.isFile()) {
+        indexHtmlCache.delete(htmlPath);
+        return null;
+      }
+      mtimeMs = stat.mtimeMs;
+    } catch {
+      indexHtmlCache.delete(htmlPath);
+      return null;
+    }
+  }
+
+  const cached = indexHtmlCache.get(htmlPath);
+  if (cached && cached.mtimeMs === mtimeMs) {
+    return cached;
+  }
+
+  const inFlightKey = `${htmlPath}:${mtimeMs}`;
+  const pending = indexHtmlInFlight.get(inFlightKey);
+  if (pending) {
+    return pending;
+  }
+
+  const loadPromise = fs.promises
+    .readFile(htmlPath, 'utf8')
+    .then((content) => {
+      const entry: CachedIndexHtml = { mtimeMs, content };
+      indexHtmlCache.set(htmlPath, entry);
+      return entry;
+    })
+    .catch(() => {
+      indexHtmlCache.delete(htmlPath);
+      return null;
+    })
+    .finally(() => {
+      indexHtmlInFlight.delete(inFlightKey);
+    });
+
+  indexHtmlInFlight.set(inFlightKey, loadPromise);
+  return loadPromise;
+}
+
+async function loadSsrBodies(distPath: string): Promise<CachedSsrBodies> {
+  const ssrPath = path.join(path.resolve(distPath), 'ssr-bodies.json');
+  let mtimeMs: number;
+  try {
+    const stat = await fs.promises.stat(ssrPath);
+    mtimeMs = stat.mtimeMs;
+  } catch {
+    ssrBodiesCache.delete(ssrPath);
+    return { mtimeMs: 0, bodies: {} };
+  }
+
+  const cached = ssrBodiesCache.get(ssrPath);
+  if (cached && cached.mtimeMs === mtimeMs) {
+    return cached;
+  }
+
+  const inFlightKey = `${ssrPath}:${mtimeMs}`;
+  const pending = ssrBodiesInFlight.get(inFlightKey);
+  if (pending) {
+    return pending;
+  }
+
+  const loadPromise = fs.promises
+    .readFile(ssrPath, 'utf8')
+    .then((raw) => {
+      const parsed = JSON.parse(raw) as Record<string, string>;
+      const entry: CachedSsrBodies = { mtimeMs, bodies: parsed };
+      ssrBodiesCache.set(ssrPath, entry);
+      return entry;
+    })
+    .catch(() => {
+      ssrBodiesCache.delete(ssrPath);
+      return { mtimeMs: 0, bodies: {} };
+    })
+    .finally(() => {
+      ssrBodiesInFlight.delete(inFlightKey);
+    });
+
+  ssrBodiesInFlight.set(inFlightKey, loadPromise);
+  return loadPromise;
 }
 
 function pickEncoding(acceptEncodingHeader: string | string[] | undefined): 'br' | 'gzip' | null {
@@ -100,7 +270,78 @@ function pickEncoding(acceptEncodingHeader: string | string[] | undefined): 'br'
   return null;
 }
 
-function sendCompressed(
+function sendPrecompressedHtml(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  status: number,
+  headers: Record<string, string>,
+  entry: PrecompressedHtmlEntry
+): void {
+  if (res.writableEnded || res.destroyed) {
+    return;
+  }
+
+  const compressible = entry.br !== null && entry.gz !== null;
+  const enc = compressible ? pickEncoding(req.headers['accept-encoding']) : null;
+
+  if (!enc) {
+    res.writeHead(status, {
+      ...headers,
+      ...(compressible ? { Vary: 'Accept-Encoding' } : {}),
+      'Content-Length': String(entry.raw.length)
+    });
+    res.end(entry.raw);
+    return;
+  }
+
+  const payload = enc === 'br' ? entry.br! : entry.gz!;
+  res.writeHead(status, {
+    ...headers,
+    'Content-Encoding': enc,
+    Vary: 'Accept-Encoding',
+    'Content-Length': String(payload.length)
+  });
+  res.end(payload);
+}
+
+async function getOrBuildCachedSsrHtml(
+  cacheKey: string,
+  buildHtml: () => string
+): Promise<PrecompressedHtmlEntry> {
+  const cached = ssrHtmlCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const pending = ssrHtmlInFlight.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const buildPromise = (async (): Promise<PrecompressedHtmlEntry> => {
+    const raw = Buffer.from(buildHtml(), 'utf8');
+    let br: Buffer | null = null;
+    let gz: Buffer | null = null;
+    if (raw.length >= 256) {
+      [br, gz] = await Promise.all([
+        brotliCompressAsync(raw, {
+          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 }
+        }),
+        gzipAsync(raw, { level: 6 })
+      ]);
+    }
+    const entry: PrecompressedHtmlEntry = { raw, br, gz };
+    ssrHtmlCache.set(cacheKey, entry);
+    return entry;
+  })().finally(() => {
+    ssrHtmlInFlight.delete(cacheKey);
+  });
+
+  ssrHtmlInFlight.set(cacheKey, buildPromise);
+  return buildPromise;
+}
+
+async function sendCompressed(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   status: number,
@@ -108,11 +349,12 @@ function sendCompressed(
   rawBuffer: Buffer,
   ext: string,
   cacheKey?: string
-): void {
+): Promise<void> {
   const compressible = COMPRESSIBLE_EXTS.has(ext) && rawBuffer.length >= 256;
   const enc = compressible ? pickEncoding(req.headers['accept-encoding']) : null;
 
   if (!enc) {
+    if (res.writableEnded || res.destroyed) return;
     res.writeHead(status, {
       ...headers,
       ...(compressible ? { Vary: 'Accept-Encoding' } : {}),
@@ -126,26 +368,42 @@ function sendCompressed(
   if (cacheKey) {
     let cached = staticCompressedCache.get(cacheKey);
     if (!cached) {
-      cached = {
-        br: zlib.brotliCompressSync(rawBuffer, {
-          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 }
-        }),
-        gz: zlib.gzipSync(rawBuffer, { level: 6 }),
-        etag: headers['ETag'] || ''
-      };
-      if (staticCompressedCache.size > 150) {
-        staticCompressedCache.clear();
+      let pending = staticCompressedInFlight.get(cacheKey);
+      if (!pending) {
+        pending = Promise.all([
+          brotliCompressAsync(rawBuffer, {
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 }
+          }),
+          gzipAsync(rawBuffer, { level: 6 })
+        ])
+          .then(([br, gz]) => {
+            const entry: StaticCompressedEntry = {
+              br,
+              gz,
+              etag: headers['ETag'] || ''
+            };
+            staticCompressedCache.set(cacheKey, entry);
+            return entry;
+          })
+          .finally(() => {
+            staticCompressedInFlight.delete(cacheKey);
+          });
+        staticCompressedInFlight.set(cacheKey, pending);
       }
-      staticCompressedCache.set(cacheKey, cached);
+      cached = await pending;
     }
     payload = enc === 'br' ? cached.br : cached.gz;
   } else {
     payload =
       enc === 'br'
-        ? zlib.brotliCompressSync(rawBuffer, {
+        ? await brotliCompressAsync(rawBuffer, {
             params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 }
           })
-        : zlib.gzipSync(rawBuffer, { level: 6 });
+        : await gzipAsync(rawBuffer, { level: 6 });
+  }
+
+  if (res.writableEnded || res.destroyed) {
+    return;
   }
 
   res.writeHead(status, {
@@ -395,9 +653,10 @@ export function getServerLifecycle(target: http.Server | WebSocketServer): Serve
   return serverLifecycleMap.get(httpServer);
 }
 
-function hasClientAssets(distPath: string): boolean {
+async function hasClientAssets(distPath: string): Promise<boolean> {
   try {
-    return fs.existsSync(path.join(path.resolve(distPath), 'index.html'));
+    await fs.promises.access(path.join(path.resolve(distPath), 'index.html'));
+    return true;
   } catch {
     return false;
   }
@@ -548,6 +807,14 @@ export function createHttpServer(
   const lifecycle = options?.lifecycle ?? new ServerLifecycleController();
   const activeAuthService = options?.authService ?? authService;
   const checkSupabase = options?.checkSupabaseHealth ?? (() => activeAuthService.checkSupabaseHealth());
+  const normalizedDistPath = path.resolve(distPath);
+  const indexHtmlPath = path.join(normalizedDistPath, 'index.html');
+
+  // Preload index.html and ssr-bodies.json asynchronously at startup
+  void Promise.allSettled([
+    loadIndexHtml(indexHtmlPath),
+    loadSsrBodies(normalizedDistPath)
+  ]);
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -595,7 +862,7 @@ export function createHttpServer(
     // Readiness probes: require ready state, listening HTTP server, client assets, and cached Supabase reachability
     if (parsedUrl.pathname === '/readyz' || parsedUrl.pathname === '/api/health') {
       const listening = server.listening;
-      const clientAssets = hasClientAssets(distPath);
+      const clientAssets = await hasClientAssets(distPath);
       if (!lifecycle.isReady()) {
         return sendJson(
           res,
@@ -1013,7 +1280,11 @@ export function createHttpServer(
               { success: false, error: err.message },
               { Connection: 'close' },
               () => {
-                setImmediate(destroyStream);
+                if (req.socket && !req.socket.destroyed) {
+                  req.socket.end();
+                }
+                const forceCloseTimer = setTimeout(destroyStream, 50);
+                forceCloseTimer.unref?.();
               }
             );
           }
@@ -1054,9 +1325,8 @@ export function createHttpServer(
       return res.end('Music media not found');
     }
 
-    let filePath = path.join(distPath, parsedUrl.pathname);
+    const filePath = path.join(normalizedDistPath, parsedUrl.pathname);
 
-    const normalizedDistPath = path.resolve(distPath);
     let normalizedFilePath = path.resolve(filePath);
     if (!normalizedFilePath.startsWith(normalizedDistPath)) {
       res.writeHead(403);
@@ -1064,41 +1334,52 @@ export function createHttpServer(
     }
 
     let fileExists = false;
+    let fileStat: fs.Stats | null = null;
     try {
-      const stat = fs.statSync(normalizedFilePath);
+      const stat = await fs.promises.stat(normalizedFilePath);
       if (stat.isDirectory()) {
         normalizedFilePath = path.join(normalizedFilePath, 'index.html');
-        fileExists = fs.statSync(normalizedFilePath).isFile();
-      } else {
-        fileExists = stat.isFile();
+        const dirIndexStat = await fs.promises.stat(normalizedFilePath);
+        if (dirIndexStat.isFile()) {
+          fileExists = true;
+          fileStat = dirIndexStat;
+        }
+      } else if (stat.isFile()) {
+        fileExists = true;
+        fileStat = stat;
       }
     } catch {
       fileExists = false;
+      fileStat = null;
     }
 
     let isUnknownRoute = false;
     if (!fileExists) {
       isUnknownRoute = !isKnownServerRoute(parsedUrl.pathname);
-      normalizedFilePath = path.join(normalizedDistPath, 'index.html');
+      normalizedFilePath = indexHtmlPath;
     }
 
-    fs.readFile(normalizedFilePath, (err, data) => {
-      try {
-      if (err) {
+    const ext = path.extname(normalizedFilePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+    const headers: Record<string, string> = {
+      'Content-Type': contentType
+    };
+    applySecurityHeaders(req, headers);
+
+    if (ext === '.html') {
+      const indexData = await loadIndexHtml(normalizedFilePath, fileStat?.mtimeMs);
+      if (!indexData) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         return res.end('404 Not Found - Build client not found');
       }
 
-      const ext = path.extname(normalizedFilePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      headers['Cache-Control'] = 'no-cache, must-revalidate';
+      const cleanPathname = normalizePathname(parsedUrl.pathname);
+      const routeKey = cleanPathname.toLowerCase();
 
-      const headers: Record<string, string> = {
-        'Content-Type': contentType
-      };
-      applySecurityHeaders(req, headers);
-
-      if (ext === '.html') {
-        headers['Cache-Control'] = 'no-cache, must-revalidate';
+      // Dynamic /room/:id routes depend on live room player counts, so bypass the static SSR cache
+      if (!isUnknownRoute && DYNAMIC_ROOM_ROUTE_RE.test(cleanPathname)) {
         const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
           const r = registry.getRoomById(roomId);
           if (!r) return undefined;
@@ -1111,62 +1392,84 @@ export function createHttpServer(
             roomType: r.roomType
           };
         });
-        const injectedHead = injectRouteMetadata(data.toString('utf8'), routeMeta);
-        const ssrBodies = loadSsrBodies(normalizedDistPath);
-        const routeKey = normalizePathname(parsedUrl.pathname).toLowerCase();
-        const injectedHtml = injectRouteBody(injectedHead, ssrBodies[routeKey]);
-        return sendCompressed(
+        const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
+        const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
+        const injectedHtml = injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
+        return await sendCompressed(
           req,
           res,
-          isUnknownRoute ? 404 : 200,
+          200,
           headers,
           Buffer.from(injectedHtml, 'utf8'),
           ext
         );
       }
 
-      let statMtimeMs = 0;
-      try {
-        const st = fs.statSync(normalizedFilePath);
-        statMtimeMs = Math.floor(st.mtimeMs);
-        const etag = `W/"${st.size}-${statMtimeMs}"`;
-        headers['ETag'] = etag;
-        if (req.headers['if-none-match'] === etag) {
-          res.writeHead(304, headers);
-          return res.end();
-        }
-      } catch {
-        // Ignore stat error
+      if (isUnknownRoute) {
+        const notFoundCacheKey = `${normalizedFilePath}|__404__|${indexData.mtimeMs}`;
+        const entry = await getOrBuildCachedSsrHtml(notFoundCacheKey, () => {
+          const routeMeta = resolveRouteSeoMeta('/__404__');
+          return injectRouteMetadata(indexData.content, routeMeta);
+        });
+        return sendPrecompressedHtml(req, res, 404, headers, entry);
       }
 
-      if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
-        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
-      } else if (
-        normalizedFilePath.includes('/.well-known/') ||
-        normalizedFilePath.includes('\\.well-known\\')
-      ) {
-        headers['Cache-Control'] = 'public, max-age=3600';
-      } else if (
-        ext === '.webp' ||
-        ext === '.png' ||
-        ext === '.jpg' ||
-        ext === '.jpeg' ||
-        ext === '.svg' ||
-        ext === '.ico' ||
-        ext === '.webmanifest' ||
-        ext === '.txt' ||
-        ext === '.xml' ||
-        ext === '.woff2'
-      ) {
-        headers['Cache-Control'] = 'public, max-age=604800';
-      }
+      const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
+      const ssrCacheKey = `${normalizedFilePath}|${routeKey}|${indexData.mtimeMs}|${ssrBodiesData.mtimeMs}`;
+      const entry = await getOrBuildCachedSsrHtml(ssrCacheKey, () => {
+        const routeMeta = resolveRouteSeoMeta(routeKey);
+        const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
+        return injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
+      });
+      return sendPrecompressedHtml(req, res, 200, headers, entry);
+    }
 
-      const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
-      sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
-      } catch (readCbErr) {
-        handleUnhandledRequestError(res, readCbErr);
+    let statMtimeMs = 0;
+    try {
+      const st = fileStat ?? (await fs.promises.stat(normalizedFilePath));
+      statMtimeMs = Math.floor(st.mtimeMs);
+      const etag = `W/"${st.size}-${statMtimeMs}"`;
+      headers['ETag'] = etag;
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, headers);
+        return res.end();
       }
-    });
+    } catch {
+      // Ignore stat error
+    }
+
+    let data: Buffer;
+    try {
+      data = await fs.promises.readFile(normalizedFilePath);
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      return res.end('404 Not Found - Build client not found');
+    }
+
+    if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
+      headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+    } else if (
+      normalizedFilePath.includes('/.well-known/') ||
+      normalizedFilePath.includes('\\.well-known\\')
+    ) {
+      headers['Cache-Control'] = 'public, max-age=3600';
+    } else if (
+      ext === '.webp' ||
+      ext === '.png' ||
+      ext === '.jpg' ||
+      ext === '.jpeg' ||
+      ext === '.svg' ||
+      ext === '.ico' ||
+      ext === '.webmanifest' ||
+      ext === '.txt' ||
+      ext === '.xml' ||
+      ext === '.woff2'
+    ) {
+      headers['Cache-Control'] = 'public, max-age=604800';
+    }
+
+    const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
+    await sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
     } catch (err) {
       handleUnhandledRequestError(res, err);
     }

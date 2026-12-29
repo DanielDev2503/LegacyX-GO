@@ -488,12 +488,12 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       expect(server.getRealOnlineCount()).toBe(3);
 
       // Closing the second user-1 tab drops count to 2
-      c3.drain();
+      c5.drain();
       await new Promise<void>((resolve) => {
         c2.ws.once('close', () => resolve());
         c2.ws.close();
       });
-      await c3.waitFor((m) => m.type === 'room_list' && m.onlineCount === 2);
+      await c5.waitFor((m) => m.type === 'room_list' && m.onlineCount === 2);
       expect(server.getRealOnlineCount()).toBe(2);
 
       // Clearing userId on IDENTIFY stops deduplicating as that userId

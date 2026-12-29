@@ -10,7 +10,7 @@ import { createHttpServer } from '../src/index.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationPath = path.resolve(
   __dirname,
-  '../../../supabase/migrations/20261229130000_index_leaderboard_rpcs.sql'
+  '../../../supabase/migrations/20261229130100_index_leaderboard_rpcs.sql'
 );
 
 function jsonResponse(body: unknown, status = 200): Response {
