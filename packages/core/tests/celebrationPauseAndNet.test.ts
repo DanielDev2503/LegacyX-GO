@@ -392,7 +392,8 @@ describe('Celebrations (3s/5s), Elastic GoalNet, Pause/Resume Countdown & Match 
     ]) {
       const snap = { ...engine.getState(), phase };
       const decoded = BinaryProtocol.decodeSnapshot(BinaryProtocol.encodeSnapshot(snap));
-      expect(decoded.phase).toBe(phase);
+      expect(decoded).not.toBeNull();
+      expect(decoded!.phase).toBe(phase);
     }
   });
 });

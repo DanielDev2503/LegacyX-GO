@@ -1,14 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PhysicsWorld } from '../../../core/src/physics/PhysicsWorld';
-import { PhysicsTicker } from '../../../core/src/physics/PhysicsTicker';
-import { Disc } from '../../../core/src/entities/Disc';
-import { Stadium } from '../../../core/src/entities/Stadium';
+import {
+  PhysicsWorld,
+  PhysicsTicker,
+  Disc,
+  GameEngine,
+  Player,
+  JitterBuffer,
+  hermite,
+  Stadium
+} from '@legacyx/core';
 import { PitchRenderer } from '../../src/renderer/PitchRenderer';
 import { DiscRenderer } from '../../src/renderer/DiscRenderer';
 import { StatsMonitor } from '../../src/controllers/components/StatsMonitor';
-import { GameEngine } from '../../../core/src/game/GameEngine';
-import { Player } from '../../../core/src/game/Player';
-import { JitterBuffer, hermite } from '@legacyx/core';
 
 describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2D)', () => {
   describe('A. GoalNet Bypass during Physics Replay', () => {

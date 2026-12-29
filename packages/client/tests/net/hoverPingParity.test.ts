@@ -180,8 +180,7 @@ describe('Hover Ping Parity, Ephemeral RTC Probe & Host/Guest Telemetry', () => 
   it('NetworkHost handles RTC_PING_SIGNAL on isolated probePeers (max 8, 4s TTL, cleaned on destroy) without joining players, bans blocked, and echoes PONG_PROBE on unreliable DC', async () => {
     vi.useFakeTimers();
     const { client: hostSignaling, ws: hostWs } = await connectMockClient('ws://localhost:8080', 'host-peer');
-    const host = new NetworkHost(hostSignaling, 'room-rtc', 'mediano', {
-      nickname: 'Anfitrion',
+    const host = new NetworkHost(hostSignaling, 'Anfitrion', {
       peerId: 'host-peer'
     });
 
@@ -410,8 +409,7 @@ describe('Hover Ping Parity, Ephemeral RTC Probe & Host/Guest Telemetry', () => 
     const app = new GameApp(hostSignaling);
     gameUI.realPing = 68;
 
-    const host = new NetworkHost(hostSignaling, 'room-host-0', 'mediano', {
-      nickname: 'HostZero',
+    const host = new NetworkHost(hostSignaling, 'HostZero', {
       peerId: 'host-zero'
     });
     (app as any).setupHostState(host, 'room-host-0', 'Sala Cero', 'mediano', 6);

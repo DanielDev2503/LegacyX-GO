@@ -78,8 +78,8 @@ describe('Phase 3 Batch Fixes Verification', () => {
     expect(matchVol).toBeCloseTo(0.2, 3);
     expect(matchVol).toBeCloseTo(lobbyVol * 0.5, 3);
 
-    musicPlayer.lobbyTracks = [{ name: 'Lobby Track', url: '/music/lobby.mp3' }];
-    musicPlayer.matchTracks = [{ name: 'Match Track', url: '/music/match.mp3' }];
+    musicPlayer.lobbyTracks = [{ name: 'Lobby Track', title: 'Lobby Track', url: '/music/lobby.mp3' }];
+    musicPlayer.matchTracks = [{ name: 'Match Track', title: 'Match Track', url: '/music/match.mp3' }];
     await expect(musicPlayer.setPlaybackContext('match')).resolves.toBeUndefined();
     await expect(musicPlayer.setPlaybackContext('lobby')).resolves.toBeUndefined();
   });
@@ -95,32 +95,30 @@ describe('Phase 3 Batch Fixes Verification', () => {
     expect(normalizeReplayMinimapSize('medium', 190)).toBeLessThan(normalizeReplayMinimapSize('large', 190));
 
     const infos = buildReplayPlayerInfos({
-      version: 3,
-      id: 'rep-1',
-      name: 'Test Replay',
+      magic: 'LXR1',
+      version: 1,
       createdAt: '2026-01-01T00:00:00Z',
-      durationMs: 1000,
-      matchDuration: 60,
-      scoreRed: 1,
-      scoreBlue: 0,
-      ballDesign: 'classic',
-      stadiumSize: 'classic_2v2',
+      roomName: 'Test Replay',
+      stadiumId: 'classic_2v2',
+      durationSeconds: 60,
+      redScore: 1,
+      blueScore: 0,
       redKit: {},
       blueKit: {},
       players: [
         {
           id: 7,
-          name: 'Striker',
+          nickname: 'Striker',
           team: 'red',
           avatar: 'ST',
-          isCaptain: true,
           turboSkinId: 'turbo_solar_fire',
           magnusSkinId: 'magnus_helix',
           goalExplosionId: 'explosion_supernova',
           position: 'ST'
         }
       ],
-      frames: []
+      frames: [],
+      goals: []
     });
 
     const p7 = infos.get(7);

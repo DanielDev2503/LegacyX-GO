@@ -69,7 +69,9 @@ describe('Phase 3 Server Security: Bots Room Limit, reCAPTCHA v2 & DM Account Is
     // 5th human still blocked once 4 humans are present
     const fullRes = localRegistry.joinRoom('guest-4', room.id);
     expect(fullRes.ok).toBe(false);
-    expect(fullRes.code).toBe('ROOM_FULL');
+    if (!fullRes.ok) {
+      expect(fullRes.code).toBe('ROOM_FULL');
+    }
   });
 
   it('enforces server-side reCAPTCHA v2 check on CREATE_ROOM', async () => {
@@ -113,25 +115,45 @@ describe('Phase 3 Server Security: Bots Room Limit, reCAPTCHA v2 & DM Account Is
     const srv = await startTestServer();
     cleanups.push(srv.close);
 
-    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'tok-account-a') {
         return {
           id: 'user-a-uuid',
           username: 'AccountA',
+          displayName: 'AccountA',
           email: 'a@example.com',
           role: 'jugador',
           isVerified: true,
-          nameChanged: false
+          nameChanged: false,
+          elo: 1000,
+          matchesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          mvpCount: 0
         };
       }
       if (token === 'tok-sender-b') {
         return {
           id: 'user-b-uuid',
           username: 'SenderB',
+          displayName: 'SenderB',
           email: 'b@example.com',
           role: 'jugador',
           isVerified: true,
-          nameChanged: false
+          nameChanged: false,
+          elo: 1000,
+          matchesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          goals: 0,
+          assists: 0,
+          saves: 0,
+          mvpCount: 0
         };
       }
       return null;

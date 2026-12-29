@@ -22,8 +22,7 @@ function makePlayerStat(overrides: Partial<PlayerStatEntry> & { nickname: string
     assists: 0,
     saves: 0,
     touches: 12,
-    shotsOnTarget: 2,
-    shotsTotal: 4,
+    shots: 4,
     passes: 6,
     points: 100,
     isMvp: false,
@@ -42,12 +41,11 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
     gameUI.currentScreen = 'IN_GAME';
     gameUI.fsmPhase = 'PLAYING';
     gameUI.matchPhase = 2;
-    gameUI.activeModal = 'NONE';
-    gameUI.overlayStack = [];
+    gameUI.closeModal();
     gameUI.isHost = true;
     gameUI.isAdmin = true;
     gameUI.isPracticeMode = false;
-    gameUI.activeRoomMode = 'casual';
+    gameUI.roomType = 'casual';
     gameUI.activeRoomName = 'Arena Cyber-Pitch';
     gameUI.matchId = 'TEST01';
     gameUI.nickname = 'CyberHost';
@@ -57,7 +55,7 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
     gameUI.redScore = 2;
     gameUI.blueScore = 1;
     gameUI.isGoldenGoal = false;
-    gameUI.currentBanner = null;
+    gameUI.activeBanner = { kind: 'NONE' };
     gameUI.currentSlidingEvent = null;
     (gameUI as any).slidingEventQueue = [];
     gameUI.showPostMatchCarousel = false;
@@ -67,8 +65,8 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
     gameUI.lastMatchStats = null;
     gameUI.mvp = null;
     gameUI.rosterPlayers = [
-      { id: 1, name: 'CyberHost', nickname: 'CyberHost', team: 'red', avatar: 'CH', isHost: true },
-      { id: 2, name: 'Striker', nickname: 'Striker', team: 'blue', avatar: 'ST' }
+      { id: 1, peerId: 'p1', name: 'CyberHost', nickname: 'CyberHost', team: 'red', avatar: 'CH', isAdmin: true, isHost: true, ping: 0 },
+      { id: 2, peerId: 'p2', name: 'Striker', nickname: 'Striker', team: 'blue', avatar: 'ST', isAdmin: false, isHost: false, ping: 20 }
     ];
     gameUI.players = [...gameUI.rosterPlayers];
     gameUI.activeSettingsTab = 'controls';
@@ -84,7 +82,7 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
     userProfile.email = '';
     userProfile.jwt = '';
     userProfile.refreshToken = '';
-    userProfile.role = 'player';
+    userProfile.role = 'jugador';
     userProfile.isVerified = false;
     userProfile.elo = 1000;
     userProfile.userReplays = [];
@@ -302,7 +300,7 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       for (const sc of scenarios) {
         gameUI.isHost = sc.isHost;
         gameUI.isPracticeMode = sc.isPracticeMode;
-        gameUI.activeRoomMode = sc.mode;
+        gameUI.roomType = sc.mode;
         gameUI.players = sc.playerCount === 1 ? [gameUI.rosterPlayers[0]!] : [...gameUI.rosterPlayers];
         (gameUI as any).slidingEventQueue = [
           { id: 101, eventType: 'ATAPA', pointsText: '+20', team: 'red', color: '#ff4757' }
@@ -334,13 +332,13 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
       gameUI.blueScore = 2;
       gameUI.redTeamStats = [makePlayerStat({ nickname: 'CyberHost', team: 'red', goals: 3, points: 320, isMvp: true })];
       gameUI.blueTeamStats = [makePlayerStat({ nickname: 'Striker', team: 'blue', goals: 2, points: 210 })];
-      gameUI.mvp = { nickname: 'CyberHost', team: 'red', points: 320 };
+      gameUI.mvp = { nickname: 'CyberHost', team: 'red', points: 320, goals: 3, assists: 0 };
 
       for (const sc of scenarios) {
         gameUI.showPostMatchCarousel = true;
         gameUI.isHost = sc.isHost;
         gameUI.isPracticeMode = sc.isPracticeMode;
-        gameUI.activeRoomMode = sc.mode;
+        gameUI.roomType = sc.mode;
 
         const { html } = render(PostMatchCarousel);
         expect(html, sc.name).toContain('id="slide-stats"');

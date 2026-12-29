@@ -50,7 +50,7 @@ describe('FSM Rules and Match Transitions', () => {
     engine.step(emptyInputs);
     p1.vel.set(0, 0);
     const p1OldX = p1.pos.x;
-    const timerAtGoal = engine.fsm.matchTimer;
+    const timerAtGoal = engine.fsm.matchTicksElapsed;
     const movingInputs = new Map<number, PlayerInput>();
     movingInputs.set(1, {
       sequence: 99,
@@ -60,7 +60,7 @@ describe('FSM Rules and Match Transitions', () => {
 
     engine.step(movingInputs);
     expect(p1.pos.x).toBeGreaterThan(p1OldX);
-    expect(engine.fsm.matchTimer).toBe(timerAtGoal);
+    expect(engine.fsm.matchTicksElapsed).toBe(timerAtGoal);
 
     // 4. Tras los 180 ticks de celebración canónicos (3.0s a 60 Hz), transiciona a GOAL_REPLAY (240 ticks = 4.0s)
     // Ya consumimos 1 tick en el paso anterior, restan 179

@@ -2545,3 +2545,7 @@ export type {
   BotDecisionContext,
   GoalExplosionState
 };
+
+export * from './supabase/database.types';
+export * from './supabase/postgrest';
+

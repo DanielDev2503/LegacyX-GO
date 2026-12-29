@@ -260,12 +260,13 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
       maxPlayers: 8,
       playersCount: 3,
       ping: 0,
-      roomType: 'publica'
+      isPrivate: false,
+      roomType: 'casual'
     };
     gameUI.rosterPlayers = [
-      { id: 1, name: 'CapRed', nickname: 'CapRed', team: 'red', position: 'GK', teamOrder: 1, isAdmin: true, isHost: true },
-      { id: 2, name: 'SubRed', nickname: 'SubRed', team: 'red', position: 'ST', teamOrder: 2 },
-      { id: 3, name: 'Bench1', nickname: 'Bench1', team: 'spectator', teamOrder: 3 }
+      { id: 1, peerId: 'p1', name: 'CapRed', nickname: 'CapRed', team: 'red', avatar: 'CR', position: 'GK', teamOrder: 1, isAdmin: true, isHost: true, ping: 0 },
+      { id: 2, peerId: 'p2', name: 'SubRed', nickname: 'SubRed', team: 'red', avatar: 'SR', position: 'ST', teamOrder: 2, isAdmin: false, isHost: false, ping: 15 },
+      { id: 3, peerId: 'p3', name: 'Bench1', nickname: 'Bench1', team: 'spectator', avatar: 'B1', teamOrder: 3, isAdmin: false, isHost: false, ping: 20 }
     ];
 
     // Admin view contains both Player List (with Goals/Minutes mini-card, 4 zones, bench chairs) and Settings slide
@@ -339,7 +340,8 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     // Host first-joined captaincy via teamOrder
     const sig = new SignalingClient('ws://localhost:8080');
     const host = new NetworkHost(sig, 'Alpha');
-    host.players.set(2, {
+    const hostPlayers = (host as any).players as Map<number, any>;
+    hostPlayers.set(2, {
       id: 2,
       peerId: 'p2',
       nickname: 'Beta',
@@ -351,7 +353,7 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
       ping: 15,
       avatar: '2'
     });
-    host.players.set(3, {
+    hostPlayers.set(3, {
       id: 3,
       peerId: 'p3',
       nickname: 'ZetaFirst',
@@ -382,7 +384,7 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     expect(redAfterReset[0]!.id).toBe(1);
 
     // Non-admin captain permission checks: player 3 is Blue captain, player 4 is Blue mate, player 2 is Red mate
-    host.players.set(4, {
+    hostPlayers.set(4, {
       id: 4,
       peerId: 'p4',
       nickname: 'BlueMate',
@@ -396,31 +398,31 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
       ping: 20,
       avatar: '4'
     });
-    host.players.get(3)!.team = 'blue';
-    host.players.get(3)!.position = 'ST';
-    host.players.get(3)!.teamOrder = 10; // First in Blue -> Captain!
-    host.players.get(2)!.team = 'red';
-    host.players.get(2)!.position = 'DFC';
-    host.players.get(2)!.teamOrder = 15;
+    hostPlayers.get(3)!.team = 'blue';
+    hostPlayers.get(3)!.position = 'ST';
+    hostPlayers.get(3)!.teamOrder = 10; // First in Blue -> Captain!
+    hostPlayers.get(2)!.team = 'red';
+    hostPlayers.get(2)!.position = 'DFC';
+    hostPlayers.get(2)!.teamOrder = 15;
 
     // Blue captain CAN promote self to GK (automatically swapping BlueMate out of GK)
     expect(host.setPlayerPosition(3, 'GK', 3)).toBe(true);
-    expect(host.players.get(3)!.position).toBe('GK');
-    expect(host.players.get(4)!.position).toBe('ST');
+    expect(hostPlayers.get(3)!.position).toBe('GK');
+    expect(hostPlayers.get(4)!.position).toBe('ST');
 
     // Blue captain CANNOT move Red player (2) or Spectator!
-    host.players.get(2)!.team = 'red';
+    hostPlayers.get(2)!.team = 'red';
     expect(host.setPlayerPosition(2, 'GK', 3)).toBe(false);
-    expect(host.players.get(2)!.position).toBe('DFC');
+    expect(hostPlayers.get(2)!.position).toBe('DFC');
 
     // Check gameUI helper parity
     gameUI.isHost = false;
     gameUI.isAdmin = false;
     gameUI.localPlayerId = 3;
     gameUI.rosterPlayers = [
-      { id: 1, name: 'HostRed', nickname: 'HostRed', team: 'red', position: 'GK', teamOrder: 1 },
-      { id: 3, name: 'BlueCap', nickname: 'BlueCap', team: 'blue', position: 'GK', teamOrder: 2 },
-      { id: 4, name: 'BlueSub', nickname: 'BlueSub', team: 'blue', position: 'DFC', teamOrder: 3 }
+      { id: 1, peerId: 'p1', name: 'HostRed', nickname: 'HostRed', team: 'red', avatar: 'HR', position: 'GK', teamOrder: 1, isAdmin: true, isHost: true, ping: 0 },
+      { id: 3, peerId: 'p3', name: 'BlueCap', nickname: 'BlueCap', team: 'blue', avatar: 'BC', position: 'GK', teamOrder: 2, isAdmin: false, isHost: false, ping: 10 },
+      { id: 4, peerId: 'p4', name: 'BlueSub', nickname: 'BlueSub', team: 'blue', avatar: 'BS', position: 'DFC', teamOrder: 3, isAdmin: false, isHost: false, ping: 12 }
     ];
     expect(gameUI.getTeamCaptain('blue')?.id).toBe(3);
     expect(gameUI.canManageTeamPositions('blue')).toBe(true);

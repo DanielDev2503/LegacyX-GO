@@ -343,8 +343,8 @@ describe('AuthService leaderboard cache, deduplication, and invalidation', () =>
       winner: 'red',
       status: 'COMPLETED',
       participants: [
-        { userId: 'p-1', username: 'P1', team: 'red', goals: 2, assists: 0, saves: 1, isMvp: true },
-        { userId: 'p-2', username: 'P2', team: 'blue', goals: 1, assists: 0, saves: 0, isMvp: false }
+        { userId: 'p-1', team: 'red', goals: 2, assists: 0, saves: 1, isMvp: true },
+        { userId: 'p-2', team: 'blue', goals: 1, assists: 0, saves: 0, isMvp: false }
       ]
     });
     expect(completedRes.success).toBe(true);

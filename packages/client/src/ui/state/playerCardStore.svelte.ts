@@ -1,3 +1,4 @@
+import { callTypedRpc, insertIntoTable } from '@legacyx/core';
 import { gameUI, type RosterPlayer } from './gameUI.svelte.js';
 import { userProfile } from './userProfile.svelte.js';
 import { presenceStore } from './PresenceStore.svelte.js';
@@ -335,22 +336,20 @@ class PlayerCardStore {
     }
 
     // 2. Fallback direct Supabase RPC get_player_card
-    const supabaseUrl = (userProfile as any).supabaseUrl as string;
-    const supabaseKey = (userProfile as any).supabaseKey as string;
-    if (!supabaseUrl || !supabaseKey) return null;
+    if (!userProfile.hasSupabaseConfig()) return null;
 
-    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/get_player_card`, {
-      method: 'POST',
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${userProfile.jwt || supabaseKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ p_target_user_id: accountId })
-    });
+    const rpcRes = await callTypedRpc(
+      userProfile.getSupabaseConfig(userProfile.jwt),
+      'get_player_card',
+      { p_target_user_id: accountId }
+    );
     if (!rpcRes.ok) return null;
-    const c = await rpcRes.json().catch(() => null);
+    const c = rpcRes.data;
     if (!c || c.found === false || !c.id) return null;
+    const club =
+      c.club && typeof c.club === 'object' && !Array.isArray(c.club)
+        ? (c.club as PlayerCardData['club'])
+        : null;
     return {
       id: String(c.id),
       username: String(c.username),
@@ -365,7 +364,7 @@ class PlayerCardStore {
       equippedFrameId: String(c.equipped_frame_id ?? 'frame_default'),
       equippedTagId: c.equipped_tag_id ?? null,
       allowDmFrom: c.allow_dm_from === 'all' || c.allow_dm_from === 'none' ? c.allow_dm_from : 'friends',
-      club: c.club ?? null,
+      club,
       elo: Number(c.elo ?? 1000),
       matchesPlayed: Number(c.matches_played ?? 0),
       wins: Number(c.wins ?? 0),
@@ -432,25 +431,19 @@ class PlayerCardStore {
       }
 
       // Direct Supabase REST fallback
-      const supabaseUrl = (userProfile as any).supabaseUrl as string;
-      const supabaseKey = (userProfile as any).supabaseKey as string;
-      const sbRes = await fetch(`${supabaseUrl}/rest/v1/player_reports`, {
-        method: 'POST',
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal'
-        },
-        body: JSON.stringify({
-          reporter_id: userProfile.id,
+      const sbRes = await insertIntoTable(
+        userProfile.getSupabaseConfig(token),
+        'player_reports',
+        {
+          reporter_id: userProfile.id!,
           reported_id: payload.reportedId,
           reported_nickname: payload.reportedNickname,
           room_id: payload.roomId,
           reason: payload.reason,
           details: payload.details || null
-        })
-      });
+        },
+        { prefer: 'return=minimal' }
+      );
 
       if (!sbRes.ok) {
         const err = 'No se pudo registrar el reporte.';

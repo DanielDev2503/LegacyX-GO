@@ -455,9 +455,10 @@ describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
       expect(kbBuf.byteLength).toBe(9);
 
       const kbDecoded = BinaryProtocol.decodeInput(kbBuf);
-      expect(kbDecoded.sequence).toBe(42);
-      expect(kbDecoded.inputMask).toBe(INPUT_FLAG_KICK);
-      expect(kbDecoded.aimAngle).toBeUndefined();
+      expect(kbDecoded).not.toBeNull();
+      expect(kbDecoded!.sequence).toBe(42);
+      expect(kbDecoded!.inputMask).toBe(INPUT_FLAG_KICK);
+      expect(kbDecoded!.aimAngle).toBeUndefined();
 
       const targetAngle = Math.PI / 3; // 60 degrees
       const targetThrottle = 0.65;
@@ -472,11 +473,12 @@ describe('Gates 3, 4, 5 & BinaryProtocol 12-Byte Mouse Aim', () => {
       expect(mouseBuf.byteLength).toBe(12);
 
       const mouseDecoded = BinaryProtocol.decodeInput(mouseBuf);
-      expect(mouseDecoded.sequence).toBe(99);
-      expect((mouseDecoded.inputMask! & INPUT_FLAG_MOUSE_AIM) !== 0).toBe(true);
-      expect((mouseDecoded.inputMask! & INPUT_FLAG_KICK) !== 0).toBe(true);
-      expect(mouseDecoded.aimAngle).toBeCloseTo(targetAngle, 3);
-      expect(mouseDecoded.aimThrottle).toBeCloseTo(targetThrottle, 2);
+      expect(mouseDecoded).not.toBeNull();
+      expect(mouseDecoded!.sequence).toBe(99);
+      expect((mouseDecoded!.inputMask! & INPUT_FLAG_MOUSE_AIM) !== 0).toBe(true);
+      expect((mouseDecoded!.inputMask! & INPUT_FLAG_KICK) !== 0).toBe(true);
+      expect(mouseDecoded!.aimAngle).toBeCloseTo(targetAngle, 3);
+      expect(mouseDecoded!.aimThrottle).toBeCloseTo(targetThrottle, 2);
     });
 
     it('accelerates player along an arbitrary non-cardinal 360° angle in GameEngine', () => {

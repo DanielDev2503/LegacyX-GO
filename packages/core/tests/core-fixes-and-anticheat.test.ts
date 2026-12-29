@@ -175,7 +175,8 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
 
   describe('Item 5: Kickoff Barriers & Empty-Team Reconciliation', () => {
     it('PhysicsWorld.shouldBypassKickoffBarrier returns true for practice mode or empty possessing team, and false when possessing team has players', () => {
-      const world = new PhysicsWorld({ fixedDt: CORE_DT, isPracticeMode: false });
+      const world = new PhysicsWorld({ fixedDt: CORE_DT });
+      world.isPracticeMode = false;
       expect(world.shouldBypassKickoffBarrier('blue', 1)).toBe(false);
       expect(world.shouldBypassKickoffBarrier('red', 2)).toBe(false);
       expect(world.shouldBypassKickoffBarrier(null, 0)).toBe(false);
@@ -188,7 +189,7 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
     });
 
     it('GameEngine.shouldBypassKickoffBarriers enforces 1v1+ barriers, bypasses empty possessing team, and always bypasses practice mode', () => {
-      const ge = new GameEngine('classic');
+      const ge = new GameEngine({}, {}, 'classic');
       ge.isPracticeMode = false;
       ge.addPlayer(new Player({ id: 'r1', name: 'Red1', team: 'red', isHost: true }));
       ge.addPlayer(new Player({ id: 'b1', name: 'Blue1', team: 'blue' }));
@@ -516,7 +517,7 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       expect(soloStats.points).toBe(120);
 
       // 3) GameEngine parity: canAwardPoints() true in PLAYING for both practice & 1v0
-      const ge = new GameEngine('classic');
+      const ge = new GameEngine({}, {}, 'classic');
       ge.isPracticeMode = true;
       ge.addPlayer(new Player({ id: 'r1', name: 'Trainer', team: 'red', isHost: true }));
       ge.fsm.currentState = GameMatchPhase.PLAYING;
@@ -562,7 +563,7 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
         expect(engine.getMatchStats().every((s) => s.points === 0)).toBe(true);
       }
 
-      const ge = new GameEngine('classic');
+      const ge = new GameEngine({}, {}, 'classic');
       ge.addPlayer(new Player({ id: 'r1', name: 'Red', team: 'red', isHost: true }));
       ge.addPlayer(new Player({ id: 'b1', name: 'Blue', team: 'blue' }));
       for (const gePhase of [

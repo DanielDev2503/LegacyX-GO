@@ -80,7 +80,7 @@ describe('Rigid Multi-Pass Collisions and Exact GoalNet Contact', () => {
 
   it('runs full rigid physics during 3.0s GOAL and 5.0s CELEBRATION phases in EngineInstance', () => {
     const engine = new EngineInstance('AF 3v3');
-    engine.scoreLimit = 2;
+    engine.setScoreLimit(2);
     const p1 = engine.addPlayer(1, 'red');
     const p2 = engine.addPlayer(2, 'blue');
 

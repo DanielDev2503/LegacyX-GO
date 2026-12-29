@@ -1,5 +1,18 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import type { RankedParticipantStat } from '@legacyx/core';
+import {
+  callTypedRpc,
+  deleteFromTable,
+  fetchProfileRowWithFallback,
+  insertIntoTable,
+  selectFromTable,
+  type Json,
+  type PostgrestRequestConfig,
+  type RankedParticipantStat,
+  type RpcArgs,
+  type RpcName,
+  type RpcReturns,
+  type TableRow
+} from '@legacyx/core';
 import {
   fetchWithTimeout,
   getEmailHttpTimeoutMs,
@@ -8,6 +21,102 @@ import {
   readResponseTextSafe,
   safeParseJson
 } from '../upstreamHttp.js';
+
+function getErrorMessage(err: unknown): string | undefined {
+  if (err instanceof Error) return err.message;
+  if (
+    err &&
+    typeof err === 'object' &&
+    'message' in err &&
+    typeof (err as { message?: unknown }).message === 'string'
+  ) {
+    return (err as { message: string }).message;
+  }
+  return undefined;
+}
+
+function getErrorName(err: unknown): string | undefined {
+  if (err instanceof Error) return err.name;
+  if (
+    err &&
+    typeof err === 'object' &&
+    'name' in err &&
+    typeof (err as { name?: unknown }).name === 'string'
+  ) {
+    return (err as { name: string }).name;
+  }
+  return undefined;
+}
+
+interface GoTrueSignupResponse {
+  msg?: string;
+  error_description?: string;
+  message?: string;
+  user?: { id?: string; email?: string };
+}
+
+interface GoTrueTokenResponse {
+  access_token?: string;
+  refresh_token?: string;
+  user?: { id?: string };
+  error_code?: string;
+  error_description?: string;
+  msg?: string;
+  message?: string;
+}
+
+interface GoTrueUserResponse {
+  id?: string;
+}
+
+export interface GlobalChatHistoryEntry {
+  id: string;
+  region: 'canal_1' | 'canal_2' | 'canal_3';
+  senderId: string;
+  senderUsername: string;
+  senderLevel: number;
+  senderPrestige: number;
+  senderRole: UserRole;
+  senderAvatarUrl: string | null;
+  senderAvatarPresetId: string;
+  senderFrameId: string;
+  senderTagId: string | null;
+  content: string;
+  createdAt: number;
+}
+
+export interface ClubMemberWithProfile {
+  userId: string;
+  role: string;
+  joinedAt: string;
+  username: string;
+  avatarUrl: string | null;
+  avatarPresetId: string;
+  equippedFrameId: string;
+  equippedTagId: string | null;
+  level: number;
+  prestige: number;
+}
+
+export interface ClubInviteWithClub {
+  id: string;
+  club_id: string;
+  created_at: string;
+  club: Pick<
+    TableRow<'clubs'>,
+    'id' | 'name' | 'acronym' | 'crest_id' | 'primary_color' | 'accent_color'
+  > | null;
+}
+
+export interface DirectMessageEntry {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  content: string;
+  read_at: string;
+  created_at: string;
+  senderUsername: string;
+}
 
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
 export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
@@ -75,7 +184,15 @@ export interface PlayerCardRecord {
   equippedFrameId: string;
   equippedTagId: string | null;
   allowDmFrom: 'all' | 'friends' | 'none';
-  club: null;
+  club: {
+    id: string;
+    name: string;
+    acronym: string;
+    crest_id: string;
+    primary_color: string;
+    accent_color: string;
+    role: string;
+  } | null;
   elo: number;
   matchesPlayed: number;
   wins: number;
@@ -661,15 +778,17 @@ export class AuthService {
         this.cachedHealthResult = result;
         this.cachedHealthExpiresAt = checkedAt + cacheTtlMs;
         return result;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const checkedAt = Date.now();
-        const isAbort = err?.name === 'AbortError';
+        const isAbort = getErrorName(err) === 'AbortError';
         const result: SupabaseHealthCheckResult = {
           ok: false,
           cached: false,
           checkedAt,
           latencyMs: Math.max(0, checkedAt - startedAt),
-          error: isAbort ? `Supabase health check timed out after ${timeoutMs}ms` : (err?.message || 'Supabase unreachable')
+          error: isAbort
+            ? `Supabase health check timed out after ${timeoutMs}ms`
+            : getErrorMessage(err) || 'Supabase unreachable'
         };
         this.cachedHealthResult = result;
         this.cachedHealthExpiresAt = checkedAt + cacheTtlMs;
@@ -709,34 +828,35 @@ export class AuthService {
     return String(randomInt(100000, 1000000));
   }
 
-  private async callRpc<T = any>(
-    fnName: string,
-    args: Record<string, unknown>,
+  private getPostgrestConfig(
     bearerToken?: string,
     useServiceRole: boolean = false
-  ): Promise<T> {
-    const res = await fetchWithTimeout(
-      `${this.supabaseUrl}/rest/v1/rpc/${fnName}`,
-      {
-        method: 'POST',
-        headers: this.buildHeaders(bearerToken, useServiceRole),
-        body: JSON.stringify(args)
-      },
-      getUpstreamHttpTimeoutMs()
+  ): PostgrestRequestConfig {
+    return {
+      supabaseUrl: this.supabaseUrl,
+      headers: this.buildHeaders(bearerToken, useServiceRole),
+      fetchImpl: (url, init) => fetchWithTimeout(url, init, getUpstreamHttpTimeoutMs())
+    };
+  }
+
+  private async callRpc<Fn extends RpcName>(
+    fnName: Fn,
+    args: RpcArgs<Fn>,
+    bearerToken?: string,
+    useServiceRole: boolean = false
+  ): Promise<RpcReturns<Fn>> {
+    const result = await callTypedRpc(
+      this.getPostgrestConfig(bearerToken, useServiceRole),
+      fnName,
+      args
     );
-    const parsedResult = await safeParseJson<any>(res);
-    const parsed = parsedResult.ok ? parsedResult.data : null;
-    if (!res.ok) {
-      const msg =
-        (parsed && typeof parsed === 'object'
-          ? parsed.message || parsed.error_description || parsed.error
-          : undefined) || `RPC ${fnName} failed (${res.status})`;
-      throw new Error(msg);
+    if (!result.ok) {
+      throw new Error(result.errorMessage || `RPC ${fnName} failed (${result.status})`);
     }
-    if (!parsedResult.ok) {
-      throw new Error(`RPC ${fnName} returned invalid JSON (${res.status})`);
+    if (!result.jsonValid) {
+      throw new Error(`RPC ${fnName} returned invalid JSON (${result.status})`);
     }
-    return parsed as T;
+    return result.data as RpcReturns<Fn>;
   }
 
   private async maybeSendVerificationEmail(email: string, username: string, code: string): Promise<boolean> {
@@ -822,47 +942,24 @@ export class AuthService {
   }
 
   public async fetchFullProfile(userId: string, bearerToken?: string): Promise<UserProfileRecord | null> {
-    const extendedSelect =
-      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
-    const baseSelect = 'id,username,display_name,email,role,is_verified,name_changed';
-
     const cleanBearer = this.normalizeBearer(bearerToken);
     try {
       const encodedUserId = encodeURIComponent(userId);
-      const profileHeaders = this.buildHeaders(cleanBearer, Boolean(this.serviceRoleKey));
-      const rankHeaders = this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey));
+      const profileConfig = this.getPostgrestConfig(cleanBearer, Boolean(this.serviceRoleKey));
+      const rankConfig = this.getPostgrestConfig(bearerToken, Boolean(this.serviceRoleKey));
 
-      const profileTask = (async (): Promise<any | null> => {
-        let profileRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodedUserId}&select=${extendedSelect}`,
-          { headers: profileHeaders },
-          getUpstreamHttpTimeoutMs()
-        );
-        if (!profileRes.ok && profileRes.status === 400) {
-          profileRes = await fetchWithTimeout(
-            `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodedUserId}&select=${baseSelect}`,
-            { headers: profileHeaders },
-            getUpstreamHttpTimeoutMs()
-          );
-        }
-        if (!profileRes.ok) return null;
-        const parsedProfiles = await safeParseJson<any[]>(profileRes);
-        if (!parsedProfiles.ok || !Array.isArray(parsedProfiles.data)) return null;
-        return parsedProfiles.data[0] ?? null;
-      })();
+      const profileTask = fetchProfileRowWithFallback(profileConfig, userId).then((res) =>
+        res.ok && res.jsonValid ? res.data : null
+      );
 
-      const rankTask = (async (): Promise<any[]> => {
+      const rankTask = (async (): Promise<Array<TableRow<'player_rankings'>>> => {
         try {
-          const rankRes = await fetchWithTimeout(
-            `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodedUserId}&select=*`,
-            { headers: rankHeaders },
-            getUpstreamHttpTimeoutMs()
-          );
-          if (rankRes.ok) {
-            const parsedRanks = await safeParseJson<any[]>(rankRes);
-            if (parsedRanks.ok && Array.isArray(parsedRanks.data)) {
-              return parsedRanks.data;
-            }
+          const rankRes = await selectFromTable(rankConfig, 'player_rankings', {
+            filter: `player_id=eq.${encodedUserId}`,
+            select: '*'
+          });
+          if (rankRes.ok && Array.isArray(rankRes.data)) {
+            return rankRes.data;
           }
         } catch {
           return [];
@@ -872,7 +969,7 @@ export class AuthService {
 
       const [p, ranks] = await Promise.all([profileTask, rankTask]);
       if (!p) return null;
-      const r = ranks[0] || {};
+      const r: Partial<TableRow<'player_rankings'>> = ranks[0] ?? {};
 
       const nameChanged = Boolean(p.name_changed);
 
@@ -908,8 +1005,12 @@ export class AuthService {
         equippedBallId: p.equipped_ball_id || 'classic',
         equippedPitchId: p.equipped_pitch_id || 'pitch_cyber_default',
         allowDmFrom: p.allow_dm_from === 'all' || p.allow_dm_from === 'none' ? p.allow_dm_from : 'friends',
-        localKit: p.local_kit ?? null,
-        visitorKit: p.visitor_kit ?? null
+        localKit: (p.local_kit && typeof p.local_kit === 'object' && !Array.isArray(p.local_kit)
+          ? p.local_kit
+          : null) as Record<string, unknown> | null,
+        visitorKit: (p.visitor_kit && typeof p.visitor_kit === 'object' && !Array.isArray(p.visitor_kit)
+          ? p.visitor_kit
+          : null) as Record<string, unknown> | null
       };
     } catch (err) {
       console.warn('[AuthService] Error fetching full profile:', err);
@@ -944,18 +1045,18 @@ export class AuthService {
       return { success: false, error: 'La contraseña debe tener al menos 8 caracteres.' };
     }
 
-    let avail: { username_taken: boolean; email_taken: boolean } | null = null;
+    let avail: RpcReturns<'check_account_availability'> | null = null;
     try {
-      avail = await this.callRpc<{ username_taken: boolean; email_taken: boolean }>(
-        'check_account_availability',
-        { p_username: cleanUsername, p_email: cleanEmail }
-      );
-    } catch (err: any) {
+      avail = await this.callRpc('check_account_availability', {
+        p_username: cleanUsername,
+        p_email: cleanEmail
+      });
+    } catch (err: unknown) {
       return {
         success: false,
         error: isTimeoutError(err)
           ? 'Tiempo de espera agotado al verificar disponibilidad de la cuenta.'
-          : err?.message || 'Error al verificar disponibilidad de la cuenta.'
+          : getErrorMessage(err) || 'Error al verificar disponibilidad de la cuenta.'
       };
     }
     if (avail?.username_taken) {
@@ -985,16 +1086,16 @@ export class AuthService {
         },
         getUpstreamHttpTimeoutMs()
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
         error: isTimeoutError(err)
           ? 'Tiempo de espera agotado al registrar la cuenta. Inténtalo nuevamente.'
-          : err?.message || 'Error de conexión al registrar la cuenta.'
+          : getErrorMessage(err) || 'Error de conexión al registrar la cuenta.'
       };
     }
 
-    const parsedSignup = await safeParseJson<any>(signupRes);
+    const parsedSignup = await safeParseJson<GoTrueSignupResponse>(signupRes);
     const signupBody = parsedSignup.ok ? parsedSignup.data : null;
     if (!signupRes.ok) {
       const rawErr =
@@ -1085,28 +1186,18 @@ export class AuthService {
       console.warn('[AuthService] Falló verificación previa Supabase OTP:', err);
     }
 
-    let rpcResult: {
-      success: boolean;
-      user_id?: string;
-      username?: string;
-      error?: string;
-    };
+    let rpcResult: RpcReturns<'verify_account_code'>;
     try {
-      rpcResult = await this.callRpc<{
-        success: boolean;
-        user_id?: string;
-        username?: string;
-        error?: string;
-      }>('verify_account_code', {
+      rpcResult = await this.callRpc('verify_account_code', {
         p_email: cleanEmail,
         p_code: cleanCode
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
         error: isTimeoutError(err)
           ? 'Tiempo de espera agotado al verificar el código.'
-          : err?.message || 'Error al verificar el código.'
+          : getErrorMessage(err) || 'Error al verificar el código.'
       };
     }
 
@@ -1162,18 +1253,18 @@ export class AuthService {
     }
 
     const newCode = this.generateSixDigitCode();
-    let rpcRes: { success: boolean; error?: string };
+    let rpcRes: RpcReturns<'refresh_verification_code'>;
     try {
-      rpcRes = await this.callRpc<{ success: boolean; error?: string }>(
-        'refresh_verification_code',
-        { p_email: cleanEmail, p_new_code: newCode }
-      );
-    } catch (err: any) {
+      rpcRes = await this.callRpc('refresh_verification_code', {
+        p_email: cleanEmail,
+        p_new_code: newCode
+      });
+    } catch (err: unknown) {
       return {
         success: false,
         error: isTimeoutError(err)
           ? 'Tiempo de espera agotado al regenerar el código.'
-          : err?.message || 'No se pudo regenerar el código.'
+          : getErrorMessage(err) || 'No se pudo regenerar el código.'
       };
     }
     if (!rpcRes?.success) {
@@ -1204,27 +1295,15 @@ export class AuthService {
       return { success: false, error: 'Ingresa tu usuario/correo y contraseña.' };
     }
 
-    let resolved: {
-      found: boolean;
-      id?: string;
-      username?: string;
-      email?: string;
-      is_verified?: boolean;
-    } | null = null;
+    let resolved: RpcReturns<'resolve_login_identifier'> | null = null;
     try {
-      resolved = await this.callRpc<{
-        found: boolean;
-        id?: string;
-        username?: string;
-        email?: string;
-        is_verified?: boolean;
-      }>('resolve_login_identifier', { p_identifier: rawId });
-    } catch (err: any) {
+      resolved = await this.callRpc('resolve_login_identifier', { p_identifier: rawId });
+    } catch (err: unknown) {
       return {
         success: false,
         error: isTimeoutError(err)
           ? 'Tiempo de espera agotado al iniciar sesión. Inténtalo nuevamente.'
-          : err?.message || 'El servicio de autenticación no está disponible temporalmente.'
+          : getErrorMessage(err) || 'El servicio de autenticación no está disponible temporalmente.'
       };
     }
 
@@ -1244,16 +1323,16 @@ export class AuthService {
         },
         getUpstreamHttpTimeoutMs()
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
         error: isTimeoutError(err)
           ? 'Tiempo de espera agotado al iniciar sesión. Inténtalo nuevamente.'
-          : err?.message || 'Error de conexión al iniciar sesión.'
+          : getErrorMessage(err) || 'Error de conexión al iniciar sesión.'
       };
     }
 
-    const parsedToken = await safeParseJson<any>(tokenRes);
+    const parsedToken = await safeParseJson<GoTrueTokenResponse>(tokenRes);
     const tokenBody = parsedToken.ok ? parsedToken.data : null;
     if (!tokenRes.ok || !tokenBody?.access_token) {
       if (!tokenRes.ok && tokenRes.status >= 500) {
@@ -1353,7 +1432,7 @@ export class AuthService {
           if (bypassCache) this.sessionCache.delete(tokenKey);
           return null;
         }
-        const parsedUser = await safeParseJson<any>(userRes);
+        const parsedUser = await safeParseJson<GoTrueUserResponse>(userRes);
         const user = parsedUser.ok ? parsedUser.data : null;
         if (!user?.id) {
           if (bypassCache) this.sessionCache.delete(tokenKey);
@@ -1381,17 +1460,17 @@ export class AuthService {
     return verifyTask;
   }
 
-  private async callSafeRpc<T = any>(
-    fnName: string,
-    args: Record<string, unknown>,
+  private async callSafeRpc<Fn extends RpcName>(
+    fnName: Fn,
+    args: RpcArgs<Fn>,
     bearerToken?: string | null,
     defaultError: string = 'Operación no disponible.'
-  ): Promise<T> {
+  ): Promise<RpcReturns<Fn> | { success: false; error: string }> {
     try {
-      const res = await this.callRpc<T>(fnName, args, bearerToken ?? undefined, false);
-      return (res ?? { success: false, error: defaultError }) as T;
-    } catch (err: any) {
-      return { success: false, error: err?.message || defaultError } as T;
+      const res = await this.callRpc(fnName, args, bearerToken ?? undefined, false);
+      return res ?? { success: false, error: defaultError };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || defaultError };
     }
   }
 
@@ -1425,23 +1504,20 @@ export class AuthService {
     const task = (async (): Promise<CachedLeaderboardSlice> => {
       let entries: Array<LeaderboardEntry & { season_id?: string; season_name?: string }> = [];
       try {
-        entries = await this.callRpc<Array<LeaderboardEntry & { season_id?: string; season_name?: string }>>(
-          'get_leaderboard_v3',
-          {
-            p_category: safeCategory,
-            p_scope: safeScope,
-            p_season_id: normalizedSeasonId,
-            p_limit: clampedLimit
-          }
-        );
+        entries = await this.callRpc('get_leaderboard_v3', {
+          p_category: safeCategory,
+          p_scope: safeScope,
+          p_season_id: normalizedSeasonId,
+          p_limit: clampedLimit
+        });
       } catch {
         try {
-          entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard_v2', {
+          entries = await this.callRpc('get_leaderboard_v2', {
             category: safeCategory,
             limit_count: clampedLimit
           });
         } catch {
-          entries = await this.callRpc<LeaderboardEntry[]>('get_leaderboard', {
+          entries = await this.callRpc('get_leaderboard', {
             category: safeCategory,
             limit_count: clampedLimit
           });
@@ -1508,26 +1584,28 @@ export class AuthService {
       clampedLimit
     );
 
-    const personalRankPromise = normalizedPlayerId
-      ? (async (): Promise<any> => {
+    const personalRankPromise: Promise<
+      (LeaderboardEntry & { matches_played?: number; season_id?: string; season_name?: string }) | null
+    > = normalizedPlayerId
+      ? (async () => {
           try {
-            const summaryV3 = await this.callRpc<any[]>('get_player_rank_summary_v3', {
+            const summaryV3 = await this.callRpc('get_player_rank_summary_v3', {
               p_target_player_id: normalizedPlayerId,
               p_category: safeCategory,
               p_scope: safeScope,
               p_season_id: normalizedSeasonId
             });
             if (Array.isArray(summaryV3) && summaryV3.length > 0) {
-              return summaryV3[0];
+              return summaryV3[0] ?? null;
             }
             return null;
           } catch {
-            const summary = await this.callRpc<any[]>('get_player_rank_summary', {
+            const summary = await this.callRpc('get_player_rank_summary', {
               target_player_id: normalizedPlayerId,
               category: safeCategory
             });
             if (Array.isArray(summary) && summary.length > 0) {
-              return summary[0];
+              return summary[0] ?? null;
             }
             return null;
           }
@@ -1607,21 +1685,22 @@ export class AuthService {
     }
     try {
       const inList = uniqueIds.map((id) => encodeURIComponent(id)).join(',');
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/player_rankings?player_id=in.(${inList})&select=player_id,elo`,
-        { headers: this.buildHeaders(this.normalizeBearer(bearerToken), Boolean(this.serviceRoleKey)) },
-        getUpstreamHttpTimeoutMs()
+      const res = await selectFromTable<
+        'player_rankings',
+        Pick<TableRow<'player_rankings'>, 'player_id' | 'elo'>
+      >(
+        this.getPostgrestConfig(this.normalizeBearer(bearerToken), Boolean(this.serviceRoleKey)),
+        'player_rankings',
+        {
+          filter: `player_id=in.(${inList})`,
+          select: 'player_id,elo'
+        }
       );
-      if (!res.ok) {
-        return null;
-      }
-      const parsedRows = await safeParseJson<any[]>(res);
-      const rows = parsedRows.ok ? parsedRows.data : null;
-      if (!Array.isArray(rows)) {
+      if (!res.ok || !Array.isArray(res.data)) {
         return null;
       }
       const eloByPlayerId = new Map<string, number>();
-      for (const row of rows) {
+      for (const row of res.data) {
         const playerId = typeof row?.player_id === 'string' ? row.player_id.trim() : '';
         const elo = Number(row?.elo);
         if (playerId && Number.isFinite(elo)) {
@@ -1743,7 +1822,7 @@ export class AuthService {
     }
 
     try {
-      const rpcRes = await this.callRpc<{ success: boolean; status?: string; error?: string }>(
+      const rpcRes = await this.callRpc(
         'report_ranked_match',
         {
           p_match_token: params.matchToken,
@@ -1754,7 +1833,7 @@ export class AuthService {
           p_blue_score: Math.max(0, Math.round(params.blueScore || 0)),
           p_winner: params.winner || 'draw',
           p_status: status,
-          p_player_updates: playerUpdates
+          p_player_updates: playerUpdates as unknown as Json
         },
         this.normalizeBearer(params.accessToken),
         Boolean(this.serviceRoleKey)
@@ -1770,8 +1849,8 @@ export class AuthService {
         this.clearLeaderboardCache();
       }
       return rpcRes;
-    } catch (err: any) {
-      const errorMessage = err?.message || 'Error al registrar partida clasificatoria.';
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(err) || 'Error al registrar partida clasificatoria.';
       console.error('[AuthService] report_ranked_match RPC failed:', {
         hostUserId: params.hostUserId,
         stadiumId: params.stadiumId || verified.stadiumId || 'mediano',
@@ -1833,7 +1912,7 @@ export class AuthService {
     }
 
     try {
-      const res = await this.callRpc<{ success: boolean; error?: string }>(
+      const res = await this.callRpc(
         'admin_set_user_role',
         {
           p_target_username: cleanUsername,
@@ -1846,8 +1925,8 @@ export class AuthService {
         this.invalidateSessionCacheForUsername(cleanUsername);
       }
       return res;
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error al actualizar rol.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error al actualizar rol.' };
     }
   }
 
@@ -1873,7 +1952,7 @@ export class AuthService {
         return { success: false, error: 'No se pudo verificar la identidad del usuario.' };
       }
 
-      const rpcRes = await this.callRpc<{ success: boolean; error?: string }>(
+      const rpcRes = await this.callRpc(
         'delete_own_account',
         {},
         cleanToken,
@@ -1908,8 +1987,8 @@ export class AuthService {
       }
 
       return { success: false, error: rpcRes?.error || 'No se pudo completar la eliminación de la cuenta.' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error interno al eliminar la cuenta.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error interno al eliminar la cuenta.' };
     }
   }
 
@@ -1918,8 +1997,8 @@ export class AuthService {
     if (!cleanId) return null;
 
     try {
-      const rpc = await this.callRpc<any>('get_player_card', { p_target_user_id: cleanId });
-      if (rpc && rpc.found) {
+      const rpc = await this.callRpc('get_player_card', { p_target_user_id: cleanId });
+      if (rpc && rpc.found && rpc.id && rpc.username) {
         return {
           found: true,
           id: rpc.id,
@@ -2010,31 +2089,25 @@ export class AuthService {
       return { success: false, error: 'No puedes reportarte a ti mismo.' };
     }
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/player_reports`,
+      const res = await insertIntoTable(
+        this.getPostgrestConfig(accessToken || undefined, Boolean(this.serviceRoleKey)),
+        'player_reports',
         {
-          method: 'POST',
-          headers: {
-            ...this.buildHeaders(accessToken || undefined, Boolean(this.serviceRoleKey)),
-            Prefer: 'return=minimal'
-          },
-          body: JSON.stringify({
-            reporter_id: profile.id,
-            reported_id: payload.reportedId || null,
-            reported_nickname: payload.reportedNickname ? String(payload.reportedNickname).slice(0, 30) : null,
-            room_id: payload.roomId ? String(payload.roomId).slice(0, 32) : null,
-            reason: payload.reason,
-            details: payload.details ? String(payload.details).trim().slice(0, 500) : null
-          })
+          reporter_id: profile.id,
+          reported_id: payload.reportedId || null,
+          reported_nickname: payload.reportedNickname ? String(payload.reportedNickname).slice(0, 30) : null,
+          room_id: payload.roomId ? String(payload.roomId).slice(0, 32) : null,
+          reason: payload.reason,
+          details: payload.details ? String(payload.details).trim().slice(0, 500) : null
         },
-        getUpstreamHttpTimeoutMs()
+        { prefer: 'return=minimal' }
       );
       if (!res.ok) {
         return { success: false, error: 'No se pudo registrar el reporte.' };
       }
       return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error de red al enviar el reporte.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error de red al enviar el reporte.' };
     }
   }
 
@@ -2045,7 +2118,7 @@ export class AuthService {
     mode: 'casual' | 'ranked';
     durationSeconds: number;
     participants: MatchProgressionParticipant[];
-  }): Promise<{ success: boolean; players?: any[]; error?: string }> {
+  }): Promise<{ success: boolean; players?: Array<Record<string, unknown>>; error?: string }> {
     const verified = params.matchToken ? this.verifyMatchToken(params.matchToken) : null;
     if (!verified) {
       return { success: false, error: 'MatchToken inválido para progresión.' };
@@ -2115,20 +2188,20 @@ export class AuthService {
         saves: Math.max(0, Math.floor(p.saves || 0)),
         is_mvp: Boolean(p.isMvp)
       }));
-      const res = await this.callRpc<{ success: boolean; players?: any[]; error?: string }>(
+      const res = await this.callRpc(
         'grant_match_progression',
         {
           p_match_token: params.matchToken,
           p_mode: params.mode,
           p_duration_seconds: effectiveDurationSeconds,
-          p_player_updates: updates
+          p_player_updates: updates as unknown as Json
         },
         undefined,
         true
       );
       return res;
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error otorgando progresión.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error otorgando progresión.' };
     }
   }
 
@@ -2136,15 +2209,17 @@ export class AuthService {
     const clean = String(username || '').trim();
     if (!clean) return null;
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/profiles?username=ilike.${encodeURIComponent(clean)}&select=id&limit=1`,
-        { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) },
-        getUpstreamHttpTimeoutMs()
+      const res = await selectFromTable<'profiles', Pick<TableRow<'profiles'>, 'id'>>(
+        this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
+        'profiles',
+        {
+          filter: `username=ilike.${encodeURIComponent(clean)}`,
+          select: 'id',
+          limit: 1
+        }
       );
-      if (!res.ok) return null;
-      const parsed = await safeParseJson<Array<{ id?: string }>>(res);
-      if (!parsed.ok || !Array.isArray(parsed.data)) return null;
-      return parsed.data[0]?.id ?? null;
+      if (!res.ok || !Array.isArray(res.data)) return null;
+      return res.data[0]?.id ?? null;
     } catch {
       return null;
     }
@@ -2167,15 +2242,21 @@ export class AuthService {
 
     try {
       const nowIso = new Date().toISOString();
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/user_mutes?user_id=eq.${encodeURIComponent(cleanUserId)}&expires_at=gt.${encodeURIComponent(nowIso)}&select=expires_at,reason&order=expires_at.desc&limit=1`,
-        { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) },
-        getUpstreamHttpTimeoutMs()
+      const res = await selectFromTable<
+        'user_mutes',
+        Pick<TableRow<'user_mutes'>, 'expires_at' | 'reason'>
+      >(
+        this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
+        'user_mutes',
+        {
+          filter: `user_id=eq.${encodeURIComponent(cleanUserId)}&expires_at=gt.${encodeURIComponent(nowIso)}`,
+          select: 'expires_at,reason',
+          order: 'expires_at.desc',
+          limit: 1
+        }
       );
-      if (!res.ok) return { muted: false };
-      const parsed = await safeParseJson<Array<{ expires_at?: string; reason?: string }>>(res);
-      if (!parsed.ok || !Array.isArray(parsed.data)) return { muted: false };
-      const row = parsed.data[0];
+      if (!res.ok || !Array.isArray(res.data)) return { muted: false };
+      const row = res.data[0];
       if (!row?.expires_at) {
         this.setBoundedCacheEntry(
           this.globalMuteNegativeCache,
@@ -2207,7 +2288,7 @@ export class AuthService {
       return { success: false, error: 'No autenticado.' };
     }
     try {
-      const res = await this.callRpc<any>(
+      const res = await this.callRpc(
         'mute_user_global',
         {
           p_target_username: params.targetUsername,
@@ -2226,8 +2307,8 @@ export class AuthService {
         expiresAt: res?.expires_at,
         error: res?.error
       };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error al aplicar mute global.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error al aplicar mute global.' };
     }
   }
 
@@ -2247,27 +2328,21 @@ export class AuthService {
   ): Promise<void> {
     try {
       if (this.serviceRoleKey) {
-        await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/global_chat_messages`,
+        await insertIntoTable(
+          this.getPostgrestConfig(undefined, true),
+          'global_chat_messages',
           {
-            method: 'POST',
-            headers: {
-              ...this.buildHeaders(undefined, true),
-              Prefer: 'return=minimal'
-            },
-            body: JSON.stringify({
-              region: msg.region,
-              sender_id: msg.senderId,
-              sender_username: msg.senderUsername,
-              sender_level: msg.senderLevel,
-              sender_frame_id: msg.senderFrameId,
-              sender_tag_id: msg.senderTagId,
-              sender_avatar_url: msg.senderAvatarUrl,
-              sender_avatar_preset_id: msg.senderAvatarPresetId,
-              content: msg.content
-            })
+            region: msg.region,
+            sender_id: msg.senderId,
+            sender_username: msg.senderUsername,
+            sender_level: msg.senderLevel,
+            sender_frame_id: msg.senderFrameId,
+            sender_tag_id: msg.senderTagId,
+            sender_avatar_url: msg.senderAvatarUrl,
+            sender_avatar_preset_id: msg.senderAvatarPresetId,
+            content: msg.content
           },
-          getUpstreamHttpTimeoutMs()
+          { prefer: 'return=minimal' }
         );
         return;
       }
@@ -2284,7 +2359,7 @@ export class AuthService {
     }
   }
 
-  public async fetchGlobalChatHistory(region: string, limit: number = 50): Promise<any[]> {
+  public async fetchGlobalChatHistory(region: string, limit: number = 50): Promise<GlobalChatHistoryEntry[]> {
     const raw = String(region || 'canal_1').trim().toLowerCase();
     const safeChannel =
       raw === 'canal_2' || raw === '2' || raw === 'na'
@@ -2294,15 +2369,17 @@ export class AuthService {
           : 'canal_1';
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit || 50)));
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/global_chat_messages?region=eq.${safeChannel}&order=created_at.desc&limit=${safeLimit}`,
-        { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) },
-        getUpstreamHttpTimeoutMs()
+      const res = await selectFromTable(
+        this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
+        'global_chat_messages',
+        {
+          filter: `region=eq.${safeChannel}`,
+          order: 'created_at.desc',
+          limit: safeLimit
+        }
       );
-      if (!res.ok) return [];
-      const parsed = await safeParseJson<any[]>(res);
-      if (!parsed.ok || !Array.isArray(parsed.data)) return [];
-      const rows = parsed.data.reverse();
+      if (!res.ok || !Array.isArray(res.data)) return [];
+      const rows = [...res.data].reverse();
       return rows.map((r) => ({
         id: String(r.id),
         region: safeChannel,
@@ -2330,7 +2407,7 @@ export class AuthService {
     const cleanToken = String(accessToken || '').trim();
     if (!cleanToken) return { success: false, error: 'Sesión requerida para comprar.' };
     try {
-      const res = await this.callRpc<{ success: boolean; cosmetic_id?: string; coins?: number; error?: string }>(
+      const res = await this.callRpc(
         'purchase_cosmetic',
         { p_cosmetic_id: String(cosmeticId || '').trim() },
         cleanToken,
@@ -2340,8 +2417,8 @@ export class AuthService {
         this.invalidateSessionCacheForToken(cleanToken);
       }
       return res ?? { success: false, error: 'No se pudo completar la compra.' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error procesando la compra.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error procesando la compra.' };
     }
   }
 
@@ -2367,58 +2444,82 @@ export class AuthService {
     if (!profile) {
       return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No autenticado.' };
     }
-    const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey && !accessToken));
+    const socialConfig = this.getPostgrestConfig(
+      accessToken ?? undefined,
+      Boolean(this.serviceRoleKey && !accessToken)
+    );
     const uid = encodeURIComponent(profile.id);
     try {
       const [res, blocksRes] = await Promise.all([
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/friendships?or=(requester_id.eq.${uid},addressee_id.eq.${uid})&select=id,requester_id,addressee_id,status,created_at`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        ),
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/user_blocks?blocker_id=eq.${uid}&select=blocked_id,created_at`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        )
+        selectFromTable<
+          'friendships',
+          Pick<TableRow<'friendships'>, 'id' | 'requester_id' | 'addressee_id' | 'status' | 'created_at'>
+        >(socialConfig, 'friendships', {
+          filter: `or=(requester_id.eq.${uid},addressee_id.eq.${uid})`,
+          select: 'id,requester_id,addressee_id,status,created_at'
+        }),
+        selectFromTable<
+          'user_blocks',
+          Pick<TableRow<'user_blocks'>, 'blocked_id' | 'created_at'>
+        >(socialConfig, 'user_blocks', {
+          filter: `blocker_id=eq.${uid}`,
+          select: 'blocked_id,created_at'
+        })
       ]);
       if (!res.ok || !blocksRes.ok) {
         return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No disponible.' };
       }
-      const [parsedRows, parsedBlocks] = await Promise.all([
-        safeParseJson<Array<{ id: string; requester_id: string; addressee_id: string; status: string }>>(res),
-        safeParseJson<Array<{ blocked_id: string; created_at?: string }>>(blocksRes)
-      ]);
-      if (!parsedRows.ok || !Array.isArray(parsedRows.data) || !parsedBlocks.ok || !Array.isArray(parsedBlocks.data)) {
+      if (!res.jsonValid || !Array.isArray(res.data) || !blocksRes.jsonValid || !Array.isArray(blocksRes.data)) {
         return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'Respuesta inválida del servicio social.' };
       }
-      const rows = parsedRows.data;
-      const blockRows = parsedBlocks.data;
+      const rows = res.data;
+      const blockRows = blocksRes.data;
       const otherIds = Array.from(
         new Set([
           ...rows.map((r) => (r.requester_id === profile.id ? r.addressee_id : r.requester_id)),
           ...blockRows.map((b) => b.blocked_id)
         ])
       );
-      const profileMap = new Map<string, any>();
+      type SocialProfileProjection = Pick<
+        TableRow<'profiles'>,
+        'id' | 'username' | 'avatar_url' | 'avatar_preset_id' | 'equipped_frame_id' | 'equipped_tag_id' | 'level' | 'prestige'
+      >;
+      const profileMap = new Map<string, SocialProfileProjection>();
       if (otherIds.length > 0) {
         const inClause = otherIds.map((id) => encodeURIComponent(id)).join(',');
-        const pRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/profiles?id=in.(${inClause})&select=id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige`,
-          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) },
-          getUpstreamHttpTimeoutMs()
+        const pRes = await selectFromTable<'profiles', SocialProfileProjection>(
+          this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey)),
+          'profiles',
+          {
+            filter: `id=in.(${inClause})`,
+            select: 'id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige'
+          }
         );
-        if (pRes.ok) {
-          const parsedProfiles = await safeParseJson<any[]>(pRes);
-          const pRows = parsedProfiles.ok && Array.isArray(parsedProfiles.data) ? parsedProfiles.data : [];
-          for (const pr of pRows) profileMap.set(pr.id, pr);
+        if (pRes.ok && Array.isArray(pRes.data)) {
+          for (const pr of pRes.data) profileMap.set(pr.id, pr);
         }
       }
 
-      const friends: any[] = [];
-      const incomingRequests: any[] = [];
-      const outgoingRequests: any[] = [];
-      const blockedUsers: any[] = [];
+      const friends: Array<{
+        friendshipId: string;
+        userId: string;
+        username: string;
+        avatarUrl: string | null;
+        avatarPresetId: string;
+        equippedFrameId: string;
+        equippedTagId: string | null;
+        level: number;
+        prestige: number;
+      }> = [];
+      const incomingRequests: Array<{
+        friendshipId: string;
+        userId: string;
+        username: string;
+        avatarPresetId: string;
+        level: number;
+      }> = [];
+      const outgoingRequests: Array<{ friendshipId: string; userId: string; username: string }> = [];
+      const blockedUsers: Array<{ userId: string; username: string }> = [];
 
       for (const r of rows) {
         const otherId = r.requester_id === profile.id ? r.addressee_id : r.requester_id;
@@ -2458,13 +2559,13 @@ export class AuthService {
       }
 
       return { success: true, friends, incomingRequests, outgoingRequests, blockedUsers };
-    } catch (err: any) {
-      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: err?.message };
+    } catch (err: unknown) {
+      return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: getErrorMessage(err) };
     }
   }
 
   public async sendFriendRequest(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callSafeRpc<any>(
+    return this.callSafeRpc(
       'send_friend_request',
       { p_target_user_id: targetUserId },
       accessToken,
@@ -2477,7 +2578,7 @@ export class AuthService {
     friendshipId: string,
     action: 'accept' | 'reject'
   ) {
-    return this.callSafeRpc<any>(
+    return this.callSafeRpc(
       'respond_friend_request',
       { p_friendship_id: friendshipId, p_action: action },
       accessToken,
@@ -2486,7 +2587,7 @@ export class AuthService {
   }
 
   public async removeFriend(accessToken: string | null | undefined, targetUserId: string) {
-    const rpcRes = await this.callSafeRpc<any>(
+    const rpcRes = await this.callSafeRpc(
       'remove_friend',
       { p_target_user_id: targetUserId },
       accessToken,
@@ -2502,22 +2603,19 @@ export class AuthService {
     try {
       const a = encodeURIComponent(prof.id);
       const b = encodeURIComponent(targetUserId);
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/friendships?status=in.(accepted,pending)&or=(and(requester_id.eq.${a},addressee_id.eq.${b}),and(requester_id.eq.${b},addressee_id.eq.${a}))`,
-        {
-          method: 'DELETE',
-          headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
-        },
-        getUpstreamHttpTimeoutMs()
+      const res = await deleteFromTable(
+        this.getPostgrestConfig(accessToken, Boolean(this.serviceRoleKey)),
+        'friendships',
+        `status=in.(accepted,pending)&or=(and(requester_id.eq.${a},addressee_id.eq.${b}),and(requester_id.eq.${b},addressee_id.eq.${a}))`
       );
       return res.ok ? { success: true } : { success: false, error: 'No se pudo eliminar la amistad.' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error eliminando amistad.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error eliminando amistad.' };
     }
   }
 
   public async blockUser(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callSafeRpc<any>(
+    return this.callSafeRpc(
       'block_user',
       { p_target_user_id: targetUserId },
       accessToken,
@@ -2526,7 +2624,7 @@ export class AuthService {
   }
 
   public async unblockUser(accessToken: string | null | undefined, targetUserId: string) {
-    const rpcRes = await this.callSafeRpc<any>(
+    const rpcRes = await this.callSafeRpc(
       'unblock_user',
       { p_target_user_id: targetUserId },
       accessToken,
@@ -2539,25 +2637,22 @@ export class AuthService {
     const prof = await this.verifySession(accessToken);
     if (!prof) return { success: false, error: 'No autenticado.' };
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/user_blocks?blocker_id=eq.${encodeURIComponent(prof.id)}&blocked_id=eq.${encodeURIComponent(targetUserId)}`,
-        {
-          method: 'DELETE',
-          headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
-        },
-        getUpstreamHttpTimeoutMs()
+      const res = await deleteFromTable(
+        this.getPostgrestConfig(accessToken, Boolean(this.serviceRoleKey)),
+        'user_blocks',
+        `blocker_id=eq.${encodeURIComponent(prof.id)}&blocked_id=eq.${encodeURIComponent(targetUserId)}`
       );
       return res.ok ? { success: true } : { success: false, error: 'No se pudo desbloquear.' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error desbloqueando usuario.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error desbloqueando usuario.' };
     }
   }
 
-  public async searchPlayers(query: string, limit: number = 15): Promise<any[]> {
+  public async searchPlayers(query: string, limit: number = 15): Promise<RpcReturns<'search_players_by_username'>> {
     const clean = String(query || '').trim();
     if (clean.length < 2) return [];
     try {
-      const res = await this.callRpc<any[]>('search_players_by_username', {
+      const res = await this.callRpc('search_players_by_username', {
         p_query: clean,
         p_limit: Math.max(1, Math.min(25, limit))
       });
@@ -2571,7 +2666,7 @@ export class AuthService {
     accessToken: string | null | undefined,
     allowDmFrom: 'all' | 'friends' | 'none'
   ) {
-    return this.callSafeRpc<any>(
+    return this.callSafeRpc(
       'update_dm_privacy',
       { p_allow_dm_from: allowDmFrom },
       accessToken,
@@ -2579,27 +2674,63 @@ export class AuthService {
     );
   }
 
-  public async getClubLeaderboard(limit: number = 50): Promise<any[]> {
+  public async getClubLeaderboard(limit: number = 50): Promise<RpcReturns<'get_club_leaderboard'>> {
     try {
-      const res = await this.callRpc<any[]>('get_club_leaderboard', { p_limit: limit });
+      const res = await this.callRpc('get_club_leaderboard', { p_limit: limit });
       return Array.isArray(res) ? res : [];
     } catch {
       return [];
     }
   }
 
-  public async fetchClubsDirectory(query?: string): Promise<any[]> {
+  public async fetchClubsDirectory(
+    query?: string
+  ): Promise<
+    Array<
+      Pick<
+        TableRow<'clubs'>,
+        | 'id'
+        | 'name'
+        | 'acronym'
+        | 'crest_id'
+        | 'primary_color'
+        | 'secondary_color'
+        | 'accent_color'
+        | 'description'
+        | 'club_elo'
+        | 'matches_played'
+        | 'wins'
+      >
+    >
+  > {
     try {
-      const headers = this.buildHeaders(undefined, Boolean(this.serviceRoleKey));
-      let url = `${this.supabaseUrl}/rest/v1/clubs?select=id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins&order=club_elo.desc&limit=50`;
-      if (query && query.trim()) {
-        const clean = encodeURIComponent(`%${query.trim()}%`);
-        url += `&or=(name.ilike.${clean},acronym.ilike.${clean})`;
-      }
-      const res = await fetchWithTimeout(url, { headers }, getUpstreamHttpTimeoutMs());
-      if (!res.ok) return [];
-      const parsed = await safeParseJson<any[]>(res);
-      return parsed.ok && Array.isArray(parsed.data) ? parsed.data : [];
+      const filter =
+        query && query.trim()
+          ? `or=(name.ilike.${encodeURIComponent(`%${query.trim()}%`)},acronym.ilike.${encodeURIComponent(`%${query.trim()}%`)})`
+          : undefined;
+      const res = await selectFromTable<
+        'clubs',
+        Pick<
+          TableRow<'clubs'>,
+          | 'id'
+          | 'name'
+          | 'acronym'
+          | 'crest_id'
+          | 'primary_color'
+          | 'secondary_color'
+          | 'accent_color'
+          | 'description'
+          | 'club_elo'
+          | 'matches_played'
+          | 'wins'
+        >
+      >(this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)), 'clubs', {
+        select: 'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
+        order: 'club_elo.desc',
+        limit: 50,
+        filter
+      });
+      return res.ok && Array.isArray(res.data) ? res.data : [];
     } catch {
       return [];
     }
@@ -2631,16 +2762,20 @@ export class AuthService {
 
     const task = (async (): Promise<UserClubMembership | null> => {
       try {
-        const headers = this.buildHeaders(this.normalizeBearer(accessToken), Boolean(this.serviceRoleKey));
-        const res = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${encodeURIComponent(cleanUserId)}&select=club_id,role&limit=1`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
+        const res = await selectFromTable<
+          'club_members',
+          Pick<TableRow<'club_members'>, 'club_id' | 'role'>
+        >(
+          this.getPostgrestConfig(this.normalizeBearer(accessToken), Boolean(this.serviceRoleKey)),
+          'club_members',
+          {
+            filter: `user_id=eq.${encodeURIComponent(cleanUserId)}`,
+            select: 'club_id,role',
+            limit: 1
+          }
         );
-        if (!res.ok) return null;
-        const parsed = await safeParseJson<Array<{ club_id?: string; role?: string }>>(res);
-        if (!parsed.ok || !Array.isArray(parsed.data)) return null;
-        const row = parsed.data[0];
+        if (!res.ok || !Array.isArray(res.data)) return null;
+        const row = res.data[0];
         const membership: UserClubMembership | null = row?.club_id
           ? { clubId: String(row.club_id), role: String(row.role || 'member') }
           : null;
@@ -2664,41 +2799,47 @@ export class AuthService {
 
   public async fetchMyClubState(accessToken: string | null | undefined): Promise<{
     success: boolean;
-    club: any | null;
+    club: TableRow<'clubs'> | null;
     myRole: string | null;
-    members: any[];
-    announcements: any[];
-    invites: any[];
+    members: ClubMemberWithProfile[];
+    announcements: Array<TableRow<'club_announcements'>>;
+    invites: ClubInviteWithClub[];
   }> {
     const profile = await this.verifySession(accessToken);
     if (!profile) {
       return { success: false, club: null, myRole: null, members: [], announcements: [], invites: [] };
     }
-    const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+    const clubConfig = this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey));
     const uid = encodeURIComponent(profile.id);
     try {
+      type PendingInviteRow = Pick<TableRow<'club_invites'>, 'id' | 'club_id' | 'created_at'>;
+      type MyMemberRow = Pick<TableRow<'club_members'>, 'club_id' | 'role'>;
+      type InviteClubRow = Pick<
+        TableRow<'clubs'>,
+        'id' | 'name' | 'acronym' | 'crest_id' | 'primary_color' | 'accent_color'
+      >;
+      type ClubMemberRow = Pick<TableRow<'club_members'>, 'user_id' | 'role' | 'joined_at'>;
+      type MemberProfileRow = Pick<
+        TableRow<'profiles'>,
+        'id' | 'username' | 'avatar_url' | 'avatar_preset_id' | 'equipped_frame_id' | 'equipped_tag_id' | 'level' | 'prestige'
+      >;
+
       const [invRes, memRes] = await Promise.all([
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/club_invites?invitee_id=eq.${uid}&status=eq.pending&select=id,club_id,created_at`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        ),
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${uid}&select=club_id,role&limit=1`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        )
+        selectFromTable<'club_invites', PendingInviteRow>(clubConfig, 'club_invites', {
+          filter: `invitee_id=eq.${uid}&status=eq.pending`,
+          select: 'id,club_id,created_at'
+        }),
+        selectFromTable<'club_members', MyMemberRow>(clubConfig, 'club_members', {
+          filter: `user_id=eq.${uid}`,
+          select: 'club_id,role',
+          limit: 1
+        })
       ]);
 
-      const [parsedInvites, parsedMem] = await Promise.all([
-        invRes.ok ? safeParseJson<any[]>(invRes) : Promise.resolve(null),
-        memRes.ok ? safeParseJson<any[]>(memRes) : Promise.resolve(null)
-      ]);
+      const rawInvites = invRes.ok && Array.isArray(invRes.data) ? invRes.data : [];
+      const myMemRows = memRes.ok && Array.isArray(memRes.data) ? memRes.data : [];
 
-      const rawInvites = parsedInvites?.ok && Array.isArray(parsedInvites.data) ? parsedInvites.data : [];
-      const myMemRows = parsedMem?.ok && Array.isArray(parsedMem.data) ? parsedMem.data : [];
-
-      if (memRes.ok && parsedMem?.ok && Array.isArray(parsedMem.data)) {
+      if (memRes.ok && memRes.jsonValid && Array.isArray(memRes.data)) {
         const membership: UserClubMembership | null = myMemRows[0]?.club_id
           ? { clubId: String(myMemRows[0].club_id), role: String(myMemRows[0].role || 'member') }
           : null;
@@ -2713,17 +2854,15 @@ export class AuthService {
       const uniqueInviteClubIds = Array.from(
         new Set(rawInvites.map((inv) => String(inv?.club_id || '').trim()).filter(Boolean))
       );
-      const fetchInviteClubsTask = async (): Promise<Map<string, any>> => {
-        const clubMap = new Map<string, any>();
+      const fetchInviteClubsTask = async (): Promise<Map<string, InviteClubRow>> => {
+        const clubMap = new Map<string, InviteClubRow>();
         if (uniqueInviteClubIds.length === 0) return clubMap;
         const inClause = uniqueInviteClubIds.map((id) => encodeURIComponent(id)).join(',');
-        const cRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/clubs?id=in.(${inClause})&select=id,name,acronym,crest_id,primary_color,accent_color`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        );
-        const parsedClubs = cRes.ok ? await safeParseJson<any[]>(cRes) : null;
-        const cRows = parsedClubs?.ok && Array.isArray(parsedClubs.data) ? parsedClubs.data : [];
+        const cRes = await selectFromTable<'clubs', InviteClubRow>(clubConfig, 'clubs', {
+          filter: `id=in.(${inClause})`,
+          select: 'id,name,acronym,crest_id,primary_color,accent_color'
+        });
+        const cRows = cRes.ok && Array.isArray(cRes.data) ? cRes.data : [];
         for (const c of cRows) {
           if (c?.id !== undefined && c?.id !== null) {
             clubMap.set(String(c.id), c);
@@ -2734,7 +2873,7 @@ export class AuthService {
 
       if (!myMemRows[0]) {
         const inviteClubMap = await fetchInviteClubsTask();
-        const invites = rawInvites.map((inv) => ({
+        const invites: ClubInviteWithClub[] = rawInvites.map((inv) => ({
           ...inv,
           club: inviteClubMap.get(String(inv?.club_id || '')) ?? null
         }));
@@ -2746,53 +2885,48 @@ export class AuthService {
 
       const [inviteClubMap, clubRes, membersRes, annRes] = await Promise.all([
         fetchInviteClubsTask(),
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/clubs?id=eq.${encodeURIComponent(clubId)}&select=*&limit=1`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        ),
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/club_members?club_id=eq.${encodeURIComponent(clubId)}&select=user_id,role,joined_at`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        ),
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/club_announcements?club_id=eq.${encodeURIComponent(clubId)}&order=created_at.desc&limit=10`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
-        )
+        selectFromTable(clubConfig, 'clubs', {
+          filter: `id=eq.${encodeURIComponent(clubId)}`,
+          select: '*',
+          limit: 1
+        }),
+        selectFromTable<'club_members', ClubMemberRow>(clubConfig, 'club_members', {
+          filter: `club_id=eq.${encodeURIComponent(clubId)}`,
+          select: 'user_id,role,joined_at'
+        }),
+        selectFromTable(clubConfig, 'club_announcements', {
+          filter: `club_id=eq.${encodeURIComponent(clubId)}`,
+          order: 'created_at.desc',
+          limit: 10
+        })
       ]);
 
-      const invites = rawInvites.map((inv) => ({
+      const invites: ClubInviteWithClub[] = rawInvites.map((inv) => ({
         ...inv,
         club: inviteClubMap.get(String(inv?.club_id || '')) ?? null
       }));
 
-      const [parsedClubRows, parsedMemList, parsedAnn] = await Promise.all([
-        clubRes.ok ? safeParseJson<any[]>(clubRes) : Promise.resolve(null),
-        membersRes.ok ? safeParseJson<any[]>(membersRes) : Promise.resolve(null),
-        annRes.ok ? safeParseJson<any[]>(annRes) : Promise.resolve(null)
-      ]);
-      const clubRows = parsedClubRows?.ok && Array.isArray(parsedClubRows.data) ? parsedClubRows.data : [];
-      const memList = parsedMemList?.ok && Array.isArray(parsedMemList.data) ? parsedMemList.data : [];
-      const announcements = parsedAnn?.ok && Array.isArray(parsedAnn.data) ? parsedAnn.data : [];
+      const clubRows = clubRes.ok && Array.isArray(clubRes.data) ? clubRes.data : [];
+      const memList = membersRes.ok && Array.isArray(membersRes.data) ? membersRes.data : [];
+      const announcements = annRes.ok && Array.isArray(annRes.data) ? annRes.data : [];
 
       const memberIds = memList.map((m) => m.user_id);
-      const profMap = new Map<string, any>();
+      const profMap = new Map<string, MemberProfileRow>();
       if (memberIds.length > 0) {
-        const pRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/profiles?id=in.(${memberIds.map(encodeURIComponent).join(',')})&select=id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige`,
-          { headers: this.buildHeaders(undefined, Boolean(this.serviceRoleKey)) },
-          getUpstreamHttpTimeoutMs()
+        const pRes = await selectFromTable<'profiles', MemberProfileRow>(
+          this.getPostgrestConfig(undefined, Boolean(this.serviceRoleKey)),
+          'profiles',
+          {
+            filter: `id=in.(${memberIds.map(encodeURIComponent).join(',')})`,
+            select: 'id,username,avatar_url,avatar_preset_id,equipped_frame_id,equipped_tag_id,level,prestige'
+          }
         );
-        if (pRes.ok) {
-          const parsedProfs = await safeParseJson<any[]>(pRes);
-          const pRows = parsedProfs.ok && Array.isArray(parsedProfs.data) ? parsedProfs.data : [];
-          for (const pr of pRows) profMap.set(pr.id, pr);
+        if (pRes.ok && Array.isArray(pRes.data)) {
+          for (const pr of pRes.data) profMap.set(pr.id, pr);
         }
       }
 
-      const members = memList.map((m) => {
+      const members: ClubMemberWithProfile[] = memList.map((m) => {
         const pr = profMap.get(m.user_id);
         return {
           userId: m.user_id,
@@ -2826,7 +2960,7 @@ export class AuthService {
       description?: string;
     }
   ) {
-    const res = await this.callSafeRpc<any>(
+    const res = await this.callSafeRpc(
       'create_club',
       {
         p_name: payload.name,
@@ -2847,11 +2981,11 @@ export class AuthService {
   }
 
   public async inviteToClub(accessToken: string | null | undefined, targetUserId: string) {
-    return this.callSafeRpc<any>('invite_to_club', { p_target_user_id: targetUserId }, accessToken, 'No se pudo invitar.');
+    return this.callSafeRpc('invite_to_club', { p_target_user_id: targetUserId }, accessToken, 'No se pudo invitar.');
   }
 
   public async respondClubInvite(accessToken: string | null | undefined, inviteId: string, accept: boolean) {
-    const res = await this.callSafeRpc<any>(
+    const res = await this.callSafeRpc(
       'respond_club_invite',
       { p_invite_id: inviteId, p_accept: accept },
       accessToken,
@@ -2876,11 +3010,11 @@ export class AuthService {
     if (!accessToken) {
       return { success: false, error: 'Sesión requerida para guardar equipaciones.' };
     }
-    const res = await this.callSafeRpc<any>(
+    const res = await this.callSafeRpc(
       'save_user_kits',
       {
-        p_local_kit: localKit ?? null,
-        p_visitor_kit: visitorKit ?? null
+        p_local_kit: (localKit ?? null) as Json,
+        p_visitor_kit: (visitorKit ?? null) as Json
       },
       accessToken,
       'No se pudieron guardar las equipaciones en la nube.'
@@ -2911,7 +3045,7 @@ export class AuthService {
       kitAway?: Record<string, unknown> | null;
     }
   ) {
-    return this.callSafeRpc<any>(
+    return this.callSafeRpc(
       'update_club_identity',
       {
         p_description: payload.description ?? null,
@@ -2920,8 +3054,8 @@ export class AuthService {
         p_secondary_color: payload.secondaryColor ?? null,
         p_accent_color: payload.accentColor ?? null,
         p_outline_color: payload.outlineColor ?? null,
-        p_kit_home: payload.kitHome ?? null,
-        p_kit_away: payload.kitAway ?? null
+        p_kit_home: (payload.kitHome ?? null) as Json,
+        p_kit_away: (payload.kitAway ?? null) as Json
       },
       accessToken,
       'No se pudo actualizar la identidad del club.'
@@ -2933,7 +3067,7 @@ export class AuthService {
     targetUserId: string,
     role: 'captain' | 'member'
   ) {
-    const res = await this.callSafeRpc<any>(
+    const res = await this.callSafeRpc(
       'promote_club_member',
       { p_target_user_id: targetUserId, p_role: role },
       accessToken,
@@ -2949,7 +3083,7 @@ export class AuthService {
     accessToken: string | null | undefined,
     targetUserId?: string | null
   ) {
-    const rpcRes = await this.callSafeRpc<any>(
+    const rpcRes = await this.callSafeRpc(
       'leave_or_kick_club_member',
       { p_target_user_id: targetUserId ?? null },
       accessToken,
@@ -2970,21 +3104,18 @@ export class AuthService {
     if (!prof) return { success: false, error: 'No autenticado.' };
     const uid = targetUserId || prof.id;
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/club_members?user_id=eq.${encodeURIComponent(uid)}`,
-        {
-          method: 'DELETE',
-          headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
-        },
-        getUpstreamHttpTimeoutMs()
+      const res = await deleteFromTable(
+        this.getPostgrestConfig(accessToken, Boolean(this.serviceRoleKey)),
+        'club_members',
+        `user_id=eq.${encodeURIComponent(uid)}`
       );
       if (res.ok) {
         this.invalidateClubMembershipCache(uid);
         return { success: true };
       }
       return { success: false, error: 'No se pudo completar la operación.' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error en miembro de club.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error en miembro de club.' };
     }
   }
 
@@ -3000,24 +3131,20 @@ export class AuthService {
       return { success: false, error: 'Solo Presidente o Capitanes pueden fijar anuncios.' };
     }
     try {
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/club_announcements`,
+      const res = await insertIntoTable(
+        this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey)),
+        'club_announcements',
         {
-          method: 'POST',
-          headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)),
-          body: JSON.stringify({
-            club_id: membership.clubId,
-            author_id: profile.id,
-            title: String(title || '').trim().slice(0, 80),
-            content: String(content || '').trim().slice(0, 400),
-            pinned: true
-          })
-        },
-        getUpstreamHttpTimeoutMs()
+          club_id: membership.clubId,
+          author_id: profile.id,
+          title: String(title || '').trim().slice(0, 80),
+          content: String(content || '').trim().slice(0, 400),
+          pinned: true
+        }
       );
       return res.ok ? { success: true } : { success: false, error: 'No se pudo publicar el anuncio.' };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Error publicando anuncio.' };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err) || 'Error publicando anuncio.' };
     }
   }
 
@@ -3029,14 +3156,11 @@ export class AuthService {
   ): Promise<void> {
     try {
       if (this.serviceRoleKey) {
-        await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/club_messages`,
-          {
-            method: 'POST',
-            headers: { ...this.buildHeaders(undefined, true), Prefer: 'return=minimal' },
-            body: JSON.stringify({ club_id: clubId, sender_id: senderId, content })
-          },
-          getUpstreamHttpTimeoutMs()
+        await insertIntoTable(
+          this.getPostgrestConfig(undefined, true),
+          'club_messages',
+          { club_id: clubId, sender_id: senderId, content },
+          { prefer: 'return=minimal' }
         );
         return;
       }
@@ -3053,19 +3177,22 @@ export class AuthService {
     }
   }
 
-  public async fetchClubMessages(accessToken: string | null | undefined, clubId: string): Promise<any[]> {
+  public async fetchClubMessages(
+    accessToken: string | null | undefined,
+    clubId: string
+  ): Promise<Array<TableRow<'club_messages'>>> {
     try {
-      const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/club_messages?club_id=eq.${encodeURIComponent(clubId)}&order=created_at.desc&limit=150`,
-        { headers },
-        getUpstreamHttpTimeoutMs()
+      const res = await selectFromTable(
+        this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey)),
+        'club_messages',
+        {
+          filter: `club_id=eq.${encodeURIComponent(clubId)}`,
+          order: 'created_at.desc',
+          limit: 150
+        }
       );
-      if (!res.ok) return [];
-      const parsed = await safeParseJson<any[]>(res);
-      if (!parsed.ok || !Array.isArray(parsed.data)) return [];
-      const rows = parsed.data.reverse();
-      return rows;
+      if (!res.ok || !Array.isArray(res.data)) return [];
+      return [...res.data].reverse();
     } catch {
       return [];
     }
@@ -3076,7 +3203,7 @@ export class AuthService {
     receiverId: string,
     content: string
   ) {
-    return this.callSafeRpc<any>(
+    return this.callSafeRpc(
       'send_direct_message',
       { p_receiver_id: receiverId, p_content: content },
       accessToken,
@@ -3084,7 +3211,10 @@ export class AuthService {
     );
   }
 
-  public async fetchDirectMessages(accessToken: string | null | undefined, peerUserId: string): Promise<any[]> {
+  public async fetchDirectMessages(
+    accessToken: string | null | undefined,
+    peerUserId: string
+  ): Promise<DirectMessageEntry[]> {
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const cleanPeerId = String(peerUserId || '').trim();
     const cleanToken = this.normalizeBearer(accessToken);
@@ -3094,21 +3224,24 @@ export class AuthService {
     try {
       const b = encodeURIComponent(cleanPeerId);
       const [rpcRows, peerRes] = await Promise.all([
-        this.callRpc<any[]>(
+        this.callRpc(
           'get_direct_messages',
           { p_peer_user_id: cleanPeerId, p_limit: 80 },
           cleanToken,
           false
         ),
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${b}&select=id,username&limit=1`,
-          { headers: this.buildHeaders(cleanToken, Boolean(this.serviceRoleKey)) },
-          getUpstreamHttpTimeoutMs()
+        selectFromTable<'profiles', Pick<TableRow<'profiles'>, 'id' | 'username'>>(
+          this.getPostgrestConfig(cleanToken, Boolean(this.serviceRoleKey)),
+          'profiles',
+          {
+            filter: `id=eq.${b}`,
+            select: 'id,username',
+            limit: 1
+          }
         )
       ]);
       if (!Array.isArray(rpcRows)) return [];
-      const parsedPeer = peerRes.ok ? await safeParseJson<any[]>(peerRes) : null;
-      const peerRows = parsedPeer?.ok && Array.isArray(parsedPeer.data) ? parsedPeer.data : [];
+      const peerRows = peerRes.ok && Array.isArray(peerRes.data) ? peerRes.data : [];
       const peerUsername = String(peerRows[0]?.username || 'Jugador');
       const rows = [...rpcRows].reverse();
       return rows.map((r) => ({
@@ -3131,34 +3264,31 @@ export class AuthService {
     }
     try {
       const uid = encodeURIComponent(profile.id);
-      const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey));
-      const res = await fetchWithTimeout(
-        `${this.supabaseUrl}/rest/v1/direct_messages?or=(sender_id.eq.${uid},receiver_id.eq.${uid})&order=created_at.desc&limit=150`,
-        { headers },
-        getUpstreamHttpTimeoutMs()
-      );
-      if (!res.ok) {
+      const dmConfig = this.getPostgrestConfig(accessToken ?? undefined, Boolean(this.serviceRoleKey));
+      const res = await selectFromTable(dmConfig, 'direct_messages', {
+        filter: `or=(sender_id.eq.${uid},receiver_id.eq.${uid})`,
+        order: 'created_at.desc',
+        limit: 150
+      });
+      if (!res.ok || !Array.isArray(res.data)) {
         return { success: false, threadsByPeerId: {}, usernamesById: {} };
       }
-      const parsedRows = await safeParseJson<any[]>(res);
-      if (!parsedRows.ok || !Array.isArray(parsedRows.data)) {
-        return { success: false, threadsByPeerId: {}, usernamesById: {} };
-      }
-      const rows = parsedRows.data.reverse();
+      const rows = [...res.data].reverse();
       const peerIds = Array.from(
         new Set(rows.map((r) => (String(r.sender_id) === profile.id ? String(r.receiver_id) : String(r.sender_id))))
       );
       const usernamesById: Record<string, string> = {};
       if (peerIds.length > 0) {
-        const pRes = await fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/profiles?id=in.(${peerIds.map(encodeURIComponent).join(',')})&select=id,username`,
-          { headers },
-          getUpstreamHttpTimeoutMs()
+        const pRes = await selectFromTable<'profiles', Pick<TableRow<'profiles'>, 'id' | 'username'>>(
+          dmConfig,
+          'profiles',
+          {
+            filter: `id=in.(${peerIds.map(encodeURIComponent).join(',')})`,
+            select: 'id,username'
+          }
         );
-        if (pRes.ok) {
-          const parsedProfiles = await safeParseJson<any[]>(pRes);
-          const pRows = parsedProfiles.ok && Array.isArray(parsedProfiles.data) ? parsedProfiles.data : [];
-          for (const pr of pRows) {
+        if (pRes.ok && Array.isArray(pRes.data)) {
+          for (const pr of pRes.data) {
             usernamesById[String(pr.id)] = String(pr.username || 'Jugador');
           }
         }

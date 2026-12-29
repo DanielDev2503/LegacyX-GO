@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Stadium } from '../../../core/src/entities/Stadium';
+import { Stadium } from '@legacyx/core';
 import { Camera } from '../../src/renderer/Camera';
 import { MinimapRenderer, DEFAULT_MINIMAP_SETTINGS } from '../../src/renderer/MinimapRenderer';
 import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';

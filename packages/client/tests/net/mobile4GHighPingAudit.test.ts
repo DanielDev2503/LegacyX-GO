@@ -200,7 +200,7 @@ describe('4G Mobile High-Ping (260 ms RTT + ±40 ms Jitter + 3–5% Loss) Verifi
       client.sendInput(mask, tick, null, 0);
       expect(sentBuffer).not.toBeNull();
       if (tick >= 4) {
-        expect((sentBuffer as ArrayBuffer).byteLength).toBe(2 + 4 * 9);
+        expect((sentBuffer as unknown as ArrayBuffer).byteLength).toBe(2 + 4 * 9);
       }
 
       // Forzar pérdida determinista de 3 paquetes consecutivos (ticks 50, 51, 52) para verificar recuperación via paquete 53

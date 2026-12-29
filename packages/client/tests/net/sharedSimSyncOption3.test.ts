@@ -51,14 +51,14 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
     host.consumePendingInputs(out);
     // Latest seq 3 is used immediately while rising edges from seq 2 are preserved once!
     expect(out.get(2)!.sequence).toBe(3);
-    expect((out.get(2)!.inputMask & INPUT_FLAG_KICK) !== 0).toBe(true);
-    expect((out.get(2)!.inputMask & INPUT_FLAG_DASH) !== 0).toBe(true);
+    expect(((out.get(2)!.inputMask ?? 0) & INPUT_FLAG_KICK) !== 0).toBe(true);
+    expect(((out.get(2)!.inputMask ?? 0) & INPUT_FLAG_DASH) !== 0).toBe(true);
 
     // Next tick consumes without re-firing Kick/Dash latches
     out.clear();
     host.consumePendingInputs(out);
-    expect((out.get(2)!.inputMask & INPUT_FLAG_KICK) !== 0).toBe(false);
-    expect((out.get(2)!.inputMask & INPUT_FLAG_DASH) !== 0).toBe(false);
+    expect(((out.get(2)!.inputMask ?? 0) & INPUT_FLAG_KICK) !== 0).toBe(false);
+    expect(((out.get(2)!.inputMask ?? 0) & INPUT_FLAG_DASH) !== 0).toBe(false);
 
     // Late duplicate seq 2 rescued by 4x redundancy (after seq 3 was consumed) does NOT double-fire an already-consumed edge
     // unless rescued before any newer kick/dash cycle; wait: old sequence below seq 3 with kick=true will never re-fire if seq 2 already ran
@@ -66,8 +66,8 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
     host.recordLatestRemoteInput(2, INPUT_FLAG_RIGHT, 4, null, 0);
     out.clear();
     host.consumePendingInputs(out);
-    expect((out.get(2)!.inputMask & INPUT_FLAG_KICK) !== 0).toBe(false);
-    expect((out.get(2)!.inputMask & INPUT_FLAG_DASH) !== 0).toBe(false);
+    expect(((out.get(2)!.inputMask ?? 0) & INPUT_FLAG_KICK) !== 0).toBe(false);
+    expect(((out.get(2)!.inputMask ?? 0) & INPUT_FLAG_DASH) !== 0).toBe(false);
 
     host.destroy();
   });

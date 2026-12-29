@@ -129,10 +129,20 @@ describe('AuthService social blocks integration with public.user_blocks', () => 
     vi.spyOn(svc, 'verifySession').mockResolvedValue({
       id: 'user-a',
       username: 'PlayerA',
+      displayName: 'PlayerA',
       email: 'a@example.com',
       role: 'jugador',
       isVerified: true,
-      nameChanged: false
+      nameChanged: false,
+      elo: 1000,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      goals: 0,
+      assists: 0,
+      saves: 0,
+      mvpCount: 0
     });
 
     const requestedUrls: string[] = [];
@@ -180,10 +190,20 @@ describe('AuthService social blocks integration with public.user_blocks', () => 
     vi.spyOn(svc, 'verifySession').mockResolvedValue({
       id: 'user-b',
       username: 'PlayerB',
+      displayName: 'PlayerB',
       email: 'b@example.com',
       role: 'jugador',
       isVerified: true,
-      nameChanged: false
+      nameChanged: false,
+      elo: 1000,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      goals: 0,
+      assists: 0,
+      saves: 0,
+      mvpCount: 0
     });
 
     const calls: Array<{ url: string; method?: string }> = [];
@@ -219,10 +239,20 @@ describe('AuthService social blocks integration with public.user_blocks', () => 
     vi.spyOn(svc, 'verifySession').mockResolvedValue({
       id: 'user-a',
       username: 'PlayerA',
+      displayName: 'PlayerA',
       email: 'a@example.com',
       role: 'jugador',
       isVerified: true,
-      nameChanged: false
+      nameChanged: false,
+      elo: 1000,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      goals: 0,
+      assists: 0,
+      saves: 0,
+      mvpCount: 0
     });
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {

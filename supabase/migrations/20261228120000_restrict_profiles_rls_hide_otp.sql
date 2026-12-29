@@ -547,5 +547,13 @@ GRANT EXECUTE ON FUNCTION public.get_leaderboard_v3(text, text, text, integer) T
 GRANT EXECUTE ON FUNCTION public.get_leaderboard_paged(text, integer, integer) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_player_rank_summary(uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_player_rank_summary_v3(uuid, text, text, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.check_account_availability(text, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.resolve_login_identifier(text) TO anon, authenticated;
+DO $$
+BEGIN
+  IF to_regprocedure('public.check_account_availability(text, text)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.check_account_availability(text, text) TO anon, authenticated;
+  END IF;
+
+  IF to_regprocedure('public.resolve_login_identifier(text)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.resolve_login_identifier(text) TO anon, authenticated;
+  END IF;
+END $$;

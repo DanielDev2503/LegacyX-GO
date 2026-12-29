@@ -169,7 +169,7 @@ export class GameApp {
 
   constructor(signaling: SignalingClient = sharedSignaling) {
     this.signaling = signaling;
-    this.signaling.setUserId(userProfile.id ?? null, userProfile.jwt ?? null);
+    this.signaling.setUserId(userProfile?.id ?? null, userProfile?.jwt ?? null);
 
     gameUI.onLeaveRoom = () => this.leaveCurrentRoom();
     gameUI.onRoomConfigChanged = (patch: RoomConfigPatch) => this.updateRoomConfig(patch);

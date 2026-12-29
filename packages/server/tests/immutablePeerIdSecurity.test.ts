@@ -218,7 +218,7 @@ describe('Immutable Server-Assigned Peer IDs — Anti-Spoofing Security Suite', 
     const srv = await createTestServer();
     cleanups.push(() => srv.close());
 
-    const verifySpy = vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+    const verifySpy = vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'secret-host-jwt-token') {
         return {
           id: 'rep-host-uuid',
