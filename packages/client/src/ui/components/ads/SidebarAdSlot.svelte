@@ -1,29 +1,35 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { adManager } from '../../../ads/AdManager.svelte.js';
+  import { requestSidebarAdSlot } from '../../../ads/adsenseLoader.js';
 
   let isWideDesktop = $state(false);
   let pushedOnce = false;
 
   onMount(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    let destroyed = false;
     const mq = window.matchMedia('(min-width: 1280px)');
     const sync = () => {
       isWideDesktop = mq.matches;
       if (isWideDesktop && !adManager.config.testMode && adManager.config.adsenseSidebarSlot && !pushedOnce) {
         pushedOnce = true;
-        try {
-          const w = window as unknown as { adsbygoogle?: unknown[] };
-          w.adsbygoogle = w.adsbygoogle || [];
-          w.adsbygoogle.push({});
-        } catch {
-          // Ignore adblock / script errors
-        }
+        void requestSidebarAdSlot({
+          isWideDesktop,
+          testMode: adManager.config.testMode,
+          adsenseClientId: adManager.config.adsenseClientId,
+          adsenseSidebarSlot: adManager.config.adsenseSidebarSlot,
+          isAlive: () => !destroyed && mq.matches,
+          afterLoad: () => tick()
+        });
       }
     };
     sync();
     mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    return () => {
+      destroyed = true;
+      mq.removeEventListener('change', sync);
+    };
   });
 </script>
 

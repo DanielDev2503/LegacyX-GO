@@ -3,8 +3,9 @@ import { soundFX } from '../audio/SoundFX.js';
 import { musicPlayer } from '../audio/MusicPlayer.svelte.js';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
 import { trackEvent } from '../analytics/analytics.js';
+import { DEFAULT_ADSENSE_CLIENT_ID, loadAdSenseScript } from './adsenseLoader.js';
 
-export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-9584137317826819';
+export { DEFAULT_ADSENSE_CLIENT_ID };
 export const DEFAULT_ADMOB_TEST_INTERSTITIAL_ID = 'ca-app-pub-3940256099942544/1033173712';
 export const DEFAULT_ADMOB_TEST_REWARDED_ID = 'ca-app-pub-3940256099942544/5224354917';
 export const DEFAULT_SUPABASE_URL = 'https://jeopwutoxmaagxlebpsl.supabase.co';
@@ -52,6 +53,7 @@ export interface AdManagerDeps {
   showNativeInterstitial?: (adId: string, testing: boolean) => Promise<void>;
   showNativeRewarded?: (adId: string, testing: boolean) => Promise<boolean>;
   showWebH5Ad?: (kind: 'interstitial' | 'rewarded') => Promise<boolean>;
+  loadAdSenseScript?: (clientId: string) => Promise<boolean>;
 }
 
 function nonEmpty(raw: unknown, fallback: string): string {
@@ -126,6 +128,7 @@ export class AdManager {
   private readonly customNativeInterstitial?: (adId: string, testing: boolean) => Promise<void>;
   private readonly customNativeRewarded?: (adId: string, testing: boolean) => Promise<boolean>;
   private readonly customWebH5Ad?: (kind: 'interstitial' | 'rewarded') => Promise<boolean>;
+  private readonly loadAdSenseScriptFn: (clientId: string) => Promise<boolean>;
 
   private lastInterstitialAtMs = 0;
   private admobInitialized = false;
@@ -155,6 +158,7 @@ export class AdManager {
     this.customNativeInterstitial = deps.showNativeInterstitial;
     this.customNativeRewarded = deps.showNativeRewarded;
     this.customWebH5Ad = deps.showWebH5Ad;
+    this.loadAdSenseScriptFn = deps.loadAdSenseScript ?? ((clientId) => loadAdSenseScript(clientId));
   }
 
   public getInterstitialCooldownMs(): number {
@@ -296,17 +300,30 @@ export class AdManager {
     resolver?.(Boolean(completed));
   }
 
-  private runWebH5AdBreak(kind: 'interstitial' | 'rewarded'): Promise<boolean> {
+  private async runWebH5AdBreak(kind: 'interstitial' | 'rewarded'): Promise<boolean> {
     if (this.customWebH5Ad) {
       return this.customWebH5Ad(kind);
     }
-    const w = typeof window !== 'undefined' ? (window as unknown as {
-      adBreak?: (opts: Record<string, unknown>) => void;
-    }) : undefined;
-
-    const adBreak = w?.adBreak;
-    if (!w || typeof adBreak !== 'function' || this.config.testMode) {
+    if (this.config.testMode) {
       return this.openTestOverlay(kind);
+    }
+    if (typeof window === 'undefined' || this.isNativeFn()) {
+      return false;
+    }
+
+    let scriptLoaded = false;
+    try {
+      scriptLoaded = await this.loadAdSenseScriptFn(this.config.adsenseClientId);
+    } catch {
+      scriptLoaded = false;
+    }
+
+    const w = window as unknown as {
+      adBreak?: (opts: Record<string, unknown>) => void;
+    };
+    const adBreak = w.adBreak;
+    if (!scriptLoaded || typeof adBreak !== 'function') {
+      return false;
     }
 
     return new Promise((resolve) => {
