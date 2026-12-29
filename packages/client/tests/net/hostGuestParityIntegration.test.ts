@@ -135,6 +135,28 @@ describe('Task 6: Strict Host & Non-Host Parity Integration', () => {
       expect(joinMsg?.clientSessionId).toBe(clientA.clientSessionId);
     });
 
+    it('always includes accessToken on AUTH_SESSION and RECLAIM_ROOM for authenticated users', async () => {
+      const client = new SignalingClient('ws://localhost:8080', false);
+      const connectPromise = client.ensureConnected();
+      const ws = MockWebSocket.instances[0]!;
+      ws.simulateOpen();
+      await connectPromise;
+
+      ws.sentMessages = [];
+      client.setUserId('user-auth-1', 'jwt-token-verified-123');
+      const authMsg = ws.sentMessages.find((m) => m.type === 'AUTH_SESSION');
+      expect(authMsg).toBeDefined();
+      expect(authMsg?.accessToken).toBe('jwt-token-verified-123');
+
+      client.setActiveHostedRoom('ROOM42', 'secret-reclaim-tok');
+      ws.sentMessages = [];
+      client.reclaimRoom('ROOM42');
+      const reclaimMsg = ws.sentMessages.find((m) => m.type === 'RECLAIM_ROOM');
+      expect(reclaimMsg).toBeDefined();
+      expect(reclaimMsg?.accessToken).toBe('jwt-token-verified-123');
+      expect(reclaimMsg?.reclaimToken).toBe('secret-reclaim-tok');
+    });
+
     it('immediately replies PONG_PROBE with same probeId, roomId, t0 when server sends PING_PROBE (even while hosting)', async () => {
       const client = new SignalingClient('ws://localhost:8080', false);
       const p = client.ensureConnected();

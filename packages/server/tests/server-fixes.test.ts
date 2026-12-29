@@ -3,6 +3,7 @@ import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   AuthService,
+  authService,
   startSignalingServer,
   setupSignalingServer,
   registry,
@@ -271,24 +272,51 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       const server = await createEphemeralSignaling();
       cleanups.push(() => server.close());
 
-      vi.spyOn((await import('../src/auth/AuthService.js')).authService, 'verifySession').mockResolvedValue({
-        id: 'rep-1',
-        username: 'RepUser',
-        displayName: 'RepUser',
-        email: 'rep@legacyx.gg',
-        role: 'representante',
-        isVerified: true,
-        nameChanged: false,
-        elo: 1000,
-        matchesPlayed: 0,
-        wins: 0,
-        losses: 0,
-        draws: 0,
-        goals: 0,
-        assists: 0,
-        saves: 0,
-        mvpCount: 0
-      } as any);
+      vi.spyOn(authService, 'verifySession').mockImplementation(
+        async (token?: string | null) => {
+          if (token === 'rep-jwt') {
+            return {
+              id: 'rep-1',
+              username: 'RepUser',
+              displayName: 'RepUser',
+              email: 'rep@legacyx.gg',
+              role: 'representante',
+              isVerified: true,
+              nameChanged: false,
+              elo: 1000,
+              matchesPlayed: 0,
+              wins: 0,
+              losses: 0,
+              draws: 0,
+              goals: 0,
+              assists: 0,
+              saves: 0,
+              mvpCount: 0
+            } as any;
+          }
+          if (token === 'guest-jwt-verified') {
+            return {
+              id: 'u2',
+              username: 'GuestPro',
+              displayName: 'GuestPro',
+              email: 'guest@legacyx.gg',
+              role: 'jugador',
+              isVerified: true,
+              nameChanged: false,
+              elo: 1050,
+              matchesPlayed: 0,
+              wins: 0,
+              losses: 0,
+              draws: 0,
+              goals: 0,
+              assists: 0,
+              saves: 0,
+              mvpCount: 0
+            } as any;
+          }
+          return null;
+        }
+      );
 
       const host = await connectClient(server.url);
       cleanups.push(() => host.ws.close());
@@ -305,6 +333,17 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       );
       const created = await host.waitFor((m) => m.type === 'ROOM_CREATED');
 
+      const guest = await connectClient(server.url);
+      cleanups.push(() => guest.ws.close());
+      guest.ws.send(
+        JSON.stringify({
+          type: 'ROOM_JOIN',
+          roomId: created.roomId,
+          accessToken: 'guest-jwt-verified'
+        })
+      );
+      await guest.waitFor((m) => m.type === 'ROOM_JOINED');
+
       // Send report WITHOUT RANKED_MATCH_START (no active match token)
       host.ws.send(
         JSON.stringify({
@@ -318,7 +357,7 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
           blueScore: 0,
           winner: 'red',
           participants: [
-            { userId: 'u1', team: 'red', goals: 1, assists: 0, saves: 0, isMvp: true },
+            { userId: 'rep-1', team: 'red', goals: 1, assists: 0, saves: 0, isMvp: true },
             { userId: 'u2', team: 'blue', goals: 0, assists: 0, saves: 0, isMvp: false }
           ]
         })
@@ -328,25 +367,30 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       expect(result.success).toBe(false);
 
       // Now execute valid RANKED_MATCH_START -> RANKED_MATCH_REPORT and confirm single consumption (no replay)
+      let reportRpcCalls = 0;
       const fetchSpy2 = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = String(input);
         if (url.includes('/rest/v1/player_rankings')) {
           return new Response(
             JSON.stringify([
-              { player_id: 'u1', elo: 1200 },
-              { player_id: 'u2', elo: 1200 }
+              { player_id: 'rep-1', elo: 1000 },
+              { player_id: 'u2', elo: 1050 }
             ]),
             { status: 200 }
           );
         }
-        return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+        if (url.includes('/rest/v1/rpc/report_ranked_match')) {
+          reportRpcCalls++;
+          return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
       });
       host.ws.send(
         JSON.stringify({
           type: 'RANKED_MATCH_START',
           roomId: created.roomId,
           stadiumId: 'mediano',
-          participantUserIds: ['u1', 'u2'],
+          participantUserIds: ['rep-1', 'u2'],
           accessToken: 'rep-jwt'
         })
       );
@@ -364,27 +408,39 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
         blueScore: 1,
         winner: 'red',
         participants: [
-          { userId: 'u1', team: 'red', goals: 2, assists: 0, saves: 1, isMvp: true },
+          { userId: 'rep-1', team: 'red', goals: 2, assists: 0, saves: 1, isMvp: true },
           { userId: 'u2', team: 'blue', goals: 1, assists: 0, saves: 2, isMvp: false }
         ]
       };
       host.ws.send(JSON.stringify(validReportMsg));
       const okRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
       expect(okRes.success).toBe(true);
-      const rpcCallsAfterFirst = fetchSpy2.mock.calls.filter(([u]) => String(u).includes('/rpc/report_ranked_match'));
-      expect(rpcCallsAfterFirst).toHaveLength(1);
-      const totalCallsAfterFirst = fetchSpy2.mock.calls.length;
+      expect(reportRpcCalls).toBe(1);
+      expect(fetchSpy2).toHaveBeenCalled();
 
       // Replay of the exact same matchToken must be rejected without calling RPC again
       host.ws.send(JSON.stringify(validReportMsg));
       const replayRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
       expect(replayRes.success).toBe(false);
-      expect(fetchSpy2).toHaveBeenCalledTimes(totalCallsAfterFirst);
+      expect(reportRpcCalls).toBe(1);
     });
   });
 
   describe('Item 28: Real Online Player Count Deduplication', () => {
-    it('deduplicates OPEN sockets sharing the same userId or clientSessionId while counting distinct users/guests accurately', async () => {
+    it('deduplicates OPEN sockets sharing the same verified userId or clientSessionId while counting distinct users/guests accurately', async () => {
+      vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
+        if (token === 'valid-tok-user-1') {
+          return { id: 'user-1', username: 'UserOne', email: 'u1@example.com', role: 'jugador', isVerified: true, nameChanged: false } as any;
+        }
+        if (token === 'valid-tok-user-2') {
+          return { id: 'user-2', username: 'UserTwo', email: 'u2@example.com', role: 'jugador', isVerified: true, nameChanged: false } as any;
+        }
+        if (token === 'valid-tok-user-3') {
+          return { id: 'user-3', username: 'UserThree', email: 'u3@example.com', role: 'jugador', isVerified: true, nameChanged: false } as any;
+        }
+        return null;
+      });
+
       const server = await createEphemeralSignaling();
       cleanups.push(() => server.close());
 
@@ -395,24 +451,24 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
       // Two anonymous guests without identity -> 2
       expect(server.getRealOnlineCount()).toBe(2);
 
-      // Both identify as the same registered userId -> 1
+      // Both identify as the same verified registered userId -> 1
       c1.drain();
-      c1.ws.send(JSON.stringify({ type: 'IDENTIFY', userId: 'user-1', clientSessionId: 'tab-a' }));
+      c1.ws.send(JSON.stringify({ type: 'IDENTIFY', accessToken: 'valid-tok-user-1', clientSessionId: 'tab-a' }));
       await c1.waitFor((m) => m.type === 'room_list');
       c2.drain();
-      c2.ws.send(JSON.stringify({ type: 'JOIN_LOBBY', userId: 'user-1', clientSessionId: 'tab-b' }));
+      c2.ws.send(JSON.stringify({ type: 'JOIN_LOBBY', accessToken: 'valid-tok-user-1', clientSessionId: 'tab-b' }));
       const listMsg = await c2.waitFor((m) => m.type === 'room_list' && m.onlineCount === 1);
 
       expect(listMsg.onlineCount).toBe(1);
       expect(server.getRealOnlineCount()).toBe(1);
 
-      // A third connection with a different user -> 2; two more sharing guest clientSessionId -> 3
+      // A third connection with a different verified user -> 2; two more sharing guest clientSessionId -> 3
       const c3 = await connectClient(server.url);
       const c4 = await connectClient(server.url);
       const c5 = await connectClient(server.url);
       cleanups.push(() => c3.ws.close(), () => c4.ws.close(), () => c5.ws.close());
 
-      c3.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Test', stadiumId: 'mediano', maxPlayers: 6, userId: 'user-2' }));
+      c3.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Test', stadiumId: 'mediano', maxPlayers: 6, accessToken: 'valid-tok-user-2' }));
       await c3.waitFor((m) => m.type === 'ROOM_CREATED');
       c4.drain();
       c4.ws.send(JSON.stringify({ type: 'IDENTIFY', clientSessionId: 'guest-tab-99' }));
@@ -442,7 +498,7 @@ describe('Task 2 Server Fixes: name_changed, Ranked Sanity, Real Hover Ping & On
 
       // Clearing userId on IDENTIFY stops deduplicating as that userId
       c4.drain();
-      c4.ws.send(JSON.stringify({ type: 'IDENTIFY', userId: 'user-3', clientSessionId: 'guest-tab-99' }));
+      c4.ws.send(JSON.stringify({ type: 'IDENTIFY', accessToken: 'valid-tok-user-3', clientSessionId: 'guest-tab-99' }));
       await c4.waitFor((m) => m.type === 'room_list' && m.onlineCount === 3);
       expect(server.getRealOnlineCount()).toBe(3);
 

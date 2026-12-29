@@ -25,6 +25,7 @@
   import LobbyIcons from '../components/LobbyIcons.svelte';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
+  import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
 
   let passwordInput = $state('');
   let passwordError = $state('');
@@ -197,6 +198,13 @@
         gameUI.navigateTo('IN_GAME');
         gameUI.clearModalStack();
         gameUI.openModal('TEAM_SELECT');
+        const matched = gameUI.rooms.find((r) => r.id === targetRoomId);
+        trackEvent('join_room', {
+          mode: resolveRoomMode(matched?.maxPlayers ?? 12),
+          is_private: Boolean(matched?.isPrivate),
+          stadium: matched?.stadium || 'mediano',
+          platform: resolveAnalyticsPlatform()
+        });
         gameUI.pendingInviteRoomId = null;
         pendingRankedInviteRoomId = null;
         gameUI.clearRoomInviteUrl();
@@ -253,6 +261,12 @@
       gameUI.navigateTo('IN_GAME');
       gameUI.clearModalStack();
       gameUI.openModal('TEAM_SELECT');
+      trackEvent('join_room', {
+        mode: resolveRoomMode(room.maxPlayers),
+        is_private: Boolean(room.isPrivate),
+        stadium: room.stadium || 'mediano',
+        platform: resolveAnalyticsPlatform()
+      });
       pendingRankedInviteRoomId = null;
       gameUI.clearRoomInviteUrl();
       return true;

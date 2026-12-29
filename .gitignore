@@ -10,3 +10,4 @@ _raw_export/
 .DS_Store
 release-keys/
 builds/
+packages/client/android/app/google-services.json
