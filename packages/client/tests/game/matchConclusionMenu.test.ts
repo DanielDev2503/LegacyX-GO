@@ -71,8 +71,8 @@ describe('Match Conclusion Flow and Menu Synchronization', () => {
       classSet = new Set<string>(['hidden']);
       ingameMenuEl = {
         classList: {
-          add: vi.fn((...cls: string[]) => cls.forEach(c => classSet.add(c))),
-          remove: vi.fn((...cls: string[]) => cls.forEach(c => classSet.delete(c))),
+          add: vi.fn((...cls: string[]) => cls.forEach((c) => classSet.add(c))),
+          remove: vi.fn((...cls: string[]) => cls.forEach((c) => classSet.delete(c))),
           contains: vi.fn((cls: string) => classSet.has(cls))
         },
         style: {
@@ -106,7 +106,12 @@ describe('Match Conclusion Flow and Menu Synchronization', () => {
         },
         querySelectorAll: () => [],
         querySelector: () => null,
-        createElement: () => ({ className: '', appendChild: vi.fn(), setAttribute: vi.fn(), addEventListener: vi.fn() })
+        createElement: () => ({
+          className: '',
+          appendChild: vi.fn(),
+          setAttribute: vi.fn(),
+          addEventListener: vi.fn()
+        })
       };
     });
 
@@ -115,7 +120,11 @@ describe('Match Conclusion Flow and Menu Synchronization', () => {
 
       modal.updateMatchState(MatchState.STOPPED, '¡Victoria del Equipo Rojo!');
 
-      expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith('hidden', 'u-hidden', 'ui-screen-hidden');
+      expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith(
+        'hidden',
+        'u-hidden',
+        'ui-screen-hidden'
+      );
       expect(ingameMenuEl.classList.add).toHaveBeenCalledWith('is-forced-open');
       expect(ingameMenuEl.style.display).toBe('flex');
       expect(outcomeBannerEl.style.display).toBe('block');

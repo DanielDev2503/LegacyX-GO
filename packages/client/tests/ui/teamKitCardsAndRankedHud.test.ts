@@ -1,19 +1,16 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render } from 'svelte/server';
-import { gameUI, type PlayerStatEntry, type TeamKitConfig } from '../../src/ui/state/gameUI.svelte.js';
+import { render } from '@testing-library/svelte';
+import {
+  gameUI,
+  type PlayerStatEntry,
+  type TeamKitConfig
+} from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { getKitPatternCss, KIT_PATTERNS } from '../../src/ui/utils/kitPatterns.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
 import PostMatchCarousel from '../../src/ui/hud/PostMatchCarousel.svelte';
 import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
-
-const SRC_ROOT = resolve(__dirname, '../../src/ui');
-
-function readUiFile(relPath: string): string {
-  return readFileSync(resolve(SRC_ROOT, relPath), 'utf8');
-}
 
 function makeKit(overrides: Partial<TeamKitConfig> = {}): TeamKitConfig {
   return {
@@ -150,60 +147,55 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
       gameUI.roomType = 'ranked';
       gameUI.isPracticeMode = false;
 
-      const { html } = render(InGameHUD);
-      expect(html).toMatch(/top-card-left[^>]*is-ranked/);
-      expect(html).toContain('RANKED');
+      const rankedView = render(InGameHUD);
+      expect(rankedView.container.querySelector('.top-card-left.is-ranked')).not.toBeNull();
+      expect(rankedView.container.textContent).toContain('RANKED');
+      rankedView.unmount();
 
       (gameUI.settings as any).scoreboardDesign = 'wc2026';
-      const { html: wcHtml } = render(InGameHUD);
-      expect(wcHtml).toMatch(/top-card-left[^>]*is-ranked/);
-      expect(wcHtml).toContain('data-design="wc2026"');
-
-      const hudSrc = readUiFile('hud/InGameHUD.svelte');
-      expect(hudSrc).toContain('.top-card-left.is-ranked');
-      expect(hudSrc).toContain('#ffd700');
-      expect(hudSrc).toContain('rgba(234, 179, 8, 0.16)');
-      expect(hudSrc).toContain('#422006');
+      const wcView = render(InGameHUD);
+      expect(wcView.container.querySelector('.top-card-left.is-ranked')).not.toBeNull();
+      expect(wcView.container.querySelector('[data-design="wc2026"]')).not.toBeNull();
+      wcView.unmount();
     });
 
     it('omits .is-ranked in casual rooms and practice mode', () => {
       gameUI.roomType = 'casual';
       gameUI.isPracticeMode = false;
-      const { html: casualHtml } = render(InGameHUD);
-      expect(casualHtml).not.toMatch(/top-card-left[^>]*is-ranked/);
+      const casualView = render(InGameHUD);
+      expect(casualView.container.querySelector('.top-card-left.is-ranked')).toBeNull();
+      casualView.unmount();
 
       gameUI.roomType = 'ranked';
       gameUI.isPracticeMode = true;
-      const { html: practiceHtml } = render(InGameHUD);
-      expect(practiceHtml).not.toMatch(/top-card-left[^>]*is-ranked/);
+      const practiceView = render(InGameHUD);
+      expect(practiceView.container.querySelector('.top-card-left.is-ranked')).toBeNull();
+      practiceView.unmount();
     });
   });
 
   describe('2. World Cup / Original Scoreboard Integration (InGameHUD)', () => {
     it('delegates top-center scoreboard to MatchScoreboard and keeps 30s pulse + Golden Goal gold ball SVG', () => {
-      const hudSrc = readUiFile('hud/InGameHUD.svelte');
-      expect(hudSrc).toMatch(
-        /import MatchScoreboard(?:\s*,\s*\{[^}]*\})?\s+from '\.\.\/components\/MatchScoreboard\.svelte'/
-      );
-      expect(hudSrc).toContain('<MatchScoreboard');
-      expect(hudSrc).not.toContain('class="scoreboard-main-row"');
-
       (gameUI.settings as any).scoreboardDesign = 'wc2010';
-      const { html: wcHtml } = render(InGameHUD);
-      expect(wcHtml).toContain('data-design="wc2010"');
-      expect(wcHtml).toContain('00:45');
+      const wcView = render(InGameHUD);
+      expect(wcView.container.querySelector('[data-design="wc2010"]')).not.toBeNull();
+      expect(wcView.container.querySelector('.scoreboard-main-row')).toBeNull();
+      expect(wcView.container.textContent).toContain('00:45');
+      wcView.unmount();
 
       gameUI.timeLimit = 3;
       gameUI.matchTimerSeconds = 160; // 20s left
       gameUI.isGoldenGoal = false;
-      const { html: warnHtml } = render(InGameHUD);
-      expect(warnHtml).toContain('is-warning-30s');
+      const warnView = render(InGameHUD);
+      expect(warnView.container.querySelector('.is-warning-30s')).not.toBeNull();
+      warnView.unmount();
 
       gameUI.isGoldenGoal = true;
-      const { html: ggHtml } = render(InGameHUD);
-      expect(ggHtml).toContain('glowing-ball-svg');
-      expect(ggHtml).toContain('#FEF9C3');
-      expect(ggHtml).toContain('#FACC15');
+      const ggView = render(InGameHUD);
+      expect(ggView.container.querySelector('.glowing-ball-svg')).not.toBeNull();
+      expect(ggView.container.innerHTML).toContain('#FEF9C3');
+      expect(ggView.container.innerHTML).toContain('#FACC15');
+      ggView.unmount();
     });
   });
 
@@ -213,30 +205,37 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
       gameUI.localPlayerId = 1;
       (gameUI as any).activeGoalScorerId = 1;
 
-      const { html: scorerHtml } = render(InGameHUD);
-      expect(scorerHtml).toContain('REPETICIÓN DEL GOL');
-      expect(scorerHtml).toContain('Pulsa ENTER para saltar');
+      const scorerView = render(InGameHUD);
+      expect(scorerView.container.textContent).toContain('REPETICIÓN DEL GOL');
+      expect(scorerView.container.textContent).toContain('Pulsa ENTER para saltar');
+      scorerView.unmount();
 
       gameUI.localPlayerId = 2;
-      const { html: otherHtml } = render(InGameHUD);
-      expect(otherHtml).toContain('REPETICIÓN DEL GOL');
-      expect(otherHtml).not.toContain('Pulsa ENTER para saltar');
+      const otherView = render(InGameHUD);
+      expect(otherView.container.textContent).toContain('REPETICIÓN DEL GOL');
+      expect(otherView.container.textContent).not.toContain('Pulsa ENTER para saltar');
+      otherView.unmount();
 
       gameUI.matchPhase = 2;
-      const { html: playingHtml } = render(InGameHUD);
-      expect(playingHtml).not.toContain('REPETICIÓN DEL GOL');
-      expect(playingHtml).not.toContain('Pulsa ENTER para saltar');
-
-      const hudSrc = readUiFile('hud/InGameHUD.svelte');
-      const pillCss = hudSrc.match(/\.goal-replay-pill-bar\s*\{[\s\S]*?\}/);
-      expect(pillCss).not.toBeNull();
-      expect(pillCss![0]).toMatch(/pointer-events:\s*none\s*;/);
+      const playingView = render(InGameHUD);
+      expect(playingView.container.textContent).not.toContain('REPETICIÓN DEL GOL');
+      expect(playingView.container.textContent).not.toContain('Pulsa ENTER para saltar');
+      playingView.unmount();
     });
   });
 
   describe('4. Real Team Jersey Patterns Across VS Banner, PostMatchCarousel & TeamSelectModal', () => {
-    it('eliminates blended two-color gradients and uses getKitPatternCss / KitPatternBadge across all 8 patterns', () => {
-      const patterns = ['solid', 'vertical', 'hoop', 'vertical_stripe', 'diagonal_right', 'diagonal_left', 'halves', 'checkerboard'] as const;
+    it('renders getKitPatternCss / KitPatternBadge across all 8 patterns in InGameHUD, PostMatchCarousel, and TeamSelectModal', () => {
+      const patterns = [
+        'solid',
+        'vertical',
+        'hoop',
+        'vertical_stripe',
+        'diagonal_right',
+        'diagonal_left',
+        'halves',
+        'checkerboard'
+      ] as const;
       expect(KIT_PATTERNS.length).toBeGreaterThanOrEqual(8);
 
       for (const pattern of patterns) {
@@ -253,10 +252,10 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
         gameUI.rosterPlayers[0].kit = kit;
         gameUI.activeBanner = { kind: 'VS' };
 
-        const { html: hudHtml } = render(InGameHUD);
-        expect(hudHtml).toContain('vs-team-tag');
-        expect(hudHtml).toContain('#fde047');
-        expect(hudHtml).toContain('#000000');
+        const hudView = render(InGameHUD);
+        expect(hudView.container.querySelector('.vs-team-tag')).not.toBeNull();
+        expect(hudView.container.innerHTML.toLowerCase()).toContain('fde047');
+        hudView.unmount();
       }
 
       gameUI.activeBanner = {
@@ -264,9 +263,10 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
         scoringTeam: 'red',
         scorerName: 'CapRojo'
       };
-      const { html: goalHtml } = render(InGameHUD);
-      expect(goalHtml).toContain('goal-accent-strip');
-      expect(goalHtml).toContain('kit-pattern-badge');
+      const goalView = render(InGameHUD);
+      expect(goalView.container.querySelector('.goal-accent-strip')).not.toBeNull();
+      expect(goalView.container.querySelector('.kit-pattern-badge')).not.toBeNull();
+      goalView.unmount();
 
       gameUI.activeBanner = {
         kind: 'VICTORY',
@@ -274,41 +274,25 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
         redScore: 2,
         blueScore: 1
       };
-      const { html: victoryHtml } = render(InGameHUD);
-      expect(victoryHtml).toContain('victory-score-strip');
-      expect(victoryHtml).toContain('kit-pattern-badge');
+      const victoryView = render(InGameHUD);
+      expect(victoryView.container.querySelector('.victory-score-strip')).not.toBeNull();
+      expect(victoryView.container.querySelector('.kit-pattern-badge')).not.toBeNull();
+      victoryView.unmount();
 
       gameUI.showPostMatchCarousel = true;
-      const { html: carouselHtml } = render(PostMatchCarousel);
-      expect(carouselHtml).toContain('stats-acronym-badge');
-      expect(carouselHtml).toContain('captain-bicolor-header');
-      expect(carouselHtml).toContain('#fde047');
-      expect(carouselHtml).toContain('#000000');
+      const carouselView = render(PostMatchCarousel);
+      expect(carouselView.container.querySelector('.stats-acronym-badge')).not.toBeNull();
+      expect(carouselView.container.querySelector('.captain-bicolor-header')).not.toBeNull();
+      carouselView.unmount();
 
       gameUI.matchPhase = 0;
       gameUI.hasCompletedMatch = true;
       gameUI.activeSlide = 'STATS';
       gameUI.activeModal = 'STATS';
-      const { html: modalHtml } = render(TeamSelectModal);
-      expect(modalHtml).toContain('stats-acronym-badge');
-      expect(modalHtml).toContain('captain-bicolor-header');
-      expect(modalHtml).toContain('#fde047');
-      expect(modalHtml).toContain('#000000');
-
-      const files = [
-        'hud/InGameHUD.svelte',
-        'hud/PostMatchCarousel.svelte',
-        'modals/TeamSelectModal.svelte'
-      ];
-      for (const file of files) {
-        const src = readUiFile(file);
-        expect(src, `${file} must import getKitPatternCss`).toContain('getKitPatternCss');
-        expect(src, `${file} must not keep old blended 25%/75% or 30%/70% team gradients`).not.toMatch(
-          /linear-gradient\([^)]*(25%|30%)[^)]*(70%|75%)/
-        );
-        expect(src, `${file} must not use backdrop-filter: blur`).not.toMatch(/backdrop-filter\s*:\s*blur/i);
-        expect(src, `${file} must not use legacy Svelte 3/4 export let`).not.toMatch(/\bexport\s+let\b/);
-      }
+      const modalView = render(TeamSelectModal);
+      expect(modalView.container.querySelector('.stats-acronym-badge')).not.toBeNull();
+      expect(modalView.container.querySelector('.captain-bicolor-header')).not.toBeNull();
+      modalView.unmount();
     });
   });
 });

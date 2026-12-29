@@ -32,7 +32,9 @@ describe('user_blocks table & locked club departures SQL migration', () => {
     const backfillIdx = sql.search(
       /INSERT INTO\s+public\.user_blocks\s*\(\s*blocker_id\s*,\s*blocked_id[\s\S]*?FROM\s+public\.friendships[\s\S]*?WHERE\s+status\s*=\s*'blocked'[\s\S]*?ON CONFLICT\s*\(\s*blocker_id\s*,\s*blocked_id\s*\)\s*DO NOTHING/i
     );
-    const deleteIdx = sql.search(/DELETE FROM\s+public\.friendships\s+WHERE\s+status\s*=\s*'blocked'\s*;/i);
+    const deleteIdx = sql.search(
+      /DELETE FROM\s+public\.friendships\s+WHERE\s+status\s*=\s*'blocked'\s*;/i
+    );
 
     expect(backfillIdx).toBeGreaterThan(-1);
     expect(deleteIdx).toBeGreaterThan(backfillIdx);
@@ -42,8 +44,12 @@ describe('user_blocks table & locked club departures SQL migration', () => {
     const sql = fs.readFileSync(migrationPath, 'utf8');
 
     expect(sql).toMatch(/ALTER TABLE\s+public\.user_blocks\s+ENABLE ROW LEVEL SECURITY\s*;/i);
-    expect(sql).toMatch(/REVOKE ALL ON TABLE\s+public\.user_blocks\s+FROM\s+PUBLIC\s*,\s*anon\s*;/i);
-    expect(sql).toMatch(/GRANT\s+SELECT\s*,\s*DELETE\s+ON TABLE\s+public\.user_blocks\s+TO\s+authenticated\s*;/i);
+    expect(sql).toMatch(
+      /REVOKE ALL ON TABLE\s+public\.user_blocks\s+FROM\s+PUBLIC\s*,\s*anon\s*;/i
+    );
+    expect(sql).toMatch(
+      /GRANT\s+SELECT\s*,\s*DELETE\s+ON TABLE\s+public\.user_blocks\s+TO\s+authenticated\s*;/i
+    );
 
     expect(sql).toMatch(
       /CREATE POLICY\s+"[^"]+"\s+ON\s+public\.user_blocks\s+FOR\s+SELECT\s+TO\s+authenticated\s+USING\s*\(\s*blocker_id\s*=\s*\(select\s+auth\.uid\(\)\)\s*\)\s*;/i
@@ -58,7 +64,9 @@ describe('user_blocks table & locked club departures SQL migration', () => {
     const sql = fs.readFileSync(migrationPath, 'utf8');
 
     const blockFn = extractFunctionSql(sql, 'block_user');
-    expect(blockFn).toMatch(/DELETE FROM\s+public\.friendships[\s\S]*?status IN\s*\(\s*'pending'\s*,\s*'accepted'\s*\)/i);
+    expect(blockFn).toMatch(
+      /DELETE FROM\s+public\.friendships[\s\S]*?status IN\s*\(\s*'pending'\s*,\s*'accepted'\s*\)/i
+    );
     expect(blockFn).toMatch(
       /INSERT INTO\s+public\.user_blocks\s*\(\s*blocker_id\s*,\s*blocked_id\s*\)\s*VALUES\s*\(\s*v_uid\s*,\s*p_target_user_id\s*\)\s*ON CONFLICT\s*\(\s*blocker_id\s*,\s*blocked_id\s*\)\s*DO NOTHING/i
     );
@@ -85,7 +93,9 @@ describe('user_blocks table & locked club departures SQL migration', () => {
     const sql = fs.readFileSync(migrationPath, 'utf8');
     const leaveFn = extractFunctionSql(sql, 'leave_or_kick_club_member');
 
-    const lockClubIdx = leaveFn.search(/FROM\s+public\.clubs\s+WHERE\s+id\s*=\s*v_club_id\s+FOR UPDATE/i);
+    const lockClubIdx = leaveFn.search(
+      /FROM\s+public\.clubs\s+WHERE\s+id\s*=\s*v_club_id\s+FOR UPDATE/i
+    );
     const lockActorIdx = leaveFn.search(
       /FROM\s+public\.club_members\s+WHERE\s+club_id\s*=\s*v_club_id\s+AND\s+user_id\s*=\s*v_uid\s+FOR UPDATE/i
     );
@@ -104,7 +114,9 @@ describe('user_blocks table & locked club departures SQL migration', () => {
     expect(lockNextOwnerIdx).toBeGreaterThan(deleteMemberIdx);
 
     expect(leaveFn).toMatch(/v_target_member\.role\s*=\s*'president'/i);
-    expect(leaveFn).toMatch(/v_actor\.role\s*=\s*'captain'\s+AND\s+v_target_member\.role\s*<>\s*'member'/i);
+    expect(leaveFn).toMatch(
+      /v_actor\.role\s*=\s*'captain'\s+AND\s+v_target_member\.role\s*<>\s*'member'/i
+    );
   });
 
   it('tightens public.club_members DELETE RLS policy to exclude president self-delete and captain peer-kick', () => {
@@ -182,7 +194,11 @@ describe('AuthService social blocks integration with public.user_blocks', () => 
     expect(state.friends).toHaveLength(1);
     expect(state.friends[0]).toMatchObject({ userId: 'user-friend', username: 'BestFriend' });
     expect(state.blockedUsers).toEqual([{ userId: 'user-b', username: 'BlockedPlayer' }]);
-    expect(requestedUrls.some((u) => u.includes('/rest/v1/user_blocks?blocker_id=eq.user-a&select=blocked_id,created_at'))).toBe(true);
+    expect(
+      requestedUrls.some((u) =>
+        u.includes('/rest/v1/user_blocks?blocker_id=eq.user-a&select=blocked_id,created_at')
+      )
+    ).toBe(true);
   });
 
   it('unblockUser REST fallback deletes only the caller row in public.user_blocks', async () => {

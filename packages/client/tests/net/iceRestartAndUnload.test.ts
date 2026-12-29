@@ -117,8 +117,12 @@ describe('PeerConnection ICE Restart Debounce & Exponential Backoff', () => {
       })),
       createOffer: vi.fn(async () => ({ type: 'offer', sdp: 'dummy-restart-offer' })),
       createAnswer: vi.fn(async () => ({ type: 'answer', sdp: 'dummy-answer' })),
-      setLocalDescription: vi.fn(async (desc) => { mockPc.localDescription = desc; }),
-      setRemoteDescription: vi.fn(async (desc) => { mockPc.remoteDescription = desc; }),
+      setLocalDescription: vi.fn(async (desc) => {
+        mockPc.localDescription = desc;
+      }),
+      setRemoteDescription: vi.fn(async (desc) => {
+        mockPc.remoteDescription = desc;
+      }),
       addIceCandidate: vi.fn(async () => {}),
       restartIce: vi.fn(),
       close: vi.fn(),
@@ -306,8 +310,12 @@ describe('NetworkHost join deduplication, peer cleanup, and signal serialization
         })),
         createOffer: vi.fn(async () => ({ type: 'offer', sdp: 'host-offer' })),
         createAnswer: vi.fn(async () => ({ type: 'answer', sdp: 'host-answer' })),
-        setLocalDescription: vi.fn(async (desc) => { pc.localDescription = desc; }),
-        setRemoteDescription: vi.fn(async (desc) => { pc.remoteDescription = desc; }),
+        setLocalDescription: vi.fn(async (desc) => {
+          pc.localDescription = desc;
+        }),
+        setRemoteDescription: vi.fn(async (desc) => {
+          pc.remoteDescription = desc;
+        }),
         addIceCandidate: vi.fn(async () => {}),
         restartIce: vi.fn(),
         close: vi.fn(),
@@ -331,9 +339,12 @@ describe('NetworkHost join deduplication, peer cleanup, and signal serialization
       sendSignal: vi.fn(),
       sendRtcPingSignal: vi.fn(),
       send: vi.fn(),
-      whenIceReady: vi.fn(() => new Promise<void>((resolve) => {
-        resolveIceReady = resolve;
-      })),
+      whenIceReady: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveIceReady = resolve;
+          })
+      ),
       on: vi.fn((event: string, cb: (msg: any) => void) => {
         if (!listeners.has(event)) listeners.set(event, new Set());
         listeners.get(event)!.add(cb);

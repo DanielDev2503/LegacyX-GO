@@ -56,7 +56,11 @@ class MusicPlayerManager {
       this.audio.preload = 'metadata';
       this.audio.loop = false;
       this.audio.addEventListener('ended', () => {
-        if (this.getActivePool().length > 0 && gameUI.settings.musicEnabled && !gameUI.settings.isMuted) {
+        if (
+          this.getActivePool().length > 0 &&
+          gameUI.settings.musicEnabled &&
+          !gameUI.settings.isMuted
+        ) {
           void this.nextTrack();
         } else {
           this.isPlaying = false;
@@ -82,7 +86,13 @@ class MusicPlayerManager {
     const contextMultiplier = isMatchActive ? 0.5 : 1.0;
     return Math.max(
       0,
-      Math.min(1, gameUI.settings.masterVolume * gameUI.settings.musicVolume * this.duckMultiplier * contextMultiplier)
+      Math.min(
+        1,
+        gameUI.settings.masterVolume *
+          gameUI.settings.musicVolume *
+          this.duckMultiplier *
+          contextMultiplier
+      )
     );
   }
 
@@ -92,11 +102,14 @@ class MusicPlayerManager {
     if (this.duckTimer) {
       clearTimeout(this.duckTimer);
     }
-    this.duckTimer = setTimeout(() => {
-      this.duckMultiplier = 1;
-      this.duckTimer = null;
-      this.syncVolume(this.lastMatchActive);
-    }, Math.max(400, durationMs));
+    this.duckTimer = setTimeout(
+      () => {
+        this.duckMultiplier = 1;
+        this.duckTimer = null;
+        this.syncVolume(this.lastMatchActive);
+      },
+      Math.max(400, durationMs)
+    );
   }
 
   public syncVolume(isMatchActive: boolean = this.lastMatchActive): void {

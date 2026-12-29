@@ -10,7 +10,14 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const MIGRATIONS_DIR = path.join(REPO_ROOT, 'supabase', 'migrations');
-const OUTPUT_FILE = path.join(REPO_ROOT, 'packages', 'core', 'src', 'supabase', 'database.types.ts');
+const OUTPUT_FILE = path.join(
+  REPO_ROOT,
+  'packages',
+  'core',
+  'src',
+  'supabase',
+  'database.types.ts'
+);
 
 /**
  * Strongly-typed return overrides for JSONB-returning RPCs so TypeScript callers
@@ -49,13 +56,11 @@ const JSONB_RPC_RETURN_OVERRIDES = {
   update_avatar_metadata: `{ success: boolean; avatar_url?: string; error?: string }`,
   update_club_identity: `{ success: boolean; error?: string }`,
   update_dm_privacy: `{ success: boolean; allow_dm_from?: string; error?: string }`,
-  verify_account_code: `{ success: boolean; already_verified?: boolean; user_id?: string; username?: string; display_name?: string; email?: string; role?: Database['public']['Enums']['user_role']; elo?: number; error?: string }`,
+  verify_account_code: `{ success: boolean; already_verified?: boolean; user_id?: string; username?: string; display_name?: string; email?: string; role?: Database['public']['Enums']['user_role']; elo?: number; error?: string }`
 };
 
 function stripSqlComments(sql) {
-  return sql
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/--[^\n]*/g, '');
+  return sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
 }
 
 function splitTopLevelCommas(input) {
@@ -206,7 +211,8 @@ function parseTables(sql, tables, enums) {
       if (!colMatch) continue;
       const colName = colMatch[1].toLowerCase();
       const rest = colMatch[2].trim();
-      const hasDefault = /\bDEFAULT\b/i.test(rest) || /\bPRIMARY\s+KEY\b/i.test(rest) && /\bSERIAL\b/i.test(rest);
+      const hasDefault =
+        /\bDEFAULT\b/i.test(rest) || (/\bPRIMARY\s+KEY\b/i.test(rest) && /\bSERIAL\b/i.test(rest));
       const isNotNull = /\bNOT\s+NULL\b/i.test(rest) || /\bPRIMARY\s+KEY\b/i.test(rest);
       const tsType = sqlTypeToTs(rest, enums);
       colMap.set(colName, {
@@ -218,7 +224,8 @@ function parseTables(sql, tables, enums) {
   }
 
   // 2. ALTER TABLE ... ADD COLUMN
-  const alterRe = /ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?([a-zA-Z0-9_]+)\s+([\s\S]*?);/gi;
+  const alterRe =
+    /ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?([a-zA-Z0-9_]+)\s+([\s\S]*?);/gi;
   while ((m = alterRe.exec(sql)) !== null) {
     const tableName = m[1].toLowerCase();
     const alterBody = m[2];
@@ -299,7 +306,9 @@ function parseFunctions(sql, functions, enums) {
         returnsTs = `Array<{ ${cols.join('; ')} }>`;
       }
     } else {
-      const scalarMatch = retSlice.match(/^([a-zA-Z0-9_.\[\]\s]+?)(?=\s+(?:LANGUAGE|AS|SECURITY|STABLE|IMMUTABLE|VOLATILE|SET)\b)/i);
+      const scalarMatch = retSlice.match(
+        /^([a-zA-Z0-9_.\[\]\s]+?)(?=\s+(?:LANGUAGE|AS|SECURITY|STABLE|IMMUTABLE|VOLATILE|SET)\b)/i
+      );
       const rawRetType = scalarMatch ? scalarMatch[1].trim().toLowerCase() : 'unknown';
       if ((rawRetType === 'jsonb' || rawRetType === 'json') && JSONB_RPC_RETURN_OVERRIDES[fnName]) {
         returnsTs = JSONB_RPC_RETURN_OVERRIDES[fnName];
@@ -347,7 +356,9 @@ function generate() {
 
   // Tables
   lines.push('    Tables: {');
-  for (const [tableName, colMap] of [...tables.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [tableName, colMap] of [...tables.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0])
+  )) {
     lines.push(`      ${tableName}: {`);
     lines.push('        Row: {');
     for (const [colName, col] of colMap.entries()) {

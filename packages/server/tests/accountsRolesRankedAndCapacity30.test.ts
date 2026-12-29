@@ -150,9 +150,11 @@ describe('Gates 1 & 2: 30-Player Room Capacity, Guest Prefix (inv_), Roles & Ran
       expect(calculateEloDelta(1000, 1000, 'draw')).toBe(0);
 
       // Mock fetch to verify abortRankedMatch sends p_status: 'ABORTED' and p_player_updates: []
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(JSON.stringify({ success: true, status: 'ABORTED' }), { status: 200 })
-      );
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(
+          new Response(JSON.stringify({ success: true, status: 'ABORTED' }), { status: 200 })
+        );
 
       const abortRes = await svc.abortRankedMatch({
         matchToken: token,

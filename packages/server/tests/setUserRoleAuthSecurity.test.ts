@@ -12,14 +12,18 @@ interface RecordedFetchCall {
 }
 
 function createMockSupabaseFetch(options: {
-  roleByToken?: Record<string, { id: string; username: string; role: UserRole; isVerified?: boolean }>;
+  roleByToken?: Record<
+    string,
+    { id: string; username: string; role: UserRole; isVerified?: boolean }
+  >;
   rpcResponse?: { ok?: boolean; status?: number; body?: unknown };
 }) {
   const calls: RecordedFetchCall[] = [];
   const roleByToken = options.roleByToken ?? {};
 
   const mockFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const rawHeaders = (init?.headers ?? {}) as Record<string, string>;
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(rawHeaders)) {
@@ -72,7 +76,9 @@ function createMockSupabaseFetch(options: {
     }
 
     if (url.includes('/rest/v1/rpc/check_account_availability')) {
-      return new Response(JSON.stringify({ username_taken: false, email_taken: false }), { status: 200 });
+      return new Response(JSON.stringify({ username_taken: false, email_taken: false }), {
+        status: 200
+      });
     }
 
     if (url.includes('/auth/v1/signup')) {
@@ -155,7 +161,9 @@ describe('setUserRole & POST /api/auth/role superadmin authorization and service
 
       expect(res.success).toBe(false);
       expect(calls.some((c) => c.url.includes('admin_set_user_role'))).toBe(false);
-      expect(calls.some((c) => c.headers['authorization'] === `Bearer ${CANARY_SERVICE_ROLE_KEY}`)).toBe(false);
+      expect(
+        calls.some((c) => c.headers['authorization'] === `Bearer ${CANARY_SERVICE_ROLE_KEY}`)
+      ).toBe(false);
     });
 
     it('rejects verified non-superadmin callers (jugador and representante) without calling admin_set_user_role', async () => {

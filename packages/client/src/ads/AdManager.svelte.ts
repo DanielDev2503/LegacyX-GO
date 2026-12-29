@@ -73,18 +73,19 @@ export function resolveAdEnvConfig(overrides?: Partial<AdEnvConfig>): AdEnvConfi
       overrides?.adsenseClientId ??
       nonEmpty(import.meta.env?.VITE_ADSENSE_CLIENT_ID, DEFAULT_ADSENSE_CLIENT_ID),
     adsenseSidebarSlot:
-      overrides?.adsenseSidebarSlot ??
-      nonEmpty(import.meta.env?.VITE_ADSENSE_SIDEBAR_SLOT, ''),
+      overrides?.adsenseSidebarSlot ?? nonEmpty(import.meta.env?.VITE_ADSENSE_SIDEBAR_SLOT, ''),
     admobTestMode: overrides?.admobTestMode ?? rawAdmobTest !== 'false',
     admobInterstitialId:
       overrides?.admobInterstitialId ??
-      nonEmpty(import.meta.env?.VITE_ADMOB_ANDROID_INTERSTITIAL_ID, DEFAULT_ADMOB_TEST_INTERSTITIAL_ID),
+      nonEmpty(
+        import.meta.env?.VITE_ADMOB_ANDROID_INTERSTITIAL_ID,
+        DEFAULT_ADMOB_TEST_INTERSTITIAL_ID
+      ),
     admobRewardedId:
       overrides?.admobRewardedId ??
       nonEmpty(import.meta.env?.VITE_ADMOB_ANDROID_REWARDED_ID, DEFAULT_ADMOB_TEST_REWARDED_ID),
     supabaseUrl:
-      overrides?.supabaseUrl ??
-      nonEmpty(import.meta.env?.VITE_SUPABASE_URL, DEFAULT_SUPABASE_URL),
+      overrides?.supabaseUrl ?? nonEmpty(import.meta.env?.VITE_SUPABASE_URL, DEFAULT_SUPABASE_URL),
     supabaseAnonKey:
       overrides?.supabaseAnonKey ??
       nonEmpty(import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY, DEFAULT_SUPABASE_PUBLISHABLE_KEY)
@@ -159,7 +160,8 @@ export class AdManager {
     this.customNativeInterstitial = deps.showNativeInterstitial;
     this.customNativeRewarded = deps.showNativeRewarded;
     this.customWebH5Ad = deps.showWebH5Ad;
-    this.loadAdSenseScriptFn = deps.loadAdSenseScript ?? ((clientId) => loadAdSenseScript(clientId));
+    this.loadAdSenseScriptFn =
+      deps.loadAdSenseScript ?? ((clientId) => loadAdSenseScript(clientId));
   }
 
   public getInterstitialCooldownMs(): number {
@@ -218,13 +220,24 @@ export class AdManager {
     if (typeof data.used_today === 'number' && Number.isFinite(data.used_today)) {
       this.usedToday = Math.max(0, Math.floor(data.used_today));
     }
-    if (typeof data.daily_limit === 'number' && Number.isFinite(data.daily_limit) && data.daily_limit > 0) {
+    if (
+      typeof data.daily_limit === 'number' &&
+      Number.isFinite(data.daily_limit) &&
+      data.daily_limit > 0
+    ) {
       this.dailyLimit = Math.floor(data.daily_limit);
     }
-    if (typeof data.reward_amount === 'number' && Number.isFinite(data.reward_amount) && data.reward_amount > 0) {
+    if (
+      typeof data.reward_amount === 'number' &&
+      Number.isFinite(data.reward_amount) &&
+      data.reward_amount > 0
+    ) {
       this.rewardAmount = Math.floor(data.reward_amount);
     }
-    if (typeof data.cooldown_seconds_left === 'number' && Number.isFinite(data.cooldown_seconds_left)) {
+    if (
+      typeof data.cooldown_seconds_left === 'number' &&
+      Number.isFinite(data.cooldown_seconds_left)
+    ) {
       this.cooldownSecondsLeft = Math.max(0, Math.ceil(data.cooldown_seconds_left));
       if (this.cooldownSecondsLeft > 0) {
         this.startCooldownTicker();
@@ -258,11 +271,7 @@ export class AdManager {
 
     this.statusLoading = true;
     try {
-      const res = await callTypedRpc(
-        this.getSupabaseConfig(token),
-        'get_rewarded_ad_status',
-        {}
-      );
+      const res = await callTypedRpc(this.getSupabaseConfig(token), 'get_rewarded_ad_status', {});
       if (!res.ok) return null;
       const data = res.data as RewardedAdStatusResponse | null;
       if (data && data.success) {
@@ -276,7 +285,9 @@ export class AdManager {
     }
   }
 
-  private async ensureAdMobInit(): Promise<typeof import('@capacitor-community/admob').AdMob | null> {
+  private async ensureAdMobInit(): Promise<
+    typeof import('@capacitor-community/admob').AdMob | null
+  > {
     try {
       const mod = await import('@capacitor-community/admob');
       if (!this.admobInitialized) {
@@ -385,7 +396,10 @@ export class AdManager {
       return false;
     }
     const now = this.nowFn();
-    if (this.lastInterstitialAtMs > 0 && now - this.lastInterstitialAtMs < this.getInterstitialCooldownMs()) {
+    if (
+      this.lastInterstitialAtMs > 0 &&
+      now - this.lastInterstitialAtMs < this.getInterstitialCooldownMs()
+    ) {
       return false;
     }
 
@@ -395,7 +409,10 @@ export class AdManager {
     try {
       if (this.isNativeFn()) {
         if (this.customNativeInterstitial) {
-          await this.customNativeInterstitial(this.config.admobInterstitialId, this.config.admobTestMode);
+          await this.customNativeInterstitial(
+            this.config.admobInterstitialId,
+            this.config.admobTestMode
+          );
         } else {
           const AdMob = await this.ensureAdMobInit();
           if (AdMob) {
@@ -460,7 +477,10 @@ export class AdManager {
     try {
       if (this.isNativeFn()) {
         if (this.customNativeRewarded) {
-          adCompleted = await this.customNativeRewarded(this.config.admobRewardedId, this.config.admobTestMode);
+          adCompleted = await this.customNativeRewarded(
+            this.config.admobRewardedId,
+            this.config.admobTestMode
+          );
         } else {
           const mod = await import('@capacitor-community/admob').catch(() => null);
           const AdMob = mod ? await this.ensureAdMobInit() : null;
@@ -475,7 +495,11 @@ export class AdManager {
                 isTesting: this.config.admobTestMode
               });
               const rewardItem = await AdMob.showRewardVideoAd();
-              adCompleted = earned || Boolean(rewardItem && typeof rewardItem.amount === 'number' && rewardItem.amount > 0);
+              adCompleted =
+                earned ||
+                Boolean(
+                  rewardItem && typeof rewardItem.amount === 'number' && rewardItem.amount > 0
+                );
             } finally {
               await listener.remove().catch(() => {});
             }
@@ -507,11 +531,7 @@ export class AdManager {
     }
 
     try {
-      const res = await callTypedRpc(
-        this.getSupabaseConfig(token),
-        'claim_rewarded_ad_coins',
-        {}
-      );
+      const res = await callTypedRpc(this.getSupabaseConfig(token), 'claim_rewarded_ad_coins', {});
       const data = res.data as RewardedAdStatusResponse | null;
       if (!res.ok || !data?.success) {
         if (data) this.applyStatusPayload(data);

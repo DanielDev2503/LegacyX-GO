@@ -485,7 +485,9 @@ describe('M1: Mobile UI State, Haptics & Capacitor Runtime', () => {
 
       vi.stubGlobal('window', mockWindow);
       vi.stubGlobal('document', mockDocument);
-      vi.stubGlobal('screen', { orientation: { lock: screenLock, addEventListener: vi.fn(), removeEventListener: vi.fn() } });
+      vi.stubGlobal('screen', {
+        orientation: { lock: screenLock, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+      });
       vi.stubGlobal('navigator', {
         maxTouchPoints: 5,
         userAgent: 'Mozilla/5.0 (Linux; Android 14)',
@@ -579,7 +581,9 @@ describe('M1: Mobile UI State, Haptics & Capacitor Runtime', () => {
       expect(delayedRemove).toHaveBeenCalledTimes(1);
 
       // Android 15+ StatusBar: setOverlaysWebView rejection must not block setStyle/hide
-      capMocks.statusBarSetOverlaysWebView.mockRejectedValueOnce(new Error('Not available on Android 15+'));
+      capMocks.statusBarSetOverlaysWebView.mockRejectedValueOnce(
+        new Error('Not available on Android 15+')
+      );
       await enterImmersiveMode();
       expect(capMocks.statusBarSetStyle).toHaveBeenCalledWith({ style: 'DARK' });
       expect(capMocks.statusBarHide).toHaveBeenCalledTimes(1);

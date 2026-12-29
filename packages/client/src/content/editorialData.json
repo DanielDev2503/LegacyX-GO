@@ -13,15 +13,47 @@
           "caption": "Comparativa directa: LegacyX-GO vs. HaxBall clásico",
           "headers": ["Característica", "LegacyX-GO", "HaxBall Clásico"],
           "rows": [
-            ["Controles táctiles en móvil", "HUD horizontal nativo con joystick y botones dedicados", "Pensado principalmente para escritorio"],
-            ["Simulación física", "60 Hz fijos + substepping y CCD anti-túnel (>900 px/s)", "60 Hz estándar sin CCD avanzado"],
-            ["Tiros curvos (efecto Magnus)", "Sí: comba izquierda y derecha en tiempo real", "No incluido de forma nativa"],
+            [
+              "Controles táctiles en móvil",
+              "HUD horizontal nativo con joystick y botones dedicados",
+              "Pensado principalmente para escritorio"
+            ],
+            [
+              "Simulación física",
+              "60 Hz fijos + substepping y CCD anti-túnel (>900 px/s)",
+              "60 Hz estándar sin CCD avanzado"
+            ],
+            [
+              "Tiros curvos (efecto Magnus)",
+              "Sí: comba izquierda y derecha en tiempo real",
+              "No incluido de forma nativa"
+            ],
             ["Turbo y Dash con estamina", "Sí, totalmente configurable por sala", "No"],
-            ["Replays y exportación de video", "Archivo .lxr en la nube + exportador 16:9 y 9:16", "Solo archivo .hbr2 local"],
-            ["Ranking competitivo y clubes", "ELO integrado, temporadas, misiones y clubes", "Depende de ligas/bots externos"],
-            ["Control con ratón 360° y mando", "Soporte nativo para teclado, ratón 360° y Gamepad", "Solo teclado"],
-            ["Salas con bots inteligentes 24/7", "Sí: llenan huecos y ceden el puesto a humanos", "Requiere scripts headless externos"],
-            ["App Android instalable", "APK/AAB nativo con Capacitor y deep links /room/", "Solo navegador"]
+            [
+              "Replays y exportación de video",
+              "Archivo .lxr en la nube + exportador 16:9 y 9:16",
+              "Solo archivo .hbr2 local"
+            ],
+            [
+              "Ranking competitivo y clubes",
+              "ELO integrado, temporadas, misiones y clubes",
+              "Depende de ligas/bots externos"
+            ],
+            [
+              "Control con ratón 360° y mando",
+              "Soporte nativo para teclado, ratón 360° y Gamepad",
+              "Solo teclado"
+            ],
+            [
+              "Salas con bots inteligentes 24/7",
+              "Sí: llenan huecos y ceden el puesto a humanos",
+              "Requiere scripts headless externos"
+            ],
+            [
+              "App Android instalable",
+              "APK/AAB nativo con Capacitor y deep links /room/",
+              "Solo navegador"
+            ]
           ]
         },
         "sections": [
@@ -97,15 +129,39 @@
           "caption": "Side-by-side comparison: LegacyX-GO vs. Classic HaxBall",
           "headers": ["Feature", "LegacyX-GO", "Classic HaxBall"],
           "rows": [
-            ["Mobile touch controls", "Native landscape HUD with virtual joystick & action buttons", "Desktop focused"],
-            ["Physics simulation", "Fixed 60 Hz + substepping & swept-circle CCD (>900 px/s)", "Basic 60 Hz tick"],
+            [
+              "Mobile touch controls",
+              "Native landscape HUD with virtual joystick & action buttons",
+              "Desktop focused"
+            ],
+            [
+              "Physics simulation",
+              "Fixed 60 Hz + substepping & swept-circle CCD (>900 px/s)",
+              "Basic 60 Hz tick"
+            ],
             ["Magnus curve shots", "Yes: live left & right spin control", "Not built-in"],
             ["Turbo & Dash stamina", "Yes, configurable per room", "No"],
             ["Replays & video export", "Cloud .lxr3 + 16:9 & 9:16 WebM export", "Local .hbr2 only"],
-            ["Ranked ELO & clubs", "Built-in ELO, seasons, missions, and clubs", "External leagues/scripts"],
-            ["360° mouse & gamepad", "Keyboard, 360° mouse aim, and gamepad built-in", "Keyboard only"],
-            ["24/7 smart bot rooms", "Yes: fill empty slots and yield to humans", "Requires external headless scripts"],
-            ["Installable Android app", "Native APK/AAB via Capacitor with /room/ deep links", "Browser only"]
+            [
+              "Ranked ELO & clubs",
+              "Built-in ELO, seasons, missions, and clubs",
+              "External leagues/scripts"
+            ],
+            [
+              "360° mouse & gamepad",
+              "Keyboard, 360° mouse aim, and gamepad built-in",
+              "Keyboard only"
+            ],
+            [
+              "24/7 smart bot rooms",
+              "Yes: fill empty slots and yield to humans",
+              "Requires external headless scripts"
+            ],
+            [
+              "Installable Android app",
+              "Native APK/AAB via Capacitor with /room/ deep links",
+              "Browser only"
+            ]
           ]
         },
         "sections": [
@@ -173,14 +229,26 @@
           "caption": "Comparativo direto: LegacyX-GO vs. HaxBall Clássico",
           "headers": ["Recurso", "LegacyX-GO", "HaxBall Clássico"],
           "rows": [
-            ["Controles táteis no celular", "HUD horizontal nativo com joystick e botões", "Focado em PC"],
+            [
+              "Controles táteis no celular",
+              "HUD horizontal nativo com joystick e botões",
+              "Focado em PC"
+            ],
             ["Física determinista", "60 Hz fixos + substepping e CCD anti-túnel", "60 Hz básico"],
-            ["Chutes com curva (Magnus)", "Sim: efeito esquerdo e direito em tempo real", "Não nativo"],
+            [
+              "Chutes com curva (Magnus)",
+              "Sim: efeito esquerdo e direito em tempo real",
+              "Não nativo"
+            ],
             ["Turbo e Dash com stamina", "Sim, configurável por sala", "Não"],
             ["Replays e vídeo", "Nuvem .lxr3 + exportação 16:9 e 9:16", "Apenas .hbr2 local"],
             ["Ranking ELO e clubes", "Integrado com temporadas e missões", "Requer ligas externas"],
             ["Mouse 360° e Gamepad", "Suporte nativo", "Apenas teclado"],
-            ["Bots inteligentes 24/7", "Sim: cedem vaga quando entram jogadores reais", "Scripts externos"]
+            [
+              "Bots inteligentes 24/7",
+              "Sim: cedem vaga quando entram jogadores reais",
+              "Scripts externos"
+            ]
           ]
         },
         "sections": [
@@ -237,14 +305,34 @@
         "readingMinutes": 5,
         "table": {
           "caption": "Qué estadio elegir según el tamaño de tu grupo",
-          "headers": ["Jugadores totales", "Formato recomendado", "Estadio ideal", "Ritmo de partido"],
+          "headers": [
+            "Jugadores totales",
+            "Formato recomendado",
+            "Estadio ideal",
+            "Ritmo de partido"
+          ],
           "rows": [
             ["2 jugadores", "1v1", "Individual", "Técnico, regate corto y reflejos"],
             ["4 jugadores", "2v2", "Pequeño", "Paredes rápidas y cobertura constante"],
-            ["6 jugadores", "3v3", "Mediano / AF 3v3", "Equilibrio competitivo entre ataque y defensa"],
+            [
+              "6 jugadores",
+              "3v3",
+              "Mediano / AF 3v3",
+              "Equilibrio competitivo entre ataque y defensa"
+            ],
             ["8 jugadores", "4v4", "Grande", "Más espacio para efecto Magnus y contragolpes"],
-            ["10–14 jugadores", "5v5 a 7v7", "Profesional (7v7)", "Juego posicional y pases largos"],
-            ["16–22 jugadores", "8v8 a 11v11", "Mundialista (11v11)", "Ligas comunitarias y torneos completos"]
+            [
+              "10–14 jugadores",
+              "5v5 a 7v7",
+              "Profesional (7v7)",
+              "Juego posicional y pases largos"
+            ],
+            [
+              "16–22 jugadores",
+              "8v8 a 11v11",
+              "Mundialista (11v11)",
+              "Ligas comunitarias y torneos completos"
+            ]
           ]
         },
         "sections": [
@@ -319,7 +407,12 @@
             ["6 players", "3v3", "Medium / AF 3v3", "Competitive balance of attack & defense"],
             ["8 players", "4v4", "Big", "Space for Magnus curves & counterattacks"],
             ["10–14 players", "5v5–7v7", "Professional (7v7)", "Positional play & long switches"],
-            ["16–22 players", "8v8–11v11", "World Cup (11v11)", "Full community leagues & tournaments"]
+            [
+              "16–22 players",
+              "8v8–11v11",
+              "World Cup (11v11)",
+              "Full community leagues & tournaments"
+            ]
           ]
         },
         "sections": [
@@ -377,10 +470,26 @@
           "caption": "Mapa oficial de controles por dispositivo",
           "headers": ["Dispositivo", "Movimiento", "Chute, Dash, Turbo y Efecto Magnus"],
           "rows": [
-            ["Teclado (PC)", "WASD o Flechas", "Espacio / X (Chute) · Shift (Turbo) · Ctrl (Dash) · Q/E o Z/C (Curva Magnus)"],
-            ["Ratón 360°", "Apuntado libre con cursor", "Clic izquierdo (Chute) · Clic derecho (Dash) · Teclas laterales para curva"],
-            ["Mando Gamepad", "Stick izquierdo o Cruceta", "A/B/X (Chute, Dash, Turbo) · Gatillos/Bumpers L1/R1 (Curva Magnus)"],
-            ["Móvil táctil", "Joystick virtual izquierdo", "Botones dedicados en pantalla para Chute, Dash, Turbo y Curva"]
+            [
+              "Teclado (PC)",
+              "WASD o Flechas",
+              "Espacio / X (Chute) · Shift (Turbo) · Ctrl (Dash) · Q/E o Z/C (Curva Magnus)"
+            ],
+            [
+              "Ratón 360°",
+              "Apuntado libre con cursor",
+              "Clic izquierdo (Chute) · Clic derecho (Dash) · Teclas laterales para curva"
+            ],
+            [
+              "Mando Gamepad",
+              "Stick izquierdo o Cruceta",
+              "A/B/X (Chute, Dash, Turbo) · Gatillos/Bumpers L1/R1 (Curva Magnus)"
+            ],
+            [
+              "Móvil táctil",
+              "Joystick virtual izquierdo",
+              "Botones dedicados en pantalla para Chute, Dash, Turbo y Curva"
+            ]
           ]
         },
         "sections": [
@@ -449,10 +558,26 @@
           "caption": "Official control mapping by input device",
           "headers": ["Device", "Movement", "Kick, Dash, Turbo & Magnus Curve"],
           "rows": [
-            ["Keyboard (PC)", "WASD or Arrow keys", "Space / X (Kick) · Shift (Turbo) · Ctrl (Dash) · Q/E or Z/C (Magnus spin)"],
-            ["Mouse 360°", "Free cursor aim", "Left click (Kick) · Right click (Dash) · Spin keys for curve"],
-            ["Gamepad", "Left stick or D-Pad", "A/B/X (Kick, Dash, Turbo) · L1/R1 bumpers (Magnus spin)"],
-            ["Mobile Touch", "Left virtual joystick", "Dedicated on-screen Kick, Dash, Turbo & Curve buttons"]
+            [
+              "Keyboard (PC)",
+              "WASD or Arrow keys",
+              "Space / X (Kick) · Shift (Turbo) · Ctrl (Dash) · Q/E or Z/C (Magnus spin)"
+            ],
+            [
+              "Mouse 360°",
+              "Free cursor aim",
+              "Left click (Kick) · Right click (Dash) · Spin keys for curve"
+            ],
+            [
+              "Gamepad",
+              "Left stick or D-Pad",
+              "A/B/X (Kick, Dash, Turbo) · L1/R1 bumpers (Magnus spin)"
+            ],
+            [
+              "Mobile Touch",
+              "Left virtual joystick",
+              "Dedicated on-screen Kick, Dash, Turbo & Curve buttons"
+            ]
           ]
         },
         "sections": [
@@ -505,11 +630,31 @@
           "caption": "Matriz rápida de curva según perfil de golpeo",
           "headers": ["Perfil del disparo", "Efecto recomendado", "Mejor uso táctico"],
           "rows": [
-            ["Banda derecha entrando al área", "Curva izquierda", "Cerrar el ángulo hacia el palo lejano"],
-            ["Banda izquierda entrando al área", "Curva derecha", "Rodear al defensa que tapa el primer palo"],
-            ["Tiro libre frontal", "Opuesto al lado del portero", "Superar barreras o defensores adelantados"],
-            ["Centro raso o rebote en banda", "Hacia el interior de la cancha", "Mantener el balón alejado del arquero rival"],
-            ["Despeje defensivo desde esquina", "Hacia la línea lateral", "Evitar regalar el balón en la frontal del área"]
+            [
+              "Banda derecha entrando al área",
+              "Curva izquierda",
+              "Cerrar el ángulo hacia el palo lejano"
+            ],
+            [
+              "Banda izquierda entrando al área",
+              "Curva derecha",
+              "Rodear al defensa que tapa el primer palo"
+            ],
+            [
+              "Tiro libre frontal",
+              "Opuesto al lado del portero",
+              "Superar barreras o defensores adelantados"
+            ],
+            [
+              "Centro raso o rebote en banda",
+              "Hacia el interior de la cancha",
+              "Mantener el balón alejado del arquero rival"
+            ],
+            [
+              "Despeje defensivo desde esquina",
+              "Hacia la línea lateral",
+              "Evitar regalar el balón en la frontal del área"
+            ]
           ]
         },
         "sections": [
@@ -596,9 +741,7 @@
           },
           {
             "heading": "5 signature curved finishes",
-            "paragraphs": [
-              "Add these five shots to your repertoire during solo practice:"
-            ],
+            "paragraphs": ["Add these five shots to your repertoire during solo practice:"],
             "bullets": [
               "Far-post whip: aim slightly wide of the post and curve back inside right before crossing the goal line.",
               "Near-post fake: show the same body angle and snap opposite spin into the gap the keeper just vacated.",
@@ -643,12 +786,37 @@
         "diagramKind": "formation",
         "table": {
           "caption": "Roles principales y prioridades en cancha (formato 3v3 y 4v4)",
-          "headers": ["Posición", "Zona de influencia", "Responsabilidad principal", "Regla de estamina"],
+          "headers": [
+            "Posición",
+            "Zona de influencia",
+            "Responsabilidad principal",
+            "Regla de estamina"
+          ],
           "rows": [
-            ["GK (Portero)", "Área propia y línea de gol", "Cortar ángulos de tiro, salir en mano a mano y despejar limpio a banda", "Mantener >60% siempre listo para dash lateral"],
-            ["DFC (Defensa)", "Tercio defensivo y frontal", "Bloquear líneas de disparo, cubrir rebote de GK y abrir pases", "Conservar >40% para repliegue rápido"],
-            ["MC (Medio)", "Círculo central y bandas", "Unir líneas, ganar balones divididos y rotar si sube el DFC", "Ráfagas cortas de turbo en transición"],
-            ["ST (Delantero)", "Área rival y esquinas", "Presionar salida rival, arrastrar marcas y definir con efecto Magnus", "Reservar dash para el remate o intercepción alta"]
+            [
+              "GK (Portero)",
+              "Área propia y línea de gol",
+              "Cortar ángulos de tiro, salir en mano a mano y despejar limpio a banda",
+              "Mantener >60% siempre listo para dash lateral"
+            ],
+            [
+              "DFC (Defensa)",
+              "Tercio defensivo y frontal",
+              "Bloquear líneas de disparo, cubrir rebote de GK y abrir pases",
+              "Conservar >40% para repliegue rápido"
+            ],
+            [
+              "MC (Medio)",
+              "Círculo central y bandas",
+              "Unir líneas, ganar balones divididos y rotar si sube el DFC",
+              "Ráfagas cortas de turbo en transición"
+            ],
+            [
+              "ST (Delantero)",
+              "Área rival y esquinas",
+              "Presionar salida rival, arrastrar marcas y definir con efecto Magnus",
+              "Reservar dash para el remate o intercepción alta"
+            ]
           ]
         },
         "sections": [
@@ -718,10 +886,30 @@
           "caption": "Core role priorities in 3v3 and 4v4 matches",
           "headers": ["Role", "Primary zone", "Main job", "Stamina rule"],
           "rows": [
-            ["GK", "Own box & goal line", "Shrink shot angles, block curves, clear wide", "Hold >60% for lateral dash saves"],
-            ["DFC", "Defensive third", "Block lanes, sweep rebounds, launch passes", "Hold >40% for transition recovery"],
-            ["MC", "Center & flanks", "Link play, win 50/50s, cover advancing DFC", "Short transition turbo bursts"],
-            ["ST", "Final third & corners", "Press build-up, create angles, finish with spin", "Save dash for high steals & shots"]
+            [
+              "GK",
+              "Own box & goal line",
+              "Shrink shot angles, block curves, clear wide",
+              "Hold >60% for lateral dash saves"
+            ],
+            [
+              "DFC",
+              "Defensive third",
+              "Block lanes, sweep rebounds, launch passes",
+              "Hold >40% for transition recovery"
+            ],
+            [
+              "MC",
+              "Center & flanks",
+              "Link play, win 50/50s, cover advancing DFC",
+              "Short transition turbo bursts"
+            ],
+            [
+              "ST",
+              "Final third & corners",
+              "Press build-up, create angles, finish with spin",
+              "Save dash for high steals & shots"
+            ]
           ]
         },
         "sections": [

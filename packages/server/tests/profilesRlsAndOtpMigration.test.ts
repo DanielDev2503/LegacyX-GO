@@ -59,7 +59,9 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
     expect(grantedColumns).not.toContain('code_expires_at');
 
     // Never grant SELECT on public.profiles to anon
-    expect(sql).not.toMatch(/GRANT\s+SELECT[^;]*ON\s+(?:TABLE\s+)?public\.profiles\s+TO\s+[^;]*\banon\b/i);
+    expect(sql).not.toMatch(
+      /GRANT\s+SELECT[^;]*ON\s+(?:TABLE\s+)?public\.profiles\s+TO\s+[^;]*\banon\b/i
+    );
   });
 
   it('upgrades public leaderboard and rank summary RPCs to SECURITY DEFINER without leaking email or OTP fields', () => {
@@ -89,14 +91,30 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
       expect(fnSql).not.toMatch(/\bcode_expires_at\b/i);
     }
 
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard\(text, integer\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard_v2\(text, integer\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard_v3\(text, text, text, integer\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard_paged\(text, integer, integer\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_player_rank_summary\(uuid, text\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_player_rank_summary_v3\(uuid, text, text, text\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.check_account_availability\(text, text\) TO anon, authenticated;/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.resolve_login_identifier\(text\) TO anon, authenticated;/i);
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_leaderboard\(text, integer\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_leaderboard_v2\(text, integer\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_leaderboard_v3\(text, text, text, integer\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_leaderboard_paged\(text, integer, integer\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_player_rank_summary\(uuid, text\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.get_player_rank_summary_v3\(uuid, text, text, text\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.check_account_availability\(text, text\) TO anon, authenticated;/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.resolve_login_identifier\(text\) TO anon, authenticated;/i
+    );
 
     // Ensure every 'inv_%' LIKE filter escapes the literal underscore
     expect(sql).not.toMatch(/NOT ILIKE\s+'inv_%'/i);
@@ -105,10 +123,7 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
 
   it('ensures client PostgREST reads on public.profiles do not use select=*', () => {
     const clientCode = fs.readFileSync(clientProfileStatePath, 'utf8');
-    const corePostgrestPath = path.resolve(
-      __dirname,
-      '../../core/src/supabase/postgrest.ts'
-    );
+    const corePostgrestPath = path.resolve(__dirname, '../../core/src/supabase/postgrest.ts');
     const corePostgrestCode = fs.readFileSync(corePostgrestPath, 'utf8');
     expect(clientCode).not.toMatch(/\/rest\/v1\/profiles\?[^\n]*select=\*/);
     expect(clientCode).toMatch(/fetchProfileRowWithFallback/);

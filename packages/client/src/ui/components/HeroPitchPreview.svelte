@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  let { label = 'Simulación en vivo · Efecto Magnus' }: { label?: string } = $props();
+  const { label = 'Simulación en vivo · Efecto Magnus' }: { label?: string } = $props();
 
   let canvasEl = $state<HTMLCanvasElement | null>(null);
 
@@ -68,7 +68,8 @@
       // Striker (red) & Keeper (blue) animated along clean Magnus curve scenario
       const tNorm = phase % 1;
       const shotT = Math.min(1, Math.max(0, (tNorm - 0.12) / 0.62));
-      const flashAlpha = tNorm > 0.72 && tNorm < 0.94 ? Math.sin(((tNorm - 0.72) / 0.22) * Math.PI) : 0;
+      const flashAlpha =
+        tNorm > 0.72 && tNorm < 0.94 ? Math.sin(((tNorm - 0.72) / 0.22) * Math.PI) : 0;
 
       // Ball curve (quadratic Bezier bending into top corner)
       const x0 = 135;
@@ -212,7 +213,9 @@
     overflow: hidden;
     background: rgba(10, 16, 26, 0.96);
     border: 1px solid rgba(0, 229, 255, 0.34);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 28px rgba(0, 229, 255, 0.14);
+    box-shadow:
+      0 18px 42px rgba(0, 0, 0, 0.55),
+      0 0 28px rgba(0, 229, 255, 0.14);
   }
 
   .pitch-preview-canvas {

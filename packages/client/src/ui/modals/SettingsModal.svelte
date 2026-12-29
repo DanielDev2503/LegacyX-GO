@@ -39,18 +39,33 @@
     getKitPatternCss
   } from '../utils/kitPatterns.js';
 
-  type SettingsTab = 'controls' | 'audio' | 'video' | 'visual' | 'kits' | 'avatar' | 'account' | 'social' | 'legal';
+  type SettingsTab =
+    'controls' | 'audio' | 'video' | 'visual' | 'kits' | 'avatar' | 'account' | 'social' | 'legal';
   let activeTab = $state<SettingsTab>(
     (gameUI.activeSettingsTab as string) === 'club'
       ? 'avatar'
-      : ((['controls', 'audio', 'video', 'visual', 'kits', 'avatar', 'account', 'social', 'legal'] as const).includes(
-            gameUI.activeSettingsTab as SettingsTab
-          )
-          ? (gameUI.activeSettingsTab as SettingsTab)
-          : 'controls')
+      : (
+            [
+              'controls',
+              'audio',
+              'video',
+              'visual',
+              'kits',
+              'avatar',
+              'account',
+              'social',
+              'legal'
+            ] as const
+          ).includes(gameUI.activeSettingsTab as SettingsTab)
+        ? (gameUI.activeSettingsTab as SettingsTab)
+        : 'controls'
   );
 
-  const BALL_TEXTURE_OPTIONS: readonly { id: Exclude<BallSkinType, 'solid'>; label: string; era?: string }[] = [
+  const BALL_TEXTURE_OPTIONS: readonly {
+    id: Exclude<BallSkinType, 'solid'>;
+    label: string;
+    era?: string;
+  }[] = [
     { id: 'classic', label: 'Clásico' },
     { id: 'retro', label: 'Retro' },
     { id: 'neon', label: 'Neón' },
@@ -65,7 +80,11 @@
     { id: 'wc2026', label: 'Trionda', era: '2026' }
   ];
 
-  const SCOREBOARD_DESIGN_OPTIONS: readonly { id: ScoreboardDesignType; label: string; era: string }[] = [
+  const SCOREBOARD_DESIGN_OPTIONS: readonly {
+    id: ScoreboardDesignType;
+    label: string;
+    era: string;
+  }[] = [
     { id: 'original', label: 'Original LegacyX', era: 'Clásico' },
     { id: 'champions', label: 'Champions League', era: 'UCL' },
     { id: 'wc2006', label: 'Alemania 2006', era: 'WC 2006' },
@@ -139,7 +158,9 @@
 
   function getPaletteColorName(hex?: string): string {
     const norm = (hex || '').toLowerCase();
-    return KIT_COLOR_PALETTE.find((c) => c.hex.toLowerCase() === norm)?.name || hex || 'Personalizado';
+    return (
+      KIT_COLOR_PALETTE.find((c) => c.hex.toLowerCase() === norm)?.name || hex || 'Personalizado'
+    );
   }
 
   function switchTab(tab: SettingsTab) {
@@ -178,15 +199,27 @@
   // Gamepad / Controller remapping state & live detector
   let rebindingGamepadAction = $state<keyof GamepadBindConfig | null>(null);
   let connectedGamepadName = $state<string | null>(null);
-  let gamepadPrevPressed = new Set<number>();
+  const gamepadPrevPressed = new Set<number>();
 
-  const GAMEPAD_BIND_ITEMS: readonly { action: keyof GamepadBindConfig; label: string; hint: string }[] = [
+  const GAMEPAD_BIND_ITEMS: readonly {
+    action: keyof GamepadBindConfig;
+    label: string;
+    hint: string;
+  }[] = [
     { action: 'kick', label: 'Patear / Disparar', hint: 'Chute principal o disparo con curva' },
-    { action: 'dash', label: 'Dash Explosivo', hint: 'Acelerón instantáneo en la dirección actual' },
+    {
+      action: 'dash',
+      label: 'Dash Explosivo',
+      hint: 'Acelerón instantáneo en la dirección actual'
+    },
     { action: 'turbo', label: 'Turbo / Sprint', hint: 'Mantener para aumentar velocidad' },
     { action: 'curveLeft', label: 'Efecto Izq (Curva)', hint: 'Giro antihorario / efecto Magnus' },
     { action: 'curveRight', label: 'Efecto Der (Curva)', hint: 'Giro horario / efecto Magnus' },
-    { action: 'focusBall', label: 'Enfocar Balón', hint: 'Centrar cámara momentáneamente en el balón' },
+    {
+      action: 'focusBall',
+      label: 'Enfocar Balón',
+      hint: 'Centrar cámara momentáneamente en el balón'
+    },
     { action: 'pause', label: 'Pausar Partido', hint: 'Solicitar o alternar pausa (admin)' },
     { action: 'menu', label: 'Menú / Alineación', hint: 'Abrir o cerrar panel de equipos' }
   ];
@@ -230,7 +263,9 @@
 
       if (rebindingGamepadAction && activePad) {
         for (let i = 0; i < activePad.buttons.length; i++) {
-          const pressed = Boolean(activePad.buttons[i]?.pressed || (activePad.buttons[i]?.value ?? 0) > 0.65);
+          const pressed = Boolean(
+            activePad.buttons[i]?.pressed || (activePad.buttons[i]?.value ?? 0) > 0.65
+          );
           if (pressed && !gamepadPrevPressed.has(i)) {
             soundFX.playUIClick();
             gameUI.remapGamepadButton(rebindingGamepadAction, `Gamepad${i}`);
@@ -312,21 +347,23 @@
   }
 
   // Mobile Touch Controls & HUD Customization Helpers
-  let mobileHudScaleValue = $derived(
-    Math.max(0.7, Math.min(1.4, Math.round((Number(gameUI.settings.mobileHudScale) || 1.0) * 20) / 20))
+  const mobileHudScaleValue = $derived(
+    Math.max(
+      0.7,
+      Math.min(1.4, Math.round((Number(gameUI.settings.mobileHudScale) || 1.0) * 20) / 20)
+    )
   );
-  let mobileHudScalePercent = $derived(Math.round(mobileHudScaleValue * 100));
+  const mobileHudScalePercent = $derived(Math.round(mobileHudScaleValue * 100));
 
-  let mobileHudOpacityPercent = $derived(
+  const mobileHudOpacityPercent = $derived(
     Math.max(
       20,
       Math.min(
         100,
         Math.round(
-          (((Number(gameUI.settings.mobileHudOpacity) || 0.78) <= 1.5
+          ((Number(gameUI.settings.mobileHudOpacity) || 0.78) <= 1.5
             ? (Number(gameUI.settings.mobileHudOpacity) || 0.78) * 100
-            : Number(gameUI.settings.mobileHudOpacity)) /
-            5)
+            : Number(gameUI.settings.mobileHudOpacity)) / 5
         ) * 5
       )
     )
@@ -415,7 +452,9 @@
     avatarFormat = mode;
     gameUI.avatarMode = mode;
     if (mode === 'letters') {
-      const clean = initialsInput.trim().toUpperCase().slice(0, 2) || (gameUI.nickname ? gameUI.nickname.trim().slice(0, 2).toUpperCase() : '10');
+      const clean =
+        initialsInput.trim().toUpperCase().slice(0, 2) ||
+        (gameUI.nickname ? gameUI.nickname.trim().slice(0, 2).toUpperCase() : '10');
       gameUI.avatarValue = clean;
       gameUI.saveProfile(gameUI.nickname, clean);
     } else {
@@ -427,7 +466,9 @@
   function handleInitialsChange(val: string) {
     initialsInput = val.trim().toUpperCase().slice(0, 2);
     if (avatarFormat === 'letters') {
-      const clean = initialsInput || (gameUI.nickname ? gameUI.nickname.trim().slice(0, 2).toUpperCase() : '10');
+      const clean =
+        initialsInput ||
+        (gameUI.nickname ? gameUI.nickname.trim().slice(0, 2).toUpperCase() : '10');
       gameUI.avatarValue = clean;
       gameUI.saveProfile(gameUI.nickname, clean);
     }
@@ -444,7 +485,10 @@
 
   // Emote Triggers Table Helpers
   function addEmoteTrigger() {
-    const word = newTriggerWord.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const word = newTriggerWord
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
     const emoji = newTriggerEmoji.trim() || '⚽';
     if (!word) return;
 
@@ -477,7 +521,7 @@
         skin: opts.skin,
         customColor: opts.customColor || gameUI.settings.ballCustomColor,
         rotX: 0.42,
-        rotY: 0.30
+        rotY: 0.3
       });
     };
     render();
@@ -491,11 +535,22 @@
 
   let pitchNotice = $state<string | null>(null);
 
-  function pitchPreview(canvas: HTMLCanvasElement, opts: { design: PitchDesignId; theme: 'dark' | 'light' }) {
+  function pitchPreview(
+    canvas: HTMLCanvasElement,
+    opts: { design: PitchDesignId; theme: 'dark' | 'light' }
+  ) {
     const render = () => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      renderPitchPreviewCanvas(ctx, canvas.width, canvas.height, opts.design, 0.4, opts.theme, '3v3');
+      renderPitchPreviewCanvas(
+        ctx,
+        canvas.width,
+        canvas.height,
+        opts.design,
+        0.4,
+        opts.theme,
+        '3v3'
+      );
     };
     render();
     return {
@@ -543,9 +598,27 @@
       if (opts.category === 'goal_explosion') {
         settingsPreviewVfx.emitGoalExplosion(canvas.width / 2, canvas.height / 2, opts.id, 1, 1);
       } else if (opts.category === 'magnus') {
-        settingsPreviewVfx.emitMagnus(canvas.width * 0.5, canvas.height * 0.42, 220, -85, 1, opts.id, 1, 1);
+        settingsPreviewVfx.emitMagnus(
+          canvas.width * 0.5,
+          canvas.height * 0.42,
+          220,
+          -85,
+          1,
+          opts.id,
+          1,
+          1
+        );
       } else {
-        settingsPreviewVfx.emitTurbo(canvas.width * 0.68, canvas.height * 0.5, 250, 0, opts.id, 1, 1, 16);
+        settingsPreviewVfx.emitTurbo(
+          canvas.width * 0.68,
+          canvas.height * 0.5,
+          250,
+          0,
+          opts.id,
+          1,
+          1,
+          16
+        );
       }
       for (let i = 0; i < 6; i++) {
         renderPreviewCanvasStep(
@@ -569,10 +642,7 @@
     };
   }
 
-  async function handleSelectVfx(
-    category: 'turbo' | 'magnus' | 'goal_explosion',
-    itemId: string
-  ) {
+  async function handleSelectVfx(category: 'turbo' | 'magnus' | 'goal_explosion', itemId: string) {
     soundFX.playUIClick();
     vfxNotice = null;
     const pool =
@@ -628,7 +698,11 @@
       nameChangeError = validation.error ?? 'Nombre inválido (3 a 15 caracteres).';
       return;
     }
-    if (!confirm(`¿Estás seguro de que deseas fijar tu nombre oficial como "${clean}"? Esta acción no se puede deshacer.`)) {
+    if (
+      !confirm(
+        `¿Estás seguro de que deseas fijar tu nombre oficial como "${clean}"? Esta acción no se puede deshacer.`
+      )
+    ) {
       return;
     }
     isSavingName = true;
@@ -676,8 +750,22 @@
 />
 
 {#snippet lockBadge()}
-  <span class="tab-lock-icon" aria-label="Solo cuentas registradas" title="Exclusivo para cuentas registradas">
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <span
+    class="tab-lock-icon"
+    aria-label="Solo cuentas registradas"
+    title="Exclusivo para cuentas registradas"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      width="13"
+      height="13"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
       <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
       <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
     </svg>
@@ -688,7 +776,17 @@
   <div class="account-guest-card guest-lock-card" data-guest-locked-section={sectionLabel}>
     <div class="guest-lock-header">
       <span class="guest-lock-badge">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
           <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
         </svg>
@@ -702,7 +800,18 @@
       </p>
     </div>
     <button type="button" class="cyber-btn cyber-btn-auth" onclick={goToAuthFromSettings}>
-      <svg class="cyber-btn-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg
+        class="cyber-btn-icon"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
         <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"></path>
         <circle cx="12" cy="10" r="2.2"></circle>
         <path d="M8.8 15.2a4.2 4.2 0 0 1 6.4 0"></path>
@@ -712,12 +821,13 @@
   </div>
 {/snippet}
 
-<div
-  class="modal-backdrop"
-  role="presentation"
-  onclick={handleBackdropClick}
->
-  <div class="settings-modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">
+<div class="modal-backdrop" role="presentation" onclick={handleBackdropClick}>
+  <div
+    class="settings-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-dialog-title"
+  >
     <!-- Panel Izquierdo: Botón Volver integrado + Encabezado y Pestañas -->
     <aside class="tabs-sidebar">
       <div class="sidebar-back-row">
@@ -728,7 +838,15 @@
           onclick={handleClose}
           title="Volver"
         >
-          <svg class="back-arrow-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            class="back-arrow-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
@@ -738,9 +856,20 @@
 
       <div class="sidebar-header">
         <span class="settings-icon-box" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="#00e5ff"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
             <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            />
           </svg>
         </span>
         <div>
@@ -757,7 +886,16 @@
           onclick={() => switchTab('controls')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="2" y="6" width="20" height="12" rx="4" />
               <line x1="6" y1="12" x2="10" y2="12" />
               <line x1="8" y1="10" x2="8" y2="14" />
@@ -775,7 +913,16 @@
           onclick={() => switchTab('audio')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -791,7 +938,16 @@
           onclick={() => switchTab('video')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="2" y="3" width="20" height="14" rx="2" />
               <line x1="8" y1="21" x2="16" y2="21" />
               <line x1="12" y1="17" x2="12" y2="21" />
@@ -808,7 +964,16 @@
           onclick={() => switchTab('visual')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="12" cy="12" r="9" />
               <path d="M12 3v18" />
               <path d="M3 12h18" />
@@ -828,8 +993,19 @@
           onclick={() => switchTab('kits')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"
+              />
             </svg>
           </span>
           <span class="tab-label">Equipaciones</span>
@@ -846,7 +1022,16 @@
           onclick={() => switchTab('avatar')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="12" cy="12" r="9" />
               <path d="M8.5 14.5s1.5 2 3.5 2 3.5-2 3.5-2" />
               <line x1="9" y1="9.5" x2="9.01" y2="9.5" />
@@ -867,7 +1052,16 @@
           onclick={() => switchTab('account')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
               <circle cx="12" cy="7" r="4" />
             </svg>
@@ -885,7 +1079,16 @@
           onclick={() => switchTab('social')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <circle cx="18" cy="5" r="3" />
               <circle cx="6" cy="12" r="3" />
               <circle cx="18" cy="19" r="3" />
@@ -903,7 +1106,16 @@
           onclick={() => switchTab('legal')}
         >
           <span class="tab-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z" />
               <line x1="12" y1="8" x2="12" y2="12" />
               <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -924,7 +1136,9 @@
           <div class="section-header-row">
             <h3 class="section-heading">Configuración de Controles</h3>
             {#if rebindingAction}
-              <span class="pulse-rebinding">Presiona una tecla o click del ratón (Esc para cancelar)...</span>
+              <span class="pulse-rebinding"
+                >Presiona una tecla o click del ratón (Esc para cancelar)...</span
+              >
             {/if}
           </div>
 
@@ -979,599 +1193,700 @@
 
           <div class="controls-scroll-area">
             {#if gameUI.activeControlsSubTab === 'keyboard'}
-            <!-- Selector de Modo de Movimiento (Teclado vs Ratón 360°) -->
-            <div class="controls-card movement-mode-card">
-              <div class="movement-mode-header">
-                <div>
-                  <h4 class="card-title">Modo de Movimiento</h4>
-                  <small class="bind-hint">
-                    {#if gameUI.settings.movementMode === 'mouse'}
-                      Dirección continua 360° hacia el puntero con zona muerta central (6 px). Puedes asignar acciones a Click Izquierdo, Central o Derecho.
-                    {:else}
-                      Desplazamiento direccional clásico mediante teclado (WASD o Flechas).
-                    {/if}
-                  </small>
-                </div>
-                <div class="segmented-pills">
-                  <button
-                    type="button"
-                    class="seg-pill"
-                    class:active={gameUI.settings.movementMode === 'keyboard'}
-                    onclick={() => setMovementMode('keyboard')}
-                  >
-                    Teclado
-                  </button>
-                  <button
-                    type="button"
-                    class="seg-pill"
-                    class:active={gameUI.settings.movementMode === 'mouse'}
-                    onclick={() => setMovementMode('mouse')}
-                  >
-                    Ratón (Seguir Puntero)
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Desplazamiento y Movimiento -->
-            <div class="controls-card" class:dimmed-controls={gameUI.settings.movementMode === 'mouse'}>
-              <h4 class="card-title">
-                Desplazamiento y Movimiento
-                {#if gameUI.settings.movementMode === 'mouse'}
-                  <span class="card-mode-tag">CONTROLADO POR PUNTERO 360°</span>
-                {/if}
-              </h4>
-              <div class="grid-2col">
-                <div class="bind-row">
-                  <span class="bind-name">Arriba</span>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'up'}
-                    onmousedown={(e) => { if (rebindingAction !== 'up') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'up') startRebind('up'); }}
-                  >
-                    {rebindingAction === 'up' ? '...' : getKeyLabel(gameUI.keybinds.up)}
-                  </button>
-                </div>
-                <div class="bind-row">
-                  <span class="bind-name">Abajo</span>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'down'}
-                    onmousedown={(e) => { if (rebindingAction !== 'down') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'down') startRebind('down'); }}
-                  >
-                    {rebindingAction === 'down' ? '...' : getKeyLabel(gameUI.keybinds.down)}
-                  </button>
-                </div>
-                <div class="bind-row">
-                  <span class="bind-name">Izquierda</span>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'left'}
-                    onmousedown={(e) => { if (rebindingAction !== 'left') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'left') startRebind('left'); }}
-                  >
-                    {rebindingAction === 'left' ? '...' : getKeyLabel(gameUI.keybinds.left)}
-                  </button>
-                </div>
-                <div class="bind-row">
-                  <span class="bind-name">Derecha</span>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'right'}
-                    onmousedown={(e) => { if (rebindingAction !== 'right') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'right') startRebind('right'); }}
-                  >
-                    {rebindingAction === 'right' ? '...' : getKeyLabel(gameUI.keybinds.right)}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Acciones Principales y Disparo -->
-            <div class="controls-card">
-              <h4 class="card-title">Acciones Principales y Disparo</h4>
-              <div class="grid-2col">
-                <div class="bind-row">
+              <!-- Selector de Modo de Movimiento (Teclado vs Ratón 360°) -->
+              <div class="controls-card movement-mode-card">
+                <div class="movement-mode-header">
                   <div>
-                    <span class="bind-name">Patear / Remate</span>
-                    <small class="bind-hint">Contacto balístico o pase (admite Click)</small>
+                    <h4 class="card-title">Modo de Movimiento</h4>
+                    <small class="bind-hint">
+                      {#if gameUI.settings.movementMode === 'mouse'}
+                        Dirección continua 360° hacia el puntero con zona muerta central (6 px).
+                        Puedes asignar acciones a Click Izquierdo, Central o Derecho.
+                      {:else}
+                        Desplazamiento direccional clásico mediante teclado (WASD o Flechas).
+                      {/if}
+                    </small>
                   </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'kick'}
-                    onmousedown={(e) => { if (rebindingAction !== 'kick') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'kick') startRebind('kick'); }}
-                  >
-                    {rebindingAction === 'kick' ? '...' : getKeyLabel(gameUI.keybinds.kick)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Turbo / Sprint</span>
-                    <small class="bind-hint">Velocidad extra constante</small>
+                  <div class="segmented-pills">
+                    <button
+                      type="button"
+                      class="seg-pill"
+                      class:active={gameUI.settings.movementMode === 'keyboard'}
+                      onclick={() => setMovementMode('keyboard')}
+                    >
+                      Teclado
+                    </button>
+                    <button
+                      type="button"
+                      class="seg-pill"
+                      class:active={gameUI.settings.movementMode === 'mouse'}
+                      onclick={() => setMovementMode('mouse')}
+                    >
+                      Ratón (Seguir Puntero)
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'turbo'}
-                    onmousedown={(e) => { if (rebindingAction !== 'turbo') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'turbo') startRebind('turbo'); }}
-                  >
-                    {rebindingAction === 'turbo' ? '...' : getKeyLabel(gameUI.keybinds.turbo)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Dash (Impulso)</span>
-                    <small class="bind-hint">Impulso explosivo con Estela</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'dash'}
-                    onmousedown={(e) => { if (rebindingAction !== 'dash') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'dash') startRebind('dash'); }}
-                  >
-                    {rebindingAction === 'dash' ? '...' : getKeyLabel(gameUI.keybinds.dash)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Enfocar Balón (Mantener)</span>
-                    <small class="bind-hint">Centra la cámara en el balón</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'focusBall'}
-                    onmousedown={(e) => { if (rebindingAction !== 'focusBall') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'focusBall') startRebind('focusBall'); }}
-                  >
-                    {rebindingAction === 'focusBall' ? '...' : getKeyLabel(gameUI.keybinds.focusBall)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Curva Magnus Izquierda</span>
-                    <small class="bind-hint">Efecto con giro antihorario</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'curveLeft'}
-                    onmousedown={(e) => { if (rebindingAction !== 'curveLeft') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'curveLeft') startRebind('curveLeft'); }}
-                  >
-                    {rebindingAction === 'curveLeft' ? '...' : getKeyLabel(gameUI.keybinds.curveLeft)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Curva Magnus Derecha</span>
-                    <small class="bind-hint">Efecto con giro horario</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'curveRight'}
-                    onmousedown={(e) => { if (rebindingAction !== 'curveRight') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'curveRight') startRebind('curveRight'); }}
-                  >
-                    {rebindingAction === 'curveRight' ? '...' : getKeyLabel(gameUI.keybinds.curveRight)}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Subsección: Interacción con la interfaz -->
-            <div class="controls-card">
-              <h4 class="card-title">Interacción con la interfaz</h4>
-              <div class="grid-2col">
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Pausar partida</span>
-                    <small class="bind-hint">Congelar o reanudar el juego</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'pause'}
-                    onmousedown={(e) => { if (rebindingAction !== 'pause') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'pause') startRebind('pause'); }}
-                  >
-                    {rebindingAction === 'pause' ? '...' : getKeyLabel(gameUI.keybinds.pause)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Abrir menú / Cancelar</span>
-                    <small class="bind-hint">Cerrar modales o pausar</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'menu'}
-                    onmousedown={(e) => { if (rebindingAction !== 'menu') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'menu') startRebind('menu'); }}
-                  >
-                    {rebindingAction === 'menu' ? '...' : getKeyLabel(gameUI.keybinds.menu)}
-                  </button>
-                </div>
-
-                <div class="bind-row">
-                  <div>
-                    <span class="bind-name">Interactuar con el chat</span>
-                    <small class="bind-hint">Abrir o enviar mensajes</small>
-                  </div>
-                  <button
-                    type="button"
-                    class="key-badge"
-                    class:rebinding={rebindingAction === 'chat'}
-                    onmousedown={(e) => { if (rebindingAction !== 'chat') e.stopPropagation(); }}
-                    onclick={() => { if (rebindingAction !== 'chat') startRebind('chat'); }}
-                  >
-                    {rebindingAction === 'chat' ? '...' : getKeyLabel(gameUI.keybinds.chat)}
-                  </button>
-                </div>
-              </div>
-            </div>
-            {:else if gameUI.activeControlsSubTab === 'gamepad'}
-            <!-- Subsección: Mando / Controlador (Gamepad Plug & Play) -->
-            <div class="controls-card gamepad-controls-card" data-testid="gamepad-controls-section">
-              <div class="gamepad-header-row">
-                <div>
-                  <h4 class="card-title">Mando / Control (Xbox, PlayStation, Genérico)</h4>
-                  <small class="bind-hint">
-                    Compatible con Stick Izquierdo 360° y Cruceta D-Pad de forma simultánea con teclado y ratón.
-                  </small>
-                </div>
-                <span class="gamepad-status-pill" class:connected={Boolean(connectedGamepadName)}>
-                  {connectedGamepadName ? `Conectado: ${connectedGamepadName.slice(0, 26)}` : 'Sin mando detectado'}
-                </span>
-              </div>
-
-              <div class="gamepad-deadzone-row">
-                <div class="setting-copy">
-                  <span class="setting-title">Zona muerta del Stick Izquierdo (Deadzone)</span>
-                  <span class="setting-desc">Evita micro-movimientos involuntarios por desgaste del joystick</span>
-                </div>
-                <div class="gamepad-slider-wrap">
-                  <input
-                    type="range"
-                    class="custom-slider"
-                    min="0.05"
-                    max="0.4"
-                    step="0.01"
-                    style="--val-percent: {Math.round(((gameUI.settings.gamepadDeadzone - 0.05) / 0.35) * 100)}%;"
-                    value={gameUI.settings.gamepadDeadzone}
-                    oninput={(e) => {
-                      gameUI.settings.gamepadDeadzone = Number((e.currentTarget as HTMLInputElement).value);
-                      gameUI.saveSettings();
-                    }}
-                  />
-                  <span class="channel-val">{Math.round(gameUI.settings.gamepadDeadzone * 100)}%</span>
                 </div>
               </div>
 
-              <div class="grid-2col">
-                {#each GAMEPAD_BIND_ITEMS as gItem (gItem.action)}
+              <!-- Desplazamiento y Movimiento -->
+              <div
+                class="controls-card"
+                class:dimmed-controls={gameUI.settings.movementMode === 'mouse'}
+              >
+                <h4 class="card-title">
+                  Desplazamiento y Movimiento
+                  {#if gameUI.settings.movementMode === 'mouse'}
+                    <span class="card-mode-tag">CONTROLADO POR PUNTERO 360°</span>
+                  {/if}
+                </h4>
+                <div class="grid-2col">
+                  <div class="bind-row">
+                    <span class="bind-name">Arriba</span>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'up'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'up') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'up') startRebind('up');
+                      }}
+                    >
+                      {rebindingAction === 'up' ? '...' : getKeyLabel(gameUI.keybinds.up)}
+                    </button>
+                  </div>
+                  <div class="bind-row">
+                    <span class="bind-name">Abajo</span>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'down'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'down') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'down') startRebind('down');
+                      }}
+                    >
+                      {rebindingAction === 'down' ? '...' : getKeyLabel(gameUI.keybinds.down)}
+                    </button>
+                  </div>
+                  <div class="bind-row">
+                    <span class="bind-name">Izquierda</span>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'left'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'left') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'left') startRebind('left');
+                      }}
+                    >
+                      {rebindingAction === 'left' ? '...' : getKeyLabel(gameUI.keybinds.left)}
+                    </button>
+                  </div>
+                  <div class="bind-row">
+                    <span class="bind-name">Derecha</span>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'right'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'right') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'right') startRebind('right');
+                      }}
+                    >
+                      {rebindingAction === 'right' ? '...' : getKeyLabel(gameUI.keybinds.right)}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Acciones Principales y Disparo -->
+              <div class="controls-card">
+                <h4 class="card-title">Acciones Principales y Disparo</h4>
+                <div class="grid-2col">
                   <div class="bind-row">
                     <div>
-                      <span class="bind-name">{gItem.label}</span>
-                      <small class="bind-hint">{gItem.hint}</small>
+                      <span class="bind-name">Patear / Remate</span>
+                      <small class="bind-hint">Contacto balístico o pase (admite Click)</small>
                     </div>
                     <button
                       type="button"
                       class="key-badge"
-                      class:rebinding={rebindingGamepadAction === gItem.action}
-                      data-testid="gamepad-bind-{gItem.action}"
-                      onclick={() => startGamepadRebind(gItem.action)}
+                      class:rebinding={rebindingAction === 'kick'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'kick') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'kick') startRebind('kick');
+                      }}
                     >
-                      {rebindingGamepadAction === gItem.action
-                        ? 'Pulsa botón...'
-                        : getKeyLabel(gameUI.settings.gamepadBinds[gItem.action])}
+                      {rebindingAction === 'kick' ? '...' : getKeyLabel(gameUI.keybinds.kick)}
                     </button>
                   </div>
-                {/each}
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Turbo / Sprint</span>
+                      <small class="bind-hint">Velocidad extra constante</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'turbo'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'turbo') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'turbo') startRebind('turbo');
+                      }}
+                    >
+                      {rebindingAction === 'turbo' ? '...' : getKeyLabel(gameUI.keybinds.turbo)}
+                    </button>
+                  </div>
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Dash (Impulso)</span>
+                      <small class="bind-hint">Impulso explosivo con Estela</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'dash'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'dash') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'dash') startRebind('dash');
+                      }}
+                    >
+                      {rebindingAction === 'dash' ? '...' : getKeyLabel(gameUI.keybinds.dash)}
+                    </button>
+                  </div>
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Enfocar Balón (Mantener)</span>
+                      <small class="bind-hint">Centra la cámara en el balón</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'focusBall'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'focusBall') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'focusBall') startRebind('focusBall');
+                      }}
+                    >
+                      {rebindingAction === 'focusBall'
+                        ? '...'
+                        : getKeyLabel(gameUI.keybinds.focusBall)}
+                    </button>
+                  </div>
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Curva Magnus Izquierda</span>
+                      <small class="bind-hint">Efecto con giro antihorario</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'curveLeft'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'curveLeft') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'curveLeft') startRebind('curveLeft');
+                      }}
+                    >
+                      {rebindingAction === 'curveLeft'
+                        ? '...'
+                        : getKeyLabel(gameUI.keybinds.curveLeft)}
+                    </button>
+                  </div>
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Curva Magnus Derecha</span>
+                      <small class="bind-hint">Efecto con giro horario</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'curveRight'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'curveRight') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'curveRight') startRebind('curveRight');
+                      }}
+                    >
+                      {rebindingAction === 'curveRight'
+                        ? '...'
+                        : getKeyLabel(gameUI.keybinds.curveRight)}
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              <div class="gamepad-actions-footer">
-                <button type="button" class="btn-hud-reset" onclick={handleResetGamepad}>
-                  ↺ Restaurar botones de mando
-                </button>
+              <!-- Subsección: Interacción con la interfaz -->
+              <div class="controls-card">
+                <h4 class="card-title">Interacción con la interfaz</h4>
+                <div class="grid-2col">
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Pausar partida</span>
+                      <small class="bind-hint">Congelar o reanudar el juego</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'pause'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'pause') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'pause') startRebind('pause');
+                      }}
+                    >
+                      {rebindingAction === 'pause' ? '...' : getKeyLabel(gameUI.keybinds.pause)}
+                    </button>
+                  </div>
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Abrir menú / Cancelar</span>
+                      <small class="bind-hint">Cerrar modales o pausar</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'menu'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'menu') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'menu') startRebind('menu');
+                      }}
+                    >
+                      {rebindingAction === 'menu' ? '...' : getKeyLabel(gameUI.keybinds.menu)}
+                    </button>
+                  </div>
+
+                  <div class="bind-row">
+                    <div>
+                      <span class="bind-name">Interactuar con el chat</span>
+                      <small class="bind-hint">Abrir o enviar mensajes</small>
+                    </div>
+                    <button
+                      type="button"
+                      class="key-badge"
+                      class:rebinding={rebindingAction === 'chat'}
+                      onmousedown={(e) => {
+                        if (rebindingAction !== 'chat') e.stopPropagation();
+                      }}
+                      onclick={() => {
+                        if (rebindingAction !== 'chat') startRebind('chat');
+                      }}
+                    >
+                      {rebindingAction === 'chat' ? '...' : getKeyLabel(gameUI.keybinds.chat)}
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
+            {:else if gameUI.activeControlsSubTab === 'gamepad'}
+              <!-- Subsección: Mando / Controlador (Gamepad Plug & Play) -->
+              <div
+                class="controls-card gamepad-controls-card"
+                data-testid="gamepad-controls-section"
+              >
+                <div class="gamepad-header-row">
+                  <div>
+                    <h4 class="card-title">Mando / Control (Xbox, PlayStation, Genérico)</h4>
+                    <small class="bind-hint">
+                      Compatible con Stick Izquierdo 360° y Cruceta D-Pad de forma simultánea con
+                      teclado y ratón.
+                    </small>
+                  </div>
+                  <span class="gamepad-status-pill" class:connected={Boolean(connectedGamepadName)}>
+                    {connectedGamepadName
+                      ? `Conectado: ${connectedGamepadName.slice(0, 26)}`
+                      : 'Sin mando detectado'}
+                  </span>
+                </div>
+
+                <div class="gamepad-deadzone-row">
+                  <div class="setting-copy">
+                    <span class="setting-title">Zona muerta del Stick Izquierdo (Deadzone)</span>
+                    <span class="setting-desc"
+                      >Evita micro-movimientos involuntarios por desgaste del joystick</span
+                    >
+                  </div>
+                  <div class="gamepad-slider-wrap">
+                    <input
+                      type="range"
+                      class="custom-slider"
+                      min="0.05"
+                      max="0.4"
+                      step="0.01"
+                      style="--val-percent: {Math.round(
+                        ((gameUI.settings.gamepadDeadzone - 0.05) / 0.35) * 100
+                      )}%;"
+                      value={gameUI.settings.gamepadDeadzone}
+                      oninput={(e) => {
+                        gameUI.settings.gamepadDeadzone = Number(
+                          (e.currentTarget as HTMLInputElement).value
+                        );
+                        gameUI.saveSettings();
+                      }}
+                    />
+                    <span class="channel-val"
+                      >{Math.round(gameUI.settings.gamepadDeadzone * 100)}%</span
+                    >
+                  </div>
+                </div>
+
+                <div class="grid-2col">
+                  {#each GAMEPAD_BIND_ITEMS as gItem (gItem.action)}
+                    <div class="bind-row">
+                      <div>
+                        <span class="bind-name">{gItem.label}</span>
+                        <small class="bind-hint">{gItem.hint}</small>
+                      </div>
+                      <button
+                        type="button"
+                        class="key-badge"
+                        class:rebinding={rebindingGamepadAction === gItem.action}
+                        data-testid="gamepad-bind-{gItem.action}"
+                        onclick={() => startGamepadRebind(gItem.action)}
+                      >
+                        {rebindingGamepadAction === gItem.action
+                          ? 'Pulsa botón...'
+                          : getKeyLabel(gameUI.settings.gamepadBinds[gItem.action])}
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+
+                <div class="gamepad-actions-footer">
+                  <button type="button" class="btn-hud-reset" onclick={handleResetGamepad}>
+                    ↺ Restaurar botones de mando
+                  </button>
+                </div>
+              </div>
             {:else}
-            <!-- Subsección: Controles Táctiles y HUD Móvil -->
-            <div class="controls-card mobile-controls-card" data-testid="mobile-controls-section">
-              <div class="mobile-controls-header">
-                <div>
-                  <h4 class="card-title">Controles Táctiles y HUD Móvil</h4>
-                  <small class="bind-hint">
-                    Configura el joystick virtual, botones de acción multitáctil, vibración háptica y disposición del HUD en pantalla horizontal.
-                  </small>
-                </div>
-              </div>
-
-              <div class="mobile-controls-stack">
-                <!-- 1. Modo de Controles Táctiles (mobileControlsEnabled) -->
-                <div class="mobile-setting-row">
-                  <div class="setting-copy">
-                    <span class="setting-title">Modo de Controles Táctiles</span>
-                    <span class="setting-desc">Activa automáticamente en dispositivos móviles o fuerza su visibilidad</span>
-                  </div>
-                  <div class="segmented-pills" role="group" aria-label="Modo de Controles Táctiles">
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileControlsEnabled === 'auto'}
-                      onclick={() => setMobileControlsEnabled('auto')}
-                    >
-                      Automático
-                    </button>
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileControlsEnabled === 'on'}
-                      onclick={() => setMobileControlsEnabled('on')}
-                    >
-                      Siempre Activo
-                    </button>
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileControlsEnabled === 'off'}
-                      onclick={() => setMobileControlsEnabled('off')}
-                    >
-                      Desactivado
-                    </button>
+              <!-- Subsección: Controles Táctiles y HUD Móvil -->
+              <div class="controls-card mobile-controls-card" data-testid="mobile-controls-section">
+                <div class="mobile-controls-header">
+                  <div>
+                    <h4 class="card-title">Controles Táctiles y HUD Móvil</h4>
+                    <small class="bind-hint">
+                      Configura el joystick virtual, botones de acción multitáctil, vibración
+                      háptica y disposición del HUD en pantalla horizontal.
+                    </small>
                   </div>
                 </div>
 
-                <!-- 2. Modo de Movimiento del Joystick (mobileJoystickMode) -->
-                <div class="mobile-setting-row">
-                  <div class="setting-copy">
-                    <span class="setting-title">Modo de Movimiento del Joystick</span>
-                    <span class="setting-desc">Vector analógico continuo 360° o cruceta digital de 8 direcciones</span>
-                  </div>
-                  <div class="segmented-pills" role="group" aria-label="Modo de Movimiento del Joystick">
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileJoystickMode === '360'}
-                      onclick={() => setMobileJoystickMode('360')}
-                    >
-                      Analógico 360°
-                    </button>
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileJoystickMode === '8dir'}
-                      onclick={() => setMobileJoystickMode('8dir')}
-                    >
-                      8 Direcciones Clásicas
-                    </button>
-                  </div>
-                </div>
-
-                <!-- 3. Anclaje del Joystick (mobileJoystickAnchor) -->
-                <div class="mobile-setting-row">
-                  <div class="setting-copy">
-                    <span class="setting-title">Anclaje del Joystick</span>
-                    <span class="setting-desc">Centro fijo en la esquina inferior izquierda o aparición donde apoyes el pulgar</span>
-                  </div>
-                  <div class="segmented-pills" role="group" aria-label="Anclaje del Joystick">
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileJoystickAnchor === 'fixed'}
-                      onclick={() => setMobileJoystickAnchor('fixed')}
-                    >
-                      Fijo en esquina inferior izq.
-                    </button>
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileJoystickAnchor === 'dynamic'}
-                      onclick={() => setMobileJoystickAnchor('dynamic')}
-                    >
-                      Dinámico al apoyar el pulgar
-                    </button>
-                  </div>
-                </div>
-
-                <!-- 4. Activación de Turbo (mobileTurboMode) -->
-                <div class="mobile-setting-row">
-                  <div class="setting-copy">
-                    <span class="setting-title">Activación de Turbo</span>
-                    <span class="setting-desc">Mantener pulsado para esprintar o alternar con un toque</span>
-                  </div>
-                  <div class="segmented-pills" role="group" aria-label="Activación de Turbo">
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileTurboMode === 'hold'}
-                      onclick={() => setMobileTurboMode('hold')}
-                    >
-                      Mantener pulsado
-                    </button>
-                    <button
-                      type="button"
-                      class="seg-pill"
-                      class:active={gameUI.settings.mobileTurboMode === 'toggle'}
-                      onclick={() => setMobileTurboMode('toggle')}
-                    >
-                      Interruptor / Toque
-                    </button>
-                  </div>
-                </div>
-
-                <!-- 5. Tamaño de Controles (mobileHudScale: 0.70 - 1.40, step 0.05) -->
-                <div class="slider-block">
-                  <div class="slider-meta">
+                <div class="mobile-controls-stack">
+                  <!-- 1. Modo de Controles Táctiles (mobileControlsEnabled) -->
+                  <div class="mobile-setting-row">
                     <div class="setting-copy">
-                      <span class="setting-title">Tamaño de Controles</span>
-                      <span class="setting-desc">Escala general del joystick y botones de acción (70% - 140%)</span>
+                      <span class="setting-title">Modo de Controles Táctiles</span>
+                      <span class="setting-desc"
+                        >Activa automáticamente en dispositivos móviles o fuerza su visibilidad</span
+                      >
                     </div>
-                    <strong class="param-val-pill">{mobileHudScalePercent}%</strong>
+                    <div
+                      class="segmented-pills"
+                      role="group"
+                      aria-label="Modo de Controles Táctiles"
+                    >
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileControlsEnabled === 'auto'}
+                        onclick={() => setMobileControlsEnabled('auto')}
+                      >
+                        Automático
+                      </button>
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileControlsEnabled === 'on'}
+                        onclick={() => setMobileControlsEnabled('on')}
+                      >
+                        Siempre Activo
+                      </button>
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileControlsEnabled === 'off'}
+                        onclick={() => setMobileControlsEnabled('off')}
+                      >
+                        Desactivado
+                      </button>
+                    </div>
                   </div>
-                  <div class="zoom-stepper-control">
-                    <button
-                      type="button"
-                      class="zoom-step-btn"
-                      aria-label="Reducir tamaño de controles"
-                      disabled={mobileHudScaleValue <= 0.70}
-                      onclick={() => {
-                        soundFX.playUIClick();
-                        setMobileHudScale(mobileHudScaleValue - 0.05);
-                      }}
-                    >-</button>
-                    <input
-                      type="range"
-                      class="custom-slider"
-                      aria-label="Tamaño de Controles"
-                      min="0.70"
-                      max="1.40"
-                      step="0.05"
-                      style:--val-percent="{((mobileHudScaleValue - 0.70) / (1.40 - 0.70)) * 100}%"
-                      value={mobileHudScaleValue}
-                      oninput={(e) => {
-                        setMobileHudScale(Number((e.currentTarget as HTMLInputElement).value));
-                      }}
-                    />
-                    <button
-                      type="button"
-                      class="zoom-step-btn"
-                      aria-label="Aumentar tamaño de controles"
-                      disabled={mobileHudScaleValue >= 1.40}
-                      onclick={() => {
-                        soundFX.playUIClick();
-                        setMobileHudScale(mobileHudScaleValue + 0.05);
-                      }}
-                    >+</button>
-                  </div>
-                </div>
 
-                <!-- 6. Opacidad del HUD Táctil (mobileHudOpacity: 20 - 100, step 5) -->
-                <div class="slider-block">
-                  <div class="slider-meta">
+                  <!-- 2. Modo de Movimiento del Joystick (mobileJoystickMode) -->
+                  <div class="mobile-setting-row">
                     <div class="setting-copy">
-                      <span class="setting-title">Opacidad del HUD Táctil</span>
-                      <span class="setting-desc">Transparencia visual de los botones táctiles en partido (20% - 100%)</span>
+                      <span class="setting-title">Modo de Movimiento del Joystick</span>
+                      <span class="setting-desc"
+                        >Vector analógico continuo 360° o cruceta digital de 8 direcciones</span
+                      >
                     </div>
-                    <strong class="param-val-pill">{mobileHudOpacityPercent}%</strong>
+                    <div
+                      class="segmented-pills"
+                      role="group"
+                      aria-label="Modo de Movimiento del Joystick"
+                    >
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileJoystickMode === '360'}
+                        onclick={() => setMobileJoystickMode('360')}
+                      >
+                        Analógico 360°
+                      </button>
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileJoystickMode === '8dir'}
+                        onclick={() => setMobileJoystickMode('8dir')}
+                      >
+                        8 Direcciones Clásicas
+                      </button>
+                    </div>
                   </div>
-                  <div class="zoom-stepper-control">
-                    <button
-                      type="button"
-                      class="zoom-step-btn"
-                      aria-label="Reducir opacidad del HUD táctil"
-                      disabled={mobileHudOpacityPercent <= 20}
-                      onclick={() => {
-                        soundFX.playUIClick();
-                        setMobileHudOpacityPercent(mobileHudOpacityPercent - 5);
-                      }}
-                    >-</button>
-                    <input
-                      type="range"
-                      class="custom-slider"
-                      aria-label="Opacidad del HUD Táctil"
-                      min="20"
-                      max="100"
-                      step="5"
-                      style:--val-percent="{((mobileHudOpacityPercent - 20) / (100 - 20)) * 100}%"
-                      value={mobileHudOpacityPercent}
-                      oninput={(e) => {
-                        setMobileHudOpacityPercent(Number((e.currentTarget as HTMLInputElement).value));
-                      }}
-                    />
-                    <button
-                      type="button"
-                      class="zoom-step-btn"
-                      aria-label="Aumentar opacidad del HUD táctil"
-                      disabled={mobileHudOpacityPercent >= 100}
-                      onclick={() => {
-                        soundFX.playUIClick();
-                        setMobileHudOpacityPercent(mobileHudOpacityPercent + 5);
-                      }}
-                    >+</button>
-                  </div>
-                </div>
 
-                <!-- 7. Vibración Háptica (mobileHapticsEnabled) -->
-                <div class="mobile-setting-row">
-                  <div class="setting-copy">
-                    <span class="setting-title">Vibración Háptica</span>
-                    <span class="setting-desc">Respuesta táctil al patear, activar Dash/Turbo o marcar gol</span>
+                  <!-- 3. Anclaje del Joystick (mobileJoystickAnchor) -->
+                  <div class="mobile-setting-row">
+                    <div class="setting-copy">
+                      <span class="setting-title">Anclaje del Joystick</span>
+                      <span class="setting-desc"
+                        >Centro fijo en la esquina inferior izquierda o aparición donde apoyes el
+                        pulgar</span
+                      >
+                    </div>
+                    <div class="segmented-pills" role="group" aria-label="Anclaje del Joystick">
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileJoystickAnchor === 'fixed'}
+                        onclick={() => setMobileJoystickAnchor('fixed')}
+                      >
+                        Fijo en esquina inferior izq.
+                      </button>
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileJoystickAnchor === 'dynamic'}
+                        onclick={() => setMobileJoystickAnchor('dynamic')}
+                      >
+                        Dinámico al apoyar el pulgar
+                      </button>
+                    </div>
                   </div>
-                  <div class="setting-control">
-                    <label class="switch-toggle" aria-label="Vibración Háptica">
+
+                  <!-- 4. Activación de Turbo (mobileTurboMode) -->
+                  <div class="mobile-setting-row">
+                    <div class="setting-copy">
+                      <span class="setting-title">Activación de Turbo</span>
+                      <span class="setting-desc"
+                        >Mantener pulsado para esprintar o alternar con un toque</span
+                      >
+                    </div>
+                    <div class="segmented-pills" role="group" aria-label="Activación de Turbo">
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileTurboMode === 'hold'}
+                        onclick={() => setMobileTurboMode('hold')}
+                      >
+                        Mantener pulsado
+                      </button>
+                      <button
+                        type="button"
+                        class="seg-pill"
+                        class:active={gameUI.settings.mobileTurboMode === 'toggle'}
+                        onclick={() => setMobileTurboMode('toggle')}
+                      >
+                        Interruptor / Toque
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 5. Tamaño de Controles (mobileHudScale: 0.70 - 1.40, step 0.05) -->
+                  <div class="slider-block">
+                    <div class="slider-meta">
+                      <div class="setting-copy">
+                        <span class="setting-title">Tamaño de Controles</span>
+                        <span class="setting-desc"
+                          >Escala general del joystick y botones de acción (70% - 140%)</span
+                        >
+                      </div>
+                      <strong class="param-val-pill">{mobileHudScalePercent}%</strong>
+                    </div>
+                    <div class="zoom-stepper-control">
+                      <button
+                        type="button"
+                        class="zoom-step-btn"
+                        aria-label="Reducir tamaño de controles"
+                        disabled={mobileHudScaleValue <= 0.7}
+                        onclick={() => {
+                          soundFX.playUIClick();
+                          setMobileHudScale(mobileHudScaleValue - 0.05);
+                        }}>-</button
+                      >
                       <input
-                        type="checkbox"
-                        checked={gameUI.settings.mobileHapticsEnabled !== false}
-                        onchange={handleMobileHapticsToggle}
+                        type="range"
+                        class="custom-slider"
+                        aria-label="Tamaño de Controles"
+                        min="0.70"
+                        max="1.40"
+                        step="0.05"
+                        style:--val-percent="{((mobileHudScaleValue - 0.7) / (1.4 - 0.7)) * 100}%"
+                        value={mobileHudScaleValue}
+                        oninput={(e) => {
+                          setMobileHudScale(Number((e.currentTarget as HTMLInputElement).value));
+                        }}
                       />
-                      <span class="toggle-slider"></span>
-                    </label>
+                      <button
+                        type="button"
+                        class="zoom-step-btn"
+                        aria-label="Aumentar tamaño de controles"
+                        disabled={mobileHudScaleValue >= 1.4}
+                        onclick={() => {
+                          soundFX.playUIClick();
+                          setMobileHudScale(mobileHudScaleValue + 0.05);
+                        }}>+</button
+                      >
+                    </div>
                   </div>
-                </div>
 
-                <!-- 8. Personalización de Posiciones del HUD -->
-                <div class="mobile-hud-layout-box">
-                  <div class="setting-copy">
-                    <span class="setting-title">Personalización de Posiciones del HUD</span>
-                    <span class="setting-desc">Arrastra libremente cada botón en pantalla o vuelve a la disposición del boceto original</span>
+                  <!-- 6. Opacidad del HUD Táctil (mobileHudOpacity: 20 - 100, step 5) -->
+                  <div class="slider-block">
+                    <div class="slider-meta">
+                      <div class="setting-copy">
+                        <span class="setting-title">Opacidad del HUD Táctil</span>
+                        <span class="setting-desc"
+                          >Transparencia visual de los botones táctiles en partido (20% - 100%)</span
+                        >
+                      </div>
+                      <strong class="param-val-pill">{mobileHudOpacityPercent}%</strong>
+                    </div>
+                    <div class="zoom-stepper-control">
+                      <button
+                        type="button"
+                        class="zoom-step-btn"
+                        aria-label="Reducir opacidad del HUD táctil"
+                        disabled={mobileHudOpacityPercent <= 20}
+                        onclick={() => {
+                          soundFX.playUIClick();
+                          setMobileHudOpacityPercent(mobileHudOpacityPercent - 5);
+                        }}>-</button
+                      >
+                      <input
+                        type="range"
+                        class="custom-slider"
+                        aria-label="Opacidad del HUD Táctil"
+                        min="20"
+                        max="100"
+                        step="5"
+                        style:--val-percent="{((mobileHudOpacityPercent - 20) / (100 - 20)) * 100}%"
+                        value={mobileHudOpacityPercent}
+                        oninput={(e) => {
+                          setMobileHudOpacityPercent(
+                            Number((e.currentTarget as HTMLInputElement).value)
+                          );
+                        }}
+                      />
+                      <button
+                        type="button"
+                        class="zoom-step-btn"
+                        aria-label="Aumentar opacidad del HUD táctil"
+                        disabled={mobileHudOpacityPercent >= 100}
+                        onclick={() => {
+                          soundFX.playUIClick();
+                          setMobileHudOpacityPercent(mobileHudOpacityPercent + 5);
+                        }}>+</button
+                      >
+                    </div>
                   </div>
-                  <div class="mobile-hud-actions-row">
-                    <button
-                      type="button"
-                      class="btn-hud-edit"
-                      onclick={handleOpenMobileHudEditor}
-                    >
-                      Editar posición de botones en pantalla
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-hud-reset"
-                      onclick={handleResetMobileCustomLayout}
-                    >
-                      Restablecer al boceto original
-                    </button>
+
+                  <!-- 7. Vibración Háptica (mobileHapticsEnabled) -->
+                  <div class="mobile-setting-row">
+                    <div class="setting-copy">
+                      <span class="setting-title">Vibración Háptica</span>
+                      <span class="setting-desc"
+                        >Respuesta táctil al patear, activar Dash/Turbo o marcar gol</span
+                      >
+                    </div>
+                    <div class="setting-control">
+                      <label class="switch-toggle" aria-label="Vibración Háptica">
+                        <input
+                          type="checkbox"
+                          checked={gameUI.settings.mobileHapticsEnabled !== false}
+                          onchange={handleMobileHapticsToggle}
+                        />
+                        <span class="toggle-slider"></span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <!-- 8. Personalización de Posiciones del HUD -->
+                  <div class="mobile-hud-layout-box">
+                    <div class="setting-copy">
+                      <span class="setting-title">Personalización de Posiciones del HUD</span>
+                      <span class="setting-desc"
+                        >Arrastra libremente cada botón en pantalla o vuelve a la disposición del
+                        boceto original</span
+                      >
+                    </div>
+                    <div class="mobile-hud-actions-row">
+                      <button
+                        type="button"
+                        class="btn-hud-edit"
+                        onclick={handleOpenMobileHudEditor}
+                      >
+                        Editar posición de botones en pantalla
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-hud-reset"
+                        onclick={handleResetMobileCustomLayout}
+                      >
+                        Restablecer al boceto original
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
             {/if}
           </div>
 
           <!-- Footer con reset -->
           <div class="pane-footer">
-            <button
-              type="button"
-              class="btn-reset"
-              onclick={handleResetControls}
-            >
+            <button type="button" class="btn-reset" onclick={handleResetControls}>
               ↺ Restablecer controles por defecto
             </button>
           </div>
         </div>
 
-      <!-- ======================================================== -->
-      <!-- SECCIÓN 2: SONIDO                                        -->
-      <!-- ======================================================== -->
+        <!-- ======================================================== -->
+        <!-- SECCIÓN 2: SONIDO                                        -->
+        <!-- ======================================================== -->
       {:else if activeTab === 'audio'}
         <div class="tab-pane">
           <div class="section-header-row">
@@ -1584,7 +1899,16 @@
               <div class="master-header">
                 <div class="master-title-box">
                   <span class="master-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="22"
+                      height="22"
+                      fill="none"
+                      stroke="#00e5ff"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                       <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                       <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -1611,7 +1935,10 @@
                         gameUI.saveSettings();
                       }}
                     />
-                    <span class="toggle-slider mute-slider" class:muted-active={gameUI.settings.isMuted}></span>
+                    <span
+                      class="toggle-slider mute-slider"
+                      class:muted-active={gameUI.settings.isMuted}
+                    ></span>
                   </label>
                 </div>
               </div>
@@ -1626,13 +1953,17 @@
                   style="--val-percent: {Math.round(gameUI.settings.masterVolume * 100)}%;"
                   value={gameUI.settings.masterVolume}
                   oninput={(e) => {
-                    gameUI.settings.masterVolume = Number((e.currentTarget as HTMLInputElement).value);
+                    gameUI.settings.masterVolume = Number(
+                      (e.currentTarget as HTMLInputElement).value
+                    );
                     soundFX.setMasterVolume(gameUI.settings.masterVolume);
                     musicPlayer.syncVolume();
                     gameUI.saveSettings();
                   }}
                 />
-                <span class="volume-percent-large">{Math.round(gameUI.settings.masterVolume * 100)}%</span>
+                <span class="volume-percent-large"
+                  >{Math.round(gameUI.settings.masterVolume * 100)}%</span
+                >
               </div>
             </div>
 
@@ -1667,7 +1998,9 @@
                   style="--val-percent: {Math.round(gameUI.settings.chatVolume * 100)}%;"
                   value={gameUI.settings.chatVolume}
                   oninput={(e) => {
-                    gameUI.settings.chatVolume = Number((e.currentTarget as HTMLInputElement).value);
+                    gameUI.settings.chatVolume = Number(
+                      (e.currentTarget as HTMLInputElement).value
+                    );
                     gameUI.saveSettings();
                   }}
                 />
@@ -1681,7 +2014,9 @@
                           type="checkbox"
                           checked={gameUI.settings.chatNormalSoundEnabled}
                           onchange={(e) => {
-                            gameUI.settings.chatNormalSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                            gameUI.settings.chatNormalSoundEnabled = (
+                              e.currentTarget as HTMLInputElement
+                            ).checked;
                             gameUI.saveSettings();
                           }}
                         />
@@ -1696,7 +2031,9 @@
                           type="checkbox"
                           checked={gameUI.settings.chatMentionSoundEnabled}
                           onchange={(e) => {
-                            gameUI.settings.chatMentionSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                            gameUI.settings.chatMentionSoundEnabled = (
+                              e.currentTarget as HTMLInputElement
+                            ).checked;
                             gameUI.saveSettings();
                           }}
                         />
@@ -1711,7 +2048,9 @@
                           type="checkbox"
                           checked={gameUI.settings.chatEmotesSoundEnabled}
                           onchange={(e) => {
-                            gameUI.settings.chatEmotesSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                            gameUI.settings.chatEmotesSoundEnabled = (
+                              e.currentTarget as HTMLInputElement
+                            ).checked;
                             gameUI.saveSettings();
                           }}
                         />
@@ -1721,12 +2060,17 @@
 
                     <div class="subtoggle-row">
                       <span>Silenciar avisos de Chat Global durante partidos</span>
-                      <label class="switch-toggle mini" aria-label="Silenciar avisos de Chat Global durante partidos">
+                      <label
+                        class="switch-toggle mini"
+                        aria-label="Silenciar avisos de Chat Global durante partidos"
+                      >
                         <input
                           type="checkbox"
                           checked={gameUI.settings.muteGlobalChatInMatch}
                           onchange={(e) => {
-                            gameUI.settings.muteGlobalChatInMatch = (e.currentTarget as HTMLInputElement).checked;
+                            gameUI.settings.muteGlobalChatInMatch = (
+                              e.currentTarget as HTMLInputElement
+                            ).checked;
                             gameUI.saveSettings();
                           }}
                         />
@@ -1747,7 +2091,8 @@
                       <span class="channel-desc">Impactos mecánicos y balísticos</span>
                     </div>
                     <div class="channel-actions">
-                      <span class="channel-val">{Math.round(gameUI.settings.sfxVolume * 100)}%</span>
+                      <span class="channel-val">{Math.round(gameUI.settings.sfxVolume * 100)}%</span
+                      >
                       <button
                         type="button"
                         class="accordion-btn"
@@ -1768,7 +2113,9 @@
                     style="--val-percent: {Math.round(gameUI.settings.sfxVolume * 100)}%;"
                     value={gameUI.settings.sfxVolume}
                     oninput={(e) => {
-                      gameUI.settings.sfxVolume = Number((e.currentTarget as HTMLInputElement).value);
+                      gameUI.settings.sfxVolume = Number(
+                        (e.currentTarget as HTMLInputElement).value
+                      );
                       gameUI.saveSettings();
                     }}
                   />
@@ -1782,7 +2129,9 @@
                             type="checkbox"
                             checked={gameUI.settings.kickSoundEnabled}
                             onchange={(e) => {
-                              gameUI.settings.kickSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                              gameUI.settings.kickSoundEnabled = (
+                                e.currentTarget as HTMLInputElement
+                              ).checked;
                               gameUI.saveSettings();
                             }}
                           />
@@ -1797,7 +2146,9 @@
                             type="checkbox"
                             checked={gameUI.settings.postHitSoundEnabled}
                             onchange={(e) => {
-                              gameUI.settings.postHitSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                              gameUI.settings.postHitSoundEnabled = (
+                                e.currentTarget as HTMLInputElement
+                              ).checked;
                               gameUI.saveSettings();
                             }}
                           />
@@ -1816,7 +2167,8 @@
                       <span class="channel-desc">Silbato, ovaciones y ambiente</span>
                     </div>
                     <div class="channel-actions">
-                      <span class="channel-val">{Math.round(gameUI.settings.envVolume * 100)}%</span>
+                      <span class="channel-val">{Math.round(gameUI.settings.envVolume * 100)}%</span
+                      >
                       <button
                         type="button"
                         class="accordion-btn"
@@ -1837,7 +2189,9 @@
                     style="--val-percent: {Math.round(gameUI.settings.envVolume * 100)}%;"
                     value={gameUI.settings.envVolume}
                     oninput={(e) => {
-                      gameUI.settings.envVolume = Number((e.currentTarget as HTMLInputElement).value);
+                      gameUI.settings.envVolume = Number(
+                        (e.currentTarget as HTMLInputElement).value
+                      );
                       gameUI.saveSettings();
                     }}
                   />
@@ -1851,7 +2205,9 @@
                             type="checkbox"
                             checked={gameUI.settings.whistleSoundEnabled}
                             onchange={(e) => {
-                              gameUI.settings.whistleSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                              gameUI.settings.whistleSoundEnabled = (
+                                e.currentTarget as HTMLInputElement
+                              ).checked;
                               gameUI.saveSettings();
                             }}
                           />
@@ -1866,7 +2222,9 @@
                             type="checkbox"
                             checked={gameUI.settings.goalSoundEnabled}
                             onchange={(e) => {
-                              gameUI.settings.goalSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                              gameUI.settings.goalSoundEnabled = (
+                                e.currentTarget as HTMLInputElement
+                              ).checked;
                               gameUI.saveSettings();
                             }}
                           />
@@ -1881,7 +2239,9 @@
                             type="checkbox"
                             checked={gameUI.settings.crowdSoundEnabled}
                             onchange={(e) => {
-                              gameUI.settings.crowdSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                              gameUI.settings.crowdSoundEnabled = (
+                                e.currentTarget as HTMLInputElement
+                              ).checked;
                               gameUI.saveSettings();
                             }}
                           />
@@ -1896,7 +2256,9 @@
                             type="checkbox"
                             checked={gameUI.settings.ambientSoundEnabled}
                             onchange={(e) => {
-                              gameUI.settings.ambientSoundEnabled = (e.currentTarget as HTMLInputElement).checked;
+                              gameUI.settings.ambientSoundEnabled = (
+                                e.currentTarget as HTMLInputElement
+                              ).checked;
                               gameUI.saveSettings();
                             }}
                           />
@@ -1995,7 +2357,9 @@
                       type="checkbox"
                       checked={gameUI.settings.musicEnabled}
                       onchange={(e) => {
-                        gameUI.settings.musicEnabled = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.musicEnabled = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         if (!gameUI.settings.musicEnabled) musicPlayer.pause();
                         else musicPlayer.syncVolume();
                         gameUI.saveSettings();
@@ -2008,7 +2372,9 @@
                       type="checkbox"
                       checked={gameUI.settings.musicInMatch}
                       onchange={(e) => {
-                        gameUI.settings.musicInMatch = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.musicInMatch = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         musicPlayer.syncVolume();
                         gameUI.saveSettings();
                       }}
@@ -2039,9 +2405,9 @@
           </div>
         </div>
 
-      <!-- ======================================================== -->
-      <!-- SECCIÓN 3: VIDEO Y GRÁFICOS                              -->
-      <!-- ======================================================== -->
+        <!-- ======================================================== -->
+        <!-- SECCIÓN 3: VIDEO Y GRÁFICOS                              -->
+        <!-- ======================================================== -->
       {:else if activeTab === 'video'}
         <div class="tab-pane">
           <div class="section-header-row">
@@ -2053,14 +2419,27 @@
             <section class="graphics-card video-section-card" aria-labelledby="video-card-camera">
               <div class="video-card-head">
                 <span class="video-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+                    ></path>
                     <circle cx="12" cy="13" r="4"></circle>
                   </svg>
                 </span>
                 <div>
                   <h4 id="video-card-camera" class="card-title">Cámara y Rendimiento</h4>
-                  <p class="video-card-sub">Óptica de cancha, tasa de refresco y compensación visual de red</p>
+                  <p class="video-card-sub">
+                    Óptica de cancha, tasa de refresco y compensación visual de red
+                  </p>
                 </div>
               </div>
 
@@ -2075,18 +2454,30 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info zoom"
-                        use:tooltip={"Nivel de magnificación de la cámara respecto a la acción"}
+                        use:tooltip={'Nivel de magnificación de la cámara respecto a la acción'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Ajusta cuánto campo abarca tu vista durante el partido</span>
+                    <span class="setting-desc"
+                      >Ajusta cuánto campo abarca tu vista durante el partido</span
+                    >
                   </div>
-                  <strong class="param-val-pill">{gameUI.settings.cameraZoom.toFixed(2)}x ({Math.round(gameUI.settings.cameraZoom * 100)}%)</strong>
+                  <strong class="param-val-pill"
+                    >{gameUI.settings.cameraZoom.toFixed(2)}x ({Math.round(
+                      gameUI.settings.cameraZoom * 100
+                    )}%)</strong
+                  >
                 </div>
 
                 <div class="zoom-stepper-control">
@@ -2094,23 +2485,30 @@
                     type="button"
                     class="zoom-step-btn"
                     aria-label="Reducir zoom 0.05x"
-                    disabled={gameUI.settings.cameraZoom <= 0.40}
+                    disabled={gameUI.settings.cameraZoom <= 0.4}
                     onclick={() => {
-                      const next = Math.max(0.40, Math.round((gameUI.settings.cameraZoom - 0.05) * 100) / 100);
+                      const next = Math.max(
+                        0.4,
+                        Math.round((gameUI.settings.cameraZoom - 0.05) * 100) / 100
+                      );
                       gameUI.settings.cameraZoom = next;
                       gameUI.saveSettings();
-                    }}
-                  >-</button>
+                    }}>-</button
+                  >
                   <input
                     type="range"
                     class="custom-slider"
                     min="0.40"
                     max="2.50"
                     step="0.05"
-                    style:--val-percent="{((gameUI.settings.cameraZoom - 0.40) / (2.50 - 0.40)) * 100}%"
+                    style:--val-percent="{((gameUI.settings.cameraZoom - 0.4) / (2.5 - 0.4)) *
+                      100}%"
                     value={gameUI.settings.cameraZoom}
                     oninput={(e) => {
-                      const val = Math.max(0.40, Math.min(2.50, Number((e.currentTarget as HTMLInputElement).value)));
+                      const val = Math.max(
+                        0.4,
+                        Math.min(2.5, Number((e.currentTarget as HTMLInputElement).value))
+                      );
                       gameUI.settings.cameraZoom = val;
                       gameUI.saveSettings();
                     }}
@@ -2119,13 +2517,16 @@
                     type="button"
                     class="zoom-step-btn"
                     aria-label="Aumentar zoom 0.05x"
-                    disabled={gameUI.settings.cameraZoom >= 2.50}
+                    disabled={gameUI.settings.cameraZoom >= 2.5}
                     onclick={() => {
-                      const next = Math.min(2.50, Math.round((gameUI.settings.cameraZoom + 0.05) * 100) / 100);
+                      const next = Math.min(
+                        2.5,
+                        Math.round((gameUI.settings.cameraZoom + 0.05) * 100) / 100
+                      );
                       gameUI.settings.cameraZoom = next;
                       gameUI.saveSettings();
-                    }}
-                  >+</button>
+                    }}>+</button
+                  >
                 </div>
 
                 <div class="zoom-presets-row">
@@ -2137,8 +2538,8 @@
                       onclick={() => {
                         gameUI.settings.cameraZoom = preset;
                         gameUI.saveSettings();
-                      }}
-                    >{preset}x</button>
+                      }}>{preset}x</button
+                    >
                   {/each}
                 </div>
               </div>
@@ -2155,16 +2556,24 @@
                       tabindex="0"
                       role="button"
                       aria-label="Info límite de FPS"
-                      use:tooltip={"Limita la frecuencia de renderizado visual sin alterar el paso físico fijo de 60 Hz."}
+                      use:tooltip={'Limita la frecuencia de renderizado visual sin alterar el paso físico fijo de 60 Hz.'}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
                       </svg>
                     </span>
                   </span>
-                  <span class="setting-desc">Frecuencia máxima de cuadros por segundo (Ilimitado usa el refresco nativo)</span>
+                  <span class="setting-desc"
+                    >Frecuencia máxima de cuadros por segundo (Ilimitado usa el refresco nativo)</span
+                  >
                 </div>
                 <div class="setting-control">
                   <div class="segmented-pills fps-pills" role="group" aria-label="Límite de FPS">
@@ -2188,7 +2597,9 @@
               <div class="video-setting-row wrap-on-narrow">
                 <div class="setting-copy">
                   <span class="setting-title">Resolución de Canvas</span>
-                  <span class="setting-desc">Auto limita la nitidez a 1.5x en móvil/app para mantener 60–120 FPS estables.</span>
+                  <span class="setting-desc"
+                    >Auto limita la nitidez a 1.5x en móvil/app para mantener 60–120 FPS estables.</span
+                  >
                 </div>
                 <div class="setting-control">
                   <div class="segmented-pills" role="group" aria-label="Resolución de Canvas">
@@ -2197,7 +2608,8 @@
                         type="button"
                         class="seg-pill"
                         data-testid={`canvas-res-${opt.value}`}
-                        class:active={(gameUI.settings.canvasResolutionMode ?? 'auto') === opt.value}
+                        class:active={(gameUI.settings.canvasResolutionMode ?? 'auto') ===
+                          opt.value}
                         onclick={() => setCanvasResolutionMode(opt.value)}
                       >
                         {opt.label}
@@ -2219,20 +2631,30 @@
                       tabindex="0"
                       role="button"
                       aria-label="Info extrapolación automática"
-                      use:tooltip={"Calcula dinámicamente la extrapolación física real (0 a 85 ms) según tu RTT, proyectando trayectorias y rebotes con @legacyx/core sin alterar al Host."}
+                      use:tooltip={'Calcula dinámicamente la extrapolación física real (0 a 85 ms) según tu RTT, proyectando trayectorias y rebotes con @legacyx/core sin alterar al Host.'}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
                       </svg>
                     </span>
                   </span>
-                  <span class="setting-desc">Ajusta automáticamente la extrapolación física real según tu latencia en sala</span>
+                  <span class="setting-desc"
+                    >Ajusta automáticamente la extrapolación física real según tu latencia en sala</span
+                  >
                 </div>
                 <div class="setting-control auto-extrap-controls">
                   {#if gameUI.settings.autoExtrapolation !== false}
-                    <span class="val-badge auto-extrap-badge">Auto: {gameUI.effectiveExtrapolationMs} ms</span>
+                    <span class="val-badge auto-extrap-badge"
+                      >Auto: {gameUI.effectiveExtrapolationMs} ms</span
+                    >
                   {/if}
                   <label class="switch-toggle" aria-label="Extrapolación automática (según ping)">
                     <input
@@ -2241,7 +2663,9 @@
                       checked={gameUI.settings.autoExtrapolation !== false}
                       onchange={(e) => {
                         soundFX.playUIClick();
-                        gameUI.saveSettings({ autoExtrapolation: (e.currentTarget as HTMLInputElement).checked });
+                        gameUI.saveSettings({
+                          autoExtrapolation: (e.currentTarget as HTMLInputElement).checked
+                        });
                       }}
                     />
                     <span class="toggle-slider"></span>
@@ -2250,7 +2674,10 @@
               </div>
 
               <!-- Extrapolación manual (0 - 250 ms) -->
-              <div class="slider-block" class:control-dimmed={gameUI.settings.autoExtrapolation !== false}>
+              <div
+                class="slider-block"
+                class:control-dimmed={gameUI.settings.autoExtrapolation !== false}
+              >
                 <div class="slider-meta">
                   <div class="setting-copy">
                     <span class="setting-title label-with-tooltip">
@@ -2260,23 +2687,32 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info extrapolación"
-                        use:tooltip={"Ejecuta extrapolación física real (0 a 250 ms) con @legacyx/core sobre paredes y postes sin alterar el estado del Host ni disparar eventos falsos. Comando rápido: /extrapolation <0-250>"}
+                        use:tooltip={'Ejecuta extrapolación física real (0 a 250 ms) con @legacyx/core sobre paredes y postes sin alterar el estado del Host ni disparar eventos falsos. Comando rápido: /extrapolation <0-250>'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Desactiva el modo automático para fijar un adelanto manual en milisegundos</span>
+                    <span class="setting-desc"
+                      >Desactiva el modo automático para fijar un adelanto manual en milisegundos</span
+                    >
                   </div>
                   <div class="extrap-stepper-group">
                     <button
                       type="button"
                       class="extrap-step-btn"
                       aria-label="Reducir extrapolación 5 ms"
-                      disabled={gameUI.settings.autoExtrapolation !== false || gameUI.extrapolationMs <= 0}
+                      disabled={gameUI.settings.autoExtrapolation !== false ||
+                        gameUI.extrapolationMs <= 0}
                       onclick={() => {
                         soundFX.playUIClick();
                         gameUI.setExtrapolationMs(gameUI.extrapolationMs - 5);
@@ -2306,7 +2742,8 @@
                       type="button"
                       class="extrap-step-btn"
                       aria-label="Aumentar extrapolación 5 ms"
-                      disabled={gameUI.settings.autoExtrapolation !== false || gameUI.extrapolationMs >= 250}
+                      disabled={gameUI.settings.autoExtrapolation !== false ||
+                        gameUI.extrapolationMs >= 250}
                       onclick={() => {
                         soundFX.playUIClick();
                         gameUI.setExtrapolationMs(gameUI.extrapolationMs + 5);
@@ -2337,7 +2774,16 @@
             <section class="graphics-card video-section-card" aria-labelledby="video-card-players">
               <div class="video-card-head">
                 <span class="video-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
                     <circle cx="12" cy="12" r="9"></circle>
                     <path d="M12 3a9 9 0 0 1 6 15.7"></path>
                     <circle cx="12" cy="12" r="3"></circle>
@@ -2345,7 +2791,9 @@
                 </span>
                 <div>
                   <h4 id="video-card-players" class="card-title">Jugadores y Efectos Visuales</h4>
-                  <p class="video-card-sub">Visibilidad de discos, indicadores sociales y efectos sobre el campo</p>
+                  <p class="video-card-sub">
+                    Visibilidad de discos, indicadores sociales y efectos sobre el campo
+                  </p>
                 </div>
               </div>
 
@@ -2354,7 +2802,10 @@
                 <div class="video-setting-row">
                   <div class="setting-copy">
                     <span class="setting-title">Ver avatares de cada jugador</span>
-                    <span class="setting-desc">Al desactivarlo, los discos muestran únicamente el color y diseño de su camiseta.</span>
+                    <span class="setting-desc"
+                      >Al desactivarlo, los discos muestran únicamente el color y diseño de su
+                      camiseta.</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Ver avatares de cada jugador">
@@ -2363,7 +2814,9 @@
                         checked={gameUI.settings.showPlayerAvatars !== false}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.showPlayerAvatars = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.showPlayerAvatars = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2376,7 +2829,10 @@
                 <div class="video-setting-row">
                   <div class="setting-copy">
                     <span class="setting-title">Mostrar burbuja de escribiendo</span>
-                    <span class="setting-desc">Muestra u oculta el indicador sobre el jugador cuando está escribiendo en el chat.</span>
+                    <span class="setting-desc"
+                      >Muestra u oculta el indicador sobre el jugador cuando está escribiendo en el
+                      chat.</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Mostrar burbuja de escribiendo">
@@ -2385,7 +2841,9 @@
                         checked={gameUI.settings.showTypingIndicator !== false}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.showTypingIndicator = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.showTypingIndicator = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2404,16 +2862,24 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info aura"
-                        use:tooltip={"Aura neón distintiva alrededor del disco del jugador"}
+                        use:tooltip={'Aura neón distintiva alrededor del disco del jugador'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Halo luminoso alrededor de los discos para distinguir el ritmo en cancha</span>
+                    <span class="setting-desc"
+                      >Halo luminoso alrededor de los discos para distinguir el ritmo en cancha</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Resplandor de jugadores">
@@ -2422,7 +2888,9 @@
                         checked={gameUI.settings.playerGlowEnabled}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.playerGlowEnabled = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.playerGlowEnabled = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2441,16 +2909,24 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info estela"
-                        use:tooltip={"Rastro visual curvado al aplicar efecto de giro al balón"}
+                        use:tooltip={'Rastro visual curvado al aplicar efecto de giro al balón'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Trayectoria luminosa neón cuando el balón lleva efecto de giro</span>
+                    <span class="setting-desc"
+                      >Trayectoria luminosa neón cuando el balón lleva efecto de giro</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Estela de curva Magnus">
@@ -2459,7 +2935,9 @@
                         checked={gameUI.settings.magnusTrailEnabled}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.magnusTrailEnabled = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.magnusTrailEnabled = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.settings.ballTrailEnabled = gameUI.settings.magnusTrailEnabled;
                           gameUI.saveSettings();
                         }}
@@ -2479,16 +2957,24 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info fuego"
-                        use:tooltip={"Llamas visuales en lanzamientos de alta potencia"}
+                        use:tooltip={'Llamas visuales en lanzamientos de alta potencia'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Ignición en el balón al superar los 950 px/s tras un remate potente</span>
+                    <span class="setting-desc"
+                      >Ignición en el balón al superar los 950 px/s tras un remate potente</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Efecto de fuego">
@@ -2497,7 +2983,9 @@
                         checked={gameUI.settings.fireShotEnabled}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.fireShotEnabled = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.fireShotEnabled = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2516,16 +3004,24 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info screen shake"
-                        use:tooltip={"Vibración sutil al impactar postes o marcar gol"}
+                        use:tooltip={'Vibración sutil al impactar postes o marcar gol'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Micro-vibración de cámara en goles y choques con los postes</span>
+                    <span class="setting-desc"
+                      >Micro-vibración de cámara en goles y choques con los postes</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Screen shake">
@@ -2545,8 +3041,13 @@
                 <!-- Etiquetas de Posición Táctica en Cancha (GK / DFC / MC / ST) -->
                 <div class="video-setting-row">
                   <div class="setting-copy">
-                    <span class="setting-title">Etiquetas de posición en cancha (GK / DFC / MC / ST)</span>
-                    <span class="setting-desc">Muestra una pequeña insignia táctica debajo de cada jugador según su zona asignada</span>
+                    <span class="setting-title"
+                      >Etiquetas de posición en cancha (GK / DFC / MC / ST)</span
+                    >
+                    <span class="setting-desc"
+                      >Muestra una pequeña insignia táctica debajo de cada jugador según su zona
+                      asignada</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Etiquetas de posición en cancha">
@@ -2556,7 +3057,9 @@
                         checked={gameUI.settings.showPositionTags !== false}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.showPositionTags = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.showPositionTags = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2569,7 +3072,10 @@
                 <div class="video-setting-row">
                   <div class="setting-copy">
                     <span class="setting-title">Mostrar nombres en cancha</span>
-                    <span class="setting-desc">Muestra el apodo del jugador debajo de su disco y encima de su etiqueta de posición</span>
+                    <span class="setting-desc"
+                      >Muestra el apodo del jugador debajo de su disco y encima de su etiqueta de
+                      posición</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Mostrar nombres en cancha">
@@ -2579,7 +3085,9 @@
                         checked={gameUI.settings.showPlayerNicknames !== false}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.showPlayerNicknames = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.showPlayerNicknames = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2592,7 +3100,10 @@
                 <div class="video-setting-row">
                   <div class="setting-copy">
                     <span class="setting-title">Mostrar tarjeta de Ping y FPS</span>
-                    <span class="setting-desc">Muestra el monitor en vivo de latencia (ms) y cuadros por segundo en una esquina durante el partido</span>
+                    <span class="setting-desc"
+                      >Muestra el monitor en vivo de latencia (ms) y cuadros por segundo en una
+                      esquina durante el partido</span
+                    >
                   </div>
                   <div class="setting-control">
                     <label class="switch-toggle" aria-label="Mostrar tarjeta de Ping y FPS">
@@ -2602,7 +3113,9 @@
                         checked={gameUI.settings.showTelemetryCard === true}
                         onchange={(e) => {
                           soundFX.playUIClick();
-                          gameUI.settings.showTelemetryCard = (e.currentTarget as HTMLInputElement).checked;
+                          gameUI.settings.showTelemetryCard = (
+                            e.currentTarget as HTMLInputElement
+                          ).checked;
                           gameUI.saveSettings();
                         }}
                       />
@@ -2617,7 +3130,16 @@
             <section class="graphics-card video-section-card" aria-labelledby="video-card-hud">
               <div class="video-card-head">
                 <span class="video-card-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
                     <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                     <line x1="3" y1="9" x2="21" y2="9"></line>
                     <line x1="9" y1="21" x2="9" y2="9"></line>
@@ -2625,7 +3147,9 @@
                 </span>
                 <div>
                   <h4 id="video-card-hud" class="card-title">Interfaz, Chat y Minimapa</h4>
-                  <p class="video-card-sub">Transparencias del HUD, radar táctico y avisos en cancha</p>
+                  <p class="video-card-sub">
+                    Transparencias del HUD, radar táctico y avisos en cancha
+                  </p>
                 </div>
               </div>
 
@@ -2640,16 +3164,24 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info opacidad chat"
-                        use:tooltip={"Transparencia del cuadro de chat durante el partido"}
+                        use:tooltip={'Transparencia del cuadro de chat durante el partido'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Controla la visibilidad del fondo y mensajes del chat en partido</span>
+                    <span class="setting-desc"
+                      >Controla la visibilidad del fondo y mensajes del chat en partido</span
+                    >
                   </div>
                   <strong class="param-val-pill">{Math.round(gameUI.settings.chatOpacity)}%</strong>
                 </div>
@@ -2662,7 +3194,9 @@
                   style:--val-percent="{((gameUI.settings.chatOpacity - 10) / 90) * 100}%"
                   value={gameUI.settings.chatOpacity}
                   oninput={(e) => {
-                    gameUI.settings.chatOpacity = Number((e.currentTarget as HTMLInputElement).value);
+                    gameUI.settings.chatOpacity = Number(
+                      (e.currentTarget as HTMLInputElement).value
+                    );
                     gameUI.saveSettings();
                   }}
                 />
@@ -2680,16 +3214,24 @@
                       tabindex="0"
                       role="button"
                       aria-label="Info minimapa"
-                      use:tooltip={"Radar táctico de posiciones en la esquina de la pantalla"}
+                      use:tooltip={'Radar táctico de posiciones en la esquina de la pantalla'}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
                       </svg>
                     </span>
                   </span>
-                  <span class="setting-desc">Muestra el radar táctico en tiempo real con jugadores y balón</span>
+                  <span class="setting-desc"
+                    >Muestra el radar táctico en tiempo real con jugadores y balón</span
+                  >
                 </div>
                 <div class="setting-control">
                   <label class="switch-toggle" aria-label="Minimapa activo">
@@ -2698,7 +3240,9 @@
                       checked={gameUI.settings.minimapEnabled}
                       onchange={(e) => {
                         soundFX.playUIClick();
-                        gameUI.settings.minimapEnabled = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.minimapEnabled = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2759,7 +3303,9 @@
               <div class="video-setting-row wrap-on-narrow">
                 <div class="setting-copy">
                   <span class="setting-title">Cosméticos VFX en Cancha</span>
-                  <span class="setting-desc">Controla estelas de Turbo, Magnus y Explosiones visibles en partido</span>
+                  <span class="setting-desc"
+                    >Controla estelas de Turbo, Magnus y Explosiones visibles en partido</span
+                  >
                 </div>
                 <div class="setting-control">
                   <div class="segmented-pills">
@@ -2814,18 +3360,28 @@
                         tabindex="0"
                         role="button"
                         aria-label="Info opacidad minimapa"
-                        use:tooltip={"Transparencia del radar sobre el campo de juego"}
+                        use:tooltip={'Transparencia del radar sobre el campo de juego'}
                       >
-                        <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
                           <circle cx="12" cy="12" r="10"></circle>
                           <line x1="12" y1="16" x2="12" y2="12"></line>
                           <line x1="12" y1="8" x2="12.01" y2="8"></line>
                         </svg>
                       </span>
                     </span>
-                    <span class="setting-desc">Ajusta la transparencia del radar sobre la cancha</span>
+                    <span class="setting-desc"
+                      >Ajusta la transparencia del radar sobre la cancha</span
+                    >
                   </div>
-                  <strong class="param-val-pill">{Math.round(gameUI.settings.minimapOpacity)}%</strong>
+                  <strong class="param-val-pill"
+                    >{Math.round(gameUI.settings.minimapOpacity)}%</strong
+                  >
                 </div>
                 <input
                   type="range"
@@ -2836,7 +3392,9 @@
                   style:--val-percent="{((gameUI.settings.minimapOpacity - 10) / 90) * 100}%"
                   value={gameUI.settings.minimapOpacity}
                   oninput={(e) => {
-                    gameUI.settings.minimapOpacity = Number((e.currentTarget as HTMLInputElement).value);
+                    gameUI.settings.minimapOpacity = Number(
+                      (e.currentTarget as HTMLInputElement).value
+                    );
                     gameUI.saveSettings();
                   }}
                 />
@@ -2852,16 +3410,24 @@
                       tabindex="0"
                       role="button"
                       aria-label="Info cono de visión"
-                      use:tooltip={"Área proyectada de la cámara visible en el radar"}
+                      use:tooltip={'Área proyectada de la cámara visible en el radar'}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
                       </svg>
                     </span>
                   </span>
-                  <span class="setting-desc">Dibuja el recuadro de cámara visible dentro del minimapa</span>
+                  <span class="setting-desc"
+                    >Dibuja el recuadro de cámara visible dentro del minimapa</span
+                  >
                 </div>
                 <div class="setting-control">
                   <label class="switch-toggle" aria-label="Cono de visión de cámara">
@@ -2870,8 +3436,11 @@
                       checked={gameUI.settings.cameraFrustumOnMinimap}
                       onchange={(e) => {
                         soundFX.playUIClick();
-                        gameUI.settings.cameraFrustumOnMinimap = (e.currentTarget as HTMLInputElement).checked;
-                        gameUI.settings.minimapCameraFrustum = gameUI.settings.cameraFrustumOnMinimap;
+                        gameUI.settings.cameraFrustumOnMinimap = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
+                        gameUI.settings.minimapCameraFrustum =
+                          gameUI.settings.cameraFrustumOnMinimap;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2892,16 +3461,24 @@
                       tabindex="0"
                       role="button"
                       aria-label="Info indicadores"
-                      use:tooltip={"Flechas direccionales para jugadores fuera de pantalla"}
+                      use:tooltip={'Flechas direccionales para jugadores fuera de pantalla'}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
                       </svg>
                     </span>
                   </span>
-                  <span class="setting-desc">Marcadores en los bordes para ubicar jugadores fuera de pantalla</span>
+                  <span class="setting-desc"
+                    >Marcadores en los bordes para ubicar jugadores fuera de pantalla</span
+                  >
                 </div>
                 <div class="setting-control">
                   <label class="switch-toggle" aria-label="Indicadores perimetrales">
@@ -2910,8 +3487,11 @@
                       checked={gameUI.settings.offscreenIndicatorsEnabled}
                       onchange={(e) => {
                         soundFX.playUIClick();
-                        gameUI.settings.offscreenIndicatorsEnabled = (e.currentTarget as HTMLInputElement).checked;
-                        gameUI.settings.offscreenIndicators = gameUI.settings.offscreenIndicatorsEnabled;
+                        gameUI.settings.offscreenIndicatorsEnabled = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
+                        gameUI.settings.offscreenIndicators =
+                          gameUI.settings.offscreenIndicatorsEnabled;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2930,16 +3510,24 @@
                       tabindex="0"
                       role="button"
                       aria-label="Info textos flotantes"
-                      use:tooltip={"Notificaciones dinámicas de puntos y eventos en pantalla (personalizables por categoría)"}
+                      use:tooltip={'Notificaciones dinámicas de puntos y eventos en pantalla (personalizables por categoría)'}
                     >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        class="info-help-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <circle cx="12" cy="12" r="10"></circle>
                         <line x1="12" y1="16" x2="12" y2="12"></line>
                         <line x1="12" y1="8" x2="12.01" y2="8"></line>
                       </svg>
                     </span>
                   </span>
-                  <span class="setting-desc">Etiquetas emergentes al anotar, asistir o atajar en cancha</span>
+                  <span class="setting-desc"
+                    >Etiquetas emergentes al anotar, asistir o atajar en cancha</span
+                  >
                 </div>
                 <div class="setting-control">
                   <label class="switch-toggle" aria-label="Textos flotantes">
@@ -2948,7 +3536,9 @@
                       checked={gameUI.settings.floatingPointsEnabled}
                       onchange={(e) => {
                         soundFX.playUIClick();
-                        gameUI.settings.floatingPointsEnabled = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingPointsEnabled = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2964,7 +3554,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingGoals}
                       onchange={(e) => {
-                        gameUI.settings.floatingGoals = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingGoals = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2975,7 +3567,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingAssists}
                       onchange={(e) => {
-                        gameUI.settings.floatingAssists = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingAssists = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2986,7 +3580,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingSaves}
                       onchange={(e) => {
-                        gameUI.settings.floatingSaves = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingSaves = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -2997,7 +3593,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingShots}
                       onchange={(e) => {
-                        gameUI.settings.floatingShots = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingShots = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -3008,7 +3606,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingPasses}
                       onchange={(e) => {
-                        gameUI.settings.floatingPasses = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingPasses = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -3019,7 +3619,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingHattricks}
                       onchange={(e) => {
-                        gameUI.settings.floatingHattricks = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingHattricks = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -3030,7 +3632,9 @@
                       type="checkbox"
                       checked={gameUI.settings.floatingOwnGoals}
                       onchange={(e) => {
-                        gameUI.settings.floatingOwnGoals = (e.currentTarget as HTMLInputElement).checked;
+                        gameUI.settings.floatingOwnGoals = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
                         gameUI.saveSettings();
                       }}
                     />
@@ -3043,19 +3647,15 @@
 
           <!-- Footer con botón de reset siempre visible -->
           <div class="pane-footer">
-            <button
-              type="button"
-              class="btn-reset"
-              onclick={handleResetGraphics}
-            >
+            <button type="button" class="btn-reset" onclick={handleResetGraphics}>
               ↺ Restablecer valores gráficos por defecto
             </button>
           </div>
         </div>
 
-      <!-- ======================================================== -->
-      <!-- SECCIÓN 3B: PERSONALIZACIÓN VISUAL (SOLO CUENTAS)        -->
-      <!-- ======================================================== -->
+        <!-- ======================================================== -->
+        <!-- SECCIÓN 3B: PERSONALIZACIÓN VISUAL (SOLO CUENTAS)        -->
+        <!-- ======================================================== -->
       {:else if activeTab === 'visual'}
         <div class="tab-pane">
           <div class="section-header-row">
@@ -3116,7 +3716,11 @@
                           }}
                         >
                           <div class="ball-circle">
-                            <canvas width="84" height="84" use:ballPreview={{ skin: ball.id as BallSkin }}></canvas>
+                            <canvas
+                              width="84"
+                              height="84"
+                              use:ballPreview={{ skin: ball.id as BallSkin }}
+                            ></canvas>
                           </div>
                           <strong class="ball-name">{ball.label}</strong>
                           {#if ball.era}
@@ -3127,7 +3731,10 @@
                     </div>
                   {:else}
                     <div class="solid-color-picker-box">
-                      <div class="color-preview-disc" style="background-color: {gameUI.settings.ballCustomColor};">
+                      <div
+                        class="color-preview-disc"
+                        style="background-color: {gameUI.settings.ballCustomColor};"
+                      >
                         <div class="ball-shine-overlay"></div>
                       </div>
                       <div class="ball-palette-wrap">
@@ -3135,12 +3742,17 @@
                           <span>Color plano del balón</span>
                           <strong>{getPaletteColorName(gameUI.settings.ballCustomColor)}</strong>
                         </div>
-                        <div class="palette-swatch-grid compact" role="listbox" aria-label="Paleta de color del balón">
+                        <div
+                          class="palette-swatch-grid compact"
+                          role="listbox"
+                          aria-label="Paleta de color del balón"
+                        >
                           {#each KIT_COLOR_PALETTE as swatch (swatch.hex)}
                             <button
                               type="button"
                               class="palette-swatch"
-                              class:active={gameUI.settings.ballCustomColor?.toLowerCase() === swatch.hex.toLowerCase()}
+                              class:active={gameUI.settings.ballCustomColor?.toLowerCase() ===
+                                swatch.hex.toLowerCase()}
                               style="background-color: {swatch.hex};"
                               title={swatch.name}
                               aria-label={swatch.name}
@@ -3157,7 +3769,11 @@
                 <div class="graphics-card">
                   <div class="card-header-flex">
                     <h4 class="card-title">Personalización del Marcador</h4>
-                    <span class="val-badge">{SCOREBOARD_DESIGN_OPTIONS.find((s) => s.id === gameUI.settings.scoreboardDesign)?.label || 'Original LegacyX'}</span>
+                    <span class="val-badge"
+                      >{SCOREBOARD_DESIGN_OPTIONS.find(
+                        (s) => s.id === gameUI.settings.scoreboardDesign
+                      )?.label || 'Original LegacyX'}</span
+                    >
                   </div>
                   <div class="scoreboard-cards-grid">
                     {#each SCOREBOARD_DESIGN_OPTIONS as sb (sb.id)}
@@ -3195,7 +3811,8 @@
                   <div class="card-header-flex">
                     <h4 class="card-title">Diseño de la Cancha</h4>
                     <span class="val-badge">
-                      {PITCH_CATALOG.find((p) => p.id === gameUI.settings.pitchDesign)?.name || 'Cyber-Pitch Clásico'}
+                      {PITCH_CATALOG.find((p) => p.id === gameUI.settings.pitchDesign)?.name ||
+                        'Cyber-Pitch Clásico'}
                     </span>
                   </div>
                   {#if pitchNotice}
@@ -3203,13 +3820,15 @@
                   {/if}
                   <div class="pitch-cards-grid">
                     {#each PITCH_CATALOG as pitch (pitch.id)}
-                      {@const owned = pitch.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(pitch.id)}
+                      {@const owned =
+                        pitch.unlockSource === 'free' ||
+                        userProfile.unlockedCosmeticSet.has(pitch.id)}
                       {@const rm = getRarityMeta(pitch.rarity)}
                       {@const selected = gameUI.settings.pitchDesign === pitch.id}
                       <button
                         type="button"
                         class="pitch-card"
-                        class:selected={selected}
+                        class:selected
                         class:is-locked={!owned}
                         onclick={() => handleSelectPitch(pitch.id)}
                       >
@@ -3217,7 +3836,10 @@
                           <canvas
                             width="168"
                             height="100"
-                            use:pitchPreview={{ design: pitch.id as PitchDesignId, theme: gameUI.theme }}
+                            use:pitchPreview={{
+                              design: pitch.id as PitchDesignId,
+                              theme: gameUI.theme
+                            }}
                           ></canvas>
                         </div>
                         <div class="pitch-meta-row">
@@ -3244,18 +3866,21 @@
                   <div class="card-header-flex">
                     <h4 class="card-title">Estela de Turbo</h4>
                     <span class="val-badge">
-                      {TURBO_CATALOG.find((t) => t.id === userProfile.equippedTurboId)?.name || 'Turbo Clásico'}
+                      {TURBO_CATALOG.find((t) => t.id === userProfile.equippedTurboId)?.name ||
+                        'Turbo Clásico'}
                     </span>
                   </div>
                   <div class="pitch-cards-grid">
                     {#each TURBO_CATALOG as item (item.id)}
-                      {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+                      {@const owned =
+                        item.unlockSource === 'free' ||
+                        userProfile.unlockedCosmeticSet.has(item.id)}
                       {@const rm = getRarityMeta(item.rarity)}
                       {@const selected = userProfile.equippedTurboId === item.id}
                       <button
                         type="button"
                         class="pitch-card"
-                        class:selected={selected}
+                        class:selected
                         class:is-locked={!owned}
                         onclick={() => handleSelectVfx('turbo', item.id)}
                       >
@@ -3286,18 +3911,21 @@
                   <div class="card-header-flex">
                     <h4 class="card-title">Estela Curva / Magnus</h4>
                     <span class="val-badge">
-                      {MAGNUS_CATALOG.find((m) => m.id === userProfile.equippedMagnusId)?.name || 'Cian Eléctrico'}
+                      {MAGNUS_CATALOG.find((m) => m.id === userProfile.equippedMagnusId)?.name ||
+                        'Cian Eléctrico'}
                     </span>
                   </div>
                   <div class="pitch-cards-grid">
                     {#each MAGNUS_CATALOG as item (item.id)}
-                      {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+                      {@const owned =
+                        item.unlockSource === 'free' ||
+                        userProfile.unlockedCosmeticSet.has(item.id)}
                       {@const rm = getRarityMeta(item.rarity)}
                       {@const selected = userProfile.equippedMagnusId === item.id}
                       <button
                         type="button"
                         class="pitch-card"
-                        class:selected={selected}
+                        class:selected
                         class:is-locked={!owned}
                         onclick={() => handleSelectVfx('magnus', item.id)}
                       >
@@ -3328,18 +3956,21 @@
                   <div class="card-header-flex">
                     <h4 class="card-title">Explosión de Gol</h4>
                     <span class="val-badge">
-                      {EXPLOSION_CATALOG.find((e) => e.id === userProfile.equippedExplosionId)?.name || 'Onda Cyber'}
+                      {EXPLOSION_CATALOG.find((e) => e.id === userProfile.equippedExplosionId)
+                        ?.name || 'Onda Cyber'}
                     </span>
                   </div>
                   <div class="pitch-cards-grid">
                     {#each EXPLOSION_CATALOG as item (item.id)}
-                      {@const owned = item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id)}
+                      {@const owned =
+                        item.unlockSource === 'free' ||
+                        userProfile.unlockedCosmeticSet.has(item.id)}
                       {@const rm = getRarityMeta(item.rarity)}
                       {@const selected = userProfile.equippedExplosionId === item.id}
                       <button
                         type="button"
                         class="pitch-card"
-                        class:selected={selected}
+                        class:selected
                         class:is-locked={!owned}
                         onclick={() => handleSelectVfx('goal_explosion', item.id)}
                       >
@@ -3369,9 +4000,9 @@
           </div>
         </div>
 
-      <!-- ======================================================== -->
-      <!-- SECCIÓN 4: EQUIPACIONES                                  -->
-      <!-- ======================================================== -->
+        <!-- ======================================================== -->
+        <!-- SECCIÓN 4: EQUIPACIONES                                  -->
+        <!-- ======================================================== -->
       {:else if activeTab === 'kits'}
         <div class="tab-pane">
           <div class="section-header-row">
@@ -3382,9 +4013,15 @@
                 tabindex="0"
                 role="button"
                 aria-label="Info capitán"
-                use:tooltip={"Las modificaciones de nombre, siglas y equipación solo se aplicarán en partido si eres el Capitán del equipo (primer jugador listado en tu bando)."}
+                use:tooltip={'Las modificaciones de nombre, siglas y equipación solo se aplicarán en partido si eres el Capitán del equipo (primer jugador listado en tu bando).'}
               >
-                <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg
+                  class="info-help-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
                   <circle cx="12" cy="12" r="10"></circle>
                   <line x1="12" y1="16" x2="12" y2="12"></line>
                   <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -3401,22 +4038,22 @@
               )}
             </div>
           {:else}
-          <div class="kits-editor-host">
-            <KitEditor
-              localKit={gameUI.settings.localKit}
-              visitorKit={gameUI.settings.visitorKit}
-              showIdentityInputs={true}
-              syncStatus={userProfile.kitsCloudSyncStatus}
-              syncError={userProfile.kitsCloudSyncError}
-              onChange={handlePersonalKitsChange}
-            />
-          </div>
+            <div class="kits-editor-host">
+              <KitEditor
+                localKit={gameUI.settings.localKit}
+                visitorKit={gameUI.settings.visitorKit}
+                showIdentityInputs={true}
+                syncStatus={userProfile.kitsCloudSyncStatus}
+                syncError={userProfile.kitsCloudSyncError}
+                onChange={handlePersonalKitsChange}
+              />
+            </div>
           {/if}
         </div>
 
-      <!-- ======================================================== -->
-      <!-- SECCIÓN 5: AVATAR Y EMOTES                               -->
-      <!-- ======================================================== -->
+        <!-- ======================================================== -->
+        <!-- SECCIÓN 5: AVATAR Y EMOTES                               -->
+        <!-- ======================================================== -->
       {:else if activeTab === 'avatar'}
         <div class="tab-pane">
           <div class="section-header-row">
@@ -3430,200 +4067,214 @@
                 'Inicia sesión o crea una cuenta para configurar tu avatar en cancha y tus disparadores de emotes rápidos.'
               )}
             {:else}
-            <!-- Editor compacto estilo Gatekeeper (disco izquierda, selector derecha) -->
-            <div class="compact-avatar-editor">
-              <div class="avatar-disc-side">
-                <div class="hero-disc-circle">
-                  {#if avatarFormat === 'letters'}
-                    <span class="hero-disc-text">{initialsInput || '10'}</span>
-                  {:else}
-                    <span class="hero-disc-emoji">{selectedEmoji}</span>
-                  {/if}
-                  <div class="hero-disc-shine"></div>
+              <!-- Editor compacto estilo Gatekeeper (disco izquierda, selector derecha) -->
+              <div class="compact-avatar-editor">
+                <div class="avatar-disc-side">
+                  <div class="hero-disc-circle">
+                    {#if avatarFormat === 'letters'}
+                      <span class="hero-disc-text">{initialsInput || '10'}</span>
+                    {:else}
+                      <span class="hero-disc-emoji">{selectedEmoji}</span>
+                    {/if}
+                    <div class="hero-disc-shine"></div>
+                  </div>
+                  <span class="player-nick-badge">{gameUI.nickname}</span>
                 </div>
-                <span class="player-nick-badge">{gameUI.nickname}</span>
+
+                <div class="avatar-controls-cartucho">
+                  <div class="avatar-mode-segmented">
+                    <button
+                      type="button"
+                      class="mode-seg-btn"
+                      class:active={avatarFormat === 'letters'}
+                      onclick={() => setAvatarMode('letters')}
+                    >
+                      Letras / Números
+                    </button>
+                    <button
+                      type="button"
+                      class="mode-seg-btn"
+                      class:active={avatarFormat === 'emoji'}
+                      onclick={() => setAvatarMode('emoji')}
+                    >
+                      Emojis
+                    </button>
+                  </div>
+
+                  {#if avatarFormat === 'letters'}
+                    <div class="initials-compact-row">
+                      <label for="initials-field">Dorsal / Iniciales (máx. 2):</label>
+                      <input
+                        id="initials-field"
+                        type="text"
+                        class="initials-input-field"
+                        maxlength="2"
+                        value={initialsInput}
+                        oninput={(e) =>
+                          handleInitialsChange((e.currentTarget as HTMLInputElement).value)}
+                        placeholder="10"
+                      />
+                    </div>
+                  {:else}
+                    <EmojiPickerPopover
+                      value={selectedEmoji || '⚽'}
+                      onSelect={(emoji) => handleEmojiSelect(emoji)}
+                      ariaLabel="Seleccionar emoji de avatar"
+                      testId="settings-avatar-emoji-picker"
+                    />
+                  {/if}
+                </div>
               </div>
 
-              <div class="avatar-controls-cartucho">
-                <div class="avatar-mode-segmented">
-                  <button
-                    type="button"
-                    class="mode-seg-btn"
-                    class:active={avatarFormat === 'letters'}
-                    onclick={() => setAvatarMode('letters')}
+              <!-- Toggler de Emotes en Cancha con Tooltip Explicativo -->
+              <div class="emotes-toggle-card">
+                <div class="toggle-card-head">
+                  <div class="toggle-card-info">
+                    <div class="label-with-tooltip">
+                      <strong class="toggle-card-title">Mostrar emotes flotantes en cancha</strong>
+                      <span
+                        class="info-tooltip-wrapper"
+                        tabindex="0"
+                        role="button"
+                        aria-label="Info emotes cancha"
+                        use:tooltip={'Al escribir un comando (ej. gol), verás el emote flotante sobre el disco y el texto se ocultará del feed de chat.'}
+                      >
+                        <svg
+                          class="info-help-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <line x1="12" y1="16" x2="12" y2="12"></line>
+                          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                      </span>
+                    </div>
+                  </div>
+                  <label class="switch-toggle" aria-label="Mostrar emotes flotantes en cancha">
+                    <input
+                      type="checkbox"
+                      checked={gameUI.settings.showPitchEmotes}
+                      onchange={(e) => {
+                        gameUI.settings.showPitchEmotes = (
+                          e.currentTarget as HTMLInputElement
+                        ).checked;
+                        gameUI.saveSettings();
+                      }}
+                    />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Editor de Disparadores de Emotes (Custom Triggers) -->
+              <div class="triggers-editor-card">
+                <div class="triggers-header">
+                  <h4 class="card-title">Disparadores de Emotes Rápidos (Triggers)</h4>
+                  <span class="triggers-subtitle"
+                    >Comandos de texto que invocan globos animados en cancha</span
                   >
-                    Letras / Números
-                  </button>
-                  <button
-                    type="button"
-                    class="mode-seg-btn"
-                    class:active={avatarFormat === 'emoji'}
-                    onclick={() => setAvatarMode('emoji')}
-                  >
-                    Emojis
-                  </button>
                 </div>
 
-                {#if avatarFormat === 'letters'}
-                  <div class="initials-compact-row">
-                    <label for="initials-field">Dorsal / Iniciales (máx. 2):</label>
+                <!-- Tabla Interactiva Compacta -->
+                <div class="triggers-table-wrap">
+                  <table class="triggers-table">
+                    <thead>
+                      <tr>
+                        <th>Comando disparador</th>
+                        <th>Emoji resultante</th>
+                        <th class="actions-th">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each gameUI.settings.emoteTriggers as item, index}
+                        <tr>
+                          <td class="trigger-code-td">
+                            <div class="code-wrapper">
+                              <code>:{item.trigger}:</code>
+                              <input
+                                type="text"
+                                class="inline-trigger-edit"
+                                maxlength="15"
+                                value={item.trigger}
+                                onchange={(e) => {
+                                  const clean = (e.currentTarget as HTMLInputElement).value
+                                    .trim()
+                                    .toLowerCase()
+                                    .replace(/[^a-z0-9]/g, '');
+                                  if (clean) {
+                                    item.trigger = clean;
+                                    gameUI.saveSettings();
+                                  }
+                                }}
+                              />
+                            </div>
+                          </td>
+                          <td class="emoji-picker-td">
+                            <EmojiPickerPopover
+                              value={item.emoji}
+                              compact={true}
+                              onSelect={(emoji) => {
+                                item.emoji = emoji;
+                                gameUI.saveSettings();
+                              }}
+                              ariaLabel="Seleccionar emoji de disparador"
+                            />
+                          </td>
+                          <td class="delete-td">
+                            <button
+                              type="button"
+                              class="btn-delete-row"
+                              onclick={() => removeEmoteTrigger(index)}
+                              title="Eliminar disparador"
+                              aria-label="Eliminar disparador"
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- Agregar Nuevo Disparador Form -->
+                <div class="add-trigger-form">
+                  <div class="input-field">
+                    <label for="new-trigger-word">Nuevo comando (sin dos puntos):</label>
                     <input
-                      id="initials-field"
+                      id="new-trigger-word"
                       type="text"
-                      class="initials-input-field"
-                      maxlength="2"
-                      value={initialsInput}
-                      oninput={(e) => handleInitialsChange((e.currentTarget as HTMLInputElement).value)}
-                      placeholder="10"
+                      bind:value={newTriggerWord}
+                      maxlength="15"
+                      placeholder="ej. crack"
                     />
                   </div>
-                {:else}
-                  <EmojiPickerPopover
-                    value={selectedEmoji || '⚽'}
-                    onSelect={(emoji) => handleEmojiSelect(emoji)}
-                    ariaLabel="Seleccionar emoji de avatar"
-                    testId="settings-avatar-emoji-picker"
-                  />
-                {/if}
-              </div>
-            </div>
 
-            <!-- Toggler de Emotes en Cancha con Tooltip Explicativo -->
-            <div class="emotes-toggle-card">
-              <div class="toggle-card-head">
-                <div class="toggle-card-info">
-                  <div class="label-with-tooltip">
-                    <strong class="toggle-card-title">Mostrar emotes flotantes en cancha</strong>
-                    <span
-                      class="info-tooltip-wrapper"
-                      tabindex="0"
-                      role="button"
-                      aria-label="Info emotes cancha"
-                      use:tooltip={"Al escribir un comando (ej. gol), verás el emote flotante sobre el disco y el texto se ocultará del feed de chat."}
-                    >
-                      <svg class="info-help-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                    </span>
+                  <div class="input-field emoji-field">
+                    <label for="new-trigger-emoji">Emoji:</label>
+                    <EmojiPickerPopover
+                      value={newTriggerEmoji}
+                      compact={true}
+                      onSelect={(emoji) => {
+                        newTriggerEmoji = emoji;
+                      }}
+                      ariaLabel="Elegir emoji para nuevo disparador"
+                    />
                   </div>
+
+                  <button
+                    type="button"
+                    class="btn-add-trigger"
+                    onclick={addEmoteTrigger}
+                    disabled={!newTriggerWord.trim()}
+                  >
+                    + Agregar nuevo disparador
+                  </button>
                 </div>
-                <label class="switch-toggle" aria-label="Mostrar emotes flotantes en cancha">
-                  <input
-                    type="checkbox"
-                    checked={gameUI.settings.showPitchEmotes}
-                    onchange={(e) => {
-                      gameUI.settings.showPitchEmotes = (e.currentTarget as HTMLInputElement).checked;
-                      gameUI.saveSettings();
-                    }}
-                  />
-                  <span class="toggle-slider"></span>
-                </label>
               </div>
-            </div>
-
-            <!-- Editor de Disparadores de Emotes (Custom Triggers) -->
-            <div class="triggers-editor-card">
-              <div class="triggers-header">
-                <h4 class="card-title">Disparadores de Emotes Rápidos (Triggers)</h4>
-                <span class="triggers-subtitle">Comandos de texto que invocan globos animados en cancha</span>
-              </div>
-
-              <!-- Tabla Interactiva Compacta -->
-              <div class="triggers-table-wrap">
-                <table class="triggers-table">
-                  <thead>
-                    <tr>
-                      <th>Comando disparador</th>
-                      <th>Emoji resultante</th>
-                      <th class="actions-th">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {#each gameUI.settings.emoteTriggers as item, index}
-                      <tr>
-                        <td class="trigger-code-td">
-                          <div class="code-wrapper">
-                            <code>:{item.trigger}:</code>
-                            <input
-                              type="text"
-                              class="inline-trigger-edit"
-                              maxlength="15"
-                              value={item.trigger}
-                              onchange={(e) => {
-                                const clean = (e.currentTarget as HTMLInputElement).value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-                                if (clean) {
-                                  item.trigger = clean;
-                                  gameUI.saveSettings();
-                                }
-                              }}
-                            />
-                          </div>
-                        </td>
-                        <td class="emoji-picker-td">
-                          <EmojiPickerPopover
-                            value={item.emoji}
-                            compact={true}
-                            onSelect={(emoji) => {
-                              item.emoji = emoji;
-                              gameUI.saveSettings();
-                            }}
-                            ariaLabel="Seleccionar emoji de disparador"
-                          />
-                        </td>
-                        <td class="delete-td">
-                          <button
-                            type="button"
-                            class="btn-delete-row"
-                            onclick={() => removeEmoteTrigger(index)}
-                            title="Eliminar disparador"
-                            aria-label="Eliminar disparador"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Agregar Nuevo Disparador Form -->
-              <div class="add-trigger-form">
-                <div class="input-field">
-                  <label for="new-trigger-word">Nuevo comando (sin dos puntos):</label>
-                  <input
-                    id="new-trigger-word"
-                    type="text"
-                    bind:value={newTriggerWord}
-                    maxlength="15"
-                    placeholder="ej. crack"
-                  />
-                </div>
-
-                <div class="input-field emoji-field">
-                  <label for="new-trigger-emoji">Emoji:</label>
-                  <EmojiPickerPopover
-                    value={newTriggerEmoji}
-                    compact={true}
-                    onSelect={(emoji) => {
-                      newTriggerEmoji = emoji;
-                    }}
-                    ariaLabel="Elegir emoji para nuevo disparador"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  class="btn-add-trigger"
-                  onclick={addEmoteTrigger}
-                  disabled={!newTriggerWord.trim()}
-                >
-                  + Agregar nuevo disparador
-                </button>
-              </div>
-            </div>
             {/if}
           </div>
         </div>
@@ -3640,11 +4291,16 @@
                 <div class="account-summary-top">
                   <div class="account-identity-block">
                     <h4 class="account-display-name">{userProfile.username || gameUI.nickname}</h4>
-                    <span class="account-email-line">{userProfile.email || 'Correo no registrado'}</span>
+                    <span class="account-email-line"
+                      >{userProfile.email || 'Correo no registrado'}</span
+                    >
                   </div>
                   <div class="account-badges-row">
                     <span class="account-badge role-badge">{userProfile.role}</span>
-                    <span class="account-badge verify-badge" class:verified={userProfile.isVerified}>
+                    <span
+                      class="account-badge verify-badge"
+                      class:verified={userProfile.isVerified}
+                    >
                       {userProfile.isVerified ? 'Verificada' : 'No verificada'}
                     </span>
                     <span class="account-badge elo-badge">{userProfile.elo} ELO</span>
@@ -3698,11 +4354,20 @@
                 <div class="card-header-flex">
                   <div class="header-info-title">
                     <h4 class="card-title">Cambio único de nombre de usuario</h4>
-                    <small class="bind-hint">Permite renombrar tu perfil oficial una única vez (3 a 15 caracteres).</small>
+                    <small class="bind-hint"
+                      >Permite renombrar tu perfil oficial una única vez (3 a 15 caracteres).</small
+                    >
                   </div>
                   {#if userProfile.nameChanged}
                     <span class="lock-status-badge locked">
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="13"
+                        height="13"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
                         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                         <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                       </svg>
@@ -3715,7 +4380,10 @@
 
                 {#if userProfile.nameChanged}
                   <div class="name-locked-notice">
-                    <p>Tu nombre oficial está fijado como <strong>{userProfile.username}</strong> y no admite modificaciones adicionales.</p>
+                    <p>
+                      Tu nombre oficial está fijado como <strong>{userProfile.username}</strong> y no
+                      admite modificaciones adicionales.
+                    </p>
                   </div>
                 {:else}
                   <div class="name-edit-form">
@@ -3733,12 +4401,26 @@
                         <button
                           type="button"
                           class="cyber-btn cyber-btn-rename"
-                          disabled={isSavingName || !newUsernameInput.trim() || newUsernameInput.trim() === userProfile.username}
+                          disabled={isSavingName ||
+                            !newUsernameInput.trim() ||
+                            newUsernameInput.trim() === userProfile.username}
                           onclick={handleNameChange}
                         >
-                          <svg class="cyber-btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <svg
+                            class="cyber-btn-icon"
+                            viewBox="0 0 24 24"
+                            width="15"
+                            height="15"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.3"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
                             <path d="M12 20h9"></path>
-                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
+                            ></path>
                           </svg>
                           <span>{isSavingName ? 'Guardando...' : 'Cambiar nombre'}</span>
                         </button>
@@ -3751,7 +4433,8 @@
                       <p class="success-msg">{nameChangeSuccess}</p>
                     {/if}
                     <p class="warning-alert-text">
-                      ⚠️ <strong>Atención:</strong> Esta acción es irreversible. Una vez modificado, tu nombre no podrá volver a cambiarse.
+                      ⚠️ <strong>Atención:</strong> Esta acción es irreversible. Una vez modificado, tu
+                      nombre no podrá volver a cambiarse.
                     </p>
                   </div>
                 {/if}
@@ -3761,7 +4444,10 @@
               <div class="account-logout-card">
                 <div class="logout-copy">
                   <h4 class="card-title">Sesión activa</h4>
-                  <small class="bind-hint">Cierra tu sesión actual de forma segura para cambiar de cuenta o entrar como invitado.</small>
+                  <small class="bind-hint"
+                    >Cierra tu sesión actual de forma segura para cambiar de cuenta o entrar como
+                    invitado.</small
+                  >
                 </div>
                 <button
                   type="button"
@@ -3779,7 +4465,8 @@
                   <div class="header-info-title">
                     <h4 class="card-title danger-title">Eliminar cuenta permanentemente</h4>
                     <small class="bind-hint">
-                      Borra definitivamente tu perfil, ELO, estadísticas, replays en la nube y credencial de autenticación. Esta acción no se puede revertir.
+                      Borra definitivamente tu perfil, ELO, estadísticas, replays en la nube y
+                      credencial de autenticación. Esta acción no se puede revertir.
                     </small>
                   </div>
                 </div>
@@ -3788,14 +4475,15 @@
                   <input
                     type="text"
                     class="initials-input-field delete-confirm-input"
-                    placeholder='Escribe "ELIMINAR" para confirmar'
+                    placeholder="Escribe &quot;ELIMINAR&quot; para confirmar"
                     bind:value={deleteConfirmText}
                     disabled={isDeletingAccount}
                   />
                   <button
                     type="button"
                     class="danger-delete-btn"
-                    disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'}
+                    disabled={isDeletingAccount ||
+                      deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'}
                     onclick={handleDeleteOwnAccount}
                   >
                     {isDeletingAccount ? 'Eliminando...' : 'Eliminar mi cuenta'}
@@ -3831,7 +4519,9 @@
           <div class="settings-scroll-area">
             <div class="legal-overview-card">
               <p class="legal-overview-copy">
-                Operado por <strong>{LEGAL_OPERATOR.owner}</strong> ({LEGAL_OPERATOR.country}) en <strong>{LEGAL_OPERATOR.domain}</strong>. Consulta nuestros documentos legales independientes en <code>/legal</code>:
+                Operado por <strong>{LEGAL_OPERATOR.owner}</strong> ({LEGAL_OPERATOR.country}) en
+                <strong>{LEGAL_OPERATOR.domain}</strong>. Consulta nuestros documentos legales
+                independientes en <code>/legal</code>:
               </p>
               <div class="legal-docs-grid">
                 {#each LEGAL_DOCUMENTS as doc (doc.id)}
@@ -3851,7 +4541,9 @@
                 {/each}
               </div>
               <p class="legal-support-note">
-                Soporte y ejercicio de derechos: <a href="mailto:{LEGAL_OPERATOR.supportEmail}">{LEGAL_OPERATOR.supportEmail}</a>
+                Soporte y ejercicio de derechos: <a href="mailto:{LEGAL_OPERATOR.supportEmail}"
+                  >{LEGAL_OPERATOR.supportEmail}</a
+                >
               </p>
             </div>
           </div>
@@ -3926,7 +4618,9 @@
     overflow: hidden;
     overflow-x: hidden;
     box-sizing: border-box;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35), inset 0 0 12px rgba(0, 229, 255, 0.15);
+    box-shadow:
+      0 0 24px rgba(0, 229, 255, 0.35),
+      inset 0 0 12px rgba(0, 229, 255, 0.15);
     pointer-events: auto;
   }
 
@@ -4095,8 +4789,13 @@
   }
 
   @keyframes pulseGlow {
-    0%, 100% { opacity: 0.5; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.5;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 
   .settings-scroll-area,
@@ -4170,7 +4869,9 @@
     font-size: 0.8rem;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.5), 0 0 8px rgba(0, 229, 255, 0.12);
+    box-shadow:
+      inset 0 -2px 0 rgba(0, 0, 0, 0.5),
+      0 0 8px rgba(0, 229, 255, 0.12);
     transition: all 0.15s ease;
   }
 
@@ -4178,7 +4879,9 @@
     background: rgba(0, 229, 255, 0.15);
     border-color: #00e5ff;
     color: #ffffff;
-    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 229, 255, 0.4);
+    box-shadow:
+      inset 0 -2px 0 rgba(0, 0, 0, 0.5),
+      0 0 12px rgba(0, 229, 255, 0.4);
   }
 
   .key-badge.rebinding {
@@ -4246,7 +4949,7 @@
 
   .toggle-slider:before {
     position: absolute;
-    content: "";
+    content: '';
     height: 18px;
     width: 18px;
     left: 3px;
@@ -4399,7 +5102,9 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
-    transition: opacity 0.2s ease, filter 0.2s ease;
+    transition:
+      opacity 0.2s ease,
+      filter 0.2s ease;
   }
 
   .sound-grid-2col.sound-disabled {
@@ -4494,7 +5199,9 @@
     padding: 1.2rem 1.25rem;
     background: linear-gradient(180deg, rgba(22, 30, 44, 0.96) 0%, rgba(15, 22, 34, 0.96) 100%);
     border: 1px solid rgba(0, 229, 255, 0.22);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
 
   .video-card-head {
@@ -4551,7 +5258,9 @@
     background: rgba(9, 14, 24, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 0.5rem;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease;
   }
 
   .video-setting-row:hover {
@@ -4702,7 +5411,6 @@
     color: #00e5ff;
   }
 
-
   /* Ball Customization */
   .card-header-flex {
     display: flex;
@@ -4803,7 +5511,9 @@
     border-radius: 0.55rem;
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
   }
 
   .pitch-card:hover {
@@ -4935,7 +5645,10 @@
     border: 2px solid rgba(255, 255, 255, 0.18);
     cursor: pointer;
     position: relative;
-    transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    transition:
+      transform 0.12s ease,
+      border-color 0.12s ease,
+      box-shadow 0.12s ease;
   }
 
   .palette-swatch:hover {
@@ -4946,7 +5659,9 @@
 
   .palette-swatch.active {
     border-color: #00e5ff;
-    box-shadow: 0 0 0 2px #050811, 0 0 10px rgba(0, 229, 255, 0.75);
+    box-shadow:
+      0 0 0 2px #050811,
+      0 0 10px rgba(0, 229, 255, 0.75);
     transform: scale(1.08);
     z-index: 3;
   }
@@ -5157,7 +5872,11 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, filter 0.18s ease, border-color 0.18s ease;
+    transition:
+      transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.2s ease,
+      filter 0.18s ease,
+      border-color 0.18s ease;
     user-select: none;
     white-space: nowrap;
   }
@@ -5183,7 +5902,12 @@
     left: -120%;
     width: 65%;
     height: 100%;
-    background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+    background: linear-gradient(
+      110deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.45) 50%,
+      transparent 100%
+    );
     transform: skewX(-20deg);
     transition: left 0.45s ease;
     pointer-events: none;
@@ -5727,10 +6451,18 @@
     color: #f8fafc;
   }
 
-  .stat-box-val.stat-green { color: #2ecc71; }
-  .stat-box-val.stat-red { color: #ff4757; }
-  .stat-box-val.stat-cyan { color: #00e5ff; }
-  .stat-box-val.stat-gold { color: #ffd700; }
+  .stat-box-val.stat-green {
+    color: #2ecc71;
+  }
+  .stat-box-val.stat-red {
+    color: #ff4757;
+  }
+  .stat-box-val.stat-cyan {
+    color: #00e5ff;
+  }
+  .stat-box-val.stat-gold {
+    color: #ffd700;
+  }
 
   .account-guest-card {
     align-items: flex-start;
@@ -5845,7 +6577,9 @@
     border-radius: 0.6rem;
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease;
   }
 
   .scoreboard-design-card:hover {
@@ -5983,8 +6717,12 @@
     }
 
     .settings-modal-card {
-      height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      max-height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(
+        100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
+      max-height: calc(
+        100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
       max-width: 100%;
     }
 
@@ -6186,7 +6924,10 @@
     background: rgba(9, 14, 27, 0.88);
     color: #f8fafc;
     cursor: pointer;
-    transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+    transition:
+      border-color 0.16s ease,
+      background 0.16s ease,
+      transform 0.14s ease;
   }
 
   .legal-doc-open-btn:hover {
@@ -6246,8 +6987,12 @@
   @media (max-width: 680px) and (min-height: 521px) {
     .settings-modal-card {
       flex-direction: column;
-      height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      max-height: calc(100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(
+        100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
+      max-height: calc(
+        100dvh - 0.7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      );
     }
     .tabs-sidebar {
       width: 100%;
@@ -6442,7 +7187,10 @@
     font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background 0.15s ease;
   }
 
   .controls-subtab-btn:hover {

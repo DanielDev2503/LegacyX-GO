@@ -102,8 +102,14 @@ export class RoomLobby {
 
   private getTrack(): HTMLElement | null {
     if (typeof document === 'undefined') return null;
-    return (typeof document.getElementById === 'function' ? document.getElementById('carouselTrack') : null) ||
-           (typeof document.querySelector === 'function' ? document.querySelector('.carousel-track') : null) as HTMLElement | null;
+    return (
+      (typeof document.getElementById === 'function'
+        ? document.getElementById('carouselTrack')
+        : null) ||
+      ((typeof document.querySelector === 'function'
+        ? document.querySelector('.carousel-track')
+        : null) as HTMLElement | null)
+    );
   }
 
   constructor(events: LobbyEvents) {
@@ -113,7 +119,10 @@ export class RoomLobby {
     this.buildSlideLobbyDOM();
 
     // 2. Montar estructura Cyber-Pitch en #lobbyModal (Explorador de salas públicas)
-    this.overlayEl = document.getElementById('lobbyModal') || document.querySelector('.lobby-container') || document.querySelector('.room-lobby-container');
+    this.overlayEl =
+      document.getElementById('lobbyModal') ||
+      document.querySelector('.lobby-container') ||
+      document.querySelector('.room-lobby-container');
     if (this.overlayEl) {
       this.buildLobbyBrowserDOM();
     }
@@ -125,7 +134,9 @@ export class RoomLobby {
       window.addEventListener('chat:resize', (e: Event) => {
         const customEvent = e as CustomEvent<{ height: number }>;
         const h = customEvent?.detail?.height ?? 180;
-        const content = this.overlayEl?.querySelector('.room-lobby-modal, .modal-content, .lobby-browser-container') as HTMLElement | null;
+        const content = this.overlayEl?.querySelector(
+          '.room-lobby-modal, .modal-content, .lobby-browser-container'
+        ) as HTMLElement | null;
         if (content) {
           content.style.maxHeight = `calc(100vh - ${h}px - 90px)`;
         }
@@ -201,7 +212,9 @@ export class RoomLobby {
     this.overlayEl.style.alignItems = 'center';
     this.overlayEl.style.justifyContent = 'center';
 
-    let browserContainer = this.overlayEl.querySelector('.lobby-browser-container') as HTMLElement | null;
+    let browserContainer = this.overlayEl.querySelector(
+      '.lobby-browser-container'
+    ) as HTMLElement | null;
     if (!browserContainer) {
       browserContainer = document.createElement('div');
       browserContainer.className = 'lobby-browser-container';
@@ -336,9 +349,13 @@ export class RoomLobby {
     this.signalingTextEl = document.getElementById('lobbySignalingText');
     this.loadingOverlayEl = document.getElementById('lobbyLoadingOverlay');
     this.loadingTextEl = document.getElementById('lobbyLoadingText');
-    this.cancelConnectingBtn = document.getElementById('btnCancelConnecting') as HTMLButtonElement | null;
+    this.cancelConnectingBtn = document.getElementById(
+      'btnCancelConnecting'
+    ) as HTMLButtonElement | null;
 
-    this.openCreateRoomBtn = document.getElementById('btnOpenCreateRoomModal') as HTMLButtonElement | null;
+    this.openCreateRoomBtn = document.getElementById(
+      'btnOpenCreateRoomModal'
+    ) as HTMLButtonElement | null;
     this.searchInput = document.getElementById('lobbySearchInput') as HTMLInputElement | null;
     this.refreshRoomsBtn = document.getElementById('btnRefreshRooms') as HTMLButtonElement | null;
     this.roomIdInput = document.getElementById('lobbyRoomId') as HTMLInputElement | null;
@@ -346,16 +363,26 @@ export class RoomLobby {
 
     this.roomsCountEl = document.getElementById('lobbyRoomsCount');
     this.playersCountEl = document.getElementById('lobbyPlayersCount');
-    this.hideFullCheckbox = document.getElementById('filterHideFullRooms') as HTMLInputElement | null;
-    this.hideLockedCheckbox = document.getElementById('filterHideLockedRooms') as HTMLInputElement | null;
+    this.hideFullCheckbox = document.getElementById(
+      'filterHideFullRooms'
+    ) as HTMLInputElement | null;
+    this.hideLockedCheckbox = document.getElementById(
+      'filterHideLockedRooms'
+    ) as HTMLInputElement | null;
     this.settingsBtn = document.getElementById('btnLobbySettings') as HTMLButtonElement | null;
     this.practiceBtn = document.getElementById('btnPracticeMode') as HTMLButtonElement | null;
 
     this.passwordPromptModal = document.getElementById('roomPasswordPromptModal');
-    this.passwordPromptInput = document.getElementById('roomPasswordPromptInput') as HTMLInputElement | null;
+    this.passwordPromptInput = document.getElementById(
+      'roomPasswordPromptInput'
+    ) as HTMLInputElement | null;
     this.passwordPromptText = document.getElementById('roomPasswordPromptText');
-    this.confirmPasswordBtn = document.getElementById('btnConfirmRoomPassword') as HTMLButtonElement | null;
-    this.cancelPasswordBtn = document.getElementById('btnCancelRoomPassword') as HTMLButtonElement | null;
+    this.confirmPasswordBtn = document.getElementById(
+      'btnConfirmRoomPassword'
+    ) as HTMLButtonElement | null;
+    this.cancelPasswordBtn = document.getElementById(
+      'btnCancelRoomPassword'
+    ) as HTMLButtonElement | null;
   }
 
   /**
@@ -576,7 +603,11 @@ export class RoomLobby {
     copyBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-      const roomUrl = this.roomId ? `${origin}/play#room=${this.roomId}` : (typeof window !== 'undefined' ? window.location.href : '');
+      const roomUrl = this.roomId
+        ? `${origin}/play#room=${this.roomId}`
+        : typeof window !== 'undefined'
+          ? window.location.href
+          : '';
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         navigator.clipboard.writeText(roomUrl).catch(() => {});
       }
@@ -595,7 +626,9 @@ export class RoomLobby {
     });
 
     // Dropdown Tiempo
-    const selectTime = this.lobbyCardEl.querySelector('#select-time-limit') as HTMLSelectElement | null;
+    const selectTime = this.lobbyCardEl.querySelector(
+      '#select-time-limit'
+    ) as HTMLSelectElement | null;
     selectTime?.addEventListener('change', () => {
       const mins = parseInt(selectTime.value, 10);
       this.timeLimit = isNaN(mins) ? 3 : mins;
@@ -606,7 +639,9 @@ export class RoomLobby {
     });
 
     // Dropdown Goles
-    const selectGoal = this.lobbyCardEl.querySelector('#select-goal-limit') as HTMLSelectElement | null;
+    const selectGoal = this.lobbyCardEl.querySelector(
+      '#select-goal-limit'
+    ) as HTMLSelectElement | null;
     selectGoal?.addEventListener('change', () => {
       const goals = parseInt(selectGoal.value, 10);
       this.goalLimit = isNaN(goals) ? 3 : goals;
@@ -630,7 +665,9 @@ export class RoomLobby {
     });
 
     // Botón Modifiers
-    const modBtn = this.lobbyCardEl.querySelector('#btn-open-physics-modifiers') as HTMLButtonElement | null;
+    const modBtn = this.lobbyCardEl.querySelector(
+      '#btn-open-physics-modifiers'
+    ) as HTMLButtonElement | null;
     modBtn?.addEventListener('click', () => {
       if (this.gameApp?.modifierModal) {
         this.gameApp.modifierModal.show();
@@ -644,7 +681,9 @@ export class RoomLobby {
     });
 
     // Botón Selector de Estadio
-    const pickStadiumBtn = this.lobbyCardEl.querySelector('#btn-pick-stadium') as HTMLButtonElement | null;
+    const pickStadiumBtn = this.lobbyCardEl.querySelector(
+      '#btn-pick-stadium'
+    ) as HTMLButtonElement | null;
     pickStadiumBtn?.addEventListener('click', () => {
       const stadiumPicker = document.getElementById('stadiumPickerModal');
       if (stadiumPicker) {
@@ -654,7 +693,9 @@ export class RoomLobby {
     });
 
     // Renombrar sala
-    const renameInput = this.lobbyCardEl.querySelector('#lobbyRenameRoomInput') as HTMLInputElement | null;
+    const renameInput = this.lobbyCardEl.querySelector(
+      '#lobbyRenameRoomInput'
+    ) as HTMLInputElement | null;
     renameInput?.addEventListener('change', () => {
       const val = renameInput.value.trim();
       if (val) {
@@ -663,8 +704,12 @@ export class RoomLobby {
     });
 
     // Stepper máx jugadores
-    const decBtn = this.lobbyCardEl.querySelector('#btn-decMaxPlayers') || this.lobbyCardEl.querySelector('#btnDecMaxPlayers');
-    const incBtn = this.lobbyCardEl.querySelector('#btn-incMaxPlayers') || this.lobbyCardEl.querySelector('#btnIncMaxPlayers');
+    const decBtn =
+      this.lobbyCardEl.querySelector('#btn-decMaxPlayers') ||
+      this.lobbyCardEl.querySelector('#btnDecMaxPlayers');
+    const incBtn =
+      this.lobbyCardEl.querySelector('#btn-incMaxPlayers') ||
+      this.lobbyCardEl.querySelector('#btnIncMaxPlayers');
     const maxDisplay = this.lobbyCardEl.querySelector('#lobbyMaxPlayersDisplay');
 
     decBtn?.addEventListener('click', () => {
@@ -688,8 +733,12 @@ export class RoomLobby {
     });
 
     // Toggle contraseña
-    const passCheck = this.lobbyCardEl.querySelector('#togglePasswordCheckbox') as HTMLInputElement | null;
-    const passInput = this.lobbyCardEl.querySelector('#lobbyPasswordInput') as HTMLInputElement | null;
+    const passCheck = this.lobbyCardEl.querySelector(
+      '#togglePasswordCheckbox'
+    ) as HTMLInputElement | null;
+    const passInput = this.lobbyCardEl.querySelector(
+      '#lobbyPasswordInput'
+    ) as HTMLInputElement | null;
     passCheck?.addEventListener('change', () => {
       if (passInput) {
         passInput.style.display = passCheck.checked ? 'block' : 'none';
@@ -805,7 +854,9 @@ export class RoomLobby {
 
     const redPlayers = players.filter((p) => p.team === 'red' || p.team === 1);
     const bluePlayers = players.filter((p) => p.team === 'blue' || p.team === 2);
-    const specPlayers = players.filter((p) => p.team === 'spec' || p.team === 'spectators' || p.team === 0 || !p.team);
+    const specPlayers = players.filter(
+      (p) => p.team === 'spec' || p.team === 'spectators' || p.team === 0 || !p.team
+    );
 
     if (redCount) redCount.textContent = redPlayers.length.toString();
     if (blueCount) blueCount.textContent = bluePlayers.length.toString();
@@ -829,31 +880,38 @@ export class RoomLobby {
     };
 
     if (redList) {
-      redList.innerHTML = redPlayers.length > 0
-        ? redPlayers.map((p) => renderPlayerItem(p, 'rgba(239, 68, 68, 0.7)')).join('')
-        : '<div style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 12px;">Vacío</div>';
+      redList.innerHTML =
+        redPlayers.length > 0
+          ? redPlayers.map((p) => renderPlayerItem(p, 'rgba(239, 68, 68, 0.7)')).join('')
+          : '<div style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 12px;">Vacío</div>';
     }
 
     if (blueList) {
-      blueList.innerHTML = bluePlayers.length > 0
-        ? bluePlayers.map((p) => renderPlayerItem(p, 'rgba(59, 130, 246, 0.7)')).join('')
-        : '<div style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 12px;">Vacío</div>';
+      blueList.innerHTML =
+        bluePlayers.length > 0
+          ? bluePlayers.map((p) => renderPlayerItem(p, 'rgba(59, 130, 246, 0.7)')).join('')
+          : '<div style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 12px;">Vacío</div>';
     }
 
     if (specList) {
-      specList.innerHTML = specPlayers.length > 0
-        ? specPlayers.map((p) => renderPlayerItem(p, 'rgba(100, 116, 139, 0.6)')).join('')
-        : '<div style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 12px;">Vacío</div>';
+      specList.innerHTML =
+        specPlayers.length > 0
+          ? specPlayers.map((p) => renderPlayerItem(p, 'rgba(100, 116, 139, 0.6)')).join('')
+          : '<div style="color: var(--text-muted); font-size: 11px; text-align: center; padding: 12px;">Vacío</div>';
     }
   }
 
   private updateConfigElements(): void {
     if (!this.lobbyCardEl) return;
-    const timeSelect = this.lobbyCardEl.querySelector('#select-time-limit') as HTMLSelectElement | null;
+    const timeSelect = this.lobbyCardEl.querySelector(
+      '#select-time-limit'
+    ) as HTMLSelectElement | null;
     if (timeSelect && timeSelect.value !== this.timeLimit.toString()) {
       timeSelect.value = this.timeLimit.toString();
     }
-    const goalSelect = this.lobbyCardEl.querySelector('#select-goal-limit') as HTMLSelectElement | null;
+    const goalSelect = this.lobbyCardEl.querySelector(
+      '#select-goal-limit'
+    ) as HTMLSelectElement | null;
     if (goalSelect && goalSelect.value !== this.goalLimit.toString()) {
       goalSelect.value = this.goalLimit.toString();
     }
@@ -871,7 +929,9 @@ export class RoomLobby {
     this.roomName = name;
     const roomHeader = document.getElementById('roomNameHeader');
     if (roomHeader) roomHeader.textContent = name;
-    const inputEl = this.lobbyCardEl?.querySelector('#lobbyRenameRoomInput') as HTMLInputElement | null;
+    const inputEl = this.lobbyCardEl?.querySelector(
+      '#lobbyRenameRoomInput'
+    ) as HTMLInputElement | null;
     if (inputEl && inputEl.value !== name) inputEl.value = name;
   }
 
@@ -888,7 +948,9 @@ export class RoomLobby {
   }
 
   private setupThemeToggle(): void {
-    const lobbyThemeBtn = document.getElementById('lobbyThemeToggleBtn') as HTMLButtonElement | null;
+    const lobbyThemeBtn = document.getElementById(
+      'lobbyThemeToggleBtn'
+    ) as HTMLButtonElement | null;
     if (lobbyThemeBtn) {
       lobbyThemeBtn.addEventListener('click', () => {
         toggleTheme();
@@ -897,7 +959,10 @@ export class RoomLobby {
         $theme.subscribe((theme) => {
           const isDark = theme === 'dark';
           lobbyThemeBtn.innerHTML = '';
-          renderIcon(lobbyThemeBtn, isDark ? Sun : Moon, { size: 18, color: isDark ? '#F59E0B' : '#0284C7' });
+          renderIcon(lobbyThemeBtn, isDark ? Sun : Moon, {
+            size: 18,
+            color: isDark ? '#F59E0B' : '#0284C7'
+          });
           lobbyThemeBtn.title = isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro';
         })
       );
@@ -923,7 +988,8 @@ export class RoomLobby {
 
   private setupListeners(): void {
     const joinBtn = document.getElementById('btnJoinRoom');
-    const practiceBtn = this.practiceBtn || (document.getElementById('btnPracticeMode') as HTMLButtonElement | null);
+    const practiceBtn =
+      this.practiceBtn || (document.getElementById('btnPracticeMode') as HTMLButtonElement | null);
 
     // Open dedicated Create Room Modal
     this.openCreateRoomBtn?.addEventListener('click', () => {
@@ -1066,19 +1132,28 @@ export class RoomLobby {
     }
   }
 
-  public setSignalingStatus(status: 'connected' | 'connecting' | 'disconnected', text?: string): void {
+  public setSignalingStatus(
+    status: 'connected' | 'connecting' | 'disconnected',
+    text?: string
+  ): void {
     if (this.signalingDotEl) {
       this.signalingDotEl.className =
-        status === 'connected' ? 'status-dot-connected' :
-        status === 'connecting' ? 'status-dot-connecting' : 'status-dot-disconnected';
+        status === 'connected'
+          ? 'status-dot-connected'
+          : status === 'connecting'
+            ? 'status-dot-connecting'
+            : 'status-dot-disconnected';
     }
     if (this.signalingTextEl) {
       if (text) {
         this.signalingTextEl.textContent = text;
       } else {
         this.signalingTextEl.textContent =
-          status === 'connected' ? 'Conectado' :
-          status === 'connecting' ? 'Conectando...' : 'Desconectado';
+          status === 'connected'
+            ? 'Conectado'
+            : status === 'connecting'
+              ? 'Conectando...'
+              : 'Desconectado';
       }
     }
   }
@@ -1117,7 +1192,11 @@ export class RoomLobby {
     }
   }
 
-  public showToast(message: string, type: 'info' | 'error' | 'warning' = 'info', durationMs: number = 6000): void {
+  public showToast(
+    message: string,
+    type: 'info' | 'error' | 'warning' = 'info',
+    durationMs: number = 6000
+  ): void {
     let container = document.getElementById('haxballToastContainer');
     if (!container) {
       container = document.createElement('div');
@@ -1128,7 +1207,7 @@ export class RoomLobby {
 
     const toast = document.createElement('div');
     toast.className = `haxball-toast toast-${type}`;
-    const icon = type === 'error' ? '⚠️' : (type === 'warning' ? '⚡' : 'ℹ️');
+    const icon = type === 'error' ? '⚠️' : type === 'warning' ? '⚡' : 'ℹ️';
 
     toast.innerHTML = `
       <span class="toast-icon">${icon}</span>
@@ -1150,9 +1229,10 @@ export class RoomLobby {
 
   public getNickname(): string {
     if (typeof localStorage !== 'undefined') {
-      const fromStorage = localStorage.getItem('legacyx_nickname')?.trim() ||
-                          localStorage.getItem('haxball_nickname')?.trim() ||
-                          localStorage.getItem('haxball_player_name')?.trim();
+      const fromStorage =
+        localStorage.getItem('legacyx_nickname')?.trim() ||
+        localStorage.getItem('haxball_nickname')?.trim() ||
+        localStorage.getItem('haxball_player_name')?.trim();
       if (fromStorage) return fromStorage;
     }
     return this.nicknameInput?.value.trim() || `Player_${Math.floor(Math.random() * 900 + 100)}`;
@@ -1175,16 +1255,23 @@ export class RoomLobby {
    */
   public renderStatsNavigationTab(): void {
     if (this.overlayEl && typeof this.overlayEl.querySelectorAll === 'function') {
-      const oldLeftButtons = this.overlayEl.querySelectorAll('.left-tab:not(#lobby-to-stats-btn), #menu-to-stats-btn, #teamselect-to-stats-btn, .sliding-tab-btn');
+      const oldLeftButtons = this.overlayEl.querySelectorAll(
+        '.left-tab:not(#lobby-to-stats-btn), #menu-to-stats-btn, #teamselect-to-stats-btn, .sliding-tab-btn'
+      );
       oldLeftButtons.forEach((btn) => btn.remove());
     }
 
-    const wrapper = this.lobbyWrapperEl || this.overlayEl?.querySelector('.room-lobby-wrapper') as HTMLElement | null;
-    const content = this.lobbyCardEl || this.overlayEl?.querySelector('.room-lobby-modal, .modal-content') as HTMLElement | null;
+    const wrapper =
+      this.lobbyWrapperEl ||
+      (this.overlayEl?.querySelector('.room-lobby-wrapper') as HTMLElement | null);
+    const content =
+      this.lobbyCardEl ||
+      (this.overlayEl?.querySelector('.room-lobby-modal, .modal-content') as HTMLElement | null);
     const container = wrapper || content || this.overlayEl;
 
     if (container) {
-      let statsBtn = (document.getElementById('lobby-to-stats-btn') || container.querySelector('#lobby-to-stats-btn')) as HTMLButtonElement | null;
+      let statsBtn = (document.getElementById('lobby-to-stats-btn') ||
+        container.querySelector('#lobby-to-stats-btn')) as HTMLButtonElement | null;
       if (!statsBtn && typeof document !== 'undefined') {
         statsBtn = document.createElement('button');
         statsBtn.id = 'lobby-to-stats-btn';
@@ -1205,7 +1292,10 @@ export class RoomLobby {
           if (track) {
             track.style.transform = 'translateX(0vw)';
           }
-          if (typeof window !== 'undefined' && typeof (window as any).scoreboardHUD?.showStatsSlide === 'function') {
+          if (
+            typeof window !== 'undefined' &&
+            typeof (window as any).scoreboardHUD?.showStatsSlide === 'function'
+          ) {
             (window as any).scoreboardHUD.showStatsSlide();
           }
 
@@ -1242,7 +1332,10 @@ export class RoomLobby {
     if (track) {
       track.style.transform = 'translateX(-100vw)';
     }
-    if (typeof window !== 'undefined' && typeof (window as any).scoreboardHUD?.showLobbySlide === 'function') {
+    if (
+      typeof window !== 'undefined' &&
+      typeof (window as any).scoreboardHUD?.showLobbySlide === 'function'
+    ) {
       (window as any).scoreboardHUD.showLobbySlide();
     }
   }
@@ -1298,10 +1391,7 @@ export class RoomLobby {
       if (hideFull && r.playerCount >= maxP) return false;
       if (hideLocked && r.isPrivate) return false;
       if (!query) return true;
-      return (
-        r.name.toLowerCase().includes(query) ||
-        r.id.toLowerCase().includes(query)
-      );
+      return r.name.toLowerCase().includes(query) || r.id.toLowerCase().includes(query);
     });
 
     if (filtered.length === 0) {

@@ -16,9 +16,13 @@ export class NicknameGatekeeper {
   public onNicknameConfirmed?: (nickname: string) => void;
 
   constructor() {
-    this.modalEl = document.getElementById('nicknameGatekeeperModal') || document.querySelector('.modal-nickname');
+    this.modalEl =
+      document.getElementById('nicknameGatekeeperModal') ||
+      document.querySelector('.modal-nickname');
     if (!this.modalEl && typeof document !== 'undefined') {
-      console.warn('[NicknameGatekeeper] Modal element "#nicknameGatekeeperModal" or ".modal-nickname" was not found in DOM.');
+      console.warn(
+        '[NicknameGatekeeper] Modal element "#nicknameGatekeeperModal" or ".modal-nickname" was not found in DOM.'
+      );
     }
 
     this.buildCyberPitchDOM();
@@ -36,7 +40,9 @@ export class NicknameGatekeeper {
     let card = this.modalEl.querySelector('.gatekeeper-card') as HTMLElement | null;
     if (!card) {
       // Si el modal ya contiene elementos preexistentes (como #gatekeeperModalContent), lo reemplazamos o actualizamos
-      const existingContent = this.modalEl.querySelector('#gatekeeperModalContent, .modal-content') as HTMLElement | null;
+      const existingContent = this.modalEl.querySelector(
+        '#gatekeeperModalContent, .modal-content'
+      ) as HTMLElement | null;
       if (existingContent) {
         existingContent.className = 'gatekeeper-card modal-content';
         card = existingContent;
@@ -92,10 +98,14 @@ export class NicknameGatekeeper {
 
   private cacheElements(): void {
     if (!this.modalEl) return;
-    this.inputEl = this.modalEl.querySelector('#gatekeeperNicknameInput') as HTMLInputElement | null;
+    this.inputEl = this.modalEl.querySelector(
+      '#gatekeeperNicknameInput'
+    ) as HTMLInputElement | null;
     this.saveBtn = this.modalEl.querySelector('#btnSaveNickname') as HTMLButtonElement | null;
     this.errorEl = this.modalEl.querySelector('#gatekeeperError') as HTMLElement | null;
-    this.themeBtn = this.modalEl.querySelector('#gatekeeperThemeToggleBtn') as HTMLButtonElement | null;
+    this.themeBtn = this.modalEl.querySelector(
+      '#gatekeeperThemeToggleBtn'
+    ) as HTMLButtonElement | null;
   }
 
   private setupThemeToggle(): void {
@@ -107,7 +117,10 @@ export class NicknameGatekeeper {
         const isDark = theme === 'dark';
         if (this.themeBtn) {
           this.themeBtn.innerHTML = '';
-          renderIcon(this.themeBtn, isDark ? Sun : Moon, { size: 18, color: isDark ? '#F59E0B' : '#0284C7' });
+          renderIcon(this.themeBtn, isDark ? Sun : Moon, {
+            size: 18,
+            color: isDark ? '#F59E0B' : '#0284C7'
+          });
           this.themeBtn.title = isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro';
         }
       });
@@ -182,12 +195,17 @@ export class NicknameGatekeeper {
         this.inputEl.value = saved;
       }
 
-      const card = this.modalEl.querySelector('.modal-content, .gatekeeper-card') as HTMLElement | null;
+      const card = this.modalEl.querySelector(
+        '.modal-content, .gatekeeper-card'
+      ) as HTMLElement | null;
       if (card) {
         try {
           animate(
             card,
-            { opacity: [0, 1], transform: ['translateY(18px) scale(0.95)', 'translateY(0px) scale(1)'] },
+            {
+              opacity: [0, 1],
+              transform: ['translateY(18px) scale(0.95)', 'translateY(0px) scale(1)']
+            },
             { duration: 0.25, ease: [0.16, 1, 0.3, 1] }
           );
         } catch {
@@ -211,9 +229,10 @@ export class NicknameGatekeeper {
 
   public static getSavedNickname(): string {
     if (typeof localStorage === 'undefined') return '';
-    const saved = localStorage.getItem(STORAGE_KEY_LEGACYX_NICKNAME)?.trim() ||
-                  localStorage.getItem(STORAGE_KEY_NICKNAME)?.trim() ||
-                  localStorage.getItem(LEGACY_STORAGE_KEY_NICKNAME)?.trim();
+    const saved =
+      localStorage.getItem(STORAGE_KEY_LEGACYX_NICKNAME)?.trim() ||
+      localStorage.getItem(STORAGE_KEY_NICKNAME)?.trim() ||
+      localStorage.getItem(LEGACY_STORAGE_KEY_NICKNAME)?.trim();
     if (saved && saved.length >= 2 && saved.length <= 15) {
       return saved;
     }

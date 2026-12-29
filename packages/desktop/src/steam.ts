@@ -58,7 +58,9 @@ export async function initSteamworks(appId = 480): Promise<SteamClientWrapper> {
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[Steamworks] SDK nativo no disponible (${message}). Usando emulador mock para desarrollo.`);
+    console.warn(
+      `[Steamworks] SDK nativo no disponible (${message}). Usando emulador mock para desarrollo.`
+    );
   }
 
   activeClient = new MockSteamClient();

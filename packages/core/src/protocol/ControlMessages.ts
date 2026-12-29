@@ -133,12 +133,14 @@ export interface MatchStatePayload {
   redScore: number;
   blueScore: number;
   countdown: number; // 3, 2, 1 o 0
-  banner?: {
-    text: string;
-    subtext?: string | undefined;
-    color: string;
-    duration: number;
-  } | undefined;
+  banner?:
+    | {
+        text: string;
+        subtext?: string | undefined;
+        color: string;
+        duration: number;
+      }
+    | undefined;
 }
 
 export interface MatchStateSyncMessage {
@@ -270,13 +272,7 @@ export interface PeerDisconnectMessage {
 }
 
 export type ScoreEventCategory =
-  | 'goal'
-  | 'assist'
-  | 'save'
-  | 'shot'
-  | 'pass'
-  | 'hattrick'
-  | 'ownGoal';
+  'goal' | 'assist' | 'save' | 'shot' | 'pass' | 'hattrick' | 'ownGoal';
 
 export interface ScoreEventPacket {
   type: 'SCORE_EVENT';
@@ -302,13 +298,7 @@ export interface MatchEndStatsPacket {
 }
 
 export type GameFxType =
-  | 'kick'
-  | 'post'
-  | 'wall'
-  | 'goal'
-  | 'whistle'
-  | 'countdown_tick'
-  | 'power_shot';
+  'kick' | 'post' | 'wall' | 'goal' | 'whistle' | 'countdown_tick' | 'power_shot';
 
 export interface GameFxEventMessage {
   type: 'GAME_FX_EVENT';

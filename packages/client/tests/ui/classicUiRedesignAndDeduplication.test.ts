@@ -24,7 +24,10 @@ describe('Classic UI Redesign & Stadium Deduplication', () => {
   it('ChatBox initializes with saved height from localStorage', () => {
     localStorageMock[CHAT_STORAGE_KEY] = '180px';
 
-    const boxEl = { style: {} as Record<string, string>, getBoundingClientRect: () => ({ height: 180 }) };
+    const boxEl = {
+      style: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ height: 180 })
+    };
     const container = { appendChild: vi.fn() };
     const inputEl = { value: '', focus: vi.fn(), blur: vi.fn(), addEventListener: vi.fn() };
     const formEl = { addEventListener: vi.fn() };
@@ -48,7 +51,10 @@ describe('Classic UI Redesign & Stadium Deduplication', () => {
   });
 
   it('ChatBox adjusts dynamically to avoid overlapping open central menu', () => {
-    const boxEl = { style: {} as Record<string, string>, getBoundingClientRect: () => ({ height: 150 }) };
+    const boxEl = {
+      style: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ height: 150 })
+    };
     const container = { appendChild: vi.fn() };
     const inputEl = { value: '', focus: vi.fn(), blur: vi.fn(), addEventListener: vi.fn() };
     const formEl = { addEventListener: vi.fn() };
@@ -89,7 +95,10 @@ describe('Classic UI Redesign & Stadium Deduplication', () => {
   });
 
   it('ChatBox maintains invariant user-configured height on resize and menu toggle', () => {
-    const boxEl = { style: {} as Record<string, string>, getBoundingClientRect: () => ({ height: 150 }) };
+    const boxEl = {
+      style: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ height: 150 })
+    };
     const container = { appendChild: vi.fn() };
     const inputEl = { value: '', focus: vi.fn(), blur: vi.fn(), addEventListener: vi.fn() };
     const formEl = { addEventListener: vi.fn() };
@@ -159,8 +168,16 @@ describe('Classic UI Redesign & Stadium Deduplication', () => {
   it('TeamSelectModal setStadium updates display and active option', () => {
     const selectEl = { value: 'classic', dataset: {}, addEventListener: vi.fn() };
     const currentNameEl = { textContent: '' };
-    const smallBtn = { getAttribute: () => 'small', classList: { toggle: vi.fn() }, addEventListener: vi.fn() };
-    const classicBtn = { getAttribute: () => 'classic', classList: { toggle: vi.fn() }, addEventListener: vi.fn() };
+    const smallBtn = {
+      getAttribute: () => 'small',
+      classList: { toggle: vi.fn() },
+      addEventListener: vi.fn()
+    };
+    const classicBtn = {
+      getAttribute: () => 'classic',
+      classList: { toggle: vi.fn() },
+      addEventListener: vi.fn()
+    };
 
     (globalThis as any).document = {
       getElementById: (id: string) => {

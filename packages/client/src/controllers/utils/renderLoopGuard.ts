@@ -29,7 +29,8 @@ export function createGuardedRenderLoop(
     typeof options?.maxConsecutiveErrors === 'number' && options.maxConsecutiveErrors > 0
       ? Math.floor(options.maxConsecutiveErrors)
       : DEFAULT_RENDER_LOOP_MAX_CONSECUTIVE_ERRORS;
-  const schedule = options?.scheduleFrame ?? ((cb: FrameRequestCallback) => requestAnimationFrame(cb));
+  const schedule =
+    options?.scheduleFrame ?? ((cb: FrameRequestCallback) => requestAnimationFrame(cb));
   const cancel = options?.cancelFrame ?? ((id: number) => cancelAnimationFrame(id));
   const onError = options?.onError;
   const onCircuitBreak = options?.onCircuitBreak;
@@ -51,7 +52,10 @@ export function createGuardedRenderLoop(
       if (onError) {
         onError(error, consecutiveErrors);
       } else {
-        console.error(`[renderLoop] Uncaught frame error (${consecutiveErrors}/${maxErrors}):`, error);
+        console.error(
+          `[renderLoop] Uncaught frame error (${consecutiveErrors}/${maxErrors}):`,
+          error
+        );
       }
       if (consecutiveErrors >= maxErrors) {
         tripped = true;

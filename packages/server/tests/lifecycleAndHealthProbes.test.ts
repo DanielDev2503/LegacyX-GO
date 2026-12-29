@@ -52,7 +52,11 @@ function httpGetJson(
 function makeTempClientDist(withIndexHtml: boolean): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacyx-dist-'));
   if (withIndexHtml) {
-    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html><body>OK</body></html>', 'utf8');
+    fs.writeFileSync(
+      path.join(dir, 'index.html'),
+      '<!doctype html><html><body>OK</body></html>',
+      'utf8'
+    );
   }
   return dir;
 }
@@ -203,9 +207,9 @@ describe('Server lifecycle coordinator, health/readiness probes, and deployment 
 
   it('caches Supabase health checks within TTL and enforces short request timeout', async () => {
     const svc = new AuthService();
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ version: '1.0' }), { status: 200 })
-    );
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ version: '1.0' }), { status: 200 }));
 
     const first = await svc.checkSupabaseHealth({ cacheTtlMs: 20_000, timeoutMs: 2_000 });
     expect(first.ok).toBe(true);
@@ -384,9 +388,10 @@ describe('Server lifecycle coordinator, health/readiness probes, and deployment 
 
     // Simulate a hanging Supabase abort call
     vi.spyOn(authService, 'abortRankedMatch').mockImplementation(
-      () => new Promise(() => {
-        // Never resolves
-      })
+      () =>
+        new Promise(() => {
+          // Never resolves
+        })
     );
 
     const exitCodes: number[] = [];

@@ -200,7 +200,9 @@ describe('Binary Protocol Serialization', () => {
     const buf = SnapshotPacket.encode(snap);
     const view = new DataView(buf);
     for (let i = 0; i < 3; i++) {
-      expect(view.getUint16(SnapshotPacket.HEADER_LENGTH + i * SnapshotPacket.DISC_LENGTH + 20, false)).toBe(0x2020);
+      expect(
+        view.getUint16(SnapshotPacket.HEADER_LENGTH + i * SnapshotPacket.DISC_LENGTH + 20, false)
+      ).toBe(0x2020);
     }
 
     const decoded = SnapshotPacket.decode(buf);
@@ -240,7 +242,9 @@ describe('Binary Protocol Serialization', () => {
       matchTimerSeconds: 10,
       redScore: 0,
       blueScore: 0,
-      discs: [{ id: 99, team: 1, x: 55, y: 66, vx: 0, vy: 0, radius: 15, kicking: false, avatar: 'OK' }]
+      discs: [
+        { id: 99, team: 1, x: 55, y: 66, vx: 0, vy: 0, radius: 15, kicking: false, avatar: 'OK' }
+      ]
     });
 
     // Non-finite subStateTimer
@@ -272,4 +276,3 @@ describe('Binary Protocol Serialization', () => {
     }
   });
 });
-

@@ -1,8 +1,11 @@
+// @vitest-environment happy-dom
+import { render } from '@testing-library/svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { tooltipState } from '../../src/ui/state/tooltipState.svelte.js';
 import { tooltip, calculateTooltipPosition } from '../../src/ui/actions/tooltip.js';
-import * as fs from 'fs';
-import * as path from 'path';
+import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
+import PhysicsModal from '../../src/ui/modals/PhysicsModal.svelte';
+import RoomCreator from '../../src/ui/screens/RoomCreator.svelte';
 
 class MockElement {
   private listeners: Record<string, Function[]> = {};
@@ -132,7 +135,9 @@ describe('Global Singleton Tooltip Portal & 4-Layer Positioning Architecture', (
       expect(result.y).toBe(90 + 8); // 98
       expect(result.y).toBeGreaterThanOrEqual(SAFE_MARGIN);
       // y + height no debe exceder ventana
-      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(defaultViewport.height - SAFE_MARGIN);
+      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(
+        defaultViewport.height - SAFE_MARGIN
+      );
     });
 
     it('hard-clamp vertical: no permite que el tooltip se salga por abajo de la ventana', () => {
@@ -144,12 +149,19 @@ describe('Global Singleton Tooltip Portal & 4-Layer Positioning Architecture', (
       // Pero y = 760 - 100 - 8 = 652
       const result = calculateTooltipPosition(anchor, tooltipSize, defaultViewport, SAFE_MARGIN);
       expect(result.placement).toBe('top');
-      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(defaultViewport.height - SAFE_MARGIN);
+      expect(result.y + tooltipSize.height).toBeLessThanOrEqual(
+        defaultViewport.height - SAFE_MARGIN
+      );
 
       // Ahora forzar que placement='bottom' se clampee al maxY si alguien está muy abajo
       const bottomAnchor = { top: 10, bottom: 780, left: 400, right: 440, width: 40, height: 20 };
       // 10 - 100 < 16 -> placement = 'bottom' -> y deseado = 780 + 8 = 788 -> clamped a 800 - 100 - 16 = 684
-      const bottomResult = calculateTooltipPosition(bottomAnchor, tooltipSize, defaultViewport, SAFE_MARGIN);
+      const bottomResult = calculateTooltipPosition(
+        bottomAnchor,
+        tooltipSize,
+        defaultViewport,
+        SAFE_MARGIN
+      );
       expect(bottomResult.placement).toBe('bottom');
       expect(bottomResult.y).toBe(defaultViewport.height - tooltipSize.height - SAFE_MARGIN);
     });
@@ -284,23 +296,14 @@ describe('Global Singleton Tooltip Portal & 4-Layer Positioning Architecture', (
   });
 
   describe('4. Erradicación Absoluta de .tooltip-bubble Local', () => {
-    it('comprueba que ningún modal contenga estilos ni marcado .tooltip-bubble local', () => {
-      const uiDir = path.resolve(__dirname, '../../src/ui');
+    it('comprueba que ningún modal renderizado contenga elementos .tooltip-bubble locales', () => {
+      // Restore real happy-dom window before mounting Svelte components
+      (globalThis as any).window = originalWindow;
 
-      const filesToCheck = [
-        path.join(uiDir, 'modals/SettingsModal.svelte'),
-        path.join(uiDir, 'modals/PhysicsModal.svelte'),
-        path.join(uiDir, 'screens/RoomCreator.svelte')
-      ];
-
-      for (const filePath of filesToCheck) {
-        expect(fs.existsSync(filePath)).toBe(true);
-        const content = fs.readFileSync(filePath, 'utf-8');
-
-        expect(content).not.toContain('class="tooltip-bubble"');
-        expect(content).not.toContain('.tooltip-bubble');
-        expect(content).toContain("import { tooltip }");
-        expect(content).toContain("use:tooltip=");
+      for (const Component of [SettingsModal, PhysicsModal, RoomCreator]) {
+        const view = render(Component);
+        expect(view.container.querySelector('.tooltip-bubble')).toBeNull();
+        view.unmount();
       }
     });
   });

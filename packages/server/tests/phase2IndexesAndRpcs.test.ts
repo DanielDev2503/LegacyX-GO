@@ -46,7 +46,9 @@ describe('Phase 2 composite indexes & DM / club leaderboard RPC migration', () =
     expect(fnSql).toMatch(/SET\s+search_path\s+TO\s+'public'\s*,\s*'pg_temp'/i);
     expect(fnSql).toMatch(/auth\.uid\(\)/i);
     expect(fnSql).toMatch(/IF\s+v_uid\s+IS\s+NULL/i);
-    expect(fnSql).toMatch(/LEAST\s*\(\s*GREATEST\s*\(\s*COALESCE\s*\(\s*p_limit\s*,\s*80\s*\)\s*,\s*1\s*\)\s*,\s*100\s*\)/i);
+    expect(fnSql).toMatch(
+      /LEAST\s*\(\s*GREATEST\s*\(\s*COALESCE\s*\(\s*p_limit\s*,\s*80\s*\)\s*,\s*1\s*\)\s*,\s*100\s*\)/i
+    );
     expect(fnSql).toMatch(
       /LEAST\s*\(\s*dm\.sender_id\s*,\s*dm\.receiver_id\s*\)\s*=\s*LEAST\s*\(\s*v_uid\s*,\s*p_peer_user_id\s*\)/i
     );
@@ -75,8 +77,12 @@ describe('Phase 2 composite indexes & DM / club leaderboard RPC migration', () =
     expect(fnSql).toMatch(/SECURITY DEFINER/i);
     expect(fnSql).toMatch(/SET\s+search_path\s+TO\s+'public'\s*,\s*'pg_temp'/i);
     expect(fnSql).toMatch(/WITH\s+top_clubs\s+AS\s*\(/i);
-    expect(fnSql).toMatch(/ORDER BY\s+c\.club_elo\s+DESC\s*,\s*c\.wins\s+DESC\s*,\s*c\.created_at\s+ASC/i);
-    expect(fnSql).toMatch(/LIMIT\s+LEAST\s*\(\s*GREATEST\s*\(\s*COALESCE\s*\(\s*p_limit\s*,\s*50\s*\)\s*,\s*1\s*\)\s*,\s*100\s*\)/i);
+    expect(fnSql).toMatch(
+      /ORDER BY\s+c\.club_elo\s+DESC\s*,\s*c\.wins\s+DESC\s*,\s*c\.created_at\s+ASC/i
+    );
+    expect(fnSql).toMatch(
+      /LIMIT\s+LEAST\s*\(\s*GREATEST\s*\(\s*COALESCE\s*\(\s*p_limit\s*,\s*50\s*\)\s*,\s*1\s*\)\s*,\s*100\s*\)/i
+    );
     expect(fnSql).toMatch(/FROM\s+public\.club_members\s+cm\s+WHERE\s+cm\.club_id\s*=\s*tc\.id/i);
     expect(fnSql).not.toMatch(/GROUP BY\s+c\.id/i);
 
@@ -168,10 +174,10 @@ describe('AuthService.fetchDirectMessages RPC integration', () => {
       }
 
       if (url.includes('/rest/v1/profiles')) {
-        return new Response(
-          JSON.stringify([{ id: peerId, username: 'PeerTwo' }]),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
+        return new Response(JSON.stringify([{ id: peerId, username: 'PeerTwo' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
       }
 
       throw new Error(`Unexpected fetch URL: ${url}`);

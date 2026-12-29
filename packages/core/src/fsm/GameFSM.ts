@@ -42,15 +42,15 @@ export function isPausedOrStoppedPhase(phase: number): boolean {
 }
 
 export interface FSMConfig {
-  goalCelebrationTicks?: number;    // 180 ticks = 3.0 segundos canónicos a 60 Hz
-  goalReplayTicks?: number;         // 240 ticks = 4.0 segundos canónicos a 60 Hz
+  goalCelebrationTicks?: number; // 180 ticks = 3.0 segundos canónicos a 60 Hz
+  goalReplayTicks?: number; // 240 ticks = 4.0 segundos canónicos a 60 Hz
   victoryCelebrationTicks?: number; // 300 ticks = 5.0 segundos canónicos a 60 Hz
-  resumeCountdownTicks?: number;    // 180 ticks = 3.0 segundos canónicos a 60 Hz
-  preMatchVsTicks?: number;         // 108 ticks = 1.8 segundos canónicos a 60 Hz
-  startCountdownTicks?: number;     // 180 ticks = 3.0 segundos canónicos a 60 Hz
-  matchTimeMinutes?: number;        // 3.0 minutos por defecto
-  scoreLimit?: number;              // 3 goles por defecto
-  goldenGoal?: boolean;             // Gol de oro en empate
+  resumeCountdownTicks?: number; // 180 ticks = 3.0 segundos canónicos a 60 Hz
+  preMatchVsTicks?: number; // 108 ticks = 1.8 segundos canónicos a 60 Hz
+  startCountdownTicks?: number; // 180 ticks = 3.0 segundos canónicos a 60 Hz
+  matchTimeMinutes?: number; // 3.0 minutos por defecto
+  scoreLimit?: number; // 3 goles por defecto
+  goldenGoal?: boolean; // Gol de oro en empate
 }
 
 export class GameFSM {
@@ -82,7 +82,11 @@ export class GameFSM {
 
   public onStateChange?: (newState: MatchPhase, prevState: MatchPhase) => void;
   public onGoalScored?: (scoringTeam: 'red' | 'blue', redScore: number, blueScore: number) => void;
-  public onVictoryCelebrationStart?: (winner: 'red' | 'blue', redScore: number, blueScore: number) => void;
+  public onVictoryCelebrationStart?: (
+    winner: 'red' | 'blue',
+    redScore: number,
+    blueScore: number
+  ) => void;
   public onCountdownTick?: (count: number, isResume: boolean) => void;
   public onMatchEnd?: (winner: 'red' | 'blue' | null) => void;
 
@@ -235,10 +239,12 @@ export class GameFSM {
     this.lastScoringTeam = scoringTeam;
 
     const reachedScoreLimit =
-      this.scoreLimit > 0 && (this.redScore >= this.scoreLimit || this.blueScore >= this.scoreLimit);
+      this.scoreLimit > 0 &&
+      (this.redScore >= this.scoreLimit || this.blueScore >= this.scoreLimit);
     const isGoldenGoalWinner =
       this.goldenGoal &&
-      (this.isOvertime || (this.matchTimeLimitTicks > 0 && this.matchTicksElapsed >= this.matchTimeLimitTicks)) &&
+      (this.isOvertime ||
+        (this.matchTimeLimitTicks > 0 && this.matchTicksElapsed >= this.matchTimeLimitTicks)) &&
       this.redScore !== this.blueScore;
 
     if (reachedScoreLimit || isGoldenGoalWinner) {
@@ -423,12 +429,18 @@ export function toLegacyMatchPhase(val: LegacyMatchPhase | string | number): Leg
     return val in LegacyMatchPhase ? (val as LegacyMatchPhase) : LegacyMatchPhase.STOPPED;
   }
   switch (val) {
-    case 'PLAYING': return LegacyMatchPhase.PLAYING;
-    case 'PAUSED': return LegacyMatchPhase.PAUSED;
-    case 'COUNTDOWN': return LegacyMatchPhase.COUNTDOWN;
-    case 'GOAL_CELEBRATION': return LegacyMatchPhase.GOAL_CELEBRATION;
-    case 'VICTORY_CELEBRATION': return LegacyMatchPhase.VICTORY_CELEBRATION;
-    case 'MATCH_ENDED': return LegacyMatchPhase.MATCH_ENDED;
+    case 'PLAYING':
+      return LegacyMatchPhase.PLAYING;
+    case 'PAUSED':
+      return LegacyMatchPhase.PAUSED;
+    case 'COUNTDOWN':
+      return LegacyMatchPhase.COUNTDOWN;
+    case 'GOAL_CELEBRATION':
+      return LegacyMatchPhase.GOAL_CELEBRATION;
+    case 'VICTORY_CELEBRATION':
+      return LegacyMatchPhase.VICTORY_CELEBRATION;
+    case 'MATCH_ENDED':
+      return LegacyMatchPhase.MATCH_ENDED;
     case 'STOPPED':
     default:
       return LegacyMatchPhase.STOPPED;
@@ -491,7 +503,10 @@ export class LegacyGameFSM {
   }
 
   public resumeMatch(): void {
-    if (this.currentState === LegacyMatchPhase.PAUSED || this.currentState === LegacyMatchPhase.STOPPED) {
+    if (
+      this.currentState === LegacyMatchPhase.PAUSED ||
+      this.currentState === LegacyMatchPhase.STOPPED
+    ) {
       this.isResumingFromPause = this.currentState === LegacyMatchPhase.PAUSED;
       this.startResumeCountdown();
     }
@@ -517,7 +532,10 @@ export class LegacyGameFSM {
   }
 
   public isMatchEnded(): boolean {
-    return this.currentState === LegacyMatchPhase.MATCH_ENDED || this.currentState === LegacyMatchPhase.STOPPED;
+    return (
+      this.currentState === LegacyMatchPhase.MATCH_ENDED ||
+      this.currentState === LegacyMatchPhase.STOPPED
+    );
   }
 
   public startGoalCelebration(durationTicks: number = 180): void {
@@ -565,14 +583,18 @@ export class LegacyGameFSM {
         if (this.onStateChange) this.onStateChange(this.currentState);
         return true;
       }
-    } else if (this.currentState === LegacyMatchPhase.GOAL_CELEBRATION && this.stateTicksRemaining > 0) {
+    } else if (
+      this.currentState === LegacyMatchPhase.GOAL_CELEBRATION &&
+      this.stateTicksRemaining > 0
+    ) {
       this.stateTicksRemaining--;
       if (this.stateTicksRemaining === 0) {
         this.startResumeCountdown();
         return true;
       }
     } else if (
-      (this.currentState === LegacyMatchPhase.VICTORY_CELEBRATION || this.currentState === LegacyMatchPhase.MATCH_ENDED) &&
+      (this.currentState === LegacyMatchPhase.VICTORY_CELEBRATION ||
+        this.currentState === LegacyMatchPhase.MATCH_ENDED) &&
       this.stateTicksRemaining > 0
     ) {
       this.stateTicksRemaining--;

@@ -92,7 +92,12 @@ export class VFXManager {
   /**
    * Estela luminosa/neón para trayectorias curvas generadas por el efecto Magnus
    */
-  public emitMagnusTrail(x: number, y: number, color: string = '#00e5ff', radius: number = 8): void {
+  public emitMagnusTrail(
+    x: number,
+    y: number,
+    color: string = '#00e5ff',
+    radius: number = 8
+  ): void {
     if (!this.magnusTrailEnabled) return;
     const p = this.allocParticle();
     if (!p) return;
@@ -154,7 +159,7 @@ export class VFXManager {
       p.size = 1.8 + Math.random() * 1.5;
       p.color = Math.random() > 0.3 ? '#ffd32a' : '#ffffff';
       p.life = 0;
-      p.maxLife = 0.30;
+      p.maxLife = 0.3;
       p.alpha = 1.0;
     }
   }
@@ -162,7 +167,13 @@ export class VFXManager {
   /**
    * Textos flotantes efímeros para goles o transiciones de juego
    */
-  public showFloatingText(text: string, color: string = '#ffd32a', x: number = 0, y: number = -60, durationSec: number = 2.0): void {
+  public showFloatingText(
+    text: string,
+    color: string = '#ffd32a',
+    x: number = 0,
+    y: number = -60,
+    durationSec: number = 2.0
+  ): void {
     if (!this.floatingPointsEnabled) return;
     const t = this.allocText();
     if (!t) return;

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameMatchPhase, MatchPhase, type CompactDiscState, type GameStateSnapshot } from '@legacyx/core';
+import {
+  GameMatchPhase,
+  MatchPhase,
+  type CompactDiscState,
+  type GameStateSnapshot
+} from '@legacyx/core';
 import {
   compressReplayGzip,
   decompressReplayGzip,
@@ -297,7 +302,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
             }
           }
         ],
-        goals: [{ t: 1.5, scoringTeam: 'red', scorerName: 'StrikerPro', redScore: 1, blueScore: 0 }],
+        goals: [
+          { t: 1.5, scoringTeam: 'red', scorerName: 'StrikerPro', redScore: 1, blueScore: 0 }
+        ],
         frames
       };
 
@@ -389,7 +396,12 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       });
 
       matchRecorder.recordFrame(makeSnapshot({ isGoldenGoal: true }));
-      matchRecorder.recordChat({ kind: 'chat', sender: 'HostPlayer', senderTeam: 'RED', text: 'Golazo!' });
+      matchRecorder.recordChat({
+        kind: 'chat',
+        sender: 'HostPlayer',
+        senderTeam: 'RED',
+        text: 'Golazo!'
+      });
       matchRecorder.recordBanner({
         kind: 'GOAL',
         scoringTeam: 'red',
@@ -432,7 +444,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
     it('records cloudSaveError when auto-upload fails', async () => {
       userProfile.isAuthenticated = true;
       userProfile.isGuest = false;
-      vi.spyOn(userProfile, 'uploadUserReplay').mockRejectedValue(new Error('Bucket quota exceeded'));
+      vi.spyOn(userProfile, 'uploadUserReplay').mockRejectedValue(
+        new Error('Bucket quota exceeded')
+      );
 
       matchRecorder.start(null, { roomName: 'Sala Fail', stadiumId: 'clasico', players: [] });
       matchRecorder.recordFrame(makeSnapshot());
@@ -516,7 +530,10 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
             json: async () => [{ id: 'db-1', ...body, created_at: '2026-11-13T00:00:00Z' }]
           };
         }
-        if (url.includes('/storage/v1/object/replays/') && (!init?.method || init.method === 'GET')) {
+        if (
+          url.includes('/storage/v1/object/replays/') &&
+          (!init?.method || init.method === 'GET')
+        ) {
           const headers = init?.headers as Record<string, string>;
           expect(headers?.Authorization).toBe(`Bearer ${refreshedToken}`);
           const gz = await compressReplayGzip({
@@ -546,7 +563,10 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
             arrayBuffer: async () => gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength)
           };
         }
-        if (url.includes('/rest/v1/user_replays') && (init?.method === 'PATCH' || init?.method === 'DELETE')) {
+        if (
+          url.includes('/rest/v1/user_replays') &&
+          (init?.method === 'PATCH' || init?.method === 'DELETE')
+        ) {
           return { ok: true, status: 204, json: async () => ({}) };
         }
         if (url.includes('/storage/v1/object/replays/') && init?.method === 'DELETE') {
@@ -650,7 +670,11 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
             return { ok: true, status: 200, json: async () => ({}) };
           }
           if (url.includes('/rest/v1/user_replays') && method === 'POST') {
-            return { ok: false, status: 400, json: async () => ({ message: 'acronym constraint' }) };
+            return {
+              ok: false,
+              status: 400,
+              json: async () => ({ message: 'acronym constraint' })
+            };
           }
           if (url.includes('/storage/v1/object/replays/') && method === 'DELETE') {
             return { ok: true, status: 200, json: async () => ({}) };
@@ -683,7 +707,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
         })
       ).rejects.toThrow();
 
-      expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('/storage/v1/object/replays/u1/'))).toBe(true);
+      expect(
+        calls.some((c) => c.method === 'DELETE' && c.url.includes('/storage/v1/object/replays/u1/'))
+      ).toBe(true);
     });
 
     it('checks token validity in loadPersistedSession(), handles applyServerProfilePayload nameChanged, validates 3..15 usernames & fully resets on logout()', () => {
@@ -733,7 +759,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       expect(userProfile.nameChanged).toBe(true);
 
       // 3. applyServerProfilePayload supports both camelCase & snake_case
-      (userProfile as unknown as { applyServerProfilePayload: (p: unknown) => void }).applyServerProfilePayload({
+      (
+        userProfile as unknown as { applyServerProfilePayload: (p: unknown) => void }
+      ).applyServerProfilePayload({
         profile: {
           id: 'u2',
           username: 'CamelUser',
@@ -741,7 +769,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
         }
       });
       expect(userProfile.nameChanged).toBe(false);
-      (userProfile as unknown as { applyServerProfilePayload: (p: unknown) => void }).applyServerProfilePayload({
+      (
+        userProfile as unknown as { applyServerProfilePayload: (p: unknown) => void }
+      ).applyServerProfilePayload({
         profile: {
           id: 'u2',
           username: 'CamelUser',
@@ -809,7 +839,16 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
 
       const banners = [
         { t: 0.5, payload: { kind: 'PAUSED' as const, label: 'PAUSA' } },
-        { t: 4.0, payload: { kind: 'GOAL' as const, scoringTeam: 'red' as const, scorerName: 'A', speedKmh: 118, isPower: true } }
+        {
+          t: 4.0,
+          payload: {
+            kind: 'GOAL' as const,
+            scoringTeam: 'red' as const,
+            scorerName: 'A',
+            speedKmh: 118,
+            isPower: true
+          }
+        }
       ];
       expect(getActiveReplayBanner(banners, 2.5)?.kind).toBe('PAUSED');
       expect(getActiveReplayBanner(banners, 4.5)?.kind).toBe('GOAL');
@@ -832,7 +871,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
           blueAcronym: 'BLU',
           redColor: '#ef4444',
           blueColor: '#3b82f6',
-          chatMessages: [{ t: 1.0, kind: 'chat', sender: 'Ace', senderTeam: 'RED', text: 'Buen pase' }],
+          chatMessages: [
+            { t: 1.0, kind: 'chat', sender: 'Ace', senderTeam: 'RED', text: 'Buen pase' }
+          ],
           activeBanner: {
             kind: 'GOAL',
             scoringTeam: 'red',
@@ -856,7 +897,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       expect(fillTexts.some((t) => t.includes('EFECTO'))).toBe(false);
       expect(fillTexts.some((t) => t.includes('Buen pase'))).toBe(true);
       // 30s red warning scoreboard pulse remains active (without ctx.shadowBlur)
-      expect(strokeStyles.some((c) => typeof c === 'string' && c.includes('239, 68, 68'))).toBe(true);
+      expect(strokeStyles.some((c) => typeof c === 'string' && c.includes('239, 68, 68'))).toBe(
+        true
+      );
       expect(roundRectCalls.some(([, , w, h]) => w === 480 && h === 116)).toBe(true);
 
       // GOAL banner with isPower/isCurve and no positive speedKmh omits badge row cleanly
@@ -1076,7 +1119,11 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
         { t: 4, kind: 'chat' as const, sender: 'P4', senderTeam: 'BLUE' as const, text: 'Msg 4' },
         { t: 5, kind: 'chat' as const, sender: 'P5', senderTeam: 'RED' as const, text: 'Msg 5' }
       ];
-      expect(getVisibleReplayChat(messages, 10).map((m) => m.text)).toEqual(['Msg 3', 'Msg 4', 'Msg 5']);
+      expect(getVisibleReplayChat(messages, 10).map((m) => m.text)).toEqual([
+        'Msg 3',
+        'Msg 4',
+        'Msg 5'
+      ]);
 
       const mock = makeMockCanvas2dContext();
       renderReplayHudOverlay(
@@ -1105,9 +1152,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       expect(mock.fillTexts).not.toContain('Msg 1');
       expect(mock.fillTexts).not.toContain('Msg 2');
       expect(mock.fillTexts).toContain('Msg 5');
-      expect(
-        mock.fillTextRecords.some((r) => r.text === 'Msg 5' && r.font.includes('11px'))
-      ).toBe(true);
+      expect(mock.fillTextRecords.some((r) => r.text === 'Msg 5' && r.font.includes('11px'))).toBe(
+        true
+      );
     });
 
     it('derives active replay emotes, real ballRadius/playerRadius modifiers & syncs both into renderSingleExportFrame', async () => {
@@ -1143,7 +1190,12 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
         blueKit: { tag: 'AZU', primaryColor: '#3b82f6' },
         players: [{ id: 1, nickname: 'Ace', team: 'red', avatar: '⚡', number: 10 }],
         initialChatMessages: [],
-        initialUiOverlay: { overlay: 'NONE', activeSlide: 'GAME', isPaused: false, postMatchStats: null },
+        initialUiOverlay: {
+          overlay: 'NONE',
+          activeSlide: 'GAME',
+          isPaused: false,
+          postMatchStats: null
+        },
         chatMessages: [],
         banners: [],
         hudEvents: [
@@ -1262,8 +1314,10 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
             playerRadius: number;
             replayEmotes?: Map<number, { emoji: string; progress: number }>;
           };
-          const ball = s0?.discs.find((d) => d.team === 0) as (CompactDiscState & { radius?: number }) | undefined;
-          const p1 = s0?.discs.find((d) => d.team === 1) as (CompactDiscState & { radius?: number }) | undefined;
+          const ball = s0?.discs.find((d) => d.team === 0) as
+            (CompactDiscState & { radius?: number }) | undefined;
+          const p1 = s0?.discs.find((d) => d.team === 1) as
+            (CompactDiscState & { radius?: number }) | undefined;
           observedFrames.push({
             ballRadius: dr.ballRadius,
             playerRadius: dr.playerRadius,
@@ -1292,7 +1346,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
         expect(observedFrames[24]?.snapBallRadius).toBe(12.4);
         expect(observedFrames[24]?.snapPlayerRadius).toBe(21);
         // Original replay snapshots remain unmutated
-        expect((baseReplay.frames[0]!.snapshot.discs[0] as CompactDiscState & { radius?: number }).radius).toBeUndefined();
+        expect(
+          (baseReplay.frames[0]!.snapshot.discs[0] as CompactDiscState & { radius?: number }).radius
+        ).toBeUndefined();
       } finally {
         fixedSpy.mockRestore();
       }
@@ -1358,7 +1414,9 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
         {
           design: 'wc2026',
           assertSpecific: (mock) => {
-            expect(mock.fillStyles).toEqual(expect.arrayContaining(['#11151d', '#ffffff', '#8b5cf6']));
+            expect(mock.fillStyles).toEqual(
+              expect.arrayContaining(['#11151d', '#ffffff', '#8b5cf6'])
+            );
             expect(mock.gradientStops.map(([, c]) => c.toLowerCase())).toEqual(
               expect.arrayContaining(['#27c28a', '#14855d'])
             );
@@ -1383,8 +1441,18 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
             redColor: '#e74c3c',
             blueColor: '#00e5ff',
             scoreboardDesign: design,
-            redKit: { primaryColor: '#e74c3c', secondaryColor: '#ffffff', pattern: 'vertical', hasOutline: true },
-            blueKit: { primaryColor: '#00e5ff', secondaryColor: '#0f172a', pattern: 'solid', hasOutline: true },
+            redKit: {
+              primaryColor: '#e74c3c',
+              secondaryColor: '#ffffff',
+              pattern: 'vertical',
+              hasOutline: true
+            },
+            blueKit: {
+              primaryColor: '#00e5ff',
+              secondaryColor: '#0f172a',
+              pattern: 'solid',
+              hasOutline: true
+            },
             chatMessages: [],
             activeBanner: null,
             currentTimeSec: 12

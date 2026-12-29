@@ -174,5 +174,7 @@ export function segmentChatMentions(
     });
   }
 
-  return segments.length > 0 ? segments : [{ kind: 'text', value: text, isSelf: false, isAll: false }];
+  return segments.length > 0
+    ? segments
+    : [{ kind: 'text', value: text, isSelf: false, isAll: false }];
 }

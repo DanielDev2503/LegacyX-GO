@@ -60,7 +60,9 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
     it('caps raw delta to maxDelta = 0.1s (100ms)', () => {
       const ticker = new PhysicsTicker();
       let ticks = 0;
-      ticker.onTick = () => { ticks++; };
+      ticker.onTick = () => {
+        ticks++;
+      };
 
       // Simulate a frozen tab returning after 1 second (1.0s raw delta)
       ticker.update(1.0);
@@ -75,7 +77,9 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
     it('enforces MAX_STEPS_PER_FRAME = 4 and discards excess accumulator', () => {
       const ticker = new PhysicsTicker();
       let tickCount = 0;
-      ticker.onTick = () => { tickCount++; };
+      ticker.onTick = () => {
+        tickCount++;
+      };
 
       // Feed 0.1s (enough for 6 steps, but capped to 4 steps)
       ticker.update(0.1);
@@ -88,7 +92,9 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
     it('processes single tick normally under standard 60Hz delta (16.6ms)', () => {
       const ticker = new PhysicsTicker();
       let tickCount = 0;
-      ticker.onTick = () => { tickCount++; };
+      ticker.onTick = () => {
+        tickCount++;
+      };
 
       ticker.update(1 / 60);
 
@@ -390,8 +396,12 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
         textBaseline: 'alphabetic',
         globalAlpha: 1,
         globalCompositeOperation: 'source-over',
-        save: () => { counts.save++; },
-        restore: () => { counts.restore++; },
+        save: () => {
+          counts.save++;
+        },
+        restore: () => {
+          counts.restore++;
+        },
         scale: noop,
         translate: noop,
         rotate: noop,
@@ -401,12 +411,20 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
         lineTo: noop,
         quadraticCurveTo: noop,
         arcTo: noop,
-        arc: () => { counts.arc++; },
-        clip: () => { counts.clip++; },
+        arc: () => {
+          counts.arc++;
+        },
+        clip: () => {
+          counts.clip++;
+        },
         fill: noop,
         stroke: noop,
-        fillRect: () => { counts.fillRect++; },
-        strokeText: () => { counts.strokeText++; },
+        fillRect: () => {
+          counts.fillRect++;
+        },
+        strokeText: () => {
+          counts.strokeText++;
+        },
         fillText: (text: string) => {
           counts.fillText++;
           fillTexts.push(text);
@@ -416,18 +434,30 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
       };
 
       if (includeDrawImage) {
-        ctx.drawImage = () => { counts.drawImage++; };
+        ctx.drawImage = () => {
+          counts.drawImage++;
+        };
       }
 
       return { ctx, counts, fillTexts, fillStylesUsed };
     }
 
     function withMockOffscreenCanvas<T>(
-      fn: (createdCanvases: Array<{ width: number; height: number; ctx: ReturnType<typeof createCountingCtx> }>) => T
+      fn: (
+        createdCanvases: Array<{
+          width: number;
+          height: number;
+          ctx: ReturnType<typeof createCountingCtx>;
+        }>
+      ) => T
     ): T {
       const originalDocument = (globalThis as any).document;
       const originalOffscreen = (globalThis as any).OffscreenCanvas;
-      const createdCanvases: Array<{ width: number; height: number; ctx: ReturnType<typeof createCountingCtx> }> = [];
+      const createdCanvases: Array<{
+        width: number;
+        height: number;
+        ctx: ReturnType<typeof createCountingCtx>;
+      }> = [];
 
       (globalThis as any).document = {
         createElement: (tag: string) => {
@@ -436,10 +466,18 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
             const record = { width: 0, height: 0, ctx: off };
             createdCanvases.push(record);
             return {
-              get width() { return record.width; },
-              set width(v: number) { record.width = v; },
-              get height() { return record.height; },
-              set height(v: number) { record.height = v; },
+              get width() {
+                return record.width;
+              },
+              set width(v: number) {
+                record.width = v;
+              },
+              get height() {
+                return record.height;
+              },
+              set height(v: number) {
+                record.height = v;
+              },
               getContext: () => off.ctx
             };
           }
@@ -459,15 +497,51 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
       withMockOffscreenCanvas((createdCanvases) => {
         const renderer = new DiscRenderer();
         renderer.useCustomTurboVfx = true;
-        renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#ffffff', tertiaryColor: '#fde047', pattern: 'vertical' };
-        renderer.blueKit = { primaryColor: '#00e5ff', secondaryColor: '#0f172a', tertiaryColor: '#ffffff', pattern: 'diagonal' };
+        renderer.redKit = {
+          primaryColor: '#e74c3c',
+          secondaryColor: '#ffffff',
+          tertiaryColor: '#fde047',
+          pattern: 'vertical'
+        };
+        renderer.blueKit = {
+          primaryColor: '#00e5ff',
+          secondaryColor: '#0f172a',
+          tertiaryColor: '#ffffff',
+          pattern: 'diagonal'
+        };
         renderer.playerInfos.set(1, { nickname: 'Striker', avatar: '9' });
         renderer.playerInfos.set(2, { nickname: 'Keeper', avatar: '1' });
 
         const main = createCountingCtx(true);
         const discs = [
-          { id: 1, team: 1 as const, x: -40, y: 0, vx: 10, vy: 0, radius: 15, avatar: '9', kicking: false, stamina: 100, isDashing: false, isTurbo: false },
-          { id: 2, team: 2 as const, x: 40, y: 0, vx: -10, vy: 0, radius: 15, avatar: '1', kicking: false, stamina: 100, isDashing: false, isTurbo: false }
+          {
+            id: 1,
+            team: 1 as const,
+            x: -40,
+            y: 0,
+            vx: 10,
+            vy: 0,
+            radius: 15,
+            avatar: '9',
+            kicking: false,
+            stamina: 100,
+            isDashing: false,
+            isTurbo: false
+          },
+          {
+            id: 2,
+            team: 2 as const,
+            x: 40,
+            y: 0,
+            vx: -10,
+            vy: 0,
+            radius: 15,
+            avatar: '1',
+            kicking: false,
+            stamina: 100,
+            isDashing: false,
+            isTurbo: false
+          }
         ];
 
         for (let frame = 0; frame < 10; frame++) {
@@ -492,13 +566,27 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
     it('updates sprite and nickname caches when kit, avatar, showPlayerAvatars, or theme changes', () => {
       withMockOffscreenCanvas((createdCanvases) => {
         const renderer = new DiscRenderer();
-        renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#ffffff', pattern: 'vertical' };
+        renderer.redKit = {
+          primaryColor: '#e74c3c',
+          secondaryColor: '#ffffff',
+          pattern: 'vertical'
+        };
         renderer.playerInfos.set(1, { nickname: 'Captain', avatar: '10' });
 
         const main = createCountingCtx(true);
         const disc = {
-          id: 1, team: 1 as const, x: 0, y: 0, vx: 0, vy: 0,
-          radius: 15, avatar: '10', kicking: false, stamina: 100, isDashing: false, isTurbo: false
+          id: 1,
+          team: 1 as const,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          avatar: '10',
+          kicking: false,
+          stamina: 100,
+          isDashing: false,
+          isTurbo: false
         };
 
         renderer.render(main.ctx, [disc], 1);
@@ -506,7 +594,11 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
         expect(renderer['nicknameSpriteCache'].size).toBe(1);
 
         // Kit change invalidates/creates new disc sprite, keeps nickname sprite
-        renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#000000', pattern: 'chevrons' };
+        renderer.redKit = {
+          primaryColor: '#e74c3c',
+          secondaryColor: '#000000',
+          pattern: 'chevrons'
+        };
         renderer.render(main.ctx, [disc], 1);
         expect(renderer['playerDiscSpriteCache'].size).toBe(2);
         expect(renderer['nicknameSpriteCache'].size).toBe(1);
@@ -542,8 +634,18 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
           renderer.redKit = { primaryColor: color, secondaryColor: '#ffffff', pattern: 'solid' };
           renderer.playerInfos.set(1, { nickname: `Player${i}`, avatar: av });
           const disc = {
-            id: 1, team: 1 as const, x: 0, y: 0, vx: 0, vy: 0,
-            radius: 15, avatar: av, kicking: false, stamina: 100, isDashing: false, isTurbo: false
+            id: 1,
+            team: 1 as const,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            radius: 15,
+            avatar: av,
+            kicking: false,
+            stamina: 100,
+            isDashing: false,
+            isTurbo: false
           };
           renderer.render(main.ctx, [disc], 1);
         }
@@ -569,8 +671,18 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
         const renderer = new DiscRenderer();
         renderer.playerInfos.set(1, { nickname: 'Fallback', avatar: '7' });
         const disc = {
-          id: 1, team: 1 as const, x: 10, y: 20, vx: 0, vy: 0,
-          radius: 15, avatar: '7', kicking: false, stamina: 100, isDashing: false, isTurbo: false
+          id: 1,
+          team: 1 as const,
+          x: 10,
+          y: 20,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          avatar: '7',
+          kicking: false,
+          stamina: 100,
+          isDashing: false,
+          isTurbo: false
         };
 
         // Case A: drawImage exists, but neither document nor OffscreenCanvas exists
@@ -600,12 +712,32 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
       const main = createCountingCtx(false);
 
       const p1 = {
-        id: 1, team: 1 as const, x: 0, y: 0, vx: 10, vy: 0,
-        radius: 15, avatar: '1', kicking: false, stamina: 100, isDashing: true, isTurbo: false
+        id: 1,
+        team: 1 as const,
+        x: 0,
+        y: 0,
+        vx: 10,
+        vy: 0,
+        radius: 15,
+        avatar: '1',
+        kicking: false,
+        stamina: 100,
+        isDashing: true,
+        isTurbo: false
       };
       const p2 = {
-        id: 2, team: 2 as const, x: 20, y: 0, vx: -10, vy: 0,
-        radius: 15, avatar: '2', kicking: false, stamina: 100, isDashing: true, isTurbo: false
+        id: 2,
+        team: 2 as const,
+        x: 20,
+        y: 0,
+        vx: -10,
+        vy: 0,
+        radius: 15,
+        avatar: '2',
+        kicking: false,
+        stamina: 100,
+        isDashing: true,
+        isTurbo: false
       };
 
       // Both players dash for 2 frames to populate ghostMap
@@ -640,8 +772,16 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
             const renderer = new DiscRenderer();
             renderer.useCustomTurboVfx = true;
             renderer.useCustomMagnusVfx = true;
-            renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#ffffff', pattern: 'vertical' };
-            renderer.blueKit = { primaryColor: '#00e5ff', secondaryColor: '#0f172a', pattern: 'diagonal' };
+            renderer.redKit = {
+              primaryColor: '#e74c3c',
+              secondaryColor: '#ffffff',
+              pattern: 'vertical'
+            };
+            renderer.blueKit = {
+              primaryColor: '#00e5ff',
+              secondaryColor: '#0f172a',
+              pattern: 'diagonal'
+            };
 
             const discs = Array.from({ length: playerCount }, (_, idx) => {
               const id = idx + 1;
@@ -654,7 +794,7 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
                 id,
                 team: (idx % 2 === 0 ? 1 : 2) as 1 | 2,
                 x: (idx - playerCount / 2) * 24,
-                y: (idx % 3 - 1) * 30,
+                y: ((idx % 3) - 1) * 30,
                 vx: 5,
                 vy: 2,
                 radius: 15,

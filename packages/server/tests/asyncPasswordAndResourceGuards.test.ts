@@ -2,21 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import http from 'node:http';
 import net from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
-import {
-  RoomRegistry,
-  hashPasswordAsync,
-  verifyPasswordAsync
-} from '../src/rooms/RoomRegistry.js';
+import { RoomRegistry, hashPasswordAsync, verifyPasswordAsync } from '../src/rooms/RoomRegistry.js';
 import {
   setupSignalingServer,
   registry,
   type SignalingServerOptions
 } from '../src/signalingServer.js';
-import {
-  createHttpServer,
-  startSignalingServer,
-  MAX_WS_PAYLOAD_BYTES
-} from '../src/index.js';
+import { createHttpServer, startSignalingServer, MAX_WS_PAYLOAD_BYTES } from '../src/index.js';
 
 async function createTestServer(opts?: SignalingServerOptions) {
   const httpServer = http.createServer();
@@ -124,15 +116,27 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
       const wrongJoin = await localRegistry.joinRoomAsync('guest-1', room.id, 'wrong-pass');
       expect(wrongJoin).toEqual({ ok: false, code: 'INVALID_PASSWORD' });
 
-      const rightJoin = await localRegistry.joinRoomAsync('guest-1', room.id, 'SuperSecretPassword!42');
+      const rightJoin = await localRegistry.joinRoomAsync(
+        'guest-1',
+        room.id,
+        'SuperSecretPassword!42'
+      );
       expect(rightJoin.ok).toBe(true);
 
       // Update password asynchronously
       await localRegistry.updateRoomAsync(room.id, { password: 'NewPassword#99' });
-      const oldPassAfterUpdate = await localRegistry.joinRoomAsync('guest-2', room.id, 'SuperSecretPassword!42');
+      const oldPassAfterUpdate = await localRegistry.joinRoomAsync(
+        'guest-2',
+        room.id,
+        'SuperSecretPassword!42'
+      );
       expect(oldPassAfterUpdate).toEqual({ ok: false, code: 'INVALID_PASSWORD' });
 
-      const newPassAfterUpdate = await localRegistry.joinRoomAsync('guest-2', room.id, 'NewPassword#99');
+      const newPassAfterUpdate = await localRegistry.joinRoomAsync(
+        'guest-2',
+        room.id,
+        'NewPassword#99'
+      );
       expect(newPassAfterUpdate.ok).toBe(true);
 
       // Remove password
@@ -172,7 +176,10 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
 
       const host = await connectClient(srv.url);
       const guest = await connectClient(srv.url);
-      cleanups.push(() => host.ws.close(), () => guest.ws.close());
+      cleanups.push(
+        () => host.ws.close(),
+        () => guest.ws.close()
+      );
 
       // Host uses 1st quota slot on CREATE_ROOM with password
       host.ws.send(
@@ -206,7 +213,9 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
           password: 'pass-3'
         })
       );
-      const updateRateErr = await host.waitFor((m) => m.type === 'ERROR' && m.code === 'RATE_LIMITED');
+      const updateRateErr = await host.waitFor(
+        (m) => m.type === 'ERROR' && m.code === 'RATE_LIMITED'
+      );
       expect(updateRateErr.code).toBe('RATE_LIMITED');
       expect(updateRateErr.retryAfterMs).toBeGreaterThan(0);
 
@@ -220,7 +229,9 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
       expect(err2.code).toBe('INVALID_PASSWORD');
 
       guest.ws.send(JSON.stringify({ type: 'JOIN_ROOM', roomId, password: 'pass-2' }));
-      const joinRateErr = await guest.waitFor((m) => m.type === 'ERROR' && m.code === 'RATE_LIMITED');
+      const joinRateErr = await guest.waitFor(
+        (m) => m.type === 'ERROR' && m.code === 'RATE_LIMITED'
+      );
       expect(joinRateErr.code).toBe('RATE_LIMITED');
       expect(joinRateErr.retryAfterMs).toBeGreaterThan(0);
     });
@@ -235,10 +246,7 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
 
       const pinger = await connectClient(srv.url);
       const hosts = await Promise.all(Array.from({ length: 6 }, () => connectClient(srv.url)));
-      cleanups.push(
-        () => pinger.ws.close(),
-        ...hosts.map((h) => () => h.ws.close())
-      );
+      cleanups.push(() => pinger.ws.close(), ...hosts.map((h) => () => h.ws.close()));
 
       // Fire 6 concurrent password-protected room creations
       const createPromises = hosts.map((h, idx) => {
@@ -292,12 +300,16 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
               password: `cap-pass-${idx}`
             })
           );
-          return c.waitFor((m) => m.type === 'ROOM_CREATED' || (m.type === 'ERROR' && m.code === 'SERVER_BUSY'));
+          return c.waitFor(
+            (m) => m.type === 'ROOM_CREATED' || (m.type === 'ERROR' && m.code === 'SERVER_BUSY')
+          );
         })
       );
 
       const createdCount = outcomes.filter((m) => m.type === 'ROOM_CREATED').length;
-      const busyCount = outcomes.filter((m) => m.type === 'ERROR' && m.code === 'SERVER_BUSY').length;
+      const busyCount = outcomes.filter(
+        (m) => m.type === 'ERROR' && m.code === 'SERVER_BUSY'
+      ).length;
       expect(createdCount).toBeGreaterThanOrEqual(1);
       expect(busyCount).toBeGreaterThanOrEqual(1);
     });
@@ -330,7 +342,10 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
       const closeCode = await new Promise<number>((resolve) => {
         ws.once('close', (code) => resolve(code));
         // Send a payload exceeding 65,536 bytes
-        const oversized = JSON.stringify({ type: 'PING', pad: 'x'.repeat(MAX_WS_PAYLOAD_BYTES + 4096) });
+        const oversized = JSON.stringify({
+          type: 'PING',
+          pad: 'x'.repeat(MAX_WS_PAYLOAD_BYTES + 4096)
+        });
         ws.send(oversized);
       });
 
@@ -451,7 +466,10 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
       const host = await connectClient(srv.url);
       const attackerA = await connectClient(srv.url);
       const attackerB = await connectClient(srv.url);
-      cleanups.push(() => host.ws.close(), () => attackerB.ws.close());
+      cleanups.push(
+        () => host.ws.close(),
+        () => attackerB.ws.close()
+      );
 
       host.ws.send(
         JSON.stringify({
@@ -476,7 +494,9 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
         );
       }
 
-      const limitErrA = await attackerA.waitFor((m) => m.type === 'ERROR' && m.code === 'PROBE_LIMIT_EXCEEDED');
+      const limitErrA = await attackerA.waitFor(
+        (m) => m.type === 'ERROR' && m.code === 'PROBE_LIMIT_EXCEEDED'
+      );
       expect(limitErrA.code).toBe('PROBE_LIMIT_EXCEEDED');
       await new Promise((r) => setTimeout(r, 40));
       expect(srv.handle.pendingPingProbes.size).toBe(4);
@@ -492,7 +512,9 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
           })
         );
       }
-      const limitErrB = await attackerB.waitFor((m) => m.type === 'ERROR' && m.code === 'PROBE_LIMIT_EXCEEDED');
+      const limitErrB = await attackerB.waitFor(
+        (m) => m.type === 'ERROR' && m.code === 'PROBE_LIMIT_EXCEEDED'
+      );
       expect(limitErrB.code).toBe('PROBE_LIMIT_EXCEEDED');
       await new Promise((r) => setTimeout(r, 40));
       expect(srv.handle.pendingPingProbes.size).toBe(6);
@@ -525,7 +547,10 @@ describe('Async Password Hashing & Connection Resource Guards', () => {
 
       const healthy = await connectClient(srv.url);
       const slow = await connectClient(srv.url);
-      cleanups.push(() => healthy.ws.close(), () => slow.ws.close());
+      cleanups.push(
+        () => healthy.ws.close(),
+        () => slow.ws.close()
+      );
 
       const slowServerSocket = srv.handle.peerSockets.get(slow.peerId)!;
       expect(slowServerSocket).toBeDefined();

@@ -1,7 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
 import { Camera } from '../../src/renderer/Camera';
-import { EngineInstance, INPUT_FLAG_RIGHT, MatchPhase, type GameStateSnapshot } from '@legacyx/core';
+import {
+  EngineInstance,
+  INPUT_FLAG_RIGHT,
+  MatchPhase,
+  type GameStateSnapshot
+} from '@legacyx/core';
 
 describe('SharedSimSync Smooth Correction, Camera Zoom Expansion & Chat Enter Activation', () => {
   describe('SharedSimSync Visual Offset & Smooth Exponential Decay', () => {
@@ -86,22 +91,22 @@ describe('SharedSimSync Smooth Correction, Camera Zoom Expansion & Chat Enter Ac
   describe('Camera Zoom Expansion (0.40x - 2.50x)', () => {
     it('supports extended camera zoom bounds [0.40, 2.50] and clamps correctly', () => {
       const camera = new Camera();
-      expect(camera.minScale).toBe(0.40);
-      expect(camera.maxScale).toBe(2.50);
+      expect(camera.minScale).toBe(0.4);
+      expect(camera.maxScale).toBe(2.5);
 
       // Underflow clamp
-      camera.setZoom(0.20);
-      expect(camera.zoom).toBe(0.40);
-      expect(camera.scale).toBe(0.40);
+      camera.setZoom(0.2);
+      expect(camera.zoom).toBe(0.4);
+      expect(camera.scale).toBe(0.4);
 
       // Overflow clamp
-      camera.setZoom(3.50);
-      expect(camera.zoom).toBe(2.50);
-      expect(camera.scale).toBe(2.50);
+      camera.setZoom(3.5);
+      expect(camera.zoom).toBe(2.5);
+      expect(camera.scale).toBe(2.5);
 
       // Continuous intermediate values
-      camera.setZoom(0.50);
-      expect(camera.zoom).toBe(0.50);
+      camera.setZoom(0.5);
+      expect(camera.zoom).toBe(0.5);
 
       camera.setZoom(0.75);
       expect(camera.zoom).toBe(0.75);
@@ -109,14 +114,21 @@ describe('SharedSimSync Smooth Correction, Camera Zoom Expansion & Chat Enter Ac
       camera.setZoom(1.25);
       expect(camera.zoom).toBe(1.25);
 
-      camera.setZoom(2.00);
-      expect(camera.zoom).toBe(2.00);
+      camera.setZoom(2.0);
+      expect(camera.zoom).toBe(2.0);
     });
   });
 
   describe('Enter Key Chat Activation in Menu & Stats Views', () => {
     it('allows chat activation when activeModal is TEAM_SELECT or STATS and blurs active buttons', () => {
-      const allowedModals = ['NONE', 'TEAM_MANAGEMENT', 'TEAM_SELECT', 'teamSelect', 'STATS', 'stats'];
+      const allowedModals = [
+        'NONE',
+        'TEAM_MANAGEMENT',
+        'TEAM_SELECT',
+        'teamSelect',
+        'STATS',
+        'stats'
+      ];
       expect(allowedModals).toContain('TEAM_SELECT');
       expect(allowedModals).toContain('STATS');
 
@@ -129,7 +141,10 @@ describe('SharedSimSync Smooth Correction, Camera Zoom Expansion & Chat Enter Ac
       let activeElement: any = mockBtn;
 
       // When Enter is pressed and activeElement is a button/select:
-      if (activeElement && (activeElement.tagName === 'BUTTON' || activeElement.tagName === 'SELECT')) {
+      if (
+        activeElement &&
+        (activeElement.tagName === 'BUTTON' || activeElement.tagName === 'SELECT')
+      ) {
         activeElement.blur();
         activeElement = null;
       }
@@ -151,7 +166,9 @@ describe('SharedSimSync Smooth Correction, Camera Zoom Expansion & Chat Enter Ac
       const gradient = `linear-gradient(90deg, ${redKit.primaryColor} 0%, ${redKit.primaryColor} 25%, ${redKit.secondaryColor} 75%, ${redKit.secondaryColor} 100%)`;
       const border = `2px solid ${redKit.tertiaryColor}`;
       const shadow = `0 0 16px ${redKit.primaryColor}66, inset 0 0 8px ${redKit.primaryColor}33`;
-      const outlineCss = redKit.outline ? '-webkit-text-stroke: 3px #000000;' : '-webkit-text-stroke: 0px transparent;';
+      const outlineCss = redKit.outline
+        ? '-webkit-text-stroke: 3px #000000;'
+        : '-webkit-text-stroke: 0px transparent;';
 
       expect(gradient).toContain('#ff2255');
       expect(gradient).toContain('#ffffff');

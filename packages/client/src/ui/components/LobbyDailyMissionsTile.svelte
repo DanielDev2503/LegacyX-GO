@@ -6,7 +6,7 @@
     onGoCreateAccount: () => void;
   }
 
-  let { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: Props = $props();
 
   let claimingId = $state<string | null>(null);
   let feedbackMsg = $state<string | null>(null);
@@ -44,7 +44,10 @@
 
   {#if isGuest}
     <div class="guest-missions-box">
-      <p>Crea o inicia tu cuenta oficial para registrar misiones diarias y acumular XP y Créditos Legacy.</p>
+      <p>
+        Crea o inicia tu cuenta oficial para registrar misiones diarias y acumular XP y Créditos
+        Legacy.
+      </p>
       <button type="button" class="guest-cta-btn" onclick={onGoCreateAccount}>
         Crear cuenta gratis
       </button>
@@ -52,8 +55,13 @@
   {:else}
     <div class="missions-list custom-scrollbar">
       {#each userProfile.dailyMissions as mission (mission.id)}
-        {@const safeProgress = Number.isFinite(Number(mission.progress)) ? Number(mission.progress) : 0}
-        {@const safeTarget = Math.max(1, Number.isFinite(Number(mission.targetValue)) ? Number(mission.targetValue) : 1)}
+        {@const safeProgress = Number.isFinite(Number(mission.progress))
+          ? Number(mission.progress)
+          : 0}
+        {@const safeTarget = Math.max(
+          1,
+          Number.isFinite(Number(mission.targetValue)) ? Number(mission.targetValue) : 1
+        )}
         {@const ratio = Math.min(100, Math.round((safeProgress / safeTarget) * 100))}
         {@const ready = safeProgress >= safeTarget && !mission.claimed}
         <div class="mission-row" class:is-claimed={mission.claimed}>

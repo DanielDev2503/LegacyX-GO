@@ -43,4 +43,3 @@ describe('Adaptive Substepping and Anti-Tunneling', () => {
     expect(ball.vel.x).toBeLessThan(0);
   });
 });
-

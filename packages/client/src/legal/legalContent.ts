@@ -244,10 +244,7 @@ export function getLegalHref(docId: LegalDocId = 'privacy'): string {
 
 export function isLegalRoute(pathname: string): boolean {
   const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
-  return (
-    clean === '/legal' ||
-    /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(clean)
-  );
+  return clean === '/legal' || /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(clean);
 }
 
 export function isKnownAppRoute(pathname: string): boolean {
@@ -285,5 +282,7 @@ export function isKnownAppRoute(pathname: string): boolean {
 }
 
 export function isValidLegalDocId(val: string): val is LegalDocId {
-  return val === 'privacy' || val === 'terms' || val === 'legal' || val === 'cookies' || val === 'rights';
+  return (
+    val === 'privacy' || val === 'terms' || val === 'legal' || val === 'cookies' || val === 'rights'
+  );
 }

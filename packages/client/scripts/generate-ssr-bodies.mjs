@@ -111,7 +111,12 @@ function renderRelatedLinks(relatedSlugs, locale, data) {
     .filter(Boolean)
     .join('\n      ');
   if (!items) return '';
-  const heading = locale === 'en' ? 'Related guides' : locale === 'pt' ? 'Guias relacionados' : 'Guías relacionadas';
+  const heading =
+    locale === 'en'
+      ? 'Related guides'
+      : locale === 'pt'
+        ? 'Guias relacionados'
+        : 'Guías relacionadas';
   return `<section>
     <h2>${heading}</h2>
     <ul>
@@ -536,7 +541,9 @@ function main() {
       if (locale === 'es') {
         const words = stripTagsAndCountWords(html);
         if (words < 600) {
-          throw new Error(`Guide ${slug} (${locale}) has only ${words} rendered SSR words (< 600).`);
+          throw new Error(
+            `Guide ${slug} (${locale}) has only ${words} rendered SSR words (< 600).`
+          );
         }
         console.log(`[SSR] Guide ${key}: ${words} words`);
       }

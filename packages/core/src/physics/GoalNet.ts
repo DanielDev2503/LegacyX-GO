@@ -1,10 +1,10 @@
 export interface GoalNetOptions {
   side: 'left' | 'right' | 'red' | 'blue';
   mouthX: number; // Front line of the goal / posts (e.g. -600 or 600)
-  backX?: number;  // Back corner line (e.g. -636 or 636)
-  depth?: number;  // Depth of the box net (default ≈ 36 px)
-  topY: number;   // Top post (e.g. -85)
-  bottomY: number;// Bottom post (e.g. 85)
+  backX?: number; // Back corner line (e.g. -636 or 636)
+  depth?: number; // Depth of the box net (default ≈ 36 px)
+  topY: number; // Top post (e.g. -85)
+  bottomY: number; // Bottom post (e.g. 85)
   topCornerY?: number; // Compatibility
   bottomCornerY?: number; // Compatibility
   rearLimitX?: number; // Hard stop back limit (e.g. -650 or 650)
@@ -14,8 +14,8 @@ export interface GoalNetOptions {
   kShape?: number; // compatibility alias of kSpring
   nodeMass?: number; // default 0.40 (invMass = 2.5)
   color?: string; // default '#717F98'
-  cols?: number;  // Compatibility
-  rows?: number;  // Compatibility
+  cols?: number; // Compatibility
+  rows?: number; // Compatibility
 }
 
 /** Minimal kinematic view of the ball used by the net (structural typing, Zero-GC). */
@@ -30,7 +30,7 @@ export interface NetBall {
 const FIXED_DT = 1 / 60;
 /** Default physical parameters of the underdamped net. */
 const DEFAULT_NODE_COUNT = 15;
-const DEFAULT_NODE_MASS = 0.40;
+const DEFAULT_NODE_MASS = 0.4;
 const DEFAULT_K_SPRING = 0.14;
 const DEFAULT_DAMPING = 0.05;
 /**
@@ -46,10 +46,10 @@ const MAX_ELONGATION = 1.25;
 /** Minimum second-neighbor distance ratio (anti-loop). */
 const BEND_MIN_RATIO = 0.85;
 /** Momentum transfer ratio |v_ball|·0.30 applied along impact normal. */
-const PUSH_RATIO = 0.30;
+const PUSH_RATIO = 0.3;
 /** Tension deceleration gain and clamp. */
 const TENSION_GAIN = 0.75;
-const TENSION_MAX = 0.90;
+const TENSION_MAX = 0.9;
 /** Ball inverse mass used to split contact penetration with the net nodes. */
 const BALL_INV_MASS = 1.0;
 /** Countdown smooth reset lerp factor. */
@@ -125,12 +125,13 @@ export class GoalNet {
   public isRelaxing: boolean = false;
 
   constructor(options: GoalNetOptions) {
-    this.side = (options.side === 'red' || options.side === 'left') ? 'left' : 'right';
+    this.side = options.side === 'red' || options.side === 'left' ? 'left' : 'right';
     this.mouthX = options.mouthX;
     const signX = this.mouthX < 0 ? -1 : 1;
 
-    this.depth = options.depth ?? (options.backX !== undefined ? Math.abs(options.backX - this.mouthX) : 36);
-    this.backX = options.backX ?? (this.mouthX + signX * this.depth);
+    this.depth =
+      options.depth ?? (options.backX !== undefined ? Math.abs(options.backX - this.mouthX) : 36);
+    this.backX = options.backX ?? this.mouthX + signX * this.depth;
     this.topY = options.topY;
     this.bottomY = options.bottomY;
 
@@ -143,7 +144,7 @@ export class GoalNet {
     this.sBottomX = this.backX;
     this.sBottomY = this.bottomY;
 
-    this.rearLimitX = options.rearLimitX ?? (this.backX + signX * 14);
+    this.rearLimitX = options.rearLimitX ?? this.backX + signX * 14;
 
     this.damping = options.damping ?? DEFAULT_DAMPING;
     this.kSpring = options.kSpring ?? options.kShape ?? DEFAULT_K_SPRING;
@@ -188,7 +189,7 @@ export class GoalNet {
 
       this.restPosX[i] = x;
       this.restPosY[i] = y;
-      this.invMass[i] = (i === 0 || i === N - 1) ? 0 : w;
+      this.invMass[i] = i === 0 || i === N - 1 ? 0 : w;
     }
 
     this.restPosX[0] = this.sTopX;
@@ -204,10 +205,16 @@ export class GoalNet {
     }
 
     for (let i = 0; i < N - 1; i++) {
-      this.restLen[i] = Math.hypot(this.restPosX[i + 1] - this.restPosX[i], this.restPosY[i + 1] - this.restPosY[i]);
+      this.restLen[i] = Math.hypot(
+        this.restPosX[i + 1] - this.restPosX[i],
+        this.restPosY[i + 1] - this.restPosY[i]
+      );
     }
     for (let i = 0; i < N - 2; i++) {
-      this.restLenBend[i] = Math.hypot(this.restPosX[i + 2] - this.restPosX[i], this.restPosY[i + 2] - this.restPosY[i]);
+      this.restLenBend[i] = Math.hypot(
+        this.restPosX[i + 2] - this.restPosX[i],
+        this.restPosY[i + 2] - this.restPosY[i]
+      );
     }
   }
 
@@ -369,8 +376,12 @@ export class GoalNet {
     const N = this.nodeCount;
     const left = this.side === 'left';
     for (let i = 1; i < N - 1; i++) {
-      if (!Number.isFinite(this.posX[i]) || !Number.isFinite(this.posY[i]) ||
-          !Number.isFinite(this.oldPosX[i]) || !Number.isFinite(this.oldPosY[i])) {
+      if (
+        !Number.isFinite(this.posX[i]) ||
+        !Number.isFinite(this.posY[i]) ||
+        !Number.isFinite(this.oldPosX[i]) ||
+        !Number.isFinite(this.oldPosY[i])
+      ) {
         this.posX[i] = this.restPosX[i];
         this.posY[i] = this.restPosY[i];
         this.oldPosX[i] = this.restPosX[i];
@@ -494,8 +505,8 @@ export class GoalNet {
       let fTension = (maxDeform / profMax) * TENSION_GAIN;
       if (fTension < 0) fTension = 0;
       if (fTension > TENSION_MAX) fTension = TENSION_MAX;
-      ball.vel.x *= (1 - fTension);
-      ball.vel.y *= (1 - fTension);
+      ball.vel.x *= 1 - fTension;
+      ball.vel.y *= 1 - fTension;
     }
 
     // 3. CONTENCIÓN UNILATERAL INFRANQUEABLE
@@ -601,7 +612,6 @@ export class GoalNet {
 
     ctx.restore();
   }
-
 
   /**
    * Restauración de la red:

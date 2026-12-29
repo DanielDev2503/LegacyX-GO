@@ -23,8 +23,8 @@ export class Camera {
   public targetY: number = 0;
   public zoom: number = 1.0;
   public scale: number = 1.0;
-  public minScale: number = 0.40;
-  public maxScale: number = 2.50;
+  public minScale: number = 0.4;
+  public maxScale: number = 2.5;
 
   public setZoom(z: number): void {
     this.zoom = clamp(z, this.minScale, this.maxScale);
@@ -35,7 +35,11 @@ export class Camera {
     if (!this.isMobileLayout) {
       return 1.0;
     }
-    if (typeof viewportHeight !== 'number' || !Number.isFinite(viewportHeight) || viewportHeight <= 0) {
+    if (
+      typeof viewportHeight !== 'number' ||
+      !Number.isFinite(viewportHeight) ||
+      viewportHeight <= 0
+    ) {
       return 1.0;
     }
     const minBound = Math.max(0.1, this.minScale);
@@ -162,7 +166,13 @@ export class Camera {
     this.y += (this.targetY - this.y) * f;
   }
 
-  public clamp(wExt: number, hExt: number, vWidth: number, vHeight: number, safeAreaBottom: number = 0): void {
+  public clamp(
+    wExt: number,
+    hExt: number,
+    vWidth: number,
+    vHeight: number,
+    safeAreaBottom: number = 0
+  ): void {
     const z = Math.max(0.1, this.zoom || 1.0);
     const effectiveVWidth = vWidth / z;
     const boundX = (wExt - effectiveVWidth) / 2;
@@ -223,7 +233,12 @@ export class Camera {
     };
   }
 
-  public resize(width: number, height: number, _stadiumWidth: number = 1200, _stadiumHeight: number = 540): void {
+  public resize(
+    width: number,
+    height: number,
+    _stadiumWidth: number = 1200,
+    _stadiumHeight: number = 540
+  ): void {
     this.viewportWidth = width;
     this.viewportHeight = height;
     // Strict 1:1 scale invariance on resize
@@ -307,7 +322,11 @@ export class Camera {
     }
   }
 
-  public worldToScreen(worldX: number, worldY: number, safeAreaBottom: number = 0): { x: number; y: number } {
+  public worldToScreen(
+    worldX: number,
+    worldY: number,
+    safeAreaBottom: number = 0
+  ): { x: number; y: number } {
     const usableH = Math.max(100, this.viewportHeight - this.topHudHeightPx - safeAreaBottom);
     const centerY = this.topHudHeightPx + usableH / 2;
     const s = Math.max(0.1, this.scale || this.zoom || 1.0);
@@ -316,7 +335,11 @@ export class Camera {
     return { x: sx, y: sy };
   }
 
-  public screenToWorld(screenX: number, screenY: number, safeAreaBottom: number = 0): { x: number; y: number } {
+  public screenToWorld(
+    screenX: number,
+    screenY: number,
+    safeAreaBottom: number = 0
+  ): { x: number; y: number } {
     const usableH = Math.max(100, this.viewportHeight - this.topHudHeightPx - safeAreaBottom);
     const centerY = this.topHudHeightPx + usableH / 2;
     const s = Math.max(0.1, this.scale || this.zoom || 1.0);

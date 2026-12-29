@@ -91,7 +91,10 @@ export async function verifyRecaptchaToken(
       if (errorCodes.length > 0) {
         console.warn('[RecaptchaService] siteverify rejected:', errorCodes.join(', '));
       }
-      if (errorCodes.includes('invalid-input-secret') || errorCodes.includes('missing-input-secret')) {
+      if (
+        errorCodes.includes('invalid-input-secret') ||
+        errorCodes.includes('missing-input-secret')
+      ) {
         return {
           ok: false,
           code: 'CAPTCHA_UNAVAILABLE',

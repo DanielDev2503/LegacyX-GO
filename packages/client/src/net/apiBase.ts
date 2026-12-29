@@ -6,9 +6,7 @@ function stripToHttpOrigin(raw: string): string | null {
   const clean = raw.trim();
   if (!clean) return null;
   try {
-    const normalized = clean
-      .replace(/^wss:\/\//i, 'https://')
-      .replace(/^ws:\/\//i, 'http://');
+    const normalized = clean.replace(/^wss:\/\//i, 'https://').replace(/^ws:\/\//i, 'http://');
     const url = new URL(normalized);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
     return url.origin;

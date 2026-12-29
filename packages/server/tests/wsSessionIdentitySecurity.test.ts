@@ -112,7 +112,10 @@ describe('WebSocket Session Identity Verification & Room Reclaim Security', () =
 
     const victimA = await connectWs(srv.url);
     const attackerB = await connectWs(srv.url);
-    cleanups.push(() => victimA.ws.close(), () => attackerB.ws.close());
+    cleanups.push(
+      () => victimA.ws.close(),
+      () => attackerB.ws.close()
+    );
 
     let victimClosed = false;
     victimA.ws.on('close', () => {
@@ -223,7 +226,9 @@ describe('WebSocket Session Identity Verification & Room Reclaim Security', () =
     // Attack 1: Unauthenticated clientC spoofs IDENTIFY userId and sends RECLAIM_ROOM while host is active
     attackerC.ws.send(JSON.stringify({ type: 'IDENTIFY', userId: 'canary-user-host' }));
     attackerC.ws.send(JSON.stringify({ type: 'RECLAIM_ROOM', roomId }));
-    const err1 = await attackerC.waitFor((m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED_RECLAIM');
+    const err1 = await attackerC.waitFor(
+      (m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED_RECLAIM'
+    );
     expect(err1.code).toBe('UNAUTHORIZED_RECLAIM');
     expect(registry.getRoomById(roomId)?.hostPeerId).toBe(hostA.peerId);
 
@@ -237,7 +242,9 @@ describe('WebSocket Session Identity Verification & Room Reclaim Security', () =
         clientSessionId: 'host-session-1'
       })
     );
-    const err2 = await attackerD.waitFor((m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED_RECLAIM');
+    const err2 = await attackerD.waitFor(
+      (m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED_RECLAIM'
+    );
     expect(err2.code).toBe('UNAUTHORIZED_RECLAIM');
     expect(registry.getRoomById(roomId)?.hostPeerId).toBe(hostA.peerId);
 
@@ -250,7 +257,9 @@ describe('WebSocket Session Identity Verification & Room Reclaim Security', () =
     cleanups.push(() => attackerE.ws.close());
     attackerE.ws.send(JSON.stringify({ type: 'IDENTIFY', userId: 'canary-user-host' }));
     attackerE.ws.send(JSON.stringify({ type: 'RECLAIM_ROOM', roomId }));
-    const err3 = await attackerE.waitFor((m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED_RECLAIM');
+    const err3 = await attackerE.waitFor(
+      (m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED_RECLAIM'
+    );
     expect(err3.code).toBe('UNAUTHORIZED_RECLAIM');
 
     // Legitimate authenticated host reconnects with valid accessToken and reclaims the room

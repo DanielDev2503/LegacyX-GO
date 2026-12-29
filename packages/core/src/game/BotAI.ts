@@ -218,8 +218,7 @@ function evaluateBestPassTarget(
   oppGoalX: number
 ): PassTargetEvaluation | null {
   let best: PassTargetEvaluation | null = null;
-  const maxPassDist =
-    cfg.position === 'GK' ? ctx.halfWidth * 1.35 : ctx.halfWidth * 1.15;
+  const maxPassDist = cfg.position === 'GK' ? ctx.halfWidth * 1.35 : ctx.halfWidth * 1.15;
 
   for (let i = 0; i < teammates.length; i++) {
     const mate = teammates[i]!;
@@ -234,7 +233,9 @@ function evaluateBestPassTarget(
 
     const leadSeconds =
       cfg.difficulty === 'hard'
-        ? (mate.position === 'ST' || mate.position === 'MC' ? 0.24 : 0.16)
+        ? mate.position === 'ST' || mate.position === 'MC'
+          ? 0.24
+          : 0.16
         : cfg.difficulty === 'medium'
           ? 0.14
           : 0.05;
@@ -270,8 +271,7 @@ function evaluateBestPassTarget(
     const mateDistToOppGoal = Math.hypot(oppGoalX - aimX, -aimY);
     const botDistToOppGoal = Math.hypot(oppGoalX - ctx.ballX, -ctx.ballY);
     const goalAdvantage = botDistToOppGoal - mateDistToOppGoal;
-    const roleBonus =
-      mate.position === 'ST' ? 65 : mate.position === 'MC' ? 25 : 0;
+    const roleBonus = mate.position === 'ST' ? 65 : mate.position === 'MC' ? 25 : 0;
 
     const score =
       forwardGain * 0.7 +
@@ -302,8 +302,7 @@ export function computeBotInput(
   const ownGoalX = -attackDir * ctx.halfWidth;
   const oppGoalX = attackDir * ctx.halfWidth;
 
-  const predSeconds =
-    cfg.difficulty === 'hard' ? 0.26 : cfg.difficulty === 'medium' ? 0.14 : 0.0;
+  const predSeconds = cfg.difficulty === 'hard' ? 0.26 : cfg.difficulty === 'medium' ? 0.14 : 0.0;
   const predBallX = clampVal(ctx.ballX + ctx.ballVx * predSeconds, -ctx.halfWidth, ctx.halfWidth);
   const predBallY = clampVal(ctx.ballY + ctx.ballVy * predSeconds, -ctx.halfHeight, ctx.halfHeight);
 
@@ -366,9 +365,7 @@ export function computeBotInput(
     const gkMaxY = Math.max(12, ctx.goalHalfHeight * 0.82);
     const gkHomeY = clampVal(predBallY * 0.74, -gkMaxY, gkMaxY);
     const emergencySweep =
-      ballInOwnBoxZone &&
-      myPredDist < 200 &&
-      (isClosestTeammate || Math.abs(ctx.ballVx) < 40);
+      ballInOwnBoxZone && myPredDist < 200 && (isClosestTeammate || Math.abs(ctx.ballVx) < 40);
     shouldChaseBall = emergencySweep;
     if (!shouldChaseBall) {
       targetX = gkHomeX;
@@ -413,8 +410,7 @@ export function computeBotInput(
         -ctx.halfWidth * 0.5,
         ctx.halfWidth * 0.86
       );
-      const laneOffset =
-        ctx.ballY > 20 ? -ctx.goalHalfHeight * 0.65 : ctx.goalHalfHeight * 0.65;
+      const laneOffset = ctx.ballY > 20 ? -ctx.goalHalfHeight * 0.65 : ctx.goalHalfHeight * 0.65;
       targetY = clampVal(laneOffset, -ctx.halfHeight * 0.76, ctx.halfHeight * 0.76);
     }
   }
@@ -682,7 +678,8 @@ export function computeBotInput(
   if (moveDist > 4) {
     const baseMaxThrottle =
       cfg.difficulty === 'easy' ? 0.68 : cfg.difficulty === 'medium' ? 0.92 : 1.0;
-    aimThrottle = moveDist < 20 ? Math.max(0.28, (moveDist / 20) * baseMaxThrottle) : baseMaxThrottle;
+    aimThrottle =
+      moveDist < 20 ? Math.max(0.28, (moveDist / 20) * baseMaxThrottle) : baseMaxThrottle;
   }
 
   let inputMask = aimThrottle > 0 ? INPUT_MOUSE_AIM : 0;

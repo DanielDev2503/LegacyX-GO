@@ -123,13 +123,19 @@ describe('AuthService authoritative profile hydration & username change SQL migr
     expect(fs.existsSync(migrationPath)).toBe(true);
     const sql = fs.readFileSync(migrationPath, 'utf8');
     expect(sql).toMatch(/app\.bypass_profile_guard/);
-    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.change_username_once\s*\(\s*p_new_username text\s*\)/i);
+    expect(sql).toMatch(
+      /CREATE OR REPLACE FUNCTION public\.change_username_once\s*\(\s*p_new_username text\s*\)/i
+    );
     expect(sql).toMatch(/SECURITY DEFINER/i);
     expect(sql).toMatch(/SET search_path TO 'public', 'auth', 'pg_temp'/i);
     expect(sql).toMatch(/auth\.uid\(\)/i);
     expect(sql).toMatch(/FOR UPDATE/i);
     expect(sql).toMatch(/raw_user_meta_data/i);
-    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.change_username_once\(text\) FROM PUBLIC, anon/i);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.change_username_once\(text\) TO authenticated/i);
+    expect(sql).toMatch(
+      /REVOKE ALL ON FUNCTION public\.change_username_once\(text\) FROM PUBLIC, anon/i
+    );
+    expect(sql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.change_username_once\(text\) TO authenticated/i
+    );
   });
 });

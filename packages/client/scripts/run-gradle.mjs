@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ANDROID_DIR = path.resolve(currentDir, '../android');
 
-export function resolveGradleCommand(platform = process.platform, androidDir = DEFAULT_ANDROID_DIR) {
+export function resolveGradleCommand(
+  platform = process.platform,
+  androidDir = DEFAULT_ANDROID_DIR
+) {
   if (platform === 'win32') {
     return {
       command: 'gradlew.bat',

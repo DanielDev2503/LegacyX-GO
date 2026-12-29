@@ -1,14 +1,7 @@
 import { isLegalRoute } from '../legal/legalContent.js';
 
 export type AppView =
-  | 'landing'
-  | 'seoPage'
-  | 'devlog'
-  | 'trustPage'
-  | 'play'
-  | 'legal'
-  | 'deleteAccount'
-  | 'notFound';
+  'landing' | 'seoPage' | 'devlog' | 'trustPage' | 'play' | 'legal' | 'deleteAccount' | 'notFound';
 export type SupportedLocale = 'es' | 'en' | 'pt';
 export type SeoGuideSlug = 'haxball' | 'friends' | 'howto' | 'magnus' | 'tactics';
 export type TrustPageKind = 'about' | 'contact';
@@ -155,7 +148,15 @@ export function getLocalizedPath(
   }
 }
 
-const DEEP_LINK_QUERY_KEYS = ['room', 'code', 'error', 'error_description', 'legal', 'support', 'native_oauth'] as const;
+const DEEP_LINK_QUERY_KEYS = [
+  'room',
+  'code',
+  'error',
+  'error_description',
+  'legal',
+  'support',
+  'native_oauth'
+] as const;
 
 export function hasPlayDeepLinkParams(search: string, hash: string): boolean {
   try {

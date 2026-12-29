@@ -31,7 +31,4 @@ export function resolveGradleCommand(
   androidDir?: string
 ): GradleCommandResolution;
 
-export function runGradle(
-  gradleArgs: string[],
-  options?: RunGradleOptions
-): RunGradleOutcome;
+export function runGradle(gradleArgs: string[], options?: RunGradleOptions): RunGradleOutcome;

@@ -64,7 +64,10 @@ function hexToRgba(hex: string, alpha: number): string {
   if (!hex || typeof hex !== 'string') return `rgba(255, 255, 255, ${alpha})`;
   let clean = hex.replace('#', '');
   if (clean.length === 3) {
-    clean = clean.split('').map((c) => c + c).join('');
+    clean = clean
+      .split('')
+      .map((c) => c + c)
+      .join('');
   }
   if (clean.length >= 6) {
     const r = parseInt(clean.substring(0, 2), 16) || 0;
@@ -172,8 +175,21 @@ function safeSetDash(ctx: any, segs: number[]): void {
   }
 }
 
-function drawStarPolygon(ctx: any, x: number, y: number, outerR: number, innerR: number, points: number, rot = 0): void {
-  if (typeof ctx.beginPath !== 'function' || typeof ctx.moveTo !== 'function' || typeof ctx.lineTo !== 'function') return;
+function drawStarPolygon(
+  ctx: any,
+  x: number,
+  y: number,
+  outerR: number,
+  innerR: number,
+  points: number,
+  rot = 0
+): void {
+  if (
+    typeof ctx.beginPath !== 'function' ||
+    typeof ctx.moveTo !== 'function' ||
+    typeof ctx.lineTo !== 'function'
+  )
+    return;
   ctx.beginPath();
   const total = points * 2;
   for (let i = 0; i < total; i++) {
@@ -188,7 +204,12 @@ function drawStarPolygon(ctx: any, x: number, y: number, outerR: number, innerR:
 }
 
 function drawPolygon(ctx: any, x: number, y: number, radius: number, sides: number, rot = 0): void {
-  if (typeof ctx.beginPath !== 'function' || typeof ctx.moveTo !== 'function' || typeof ctx.lineTo !== 'function') return;
+  if (
+    typeof ctx.beginPath !== 'function' ||
+    typeof ctx.moveTo !== 'function' ||
+    typeof ctx.lineTo !== 'function'
+  )
+    return;
   ctx.beginPath();
   for (let i = 0; i < sides; i++) {
     const a = rot + (Math.PI * 2 * i) / sides;
@@ -318,13 +339,22 @@ function renderBotanicalGarden(ctx: any, p: PitchRenderParams): void {
 
   // Midtone apron lawn
   ctx.fillStyle = '#216724';
-  ctx.fillRect(-hw - Math.max(20, p.runOff * 0.7), -hh - Math.max(20, p.runOff * 0.7), p.width + Math.max(40, p.runOff * 1.4), p.height + Math.max(40, p.runOff * 1.4));
+  ctx.fillRect(
+    -hw - Math.max(20, p.runOff * 0.7),
+    -hh - Math.max(20, p.runOff * 0.7),
+    p.width + Math.max(40, p.runOff * 1.4),
+    p.height + Math.max(40, p.runOff * 1.4)
+  );
 
   // Pitch inner base + diagonal 45-degree mowed grass stripes clipped strictly inside pitch rectangle
   ctx.save();
   ctx.fillStyle = '#2b7a2c';
   ctx.fillRect(-hw, -hh, p.width, p.height);
-  if (typeof ctx.clip === 'function' && typeof ctx.beginPath === 'function' && typeof ctx.rect === 'function') {
+  if (
+    typeof ctx.clip === 'function' &&
+    typeof ctx.beginPath === 'function' &&
+    typeof ctx.rect === 'function'
+  ) {
     ctx.beginPath();
     ctx.rect(-hw, -hh, p.width, p.height);
     ctx.clip();
@@ -375,7 +405,7 @@ function renderBotanicalGarden(ctx: any, p: PitchRenderParams): void {
       ctx.lineTo(cx, gh);
     }
     for (let r = 1; r < rows; r++) {
-      const ry = -gh + ((gh * 2) * r) / rows;
+      const ry = -gh + (gh * 2 * r) / rows;
       ctx.moveTo(gx, ry);
       ctx.lineTo(gx + gWidth, ry);
     }
@@ -434,7 +464,8 @@ function renderBotanicalGarden(ctx: any, p: PitchRenderParams): void {
     for (const b of baseClusters) safeFillCircle(ctx, ox + b.dx, oy + b.dy, b.r * 1.12);
 
     ctx.fillStyle = '#1b5e21';
-    for (const b of baseClusters) safeFillCircle(ctx, ox + b.dx + c.flipX * 3, oy + b.dy + c.flipY * 3, b.r * 0.88);
+    for (const b of baseClusters)
+      safeFillCircle(ctx, ox + b.dx + c.flipX * 3, oy + b.dy + c.flipY * 3, b.r * 0.88);
 
     ctx.fillStyle = '#338834';
     for (let i = 0; i < baseClusters.length; i++) {
@@ -485,13 +516,28 @@ function renderWorldStadium(ctx: any, p: PitchRenderParams): void {
   // Track lane markings
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.lineWidth = 1.2;
-  ctx.strokeRect(-hw - trackPad * 0.82, -hh - trackPad * 0.82, p.width + trackPad * 1.64, p.height + trackPad * 1.64);
-  ctx.strokeRect(-hw - trackPad * 0.62, -hh - trackPad * 0.62, p.width + trackPad * 1.24, p.height + trackPad * 1.24);
+  ctx.strokeRect(
+    -hw - trackPad * 0.82,
+    -hh - trackPad * 0.82,
+    p.width + trackPad * 1.64,
+    p.height + trackPad * 1.64
+  );
+  ctx.strokeRect(
+    -hw - trackPad * 0.62,
+    -hh - trackPad * 0.62,
+    p.width + trackPad * 1.24,
+    p.height + trackPad * 1.24
+  );
 
   // Technical grass apron
   const grassMargin = 14;
   ctx.fillStyle = '#11542a';
-  ctx.fillRect(-hw - grassMargin, -hh - grassMargin, p.width + grassMargin * 2, p.height + grassMargin * 2);
+  ctx.fillRect(
+    -hw - grassMargin,
+    -hh - grassMargin,
+    p.width + grassMargin * 2,
+    p.height + grassMargin * 2
+  );
 
   // Dual-tone vertical mowed pitch turf
   ctx.fillStyle = '#156c35';
@@ -530,11 +576,21 @@ function renderWorldStadium(ctx: any, p: PitchRenderParams): void {
   ctx.fillStyle = hexToRgba(p.redTeamColor, 0.65);
   ctx.fillRect(-hw * 0.42, -hh - trackPad * 0.42, Math.max(46, 56 * scale), boardH * 0.9);
   ctx.fillStyle = hexToRgba(p.blueTeamColor, 0.65);
-  ctx.fillRect(hw * 0.42 - Math.max(46, 56 * scale), -hh - trackPad * 0.42, Math.max(46, 56 * scale), boardH * 0.9);
+  ctx.fillRect(
+    hw * 0.42 - Math.max(46, 56 * scale),
+    -hh - trackPad * 0.42,
+    Math.max(46, 56 * scale),
+    boardH * 0.9
+  );
 
   // Subtle floodlight illumination cones from 4 stadium towers
   if (typeof ctx.createRadialGradient === 'function') {
-    for (const [cx, cy] of [[-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]] as const) {
+    for (const [cx, cy] of [
+      [-hw, -hh],
+      [hw, -hh],
+      [-hw, hh],
+      [hw, hh]
+    ] as const) {
       const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(140, cr * 2.8));
       g.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
       g.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -562,7 +618,12 @@ function renderWorldStadium(ctx: any, p: PitchRenderParams): void {
   ctx.stroke();
 
   // Corner flags
-  for (const [fx, fy] of [[-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]] as const) {
+  for (const [fx, fy] of [
+    [-hw, -hh],
+    [hw, -hh],
+    [-hw, hh],
+    [hw, hh]
+  ] as const) {
     ctx.fillStyle = fx < 0 ? p.redTeamColor : p.blueTeamColor;
     safeFillCircle(ctx, fx, fy, 4 * scale);
   }
@@ -587,7 +648,12 @@ function renderVolcanicMagma(ctx: any, p: PitchRenderParams): void {
 
   // Outer glowing magma pools in 4 corners
   const poolR = Math.max(60, Math.min(125, p.runOff * 2.1));
-  for (const [cx, cy] of [[-hw - 12, -hh - 12], [hw + 12, -hh - 12], [-hw - 12, hh + 12], [hw + 12, hh + 12]] as const) {
+  for (const [cx, cy] of [
+    [-hw - 12, -hh - 12],
+    [hw + 12, -hh - 12],
+    [-hw - 12, hh + 12],
+    [hw + 12, hh + 12]
+  ] as const) {
     if (typeof ctx.createRadialGradient === 'function') {
       const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, poolR);
       g.addColorStop(0, '#fef08a');
@@ -611,7 +677,12 @@ function renderVolcanicMagma(ctx: any, p: PitchRenderParams): void {
   ctx.fillStyle = '#140b0e';
   for (let row = 0; row * tileW < p.height; row++) {
     for (let col = row % 2; col * tileW < p.width; col += 2) {
-      ctx.fillRect(-hw + col * tileW, -hh + row * tileW, tileW, Math.min(tileW, p.height - row * tileW));
+      ctx.fillRect(
+        -hw + col * tileW,
+        -hh + row * tileW,
+        tileW,
+        Math.min(tileW, p.height - row * tileW)
+      );
     }
   }
 
@@ -746,7 +817,12 @@ function renderArcticIce(ctx: any, p: PitchRenderParams): void {
 
   // Corner Glacial Crystal Clusters outside perimeter
   const crSize = Math.max(18, 24 * scale);
-  for (const [cx, cy] of [[-hw - 16, -hh - 14], [hw + 16, -hh - 14], [-hw - 16, hh + 14], [hw + 16, hh + 14]] as const) {
+  for (const [cx, cy] of [
+    [-hw - 16, -hh - 14],
+    [hw + 16, -hh - 14],
+    [-hw - 16, hh + 14],
+    [hw + 16, hh + 14]
+  ] as const) {
     ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
     drawPolygon(ctx, cx, cy, crSize * 1.15, 6, 0.25);
     ctx.fill();
@@ -839,7 +915,12 @@ function renderUrbanStreet(ctx: any, p: PitchRenderParams): void {
   }
 
   // Urban corner bollards (yellow/black)
-  for (const [bx, by] of [[-hw - 12, -hh - 12], [hw + 12, -hh - 12], [-hw - 12, hh + 12], [hw + 12, hh + 12]] as const) {
+  for (const [bx, by] of [
+    [-hw - 12, -hh - 12],
+    [hw + 12, -hh - 12],
+    [-hw - 12, hh + 12],
+    [hw + 12, hh + 12]
+  ] as const) {
     ctx.fillStyle = '#0f172a';
     safeFillCircle(ctx, bx, by, 6 * scale);
     ctx.fillStyle = '#facc15';
@@ -869,7 +950,12 @@ function renderImperialGold(ctx: any, p: PitchRenderParams): void {
   ctx.fillRect(-hw - stepPad, -hh - stepPad, p.width + stepPad * 2, p.height + stepPad * 2);
   ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(-hw - stepPad * 0.75, -hh - stepPad * 0.75, p.width + stepPad * 1.5, p.height + stepPad * 1.5);
+  ctx.strokeRect(
+    -hw - stepPad * 0.75,
+    -hh - stepPad * 0.75,
+    p.width + stepPad * 1.5,
+    p.height + stepPad * 1.5
+  );
 
   // Emerald-obsidian velvet marble pitch
   if (typeof ctx.createLinearGradient === 'function') {
@@ -931,7 +1017,12 @@ function renderImperialGold(ctx: any, p: PitchRenderParams): void {
   ctx.fill();
 
   // Ornate Fluted Marble-and-Gold Column Medallions on 4 outer corners
-  for (const [cx, cy] of [[-hw - 18, -hh - 18], [hw + 18, -hh - 18], [-hw - 18, hh + 18], [hw + 18, hh + 18]] as const) {
+  for (const [cx, cy] of [
+    [-hw - 18, -hh - 18],
+    [hw + 18, -hh - 18],
+    [-hw - 18, hh + 18],
+    [hw + 18, hh + 18]
+  ] as const) {
     ctx.fillStyle = '#1c1917';
     safeFillCircle(ctx, cx, cy, 12 * scale);
     ctx.strokeStyle = '#ffd700';
@@ -982,9 +1073,16 @@ function renderCosmicGalaxy(ctx: any, p: PitchRenderParams): void {
 
   // Deterministic starfield across canvas
   for (let i = 0; i < 64; i++) {
-    const sx = -hw - p.padX * 0.7 + ((i * 223 + 37) % Math.max(20, Math.round(p.width + p.padX * 1.4)));
-    const sy = -hh - p.padY * 0.7 + ((i * 151 + 19) % Math.max(20, Math.round(p.height + p.padY * 1.4)));
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(192, 132, 252, 0.75)' : i % 3 === 1 ? 'rgba(56, 189, 248, 0.75)' : 'rgba(248, 250, 252, 0.8)';
+    const sx =
+      -hw - p.padX * 0.7 + ((i * 223 + 37) % Math.max(20, Math.round(p.width + p.padX * 1.4)));
+    const sy =
+      -hh - p.padY * 0.7 + ((i * 151 + 19) % Math.max(20, Math.round(p.height + p.padY * 1.4)));
+    ctx.fillStyle =
+      i % 3 === 0
+        ? 'rgba(192, 132, 252, 0.75)'
+        : i % 3 === 1
+          ? 'rgba(56, 189, 248, 0.75)'
+          : 'rgba(248, 250, 252, 0.8)';
     if (i % 9 === 0) {
       drawStarPolygon(ctx, sx, sy, 4.2 * scale, 1.4 * scale, 4, 0);
       ctx.fill();
@@ -1057,7 +1155,10 @@ function renderCosmicGalaxy(ctx: any, p: PitchRenderParams): void {
   ctx.restore();
 }
 
-export function renderPitchDesignToCanvas(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, p: PitchRenderParams): void {
+export function renderPitchDesignToCanvas(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  p: PitchRenderParams
+): void {
   switch (p.design) {
     case 'pitch_botanical_garden':
       renderBotanicalGarden(ctx, p);
@@ -1104,7 +1205,7 @@ export function renderPitchAmbientOverlay(
     // Drifting tiny pink blossoms near 4 corner hedges
     ctx.fillStyle = '#fbcfe8';
     for (let i = 0; i < 6; i++) {
-      const sx = (i & 1 ? 1 : -1) * (hw - 20 - (i * 19));
+      const sx = (i & 1 ? 1 : -1) * (hw - 20 - i * 19);
       const sy = (i < 3 ? -1 : 1) * (hh + 12) + Math.sin(timeSec * 1.4 + i * 2) * 8;
       ctx.globalAlpha = 0.45 + 0.35 * Math.sin(timeSec * 2 + i);
       safeFillCircle(ctx, sx, sy, 2.5);
@@ -1112,7 +1213,12 @@ export function renderPitchAmbientOverlay(
   } else if (p.design === 'pitch_volcanic_magma') {
     ctx.globalAlpha = 0.2 + 0.2 * pulse;
     ctx.fillStyle = '#f97316';
-    for (const [cx, cy] of [[-hw - 10, -hh - 10], [hw + 10, -hh - 10], [-hw - 10, hh + 10], [hw + 10, hh + 10]] as const) {
+    for (const [cx, cy] of [
+      [-hw - 10, -hh - 10],
+      [hw + 10, -hh - 10],
+      [-hw - 10, hh + 10],
+      [hw + 10, hh + 10]
+    ] as const) {
       safeFillCircle(ctx, cx, cy, 18 + pulse * 8);
     }
   } else if (p.design === 'pitch_arctic_ice') {
@@ -1126,7 +1232,12 @@ export function renderPitchAmbientOverlay(
   } else if (p.design === 'pitch_imperial_gold') {
     ctx.globalAlpha = 0.35 + 0.45 * pulse;
     ctx.fillStyle = '#fef08a';
-    for (const [cx, cy] of [[-hw - 18, -hh - 18], [hw + 18, -hh - 18], [-hw - 18, hh + 18], [hw + 18, hh + 18]] as const) {
+    for (const [cx, cy] of [
+      [-hw - 18, -hh - 18],
+      [hw + 18, -hh - 18],
+      [-hw - 18, hh + 18],
+      [hw + 18, hh + 18]
+    ] as const) {
       drawStarPolygon(ctx, cx, cy, 6 + pulse * 3, 2, 4, timeSec * 0.7);
       ctx.fill();
     }
@@ -1146,7 +1257,12 @@ export function renderPitchAmbientOverlay(
   } else if (p.design === 'pitch_urban_street') {
     ctx.globalAlpha = 0.16 + 0.14 * pulse;
     ctx.fillStyle = '#facc15';
-    for (const [bx, by] of [[-hw - 12, -hh - 12], [hw + 12, -hh - 12], [-hw - 12, hh + 12], [hw + 12, hh + 12]] as const) {
+    for (const [bx, by] of [
+      [-hw - 12, -hh - 12],
+      [hw + 12, -hh - 12],
+      [-hw - 12, hh + 12],
+      [hw + 12, hh + 12]
+    ] as const) {
       safeFillCircle(ctx, bx, by, 14 + pulse * 5);
     }
   }
@@ -1205,7 +1321,19 @@ export function renderPitchPreviewCanvas(
 
     ctx.strokeStyle = isDark ? 'rgba(0, 229, 255, 0.65)' : '#0EA5E9';
     ctx.lineWidth = 4;
-    tracePitchSkeleton(ctx, hw, hh, spec.gs * 0.5, spec.cr, spec.w * 0.085, spec.gs * 1.5, false, false, false, false);
+    tracePitchSkeleton(
+      ctx,
+      hw,
+      hh,
+      spec.gs * 0.5,
+      spec.cr,
+      spec.w * 0.085,
+      spec.gs * 1.5,
+      false,
+      false,
+      false,
+      false
+    );
     ctx.fillStyle = '#00E5FF';
     safeFillCircle(ctx, 0, 0, 6);
   } else {

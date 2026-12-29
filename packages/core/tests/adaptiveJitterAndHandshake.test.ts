@@ -56,7 +56,7 @@ describe('Adaptive JitterBuffer & Zero-GC Replication Netcode', () => {
 
     // Simulate high jitter (erratic arrivals)
     for (let i = 31; i <= 60; i++) {
-      fakeTime += (i % 2 === 0 ? 50 : 2); // Erratic delta
+      fakeTime += i % 2 === 0 ? 50 : 2; // Erratic delta
       nowSpy.mockReturnValue(fakeTime);
       jb.push(createDummySnapshot(i), fakeTime);
     }
@@ -111,7 +111,8 @@ describe('Adaptive JitterBuffer & Zero-GC Replication Netcode', () => {
 
     // Test SnapshotPacket with preallocated buffer
     const snapshot = createDummySnapshot(100);
-    const totalSnapLength = SnapshotPacket.HEADER_LENGTH + snapshot.discs.length * SnapshotPacket.DISC_LENGTH;
+    const totalSnapLength =
+      SnapshotPacket.HEADER_LENGTH + snapshot.discs.length * SnapshotPacket.DISC_LENGTH;
     const preallocatedSnapBuf = new ArrayBuffer(totalSnapLength);
 
     const encodedSnap = SnapshotPacket.encode(snapshot, preallocatedSnapBuf);
@@ -125,4 +126,3 @@ describe('Adaptive JitterBuffer & Zero-GC Replication Netcode', () => {
     expect(decodedSnap?.discs[0].id).toBe(0);
   });
 });
-

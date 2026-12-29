@@ -119,22 +119,26 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
         {
           badge: 'DUELO',
           title: '1v1 Duelo Táctico',
-          detail: 'Enfrentamientos directos donde el timing del dash, la gestión de estamina y el efecto Magnus deciden cada gol.'
+          detail:
+            'Enfrentamientos directos donde el timing del dash, la gestión de estamina y el efecto Magnus deciden cada gol.'
         },
         {
           badge: 'ESTÁNDAR',
           title: '3v3 Competitivo y Bots 24/7',
-          detail: 'El formato favorito de la comunidad. Entra al instante contra bots inteligentes que ceden su plaza cuando llegan humanos.'
+          detail:
+            'El formato favorito de la comunidad. Entra al instante contra bots inteligentes que ceden su plaza cuando llegan humanos.'
         },
         {
           badge: 'PRIVADO',
           title: 'Salas Privadas hasta 11v11',
-          detail: 'Crea lobbies con contraseña, elige estadio, límite de goles y tiempo, y comparte el enlace por Discord o WhatsApp.'
+          detail:
+            'Crea lobbies con contraseña, elige estadio, límite de goles y tiempo, y comparte el enlace por Discord o WhatsApp.'
         },
         {
           badge: 'COMPETITIVO',
           title: 'Ranking ELO y Clubes',
-          detail: 'Suma puntos de temporada, sigue tus goles, asistencias y atajadas, y compite en tablas globales con tu club.'
+          detail:
+            'Suma puntos de temporada, sigue tus goles, asistencias y atajadas, y compite en tablas globales con tu club.'
         }
       ]
     },
@@ -145,27 +149,33 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       items: [
         {
           title: 'Salas multijugador P2P en tiempo real',
-          detail: 'Conexión directa WebRTC de baja latencia; crea salas públicas o privadas y comparte el enlace en 1 clic.'
+          detail:
+            'Conexión directa WebRTC de baja latencia; crea salas públicas o privadas y comparte el enlace en 1 clic.'
         },
         {
           title: 'Controles táctiles nativos en móvil',
-          detail: 'HUD horizontal optimizado con joystick y botones dedicados para móvil, además de teclado, ratón 360° y mando Gamepad.'
+          detail:
+            'HUD horizontal optimizado con joystick y botones dedicados para móvil, además de teclado, ratón 360° y mando Gamepad.'
         },
         {
           title: 'Efecto Magnus, turbo y dash',
-          detail: 'Mete goles al ángulo con disparos curvos, controla la estamina y rompe líneas con dashes precisos.'
+          detail:
+            'Mete goles al ángulo con disparos curvos, controla la estamina y rompe líneas con dashes precisos.'
         },
         {
           title: 'Bots y práctica instantánea',
-          detail: 'Juega 3v3 vs bots o entrena libremente desde el primer segundo sin esperar a que se llene el lobby.'
+          detail:
+            'Juega 3v3 vs bots o entrena libremente desde el primer segundo sin esperar a que se llene el lobby.'
         },
         {
           title: 'Replays en la nube y exportación 9:16',
-          detail: 'Guarda tus partidos y expórtalos en video 16:9 o vertical 9:16 listo para TikTok, Reels y Shorts.'
+          detail:
+            'Guarda tus partidos y expórtalos en video 16:9 o vertical 9:16 listo para TikTok, Reels y Shorts.'
         },
         {
           title: 'Ranking ELO, clubes y temporadas',
-          detail: 'Compite por ELO, goles, asistencias y atajadas con perfil personalizable y misiones diarias.'
+          detail:
+            'Compite por ELO, goles, asistencias y atajadas con perfil personalizable y misiones diarias.'
         }
       ]
     },
@@ -177,35 +187,40 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
           slug: 'haxball',
           badge: 'COMPARATIVA',
           title: 'Juegos como HaxBall en PC y Móvil',
-          summary: 'Tabla comparativa frente al clásico: táctil móvil, efecto Magnus, turbo/dash, replays 9:16 y ELO.',
+          summary:
+            'Tabla comparativa frente al clásico: táctil móvil, efecto Magnus, turbo/dash, replays 9:16 y ELO.',
           cta: 'Ver comparativa →'
         },
         {
           slug: 'friends',
           badge: '3 PASOS',
           title: 'Fútbol online con amigos',
-          summary: 'Crea una sala privada con clave y comparte el link por WhatsApp o Discord en segundos.',
+          summary:
+            'Crea una sala privada con clave y comparte el link por WhatsApp o Discord en segundos.',
           cta: 'Cómo crear sala →'
         },
         {
           slug: 'howto',
           badge: 'CONTROLES',
           title: 'Cómo jugar y controles',
-          summary: 'Teclado, ratón 360°, mando Gamepad y controles táctiles + secretos de efecto Magnus y estamina.',
+          summary:
+            'Teclado, ratón 360°, mando Gamepad y controles táctiles + secretos de efecto Magnus y estamina.',
           cta: 'Dominar controles →'
         },
         {
           slug: 'magnus',
           badge: 'MECÁNICA PRO',
           title: 'Guía del efecto Magnus',
-          summary: 'Aprende cómo funciona la física de giro real, los ángulos de comba y cómo sorprender al portero.',
+          summary:
+            'Aprende cómo funciona la física de giro real, los ángulos de comba y cómo sorprender al portero.',
           cta: 'Leer guía técnica →'
         },
         {
           slug: 'tactics',
           badge: 'ESTRATEGIA',
           title: 'Estrategia y posiciones',
-          summary: 'Rotaciones 3v3, salidas limpias desde portería, presión con estamina y cobertura defensiva.',
+          summary:
+            'Rotaciones 3v3, salidas limpias desde portería, presión con estamina y cobertura defensiva.',
           cta: 'Ver tácticas →'
         }
       ]
@@ -241,7 +256,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
         'Registro de estadísticas de partido y ranking ELO competitivo.',
         'Almacenamiento y consulta de replays en la nube.'
       ],
-      footerBefore: 'No accedemos a tus contactos, archivos ni calendario. Puedes borrar tu cuenta en cualquier momento desde ',
+      footerBefore:
+        'No accedemos a tus contactos, archivos ni calendario. Puedes borrar tu cuenta en cualquier momento desde ',
       deleteLink: 'la página de eliminación de cuenta',
       footerMid: ', en Ajustes > Cuenta o escribiendo a soporte@legacyxgo.com. Más detalles en la ',
       privacyLink: 'Política de Privacidad'
@@ -261,7 +277,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       subtitle: 'FÚTBOL COMPETITIVO 2D · FÍSICA 60 HZ · P2P WEBRTC',
       guestTitle: 'JUGAR AL INSTANTE (INVITADO)',
       guestBadge: '1 CLIC · SIN REGISTRO',
-      guestWarning: 'Entrarás al instante como invitado. No se guarda progreso, ELO ni replays en la nube.',
+      guestWarning:
+        'Entrarás al instante como invitado. No se guarda progreso, ELO ni replays en la nube.',
       guestNickLabel: 'TU APODO EN CANCHA',
       guestPlayPrefix: 'JUGAR AHORA COMO',
       accountTitle: 'ENTRAR CON TU CUENTA',
@@ -300,22 +317,26 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
         {
           badge: 'DUEL',
           title: '1v1 Tactical Duel',
-          detail: 'Pure head-to-head skill where dash timing, stamina management, and Magnus spin decide every match.'
+          detail:
+            'Pure head-to-head skill where dash timing, stamina management, and Magnus spin decide every match.'
         },
         {
           badge: 'STANDARD',
           title: '3v3 Competitive & 24/7 Bots',
-          detail: 'The community favorite format. Jump straight into live rooms with smart bots that yield their slot to humans.'
+          detail:
+            'The community favorite format. Jump straight into live rooms with smart bots that yield their slot to humans.'
         },
         {
           badge: 'PRIVATE',
           title: 'Private Rooms up to 11v11',
-          detail: 'Host password-protected lobbies, pick stadium, score limit and clock, and share links on Discord or WhatsApp.'
+          detail:
+            'Host password-protected lobbies, pick stadium, score limit and clock, and share links on Discord or WhatsApp.'
         },
         {
           badge: 'RANKED',
           title: 'ELO Ladder & Clubs',
-          detail: 'Track seasonal ELO, goals, assists, and saves while climbing global leaderboards with your club.'
+          detail:
+            'Track seasonal ELO, goals, assists, and saves while climbing global leaderboards with your club.'
         }
       ]
     },
@@ -326,27 +347,33 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       items: [
         {
           title: 'Real-time P2P multiplayer rooms',
-          detail: 'Direct WebRTC connections for crisp low latency. Create public or password-protected rooms and share a 1-click link.'
+          detail:
+            'Direct WebRTC connections for crisp low latency. Create public or password-protected rooms and share a 1-click link.'
         },
         {
           title: 'Native mobile touch controls',
-          detail: 'Landscape mobile HUD with responsive joystick and action buttons, alongside keyboard, 360° mouse aim, and Gamepad.'
+          detail:
+            'Landscape mobile HUD with responsive joystick and action buttons, alongside keyboard, 360° mouse aim, and Gamepad.'
         },
         {
           title: 'Magnus curve, turbo & dash',
-          detail: 'Bend shots into the top corner with spin, manage stamina wisely, and win duels with timed dashes.'
+          detail:
+            'Bend shots into the top corner with spin, manage stamina wisely, and win duels with timed dashes.'
         },
         {
           title: 'Smart bots & instant practice',
-          detail: 'Jump straight into 3v3 vs bots or solo free training whenever you want — zero empty lobbies.'
+          detail:
+            'Jump straight into 3v3 vs bots or solo free training whenever you want — zero empty lobbies.'
         },
         {
           title: 'Cloud replays & 9:16 video export',
-          detail: 'Save matches in the cloud and export clips in 16:9 or vertical 9:16 ready for TikTok, Reels, and Shorts.'
+          detail:
+            'Save matches in the cloud and export clips in 16:9 or vertical 9:16 ready for TikTok, Reels, and Shorts.'
         },
         {
           title: 'ELO ranked, clubs & seasons',
-          detail: 'Climb global leaderboards for ELO, goals, assists, and saves with custom kits and daily missions.'
+          detail:
+            'Climb global leaderboards for ELO, goals, assists, and saves with custom kits and daily missions.'
         }
       ]
     },
@@ -358,35 +385,40 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
           slug: 'haxball',
           badge: 'COMPARISON',
           title: 'Games Like HaxBall (PC & Mobile)',
-          summary: 'Side-by-side comparison: mobile touch HUD, Magnus curve, turbo/dash, 9:16 replays, and ELO ranked.',
+          summary:
+            'Side-by-side comparison: mobile touch HUD, Magnus curve, turbo/dash, 9:16 replays, and ELO ranked.',
           cta: 'View comparison →'
         },
         {
           slug: 'friends',
           badge: '3 STEPS',
           title: 'Soccer Online With Friends',
-          summary: 'Create a private room with a password and share your invite link on Discord or WhatsApp.',
+          summary:
+            'Create a private room with a password and share your invite link on Discord or WhatsApp.',
           cta: 'Create a room →'
         },
         {
           slug: 'howto',
           badge: 'CONTROLS',
           title: 'How to Play & Controls',
-          summary: 'Keyboard, 360° mouse, Gamepad, and touch controls plus Magnus spin and stamina tips.',
+          summary:
+            'Keyboard, 360° mouse, Gamepad, and touch controls plus Magnus spin and stamina tips.',
           cta: 'Learn controls →'
         },
         {
           slug: 'magnus',
           badge: 'PRO MECHANIC',
           title: 'Magnus Effect Guide',
-          summary: 'Understand real spin physics, curve trajectories, and how to bend shots past the keeper.',
+          summary:
+            'Understand real spin physics, curve trajectories, and how to bend shots past the keeper.',
           cta: 'Read guide →'
         },
         {
           slug: 'tactics',
           badge: 'STRATEGY',
           title: 'Tactics & Positions',
-          summary: '3v3 rotations, clean build-up play, stamina-smart pressing, and defensive coverage.',
+          summary:
+            '3v3 rotations, clean build-up play, stamina-smart pressing, and defensive coverage.',
           cta: 'See tactics →'
         }
       ]
@@ -422,9 +454,11 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
         'Tracking match statistics and competitive ELO ranking.',
         'Saving and viewing replays in the cloud.'
       ],
-      footerBefore: 'We do not access your contacts, files, or calendar. You can permanently delete your account anytime from ',
+      footerBefore:
+        'We do not access your contacts, files, or calendar. You can permanently delete your account anytime from ',
       deleteLink: 'the account deletion page',
-      footerMid: ', inside Settings > Account, or by emailing soporte@legacyxgo.com. Details in our ',
+      footerMid:
+        ', inside Settings > Account, or by emailing soporte@legacyxgo.com. Details in our ',
       privacyLink: 'Privacy Policy'
     },
     footer: {
@@ -442,7 +476,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       subtitle: '2D COMPETITIVE SOCCER · 60 HZ PHYSICS · P2P WEBRTC',
       guestTitle: 'PLAY INSTANTLY (GUEST)',
       guestBadge: '1 CLICK · NO SIGN-UP',
-      guestWarning: 'You will enter instantly as a guest. Progress, ELO, and cloud replays are not saved.',
+      guestWarning:
+        'You will enter instantly as a guest. Progress, ELO, and cloud replays are not saved.',
       guestNickLabel: 'YOUR PITCH NICKNAME',
       guestPlayPrefix: 'PLAY NOW AS',
       accountTitle: 'SIGN IN WITH ACCOUNT',
@@ -481,22 +516,26 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
         {
           badge: 'DUELO',
           title: '1v1 Duelo Tático',
-          detail: 'Disputas diretas onde o tempo do dash, a stamina e o efeito Magnus decidem cada gol.'
+          detail:
+            'Disputas diretas onde o tempo do dash, a stamina e o efeito Magnus decidem cada gol.'
         },
         {
           badge: 'PADRÃO',
           title: '3v3 Competitivo e Bots 24/7',
-          detail: 'O formato preferido da comunidade. Jogue na hora contra bots que cedem vaga quando entram jogadores.'
+          detail:
+            'O formato preferido da comunidade. Jogue na hora contra bots que cedem vaga quando entram jogadores.'
         },
         {
           badge: 'PRIVADO',
           title: 'Salas Privadas até 11v11',
-          detail: 'Crie lobbies com senha, escolha estádio e regras, e compartilhe o link no Discord ou WhatsApp.'
+          detail:
+            'Crie lobbies com senha, escolha estádio e regras, e compartilhe o link no Discord ou WhatsApp.'
         },
         {
           badge: 'RANKED',
           title: 'Ranking ELO e Clubes',
-          detail: 'Evolua seu ELO da temporada, acompanhe gols, assistências e defesas, e dispute o topo com seu clube.'
+          detail:
+            'Evolua seu ELO da temporada, acompanhe gols, assistências e defesas, e dispute o topo com seu clube.'
         }
       ]
     },
@@ -507,23 +546,28 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       items: [
         {
           title: 'Salas multiplayer P2P em tempo real',
-          detail: 'Conexão direta WebRTC com baixa latência; crie salas públicas ou privadas e compartilhe o link em 1 clique.'
+          detail:
+            'Conexão direta WebRTC com baixa latência; crie salas públicas ou privadas e compartilhe o link em 1 clique.'
         },
         {
           title: 'Controles táteis nativos no celular',
-          detail: 'HUD horizontal otimizado com joystick e botões dedicados no mobile, além de teclado, mouse 360° e Gamepad.'
+          detail:
+            'HUD horizontal otimizado com joystick e botões dedicados no mobile, além de teclado, mouse 360° e Gamepad.'
         },
         {
           title: 'Efeito Magnus, turbo e dash',
-          detail: 'Faça golaços com curva, gerencie sua stamina e vença divididas com dashes precisos.'
+          detail:
+            'Faça golaços com curva, gerencie sua stamina e vença divididas com dashes precisos.'
         },
         {
           title: 'Bots e treino instantâneo',
-          detail: 'Entre direto em um 3v3 contra bots ou treine livremente sem esperar o lobby encher.'
+          detail:
+            'Entre direto em um 3v3 contra bots ou treine livremente sem esperar o lobby encher.'
         },
         {
           title: 'Replays na nuvem e exportação 9:16',
-          detail: 'Salve partidas e exporte vídeos em 16:9 ou vertical 9:16 pronto para TikTok, Reels e Shorts.'
+          detail:
+            'Salve partidas e exporte vídeos em 16:9 ou vertical 9:16 pronto para TikTok, Reels e Shorts.'
         },
         {
           title: 'Ranking ELO, clubes e temporadas',
@@ -539,7 +583,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
           slug: 'haxball',
           badge: 'COMPARATIVO',
           title: 'Jogos Parecidos com HaxBall',
-          summary: 'Tabela comparativa: controles no celular, efeito Magnus, turbo/dash, replays 9:16 e ELO.',
+          summary:
+            'Tabela comparativa: controles no celular, efeito Magnus, turbo/dash, replays 9:16 e ELO.',
           cta: 'Ver comparativo →'
         },
         {
@@ -553,7 +598,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
           slug: 'howto',
           badge: 'CONTROLES',
           title: 'Como jogar e controles',
-          summary: 'Teclado, mouse 360°, Gamepad e toque na tela + dicas de efeito Magnus e stamina.',
+          summary:
+            'Teclado, mouse 360°, Gamepad e toque na tela + dicas de efeito Magnus e stamina.',
           cta: 'Ver controles →'
         }
       ]
@@ -589,7 +635,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
         'Registro de estatísticas e ranking ELO competitivo.',
         'Armazenamento e consulta de replays na nuvem.'
       ],
-      footerBefore: 'Não acessamos contatos, arquivos nem agenda. Você pode excluir sua conta a qualquer momento em ',
+      footerBefore:
+        'Não acessamos contatos, arquivos nem agenda. Você pode excluir sua conta a qualquer momento em ',
       deleteLink: 'página de exclusão de conta',
       footerMid: ', em Ajustes > Conta ou pelo e-mail soporte@legacyxgo.com. Mais detalhes na ',
       privacyLink: 'Política de Privacidade'
@@ -609,7 +656,8 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       subtitle: 'FUTEBOL COMPETITIVO 2D · FÍSICA 60 HZ · P2P WEBRTC',
       guestTitle: 'JOGAR AGORA (CONVIDADO)',
       guestBadge: '1 CLIQUE · SEM CADASTRO',
-      guestWarning: 'Você entrará como convidado. Progresso, ELO e replays na nuvem não são salvos.',
+      guestWarning:
+        'Você entrará como convidado. Progresso, ELO e replays na nuvem não são salvos.',
       guestNickLabel: 'SEU APELIDO EM CAMPO',
       guestPlayPrefix: 'JOGAR AGORA COMO',
       accountTitle: 'ENTRAR COM SUA CONTA',

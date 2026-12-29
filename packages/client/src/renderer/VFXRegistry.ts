@@ -116,8 +116,22 @@ interface PooledBeam {
   seed: number;
 }
 
-const PRISMATIC_PALETTE = ['#ff1a75', '#ff7b00', '#facc15', '#22c55e', '#00e5ff', '#a855f7'] as const;
-const CONFETTI_PALETTE = ['#ffd700', '#00e5ff', '#22c55e', '#f43f5e', '#a855f7', '#fb923c'] as const;
+const PRISMATIC_PALETTE = [
+  '#ff1a75',
+  '#ff7b00',
+  '#facc15',
+  '#22c55e',
+  '#00e5ff',
+  '#a855f7'
+] as const;
+const CONFETTI_PALETTE = [
+  '#ffd700',
+  '#00e5ff',
+  '#22c55e',
+  '#f43f5e',
+  '#a855f7',
+  '#fb923c'
+] as const;
 const GLITCH_PALETTE = ['#06b6d4', '#f43f5e', '#84cc16', '#a855f7'] as const;
 
 export class VFXRegistry {
@@ -525,7 +539,21 @@ export class VFXRegistry {
         0.9
       );
       if (phase % 6 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.8, r * 2.4, 3.6, 0.22, '#60a5fa', 4, false, 0, 0, phase * 0.3);
+        this.allocRing(
+          LAYER_UNDER,
+          ox,
+          oy,
+          r * 0.8,
+          r * 2.4,
+          3.6,
+          0.22,
+          '#60a5fa',
+          4,
+          false,
+          0,
+          0,
+          phase * 0.3
+        );
       }
       return;
     }
@@ -605,7 +633,19 @@ export class VFXRegistry {
         1.4
       );
       if (phase % 5 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.75, 5.2, 0.34, '#f97316', 0, false, 0.14);
+        this.allocRing(
+          LAYER_UNDER,
+          ox,
+          oy,
+          r * 0.85,
+          r * 2.75,
+          5.2,
+          0.34,
+          '#f97316',
+          0,
+          false,
+          0.14
+        );
       }
       return;
     }
@@ -697,7 +737,21 @@ export class VFXRegistry {
         0.91
       );
       if (phase % 6 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.9, r * 2.4, 3.5, 0.25, colA, 4, false, 0, 0, backAngle);
+        this.allocRing(
+          LAYER_UNDER,
+          ox,
+          oy,
+          r * 0.9,
+          r * 2.4,
+          3.5,
+          0.25,
+          colA,
+          4,
+          false,
+          0,
+          0,
+          backAngle
+        );
       }
       return;
     }
@@ -769,7 +823,22 @@ export class VFXRegistry {
         0.94
       );
       if (phase % 5 === 0) {
-        this.allocRing(LAYER_UNDER, ox, oy, r * 0.85, r * 2.55, 4.0, 0.36, '#bae6fd', 6, false, 0.08, 0, phase * 0.15, 2.8);
+        this.allocRing(
+          LAYER_UNDER,
+          ox,
+          oy,
+          r * 0.85,
+          r * 2.55,
+          4.0,
+          0.36,
+          '#bae6fd',
+          6,
+          false,
+          0.08,
+          0,
+          phase * 0.15,
+          2.8
+        );
       }
       return;
     }
@@ -968,9 +1037,50 @@ export class VFXRegistry {
       const syA = y + py * wave;
       const sxB = x - px * wave;
       const syB = y - py * wave;
-      this.allocParticle(LAYER_UNDER, sxA, syA, -vx * 0.08, -vy * 0.08, 7.2, 0.42, SHAPE_CIRCLE, '#00e5ff', '#ffffff', 0, 0, 0.94);
-      this.allocParticle(LAYER_UNDER, sxB, syB, -vx * 0.08, -vy * 0.08, 7.2, 0.42, SHAPE_CIRCLE, '#2ecc71', '#ffffff', 0, 0, 0.94);
-      this.allocParticle(LAYER_UNDER, x, y, -vx * 0.05, -vy * 0.05, 5.5, 0.3, SHAPE_DIAMOND, '#38bdf8', '#e0f2fe', moveAngle, 4);
+      this.allocParticle(
+        LAYER_UNDER,
+        sxA,
+        syA,
+        -vx * 0.08,
+        -vy * 0.08,
+        7.2,
+        0.42,
+        SHAPE_CIRCLE,
+        '#00e5ff',
+        '#ffffff',
+        0,
+        0,
+        0.94
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        sxB,
+        syB,
+        -vx * 0.08,
+        -vy * 0.08,
+        7.2,
+        0.42,
+        SHAPE_CIRCLE,
+        '#2ecc71',
+        '#ffffff',
+        0,
+        0,
+        0.94
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x,
+        y,
+        -vx * 0.05,
+        -vy * 0.05,
+        5.5,
+        0.3,
+        SHAPE_DIAMOND,
+        '#38bdf8',
+        '#e0f2fe',
+        moveAngle,
+        4
+      );
       if (phase % 3 === 0) {
         this.allocBeam(
           LAYER_UNDER,
@@ -995,9 +1105,49 @@ export class VFXRegistry {
       const oy = y + py * (wave * 1.15);
       const backX = x - dirX * 26 + px * (sign * 8);
       const backY = y - dirY * 26 + py * (sign * 8);
-      this.allocBeam(LAYER_UNDER, ox, oy, backX, backY, -vx * 0.08, -vy * 0.08, 4.8, 0.22, '#3b82f6', '#fef08a', 9, phase + 9);
-      this.allocParticle(LAYER_UNDER, ox, oy, -vx * 0.12 + px * sign * 40, -vy * 0.12 + py * sign * 40, 6.5, 0.28, SHAPE_BOLT, '#60a5fa', '#ffffff', moveAngle + sign * 0.5, 5);
-      this.allocParticle(LAYER_UNDER, x, y, -vx * 0.05, -vy * 0.05, 8.0, 0.24, SHAPE_DIAMOND, '#fef08a', '#ffffff', moveAngle, 6);
+      this.allocBeam(
+        LAYER_UNDER,
+        ox,
+        oy,
+        backX,
+        backY,
+        -vx * 0.08,
+        -vy * 0.08,
+        4.8,
+        0.22,
+        '#3b82f6',
+        '#fef08a',
+        9,
+        phase + 9
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        ox,
+        oy,
+        -vx * 0.12 + px * sign * 40,
+        -vy * 0.12 + py * sign * 40,
+        6.5,
+        0.28,
+        SHAPE_BOLT,
+        '#60a5fa',
+        '#ffffff',
+        moveAngle + sign * 0.5,
+        5
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x,
+        y,
+        -vx * 0.05,
+        -vy * 0.05,
+        8.0,
+        0.24,
+        SHAPE_DIAMOND,
+        '#fef08a',
+        '#ffffff',
+        moveAngle,
+        6
+      );
       if (phase % 6 === 0) {
         this.allocRing(LAYER_UNDER, x, y, 6, 22, 2.5, 0.24, '#60a5fa', 0, false, 0.12);
       }
@@ -1006,9 +1156,50 @@ export class VFXRegistry {
 
     if (resolved === 'magnus_golden_comet') {
       // Radiant golden solar coma + 4-point star sparkles + blazing streak core
-      this.allocParticle(LAYER_UNDER, x, y, -vx * 0.08, -vy * 0.08, 12.5, 0.42, SHAPE_CIRCLE, '#f59e0b', '#fef08a', 0, 0, 0.94, 3);
-      this.allocParticle(LAYER_UNDER, x + px * (wave * 0.65), y + py * (wave * 0.65), -vx * 0.14, -vy * 0.14, 8.2, 0.46, SHAPE_STAR4, '#ffd700', '#ffffff', phase * 0.35, 8);
-      this.allocParticle(LAYER_UNDER, x - px * (wave * 0.45), y - py * (wave * 0.45), -vx * 0.1, -vy * 0.1, 6.0, 0.36, SHAPE_DIAMOND, '#fb923c', '#ffffff', moveAngle, 5);
+      this.allocParticle(
+        LAYER_UNDER,
+        x,
+        y,
+        -vx * 0.08,
+        -vy * 0.08,
+        12.5,
+        0.42,
+        SHAPE_CIRCLE,
+        '#f59e0b',
+        '#fef08a',
+        0,
+        0,
+        0.94,
+        3
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x + px * (wave * 0.65),
+        y + py * (wave * 0.65),
+        -vx * 0.14,
+        -vy * 0.14,
+        8.2,
+        0.46,
+        SHAPE_STAR4,
+        '#ffd700',
+        '#ffffff',
+        phase * 0.35,
+        8
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x - px * (wave * 0.45),
+        y - py * (wave * 0.45),
+        -vx * 0.1,
+        -vy * 0.1,
+        6.0,
+        0.36,
+        SHAPE_DIAMOND,
+        '#fb923c',
+        '#ffffff',
+        moveAngle,
+        5
+      );
       if ((phase & 1) === 0) {
         this.allocBeam(
           LAYER_UNDER,
@@ -1032,24 +1223,146 @@ export class VFXRegistry {
       const railOffset = 8.5;
       const tailX = x - dirX * 24;
       const tailY = y - dirY * 24;
-      this.allocBeam(LAYER_UNDER, x + px * railOffset, y + py * railOffset, tailX + px * railOffset, tailY + py * railOffset, -vx * 0.04, -vy * 0.04, 3.2, 0.26, '#ef4444', '#fca5a5');
-      this.allocBeam(LAYER_UNDER, x - px * railOffset, y - py * railOffset, tailX - px * railOffset, tailY - py * railOffset, -vx * 0.04, -vy * 0.04, 3.2, 0.26, '#ef4444', '#fca5a5');
-      this.allocParticle(LAYER_UNDER, x, y, -vx * 0.05, -vy * 0.05, 6.8, 0.28, SHAPE_CHEVRON, '#ef4444', '#ffffff', moveAngle);
-      this.allocParticle(LAYER_UNDER, x + px * (railOffset * sign), y + py * (railOffset * sign), 0, 0, 4.6, 0.24, SHAPE_DIAMOND, '#fca5a5', '#ffffff', moveAngle, 0);
+      this.allocBeam(
+        LAYER_UNDER,
+        x + px * railOffset,
+        y + py * railOffset,
+        tailX + px * railOffset,
+        tailY + py * railOffset,
+        -vx * 0.04,
+        -vy * 0.04,
+        3.2,
+        0.26,
+        '#ef4444',
+        '#fca5a5'
+      );
+      this.allocBeam(
+        LAYER_UNDER,
+        x - px * railOffset,
+        y - py * railOffset,
+        tailX - px * railOffset,
+        tailY - py * railOffset,
+        -vx * 0.04,
+        -vy * 0.04,
+        3.2,
+        0.26,
+        '#ef4444',
+        '#fca5a5'
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x,
+        y,
+        -vx * 0.05,
+        -vy * 0.05,
+        6.8,
+        0.28,
+        SHAPE_CHEVRON,
+        '#ef4444',
+        '#ffffff',
+        moveAngle
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x + px * (railOffset * sign),
+        y + py * (railOffset * sign),
+        0,
+        0,
+        4.6,
+        0.24,
+        SHAPE_DIAMOND,
+        '#fca5a5',
+        '#ffffff',
+        moveAngle,
+        0
+      );
       return;
     }
 
     if (resolved === 'magnus_violet_flame') {
       // Billowing purple/magenta dragon-fire plume + curling outer flame tongues + hot embers
-      this.allocParticle(LAYER_UNDER, x + px * (wave * 0.65), y + py * (wave * 0.65), -vx * 0.11 + px * sign * 35, -vy * 0.11 + py * sign * 35, 13.0, 0.44, SHAPE_FLAME_DROP, '#9333ea', '#f0abfc', moveAngle + Math.PI + sign * 0.2, 2, 0.92, 6, 1.45);
-      this.allocParticle(LAYER_UNDER, x, y, -vx * 0.15, -vy * 0.15, 9.5, 0.34, SHAPE_FLAME_DROP, '#f43f5e', '#ffffff', moveAngle + Math.PI, 0, 0.92, 3, 1.5);
-      this.allocParticle(LAYER_UNDER, x - px * (wave * 0.5), y - py * (wave * 0.5), -vx * 0.08 - px * sign * 28, -vy * 0.08 - py * sign * 28, 6.4, 0.36, SHAPE_SHARD, '#e879f9', '#ffffff', moveAngle, 8);
+      this.allocParticle(
+        LAYER_UNDER,
+        x + px * (wave * 0.65),
+        y + py * (wave * 0.65),
+        -vx * 0.11 + px * sign * 35,
+        -vy * 0.11 + py * sign * 35,
+        13.0,
+        0.44,
+        SHAPE_FLAME_DROP,
+        '#9333ea',
+        '#f0abfc',
+        moveAngle + Math.PI + sign * 0.2,
+        2,
+        0.92,
+        6,
+        1.45
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x,
+        y,
+        -vx * 0.15,
+        -vy * 0.15,
+        9.5,
+        0.34,
+        SHAPE_FLAME_DROP,
+        '#f43f5e',
+        '#ffffff',
+        moveAngle + Math.PI,
+        0,
+        0.92,
+        3,
+        1.5
+      );
+      this.allocParticle(
+        LAYER_UNDER,
+        x - px * (wave * 0.5),
+        y - py * (wave * 0.5),
+        -vx * 0.08 - px * sign * 28,
+        -vy * 0.08 - py * sign * 28,
+        6.4,
+        0.36,
+        SHAPE_SHARD,
+        '#e879f9',
+        '#ffffff',
+        moveAngle,
+        8
+      );
       return;
     }
 
     // Default: magnus_cyan — Crisp dual-layer neon cyan slipstream + vortex chevrons
-    this.allocParticle(LAYER_UNDER, x, y, -vx * 0.06, -vy * 0.06, 9.5, 0.34, SHAPE_CIRCLE, '#00e5ff', '#e0f2fe', 0, 0, 0.93, 2);
-    this.allocParticle(LAYER_UNDER, x + px * (wave * 0.45), y + py * (wave * 0.45), -vx * 0.09, -vy * 0.09, 6.2, 0.28, SHAPE_CHEVRON, '#38bdf8', '#ffffff', moveAngle, 0);
+    this.allocParticle(
+      LAYER_UNDER,
+      x,
+      y,
+      -vx * 0.06,
+      -vy * 0.06,
+      9.5,
+      0.34,
+      SHAPE_CIRCLE,
+      '#00e5ff',
+      '#e0f2fe',
+      0,
+      0,
+      0.93,
+      2
+    );
+    this.allocParticle(
+      LAYER_UNDER,
+      x + px * (wave * 0.45),
+      y + py * (wave * 0.45),
+      -vx * 0.09,
+      -vy * 0.09,
+      6.2,
+      0.28,
+      SHAPE_CHEVRON,
+      '#38bdf8',
+      '#ffffff',
+      moveAngle,
+      0
+    );
   }
 
   public emitGoalExplosion(
@@ -1076,7 +1389,21 @@ export class VFXRegistry {
         const pvx = -Math.cos(ang) * inSpd - Math.sin(ang) * tangSpd;
         const pvy = -Math.sin(ang) * inSpd + Math.cos(ang) * tangSpd;
         const col = i % 2 === 0 ? '#a855f7' : '#e879f9';
-        this.allocParticle(LAYER_OVER, px, py, pvx, pvy, 6.2 + (i % 3) * 1.6, 1.28, SHAPE_STAR4, col, '', ang, 6, 0.98);
+        this.allocParticle(
+          LAYER_OVER,
+          px,
+          py,
+          pvx,
+          pvy,
+          6.2 + (i % 3) * 1.6,
+          1.28,
+          SHAPE_STAR4,
+          col,
+          '',
+          ang,
+          6,
+          0.98
+        );
       }
 
       // Stage 2 (delay = 1.35s -> tick ~81..90): Blinding supernova gold/violet detonation
@@ -1108,7 +1435,24 @@ export class VFXRegistry {
         const spd = 165 + (i % 5) * 62;
         const col = i % 3 === 0 ? '#ffd700' : i % 3 === 1 ? '#a855f7' : '#38bdf8';
         const shape = i % 2 === 0 ? SHAPE_STAR4 : SHAPE_DIAMOND;
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 8.2 + (i % 3) * 2.5, 0.92, shape, col, '', ang, 6, 0.94, 0, 1, 1.36);
+        this.allocParticle(
+          LAYER_OVER,
+          x,
+          y,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd,
+          8.2 + (i % 3) * 2.5,
+          0.92,
+          shape,
+          col,
+          '',
+          ang,
+          6,
+          0.94,
+          0,
+          1,
+          1.36
+        );
       }
       return;
     }
@@ -1141,7 +1485,21 @@ export class VFXRegistry {
         const ang = (Math.PI * 2 * i) / 48;
         const spd = 185 + (i % 4) * 65;
         const col = i % 3 === 0 ? '#facc15' : i % 3 === 1 ? '#38bdf8' : '#818cf8';
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 8.2 + (i % 3) * 2.2, 0.72, SHAPE_BOLT, col, '', ang, 8, 0.93);
+        this.allocParticle(
+          LAYER_OVER,
+          x,
+          y,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd,
+          8.2 + (i % 3) * 2.2,
+          0.72,
+          SHAPE_BOLT,
+          col,
+          '',
+          ang,
+          8,
+          0.93
+        );
       }
       return;
     }
@@ -1201,14 +1559,67 @@ export class VFXRegistry {
       this.allocRing(LAYER_OVER, x, y, 16, 155, 8, 0.44, '#00e5ff', 8, false, 0.3, 0, 0, 2.8);
       this.allocRing(LAYER_UNDER, x, y, 22, 265, 6, 0.72, '#38bdf8', 8, false, 0.14, 0, 0.39, -2.2);
       this.allocRing(LAYER_OVER, x, y, 18, 225, 7, 0.65, '#a855f7', 8, false, 0.18, 0.58, 0, 2.5);
-      this.allocRing(LAYER_UNDER, x, y, 16, 290, 5.5, 0.85, '#00e5ff', 4, false, 0, 0.58, 0.785, -1.8);
-      this.allocBeam(LAYER_OVER, x - 75, y - 75, x + 75, y + 75, 0, 0, 7.5, 0.95, '#00e5ff', '#e0f2fe');
-      this.allocBeam(LAYER_OVER, x + 75, y - 75, x - 75, y + 75, 0, 0, 7.5, 0.95, '#a855f7', '#f5d0fe');
+      this.allocRing(
+        LAYER_UNDER,
+        x,
+        y,
+        16,
+        290,
+        5.5,
+        0.85,
+        '#00e5ff',
+        4,
+        false,
+        0,
+        0.58,
+        0.785,
+        -1.8
+      );
+      this.allocBeam(
+        LAYER_OVER,
+        x - 75,
+        y - 75,
+        x + 75,
+        y + 75,
+        0,
+        0,
+        7.5,
+        0.95,
+        '#00e5ff',
+        '#e0f2fe'
+      );
+      this.allocBeam(
+        LAYER_OVER,
+        x + 75,
+        y - 75,
+        x - 75,
+        y + 75,
+        0,
+        0,
+        7.5,
+        0.95,
+        '#a855f7',
+        '#f5d0fe'
+      );
       for (let i = 0; i < 48; i++) {
         const ang = (Math.PI * 2 * i) / 48;
         const spd = 145 + (i % 4) * 52;
         const col = i % 2 === 0 ? '#00e5ff' : '#a855f7';
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 8.5, 0.9, SHAPE_HEX, col, '', ang, 4, 0.94);
+        this.allocParticle(
+          LAYER_OVER,
+          x,
+          y,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd,
+          8.5,
+          0.9,
+          SHAPE_HEX,
+          col,
+          '',
+          ang,
+          4,
+          0.94
+        );
       }
       return;
     }
@@ -1221,7 +1632,19 @@ export class VFXRegistry {
       for (let b = 0; b < 8; b++) {
         const ang = (Math.PI * b) / 4;
         const col = b % 3 === 0 ? '#f43f5e' : b % 3 === 1 ? '#facc15' : '#00e5ff';
-        this.allocBeam(LAYER_OVER, x, y, x + Math.cos(ang) * 170, y + Math.sin(ang) * 170, Math.cos(ang) * 90, Math.sin(ang) * 90, 7.0, 0.42, col, '');
+        this.allocBeam(
+          LAYER_OVER,
+          x,
+          y,
+          x + Math.cos(ang) * 170,
+          y + Math.sin(ang) * 170,
+          Math.cos(ang) * 90,
+          Math.sin(ang) * 90,
+          7.0,
+          0.42,
+          col,
+          ''
+        );
       }
       const voxelPalette = ['#f43f5e', '#facc15', '#00e5ff', '#22c55e', '#a855f7'] as const;
       for (let i = 0; i < 72; i++) {
@@ -1229,7 +1652,21 @@ export class VFXRegistry {
         const spd = 135 + (i % 5) * 54;
         const col = voxelPalette[i % voxelPalette.length]!;
         const size = 6.5 + (i % 4) * 3.0;
-        this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, size, 0.95, SHAPE_SQUARE, col, '', 0, 0, 0.93);
+        this.allocParticle(
+          LAYER_OVER,
+          x,
+          y,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd,
+          size,
+          0.95,
+          SHAPE_SQUARE,
+          col,
+          '',
+          0,
+          0,
+          0.93
+        );
       }
       return;
     }
@@ -1257,7 +1694,21 @@ export class VFXRegistry {
       const ang = (Math.PI * 2 * i) / 52;
       const spd = 150 + (i % 4) * 52;
       const col = i % 2 === 0 ? '#00e5ff' : '#38bdf8';
-      this.allocParticle(LAYER_OVER, x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 7.2 + (i % 3) * 1.8, 0.8, i % 3 === 0 ? SHAPE_CHEVRON : SHAPE_CIRCLE, col, '', ang, 0, 0.94);
+      this.allocParticle(
+        LAYER_OVER,
+        x,
+        y,
+        Math.cos(ang) * spd,
+        Math.sin(ang) * spd,
+        7.2 + (i % 3) * 1.8,
+        0.8,
+        i % 3 === 0 ? SHAPE_CHEVRON : SHAPE_CIRCLE,
+        col,
+        '',
+        ang,
+        0,
+        0.94
+      );
     }
   }
 
@@ -1358,7 +1809,11 @@ export class VFXRegistry {
   }
 
   private renderLayer(ctx: CanvasRenderingContext2D, targetLayer: number): void {
-    if (this.activeRingCount === 0 && this.activeBeamCount === 0 && this.activeParticleCount === 0) {
+    if (
+      this.activeRingCount === 0 &&
+      this.activeBeamCount === 0 &&
+      this.activeParticleCount === 0
+    ) {
       return;
     }
 
@@ -1518,7 +1973,13 @@ export class VFXRegistry {
     ctx.lineTo(b.x2, b.y2);
   }
 
-  private traceBolt(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, angle: number): void {
+  private traceBolt(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    s: number,
+    angle: number
+  ): void {
     const c = Math.cos(angle);
     const sn = Math.sin(angle);
     ctx.beginPath();
@@ -1528,7 +1989,13 @@ export class VFXRegistry {
     ctx.lineTo(x + s * c + s * 0.28 * sn, y + s * sn - s * 0.28 * c);
   }
 
-  private traceChevron(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, angle: number): void {
+  private traceChevron(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    s: number,
+    angle: number
+  ): void {
     const c = Math.cos(angle);
     const sn = Math.sin(angle);
     const wing = s * 0.85;
@@ -1761,8 +2228,18 @@ export function renderStaticCosmeticThumbnail(
 
   if (category === 'goal_explosion') {
     thumbnailVfxRegistry.emitGoalExplosion(width * 0.5, height * 0.5, skinId, 1, 1);
-    const warmup = skinId === 'explosion_supernova' ? 0.42 : skinId === 'explosion_holo_emblem' ? 0.65 : 0.22;
-    renderPreviewCanvasStep(thumbnailVfxRegistry, ctx, width, height, category, skinId, warmup, warmup);
+    const warmup =
+      skinId === 'explosion_supernova' ? 0.42 : skinId === 'explosion_holo_emblem' ? 0.65 : 0.22;
+    renderPreviewCanvasStep(
+      thumbnailVfxRegistry,
+      ctx,
+      width,
+      height,
+      category,
+      skinId,
+      warmup,
+      warmup
+    );
     return;
   }
 
@@ -1784,7 +2261,16 @@ export function renderStaticCosmeticThumbnail(
       }
       thumbnailVfxRegistry.update(stepDt);
     } else {
-      renderPreviewCanvasStep(thumbnailVfxRegistry, ctx, width, height, category, skinId, tSec, stepDt);
+      renderPreviewCanvasStep(
+        thumbnailVfxRegistry,
+        ctx,
+        width,
+        height,
+        category,
+        skinId,
+        tSec,
+        stepDt
+      );
     }
   }
 }

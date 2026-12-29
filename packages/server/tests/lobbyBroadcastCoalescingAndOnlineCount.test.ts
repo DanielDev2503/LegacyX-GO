@@ -2,7 +2,11 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { performance } from 'node:perf_hooks';
-import { setupSignalingServer, registry, type SignalingServerOptions } from '../src/signalingServer.js';
+import {
+  setupSignalingServer,
+  registry,
+  type SignalingServerOptions
+} from '../src/signalingServer.js';
 import { RoomRegistry } from '../src/rooms/RoomRegistry.js';
 import { authService } from '../src/auth/AuthService.js';
 
@@ -125,7 +129,10 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
 
     const lobby = await connectClient(srv.url);
     const host = await connectClient(srv.url);
-    cleanups.push(() => lobby.ws.close(), () => host.ws.close());
+    cleanups.push(
+      () => lobby.ws.close(),
+      () => host.ws.close()
+    );
 
     lobby.drain();
 
@@ -153,7 +160,10 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
 
     // Wait for the coalesced broadcast containing the final room name
     const finalBroadcast = await lobby.waitFor(
-      (m) => m.type === 'room_list' && Array.isArray(m.rooms) && m.rooms.some((r: any) => r.name === 'Burst Room 49'),
+      (m) =>
+        m.type === 'room_list' &&
+        Array.isArray(m.rooms) &&
+        m.rooms.some((r: any) => r.name === 'Burst Room 49'),
       2000
     );
     // Allow one extra debounce window to ensure no trailing burst arrives
@@ -182,7 +192,9 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     );
 
     // Host creates Room A -> removed from lobbySubscribers
-    host.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Room A', stadiumId: 'mediano', maxPlayers: 6 }));
+    host.ws.send(
+      JSON.stringify({ type: 'CREATE_ROOM', name: 'Room A', stadiumId: 'mediano', maxPlayers: 6 })
+    );
     const createdA = await host.waitFor((m) => m.type === 'ROOM_CREATED');
     const roomAId = createdA.roomId as string;
 
@@ -197,9 +209,13 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     guest.drain();
 
     // Host2 creates and updates Room B while host and guest are in Room A
-    host2.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'Room B', stadiumId: 'mediano', maxPlayers: 6 }));
+    host2.ws.send(
+      JSON.stringify({ type: 'CREATE_ROOM', name: 'Room B', stadiumId: 'mediano', maxPlayers: 6 })
+    );
     const createdB = await host2.waitFor((m) => m.type === 'ROOM_CREATED');
-    host2.ws.send(JSON.stringify({ type: 'UPDATE_ROOM', roomId: createdB.roomId, name: 'Room B Updated' }));
+    host2.ws.send(
+      JSON.stringify({ type: 'UPDATE_ROOM', roomId: createdB.roomId, name: 'Room B Updated' })
+    );
 
     // Lobby client receives the broadcast
     const lobbyMsg = await lobby.waitFor(
@@ -228,7 +244,9 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
 
     // Subsequent update reaches host again now that it joined lobby
     host.drain();
-    host2.ws.send(JSON.stringify({ type: 'UPDATE_ROOM', roomId: createdB.roomId, name: 'Room B Final' }));
+    host2.ws.send(
+      JSON.stringify({ type: 'UPDATE_ROOM', roomId: createdB.roomId, name: 'Room B Final' })
+    );
     const hostAfterJoinLobby = await host.waitFor(
       (m) => m.type === 'room_list' && m.rooms.some((r: any) => r.name === 'Room B Final')
     );
@@ -259,10 +277,24 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
   it('maintains O(1) getRealOnlineCount accurately across connect, IDENTIFY, AUTH_SESSION, AUTH_LOGOUT, SESSION_REPLACED, error, and close without scanning wss.clients', async () => {
     vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
       if (token === 'tok-u1') {
-        return { id: 'u1', username: 'U1', email: 'u1@test.dev', role: 'jugador', isVerified: true, nameChanged: false } as any;
+        return {
+          id: 'u1',
+          username: 'U1',
+          email: 'u1@test.dev',
+          role: 'jugador',
+          isVerified: true,
+          nameChanged: false
+        } as any;
       }
       if (token === 'tok-u2') {
-        return { id: 'u2', username: 'U2', email: 'u2@test.dev', role: 'jugador', isVerified: true, nameChanged: false } as any;
+        return {
+          id: 'u2',
+          username: 'U2',
+          email: 'u2@test.dev',
+          role: 'jugador',
+          isVerified: true,
+          nameChanged: false
+        } as any;
       }
       return null;
     });
@@ -276,7 +308,11 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     const c1 = await connectClient(srv.url);
     const c2 = await connectClient(srv.url);
     const c3 = await connectClient(srv.url);
-    cleanups.push(() => c1.ws.close(), () => c2.ws.close(), () => c3.ws.close());
+    cleanups.push(
+      () => c1.ws.close(),
+      () => c2.ws.close(),
+      () => c3.ws.close()
+    );
 
     iteratorSpy.mockClear();
     expect(srv.handle.getRealOnlineCount()).toBe(3);
@@ -335,7 +371,10 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
 
     const lobby = await connectClient(srv.url);
     const transient = await connectClient(srv.url);
-    cleanups.push(() => lobby.ws.close(), () => transient.ws.close());
+    cleanups.push(
+      () => lobby.ws.close(),
+      () => transient.ws.close()
+    );
 
     const purgeSpy = vi.spyOn(registry, 'purgeInactiveRooms');
 
@@ -379,9 +418,19 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
 
     const lobby = await connectClient(srv.url);
     const host = await connectClient(srv.url);
-    cleanups.push(() => lobby.ws.close(), () => host.ws.close());
+    cleanups.push(
+      () => lobby.ws.close(),
+      () => host.ws.close()
+    );
 
-    host.ws.send(JSON.stringify({ type: 'CREATE_ROOM', name: 'RTT Threshold Room', stadiumId: 'mediano', maxPlayers: 6 }));
+    host.ws.send(
+      JSON.stringify({
+        type: 'CREATE_ROOM',
+        name: 'RTT Threshold Room',
+        stadiumId: 'mediano',
+        maxPlayers: 6
+      })
+    );
     const created = await host.waitFor((m) => m.type === 'ROOM_CREATED');
     const roomId = created.roomId as string;
 
@@ -411,7 +460,8 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     hostServerSocket.isAlive = true;
 
     const updatedList = await lobby.waitFor(
-      (m) => m.type === 'room_list' && m.rooms.some((r: any) => r.id === roomId && r.hostPingMs === 40),
+      (m) =>
+        m.type === 'room_list' && m.rooms.some((r: any) => r.id === roomId && r.hostPingMs === 40),
       1000
     );
     expect(updatedList.rooms.find((r: any) => r.id === roomId)?.hostPingMs).toBe(40);
@@ -440,7 +490,10 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
       readyState: WebSocket.OPEN,
       id: i
     }));
-    const fakeIdentity = new Map<object, { userId?: string; verified?: boolean; clientSessionId?: string }>();
+    const fakeIdentity = new Map<
+      object,
+      { userId?: string; verified?: boolean; clientSessionId?: string }
+    >();
     for (let i = 0; i < fakeSockets.length; i++) {
       if (i % 3 === 0) {
         fakeIdentity.set(fakeSockets[i]!, { verified: true, userId: `user-${i % 100}` });
@@ -506,7 +559,11 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     let legacyFramesSent = 0;
     const tLegacyStart = performance.now();
     for (let m = 0; m < mutations; m++) {
-      const serialized = JSON.stringify({ type: 'room_list', rooms: JSON.parse(payload).rooms, onlineCount: totalSockets });
+      const serialized = JSON.stringify({
+        type: 'room_list',
+        rooms: JSON.parse(payload).rooms,
+        onlineCount: totalSockets
+      });
       for (let s = 0; s < totalSockets; s++) {
         if (serialized.length > 0) legacyFramesSent++;
       }
@@ -516,7 +573,11 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     // Optimized: 1 coalesced broadcast to 20 lobby subscribers
     let optimizedFramesSent = 0;
     const tOptStart = performance.now();
-    const serializedOnce = JSON.stringify({ type: 'room_list', rooms: JSON.parse(payload).rooms, onlineCount: totalSockets });
+    const serializedOnce = JSON.stringify({
+      type: 'room_list',
+      rooms: JSON.parse(payload).rooms,
+      onlineCount: totalSockets
+    });
     for (let s = 0; s < lobbyCount; s++) {
       if (serializedOnce.length > 0) optimizedFramesSent++;
     }

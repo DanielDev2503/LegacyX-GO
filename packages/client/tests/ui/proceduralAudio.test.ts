@@ -42,7 +42,8 @@ describe('Procedural Audio Synthesis and ChatBox Resizer Clamp', () => {
         if (id === 'chat-container') return boxEl;
         if (id === 'chat-resize-handle') return handleEl;
         if (id === 'chat-messages' || id === 'chatMessages') return { appendChild: vi.fn() };
-        if (id === 'chat-input' || id === 'chatInput') return { value: '', focus: vi.fn(), blur: vi.fn(), addEventListener: vi.fn() };
+        if (id === 'chat-input' || id === 'chatInput')
+          return { value: '', focus: vi.fn(), blur: vi.fn(), addEventListener: vi.fn() };
         if (id === 'chat-form' || id === 'chatForm') return { addEventListener: vi.fn() };
         return null;
       },

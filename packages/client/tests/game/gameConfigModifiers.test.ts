@@ -332,25 +332,40 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
         stroke: () => {
           recordedStrokes.push({ style: String(currentStrokeStyle), width: currentLineWidth });
         },
-        set strokeStyle(v: string) { currentStrokeStyle = v; },
-        get strokeStyle() { return currentStrokeStyle; },
-        set lineWidth(v: number) { currentLineWidth = v; },
-        get lineWidth() { return currentLineWidth; }
+        set strokeStyle(v: string) {
+          currentStrokeStyle = v;
+        },
+        get strokeStyle() {
+          return currentStrokeStyle;
+        },
+        set lineWidth(v: number) {
+          currentLineWidth = v;
+        },
+        get lineWidth() {
+          return currentLineWidth;
+        }
       };
 
-      renderer.renderPlayer(mockCtx, {
-        id: 1,
-        team: 1,
-        x: 0,
-        y: 0,
-        vx: 0,
-        vy: 0,
-        radius: 15,
-        kicking: true,
-        avatar: ''
-      }, true, false);
+      renderer.renderPlayer(
+        mockCtx,
+        {
+          id: 1,
+          team: 1,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          kicking: true,
+          avatar: ''
+        },
+        true,
+        false
+      );
 
-      expect(recordedStrokes.some(s => s.style.toLowerCase() === '#ffffff' && s.width === 2.5)).toBe(true);
+      expect(
+        recordedStrokes.some((s) => s.style.toLowerCase() === '#ffffff' && s.width === 2.5)
+      ).toBe(true);
     });
 
     it('keeps in-game menu open during active match snapshots and only auto-closes on match start transition', () => {

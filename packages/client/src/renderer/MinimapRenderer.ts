@@ -112,7 +112,10 @@ export class MinimapRenderer {
     if (settings.minimapCameraFrustum !== undefined) {
       this.cameraFrustum = settings.minimapCameraFrustum;
     }
-    if (settings.minimapPositionMode === 'bottom-center' || settings.minimapPositionMode === 'bottom-right') {
+    if (
+      settings.minimapPositionMode === 'bottom-center' ||
+      settings.minimapPositionMode === 'bottom-right'
+    ) {
       this.positionMode = settings.minimapPositionMode;
     }
     if (
@@ -204,7 +207,11 @@ export class MinimapRenderer {
     };
   }
 
-  public worldToMinimap(worldX: number, worldY: number, absolute: boolean = false): { x: number; y: number } {
+  public worldToMinimap(
+    worldX: number,
+    worldY: number,
+    absolute: boolean = false
+  ): { x: number; y: number } {
     const rel = MinimapRenderer.projectCoordinates(
       worldX,
       worldY,
@@ -222,11 +229,19 @@ export class MinimapRenderer {
     return rel;
   }
 
-  public project(worldX: number, worldY: number, absolute: boolean = false): { x: number; y: number } {
+  public project(
+    worldX: number,
+    worldY: number,
+    absolute: boolean = false
+  ): { x: number; y: number } {
     return this.worldToMinimap(worldX, worldY, absolute);
   }
 
-  private projectScratch(worldX: number, worldY: number, absolute: boolean = false): { x: number; y: number } {
+  private projectScratch(
+    worldX: number,
+    worldY: number,
+    absolute: boolean = false
+  ): { x: number; y: number } {
     const halfW = this.stadium.halfWidth;
     const halfH = this.stadium.halfHeight;
     const u = (worldX + halfW) / (this.stadium.width || 1);
@@ -239,7 +254,11 @@ export class MinimapRenderer {
     return this.scratchPoint;
   }
 
-  public worldToMinimapClamped(worldX: number, worldY: number, absolute: boolean = false): { x: number; y: number } {
+  public worldToMinimapClamped(
+    worldX: number,
+    worldY: number,
+    absolute: boolean = false
+  ): { x: number; y: number } {
     const p = this.worldToMinimap(worldX, worldY, absolute);
     const minX = absolute ? this.x : 0;
     const maxX = absolute ? this.x + this.width : this.width;
@@ -275,7 +294,8 @@ export class MinimapRenderer {
       return;
     }
 
-    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    const ctx = canvas.getContext('2d') as
+      CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (!ctx) return;
 
     ctx.clearRect(0, 0, w, h);
@@ -323,7 +343,10 @@ export class MinimapRenderer {
 
     const goalSize = this.stadium.goalHalfHeight * 2;
     const goalMouthH = Math.max(8, Math.round(goalSize * (h / (this.stadium.height || 1))));
-    const goalDepthPx = Math.max(3, Math.round(this.stadium.goalDepth * (w / (this.stadium.width || 1))));
+    const goalDepthPx = Math.max(
+      3,
+      Math.round(this.stadium.goalDepth * (w / (this.stadium.width || 1)))
+    );
     const goalY = Math.round((h - goalMouthH) / 2);
 
     ctx.beginPath();
@@ -349,24 +372,40 @@ export class MinimapRenderer {
     viewportWidth?: number,
     viewportHeight?: number
   ): void {
-    const isEnabled = settings?.minimapEnabled !== undefined ? settings.minimapEnabled : this.enabled;
+    const isEnabled =
+      settings?.minimapEnabled !== undefined ? settings.minimapEnabled : this.enabled;
     if (!isEnabled) return;
 
-    if (settings?.minimapSize !== undefined && settings.minimapSize !== this.width && settings.minimapSize > 0) {
+    if (
+      settings?.minimapSize !== undefined &&
+      settings.minimapSize !== this.width &&
+      settings.minimapSize > 0
+    ) {
       this.setSize(settings.minimapSize);
     }
 
-    if (!this.cachedCanvas || this.cachedStadium !== this.stadium || this.cachedWidth !== this.width) {
+    if (
+      !this.cachedCanvas ||
+      this.cachedStadium !== this.stadium ||
+      this.cachedWidth !== this.width
+    ) {
       this.cachePitch();
     }
 
-    const currentOpacity = settings?.minimapOpacity !== undefined ? settings.minimapOpacity : this.opacity;
-    const showFrustum = settings?.minimapCameraFrustum !== undefined ? settings.minimapCameraFrustum : this.cameraFrustum;
+    const currentOpacity =
+      settings?.minimapOpacity !== undefined ? settings.minimapOpacity : this.opacity;
+    const showFrustum =
+      settings?.minimapCameraFrustum !== undefined
+        ? settings.minimapCameraFrustum
+        : this.cameraFrustum;
 
-    const screenW = viewportWidth !== undefined ? viewportWidth : (ctx.canvas ? ctx.canvas.width : 800);
-    const screenH = viewportHeight !== undefined ? viewportHeight : (ctx.canvas ? ctx.canvas.height : 600);
+    const screenW =
+      viewportWidth !== undefined ? viewportWidth : ctx.canvas ? ctx.canvas.width : 800;
+    const screenH =
+      viewportHeight !== undefined ? viewportHeight : ctx.canvas ? ctx.canvas.height : 600;
     const settingsMode =
-      settings?.minimapPositionMode === 'bottom-center' || settings?.minimapPositionMode === 'bottom-right'
+      settings?.minimapPositionMode === 'bottom-center' ||
+      settings?.minimapPositionMode === 'bottom-right'
         ? settings.minimapPositionMode
         : undefined;
     const rect = this.computeRect(screenW, screenH, settingsMode, settings?.minimapBottomMargin);
@@ -459,7 +498,8 @@ export class MinimapRenderer {
         const px = Math.max(this.x + 2, Math.min(this.x + this.width - 2, p.x));
         const py = Math.max(this.y + 2, Math.min(this.y + this.height - 2, p.y));
 
-        const isLocal = localPlayerId !== null && localPlayerId !== undefined && disc.id === localPlayerId;
+        const isLocal =
+          localPlayerId !== null && localPlayerId !== undefined && disc.id === localPlayerId;
 
         if (isLocal) {
           ctx.save();
