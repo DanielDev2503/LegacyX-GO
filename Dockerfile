@@ -24,6 +24,7 @@ COPY packages/core ./packages/core
 COPY packages/server ./packages/server
 COPY packages/client ./packages/client
 COPY packages/desktop ./packages/desktop
+COPY scripts ./scripts
 COPY supabase ./supabase
 COPY ["video intro", "./video intro"]
 COPY ["musica", "./musica"]
@@ -48,7 +49,7 @@ ARG VITE_ADMOB_ANDROID_REWARDED_ID
 RUN npm run build -w @legacyx/core
 RUN node -e "import('/app/packages/core/dist/index.js').then(() => console.log('CORE_ESM_OK'))"
 RUN npm run check -w @legacyx/core && npm run check -w @legacyx/server && npm run check -w @legacyx/client
-RUN npm run test -w @legacyx/core && npm run test -w @legacyx/server && npm run test -w @legacyx/client
+RUN NODE_ENV=test npm run test -w @legacyx/core && NODE_ENV=test npm run test -w @legacyx/server && NODE_ENV=test npm run test -w @legacyx/client
 RUN npm run build -w @legacyx/server
 RUN npm run build -w @legacyx/client
 
