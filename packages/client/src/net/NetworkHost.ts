@@ -81,6 +81,9 @@ export class NetworkHost {
   private peerToPlayerId = new Map<string, number>();
   private pendingNicknames = new Map<string, string>();
   private pendingPeerAuth = new Map<string, { userId: string | null; isGuest: boolean }>();
+  private pendingPeerJoins = new Set<string>();
+  private peerSignalQueues = new Map<string, Promise<void>>();
+  private isDestroyed = false;
   private players = new Map<number, PlayerInfo>();
   private bannedPeerIds = new Set<string>();
   private welcomedPeers = new Set<string>();
@@ -226,6 +229,7 @@ export class NetworkHost {
     };
 
     this.boundOnPeerJoined = async (msg) => {
+      if (this.isDestroyed) return;
       const peerId = msg.peerId as string;
       if (!peerId || this.bannedPeerIds.has(peerId)) {
         return;
@@ -244,20 +248,47 @@ export class NetworkHost {
         userId: verifiedUserId,
         isGuest: verifiedIsGuest
       });
+      if (this.pendingPeerJoins.has(peerId)) {
+        return;
+      }
       const existingPeer = this.peers.get(peerId);
       if (existingPeer && existingPeer.linkState !== 'closed' && existingPeer.linkState !== 'failed') {
         return;
       }
-      await this.signaling.whenIceReady();
-      await this.initiatePeerConnection(peerId);
+      this.pendingPeerJoins.add(peerId);
+      try {
+        await this.signaling.whenIceReady();
+        if (this.isDestroyed || this.bannedPeerIds.has(peerId)) {
+          return;
+        }
+        const currentPeer = this.peers.get(peerId);
+        if (currentPeer && currentPeer.linkState !== 'closed' && currentPeer.linkState !== 'failed') {
+          return;
+        }
+        await this.initiatePeerConnection(peerId);
+      } finally {
+        this.pendingPeerJoins.delete(peerId);
+      }
     };
 
-    this.boundOnSignal = async (msg) => {
+    this.boundOnSignal = (msg) => {
+      if (this.isDestroyed) return;
       const fromPeerId = (msg.fromPeerId ?? msg.senderPeerId ?? msg.fromId) as string;
-      const peer = this.peers.get(fromPeerId);
-      if (peer) {
-        await peer.handleSignal(msg.data ?? msg);
-      }
+      if (!fromPeerId) return;
+
+      const prevQueue = this.peerSignalQueues.get(fromPeerId) ?? Promise.resolve();
+      const nextQueue = prevQueue
+        .then(async () => {
+          if (this.isDestroyed) return;
+          const peer = this.peers.get(fromPeerId);
+          if (peer) {
+            await peer.handleSignal(msg.data ?? msg);
+          }
+        })
+        .catch((err) => {
+          console.warn(`[NetworkHost] Error handling signal from peer ${fromPeerId}:`, err);
+        });
+      this.peerSignalQueues.set(fromPeerId, nextQueue);
     };
 
     this.boundOnRtcPingSignal = async (msg) => {
@@ -456,6 +487,14 @@ export class NetworkHost {
   }
 
   private async initiatePeerConnection(peerId: string): Promise<void> {
+    if (this.isDestroyed) return;
+    const previousPeer = this.peers.get(peerId);
+    if (previousPeer) {
+      this.peers.delete(peerId);
+      this.peerSignalQueues.delete(peerId);
+      previousPeer.close();
+    }
+
     const peer = new PeerConnection({
       peerId,
       isInitiator: true,
@@ -544,12 +583,23 @@ export class NetworkHost {
         });
       },
       onDisconnected: () => {
-        this.handlePeerDisconnect(peerId);
+        if (this.peers.get(peerId) === peer) {
+          this.handlePeerDisconnect(peerId);
+        }
       }
     });
 
     this.peers.set(peerId, peer);
-    await peer.createOffer();
+    try {
+      await peer.createOffer();
+    } catch (err) {
+      console.warn(`[NetworkHost] Failed to create WebRTC offer for peer ${peerId}:`, err);
+      if (this.peers.get(peerId) === peer) {
+        this.peers.delete(peerId);
+        this.peerSignalQueues.delete(peerId);
+      }
+      peer.close();
+    }
   }
 
   private handleReliableMessage(peerId: string, msg: Record<string, unknown>): void {
@@ -1086,6 +1136,7 @@ export class NetworkHost {
         peer.close();
       }
     }
+    this.peerSignalQueues.delete(peerId);
     this.pendingNicknames.delete(peerId);
     this.pendingPeerAuth.delete(peerId);
     this.welcomedPeers.delete(peerId);
@@ -1451,7 +1502,10 @@ export class NetworkHost {
   }
 
   public destroy(): void {
+    this.isDestroyed = true;
     this.cleanupSignalingListeners();
+    this.pendingPeerJoins.clear();
+    this.peerSignalQueues.clear();
     this.activeGoalScorerId = null;
     for (const [timer, deferredPeer] of this.pendingClosePeers.entries()) {
       clearTimeout(timer);
