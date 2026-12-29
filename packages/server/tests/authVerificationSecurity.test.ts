@@ -18,11 +18,13 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     NODE_ENV: process.env.NODE_ENV,
     BREVO_API_KEY: process.env.BREVO_API_KEY,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
-    SUPABASE_URL: process.env.SUPABASE_URL
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    MATCH_TOKEN_SECRET: process.env.MATCH_TOKEN_SECRET
   };
 
   beforeEach(() => {
     process.env.NODE_ENV = 'production';
+    process.env.MATCH_TOKEN_SECRET = 'test-match-token-secret-auth-verification';
     process.env.BREVO_API_KEY = '';
     process.env.RESEND_API_KEY = '';
   });
@@ -33,13 +35,17 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     process.env.BREVO_API_KEY = originalEnv.BREVO_API_KEY;
     process.env.RESEND_API_KEY = originalEnv.RESEND_API_KEY;
     process.env.SUPABASE_URL = originalEnv.SUPABASE_URL;
+    if (originalEnv.MATCH_TOKEN_SECRET === undefined) delete process.env.MATCH_TOKEN_SECRET;
+    else process.env.MATCH_TOKEN_SECRET = originalEnv.MATCH_TOKEN_SECRET;
     vi.restoreAllMocks();
   });
 
   it('register does not return verificationCode or log it when email provider keys are unset', async () => {
     let generatedCode = '';
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes('/rest/v1/rpc/check_account_availability')) {
@@ -68,16 +74,20 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     expect(JSON.stringify(res)).not.toContain(generatedCode);
 
     const allLogs = [
+      ...logSpy.mock.calls.flat().map(String),
       ...infoSpy.mock.calls.flat().map(String),
-      ...warnSpy.mock.calls.flat().map(String)
+      ...warnSpy.mock.calls.flat().map(String),
+      ...errorSpy.mock.calls.flat().map(String)
     ].join('\n');
     expect(allLogs).not.toContain(generatedCode);
   });
 
   it('resendVerificationCode does not return verificationCode or log it when email delivery fails', async () => {
     let refreshedCode = '';
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes('/auth/v1/resend')) {
@@ -101,8 +111,10 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     expect(JSON.stringify(res)).not.toContain(refreshedCode);
 
     const allLogs = [
+      ...logSpy.mock.calls.flat().map(String),
       ...infoSpy.mock.calls.flat().map(String),
-      ...warnSpy.mock.calls.flat().map(String)
+      ...warnSpy.mock.calls.flat().map(String),
+      ...errorSpy.mock.calls.flat().map(String)
     ].join('\n');
     expect(allLogs).not.toContain(refreshedCode);
   });

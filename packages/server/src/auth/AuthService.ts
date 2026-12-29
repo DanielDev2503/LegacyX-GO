@@ -1,8 +1,14 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { RankedParticipantStat } from '@legacyx/core';
 
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
 export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
+
+const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
+
+export function isValidUserRole(role: unknown): role is UserRole {
+  return typeof role === 'string' && VALID_USER_ROLES.has(role as UserRole);
+}
 
 export const RANKED_GUEST_REJECT_MESSAGE =
   'Esta sala es Clasificatoria. Debes iniciar sesión con una cuenta verificada para entrar.';
@@ -106,6 +112,23 @@ const MAX_RANKED_DURATION_SECONDS = 7200;
 const MAX_RANKED_SCORE = 100;
 const MAX_RANKED_SAVES = 300;
 const MAX_RANKED_PARTICIPANTS = 30;
+export const MATCH_TOKEN_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+
+let devFallbackMatchTokenSecret: string | null = null;
+
+function resolveMatchTokenSecret(): string {
+  const configured = (process.env.MATCH_TOKEN_SECRET || '').trim();
+  if (configured) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('MATCH_TOKEN_SECRET environment variable is required in production.');
+  }
+  if (!devFallbackMatchTokenSecret) {
+    devFallbackMatchTokenSecret = randomBytes(32).toString('hex');
+  }
+  return devFallbackMatchTokenSecret;
+}
 
 export function validateRankedMatchReport(
   report: RankedMatchReportInput,
@@ -343,8 +366,7 @@ export class AuthService {
       process.env.SUPABASE_ANON_KEY ||
       DEFAULT_SUPABASE_PUBLISHABLE_KEY;
     this.serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-    this.tokenSecret =
-      process.env.MATCH_TOKEN_SECRET || 'legacyx_go_ranked_match_token_hmac_v1';
+    this.tokenSecret = resolveMatchTokenSecret();
     this.superadminIdentifiers = new Set(
       (process.env.SUPERADMIN_IDENTIFIERS || '')
         .split(',')
@@ -354,17 +376,24 @@ export class AuthService {
   }
 
   private buildHeaders(bearerToken?: string, useServiceRole: boolean = false): Record<string, string> {
+    const cleanBearer = typeof bearerToken === 'string' ? bearerToken.trim() : undefined;
+    const allowServiceFallback = bearerToken === undefined && useServiceRole && Boolean(this.serviceRoleKey);
     const key = useServiceRole && this.serviceRoleKey ? this.serviceRoleKey : this.apiKey;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       apikey: key
     };
-    if (bearerToken) {
-      headers.Authorization = `Bearer ${bearerToken}`;
-    } else if (useServiceRole && this.serviceRoleKey) {
+    if (cleanBearer) {
+      headers.Authorization = `Bearer ${cleanBearer}`;
+    } else if (allowServiceFallback) {
       headers.Authorization = `Bearer ${this.serviceRoleKey}`;
     }
     return headers;
+  }
+
+  private normalizeBearer(bearerToken?: string | null): string | undefined {
+    const clean = typeof bearerToken === 'string' ? bearerToken.trim() : '';
+    return clean || undefined;
   }
 
   private generateSixDigitCode(): string {
@@ -475,14 +504,15 @@ export class AuthService {
       'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
     const baseSelect = 'id,username,display_name,email,role,is_verified,name_changed';
 
+    const cleanBearer = this.normalizeBearer(bearerToken);
     let profileRes = await fetch(
       `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${extendedSelect}`,
-      { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) }
+      { headers: this.buildHeaders(cleanBearer, Boolean(this.serviceRoleKey)) }
     );
     if (!profileRes.ok && profileRes.status === 400) {
       profileRes = await fetch(
         `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${baseSelect}`,
-        { headers: this.buildHeaders(bearerToken, Boolean(this.serviceRoleKey)) }
+        { headers: this.buildHeaders(cleanBearer, Boolean(this.serviceRoleKey)) }
       );
     }
     if (!profileRes.ok) return null;
@@ -784,7 +814,7 @@ export class AuthService {
         return {
           success: false,
           requiresVerification: true,
-          error: 'Tu cuenta aún no está verificada. Revisa tu correo electrónico para ingresar el código de verificación.'
+          error: 'Tu cuenta aún no está verificada. Revisa tu correo electrónico para ingresar el código de verificación o solicita un reenvío.'
         };
       }
       return {
@@ -818,15 +848,16 @@ export class AuthService {
   }
 
   public async verifySession(accessToken?: string | null): Promise<UserProfileRecord | null> {
-    if (!accessToken) return null;
+    const cleanToken = String(accessToken ?? '').trim();
+    if (!cleanToken) return null;
     try {
       const userRes = await fetch(`${this.supabaseUrl}/auth/v1/user`, {
-        headers: this.buildHeaders(accessToken)
+        headers: this.buildHeaders(cleanToken)
       });
       if (!userRes.ok) return null;
       const user = (await userRes.json()) as any;
       if (!user?.id) return null;
-      const profile = await this.fetchFullProfile(user.id, accessToken);
+      const profile = await this.fetchFullProfile(user.id, cleanToken);
       if (!profile || !profile.isVerified) return null;
       return profile;
     } catch {
@@ -963,8 +994,48 @@ export class AuthService {
     }
     try {
       const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SignedMatchTokenPayload;
-      if (!parsed.roomId || !parsed.hostUserId) return null;
+      if (!parsed.roomId || !parsed.hostUserId || !Array.isArray(parsed.participantUserIds)) return null;
+      if (typeof parsed.issuedAt !== 'number' || !Number.isFinite(parsed.issuedAt)) return null;
+      const now = Date.now();
+      if (parsed.issuedAt > now || now - parsed.issuedAt > MATCH_TOKEN_MAX_AGE_MS) {
+        return null;
+      }
       return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  private async fetchAuthoritativeElos(
+    playerIds: string[],
+    bearerToken?: string
+  ): Promise<Map<string, number> | null> {
+    const uniqueIds = Array.from(new Set(playerIds.map((id) => String(id).trim()).filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      return new Map();
+    }
+    try {
+      const inList = uniqueIds.map((id) => encodeURIComponent(id)).join(',');
+      const res = await fetch(
+        `${this.supabaseUrl}/rest/v1/player_rankings?player_id=in.(${inList})&select=player_id,elo`,
+        { headers: this.buildHeaders(this.normalizeBearer(bearerToken), Boolean(this.serviceRoleKey)) }
+      );
+      if (!res.ok) {
+        return null;
+      }
+      const rows = await res.json();
+      if (!Array.isArray(rows)) {
+        return null;
+      }
+      const eloByPlayerId = new Map<string, number>();
+      for (const row of rows) {
+        const playerId = typeof row?.player_id === 'string' ? row.player_id.trim() : '';
+        const elo = Number(row?.elo);
+        if (playerId && Number.isFinite(elo)) {
+          eloByPlayerId.set(playerId, elo);
+        }
+      }
+      return eloByPlayerId;
     } catch {
       return null;
     }
@@ -980,6 +1051,7 @@ export class AuthService {
     winner: 'red' | 'blue' | 'draw';
     status?: 'COMPLETED' | 'ABORTED';
     participants: RankedParticipantStat[];
+    allowedParticipantUserIds?: string[];
     accessToken?: string;
   }): Promise<{ success: boolean; status?: string; error?: string }> {
     const verified = this.verifyMatchToken(params.matchToken);
@@ -994,41 +1066,88 @@ export class AuthService {
 
     const status = params.status === 'ABORTED' ? 'ABORTED' : 'COMPLETED';
 
-    const redPlayers = params.participants.filter((p) => p.team === 'red' && p.userId);
-    const bluePlayers = params.participants.filter((p) => p.team === 'blue' && p.userId);
-    const redAvgElo =
-      redPlayers.length > 0
-        ? redPlayers.reduce((sum, p) => sum + (p.elo ?? 1000), 0) / redPlayers.length
-        : 1000;
-    const blueAvgElo =
-      bluePlayers.length > 0
-        ? bluePlayers.reduce((sum, p) => sum + (p.elo ?? 1000), 0) / bluePlayers.length
-        : 1000;
+    let playerUpdates: Array<{
+      player_id: string;
+      won: boolean;
+      draw: boolean;
+      result: 'win' | 'loss' | 'draw';
+      elo_delta: number;
+      goals: number;
+      assists: number;
+      saves: number;
+      is_mvp: boolean;
+    }> = [];
 
-    const playerUpdates =
-      status === 'COMPLETED'
-        ? params.participants
-            .filter((p) => Boolean(p.userId))
-            .map((p) => {
-              const isDraw = params.winner === 'draw';
-              const won = !isDraw && p.team === params.winner;
-              const outcome: 'win' | 'loss' | 'draw' = isDraw ? 'draw' : won ? 'win' : 'loss';
-              const oppElo = p.team === 'red' ? blueAvgElo : redAvgElo;
-              const eloDelta = calculateEloDelta(p.elo ?? 1000, oppElo, outcome);
+    if (status === 'COMPLETED') {
+      const allowedParticipantIds = new Set<string>();
+      for (const id of verified.participantUserIds) {
+        if (typeof id === 'string' && id.trim()) {
+          allowedParticipantIds.add(id.trim());
+        }
+      }
+      if (Array.isArray(params.allowedParticipantUserIds)) {
+        for (const id of params.allowedParticipantUserIds) {
+          if (typeof id === 'string' && id.trim()) {
+            allowedParticipantIds.add(id.trim());
+          }
+        }
+      }
 
-              return {
-                player_id: p.userId,
-                won,
-                draw: isDraw,
-                result: outcome,
-                elo_delta: eloDelta,
-                goals: Math.max(0, Math.floor(p.goals || 0)),
-                assists: Math.max(0, Math.floor(p.assists || 0)),
-                saves: Math.max(0, Math.floor(p.saves || 0)),
-                is_mvp: Boolean(p.isMvp)
-              };
-            })
-        : [];
+      const activeParticipants = params.participants.filter((p) => Boolean(p && typeof p.userId === 'string'));
+      for (const p of params.participants) {
+        const uid = typeof p?.userId === 'string' ? p.userId.trim() : '';
+        if (!uid || !allowedParticipantIds.has(uid)) {
+          return {
+            success: false,
+            error: 'El reporte contiene participantes que no pertenecen a la partida verificada.'
+          };
+        }
+      }
+
+      const participantIds = activeParticipants.map((p) => p.userId.trim()).filter(Boolean);
+      const authoritativeElos = await this.fetchAuthoritativeElos(participantIds, params.accessToken);
+      if (!authoritativeElos) {
+        return {
+          success: false,
+          error: 'No se pudo obtener el ELO autoritativo de los participantes.'
+        };
+      }
+
+      const getServerElo = (userId: string): number => authoritativeElos.get(userId.trim()) ?? 1000;
+
+      const redPlayers = activeParticipants.filter((p) => p.team === 'red' && p.userId.trim());
+      const bluePlayers = activeParticipants.filter((p) => p.team === 'blue' && p.userId.trim());
+      const redAvgElo =
+        redPlayers.length > 0
+          ? redPlayers.reduce((sum, p) => sum + getServerElo(p.userId), 0) / redPlayers.length
+          : 1000;
+      const blueAvgElo =
+        bluePlayers.length > 0
+          ? bluePlayers.reduce((sum, p) => sum + getServerElo(p.userId), 0) / bluePlayers.length
+          : 1000;
+
+      playerUpdates = activeParticipants
+        .filter((p) => Boolean(p.userId.trim()))
+        .map((p) => {
+          const isDraw = params.winner === 'draw';
+          const won = !isDraw && p.team === params.winner;
+          const outcome: 'win' | 'loss' | 'draw' = isDraw ? 'draw' : won ? 'win' : 'loss';
+          const oppElo = p.team === 'red' ? blueAvgElo : redAvgElo;
+          const eloDelta = calculateEloDelta(getServerElo(p.userId), oppElo, outcome);
+
+          return {
+            player_id: p.userId.trim(),
+            won,
+            draw: isDraw,
+            result: outcome,
+            elo_delta: eloDelta,
+            goals: Math.max(0, Math.floor(p.goals || 0)),
+            assists: Math.max(0, Math.floor(p.assists || 0)),
+            saves: Math.max(0, Math.floor(p.saves || 0)),
+            is_mvp: Boolean(p.isMvp)
+          };
+        });
+    }
 
     try {
       const rpcRes = await this.callRpc<{ success: boolean; status?: string; error?: string }>(
@@ -1044,7 +1163,7 @@ export class AuthService {
           p_status: status,
           p_player_updates: playerUpdates
         },
-        params.accessToken,
+        this.normalizeBearer(params.accessToken),
         Boolean(this.serviceRoleKey)
       );
       return rpcRes;
@@ -1078,15 +1197,40 @@ export class AuthService {
     targetUsername: string;
     newRole: UserRole;
   }): Promise<{ success: boolean; error?: string }> {
+    const cleanToken = String(params.accessToken ?? '').trim();
+    if (!cleanToken) {
+      return { success: false, error: 'Token de sesión requerido.' };
+    }
+
+    const cleanUsername = typeof params.targetUsername === 'string' ? params.targetUsername.trim() : '';
+    if (!cleanUsername) {
+      return { success: false, error: 'Nombre de usuario objetivo requerido.' };
+    }
+
+    if (!isValidUserRole(params.newRole)) {
+      return {
+        success: false,
+        error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+      };
+    }
+
+    const caller = await this.verifySession(cleanToken);
+    if (!caller) {
+      return { success: false, error: 'Sesión expirada o no válida.' };
+    }
+    if (caller.role !== 'superadmin') {
+      return { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' };
+    }
+
     try {
       return await this.callRpc<{ success: boolean; error?: string }>(
         'admin_set_user_role',
         {
-          p_target_username: params.targetUsername,
+          p_target_username: cleanUsername,
           p_new_role: params.newRole
         },
-        params.accessToken,
-        Boolean(this.serviceRoleKey)
+        cleanToken,
+        false
       );
     } catch (err: any) {
       return { success: false, error: err?.message || 'Error al actualizar rol.' };
@@ -1259,40 +1403,87 @@ export class AuthService {
 
   public async grantMatchProgression(params: {
     matchToken: string;
+    roomId: string;
+    hostUserId: string;
     mode: 'casual' | 'ranked';
     durationSeconds: number;
     participants: MatchProgressionParticipant[];
   }): Promise<{ success: boolean; players?: any[]; error?: string }> {
-    if (!params.matchToken || !this.verifyMatchToken(params.matchToken)) {
+    const verified = params.matchToken ? this.verifyMatchToken(params.matchToken) : null;
+    if (!verified) {
       return { success: false, error: 'MatchToken inválido para progresión.' };
+    }
+    if (!params.roomId || verified.roomId !== params.roomId) {
+      return { success: false, error: 'MatchToken no corresponde a esta sala.' };
+    }
+    if (!params.hostUserId || verified.hostUserId !== params.hostUserId) {
+      return { success: false, error: 'MatchToken no coincide con el anfitrión autorizado.' };
+    }
+    if (typeof verified.issuedAt !== 'number' || !Number.isFinite(verified.issuedAt)) {
+      return { success: false, error: 'MatchToken inválido: marca de tiempo faltante.' };
+    }
+    const elapsedSeconds = (Date.now() - verified.issuedAt) / 1000;
+    if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 60) {
+      return { success: false, error: 'La partida debe durar al menos 60 segundos reales.' };
     }
     if (!Number.isFinite(params.durationSeconds) || params.durationSeconds < 60) {
       return { success: false, error: 'La partida debe durar al menos 60 segundos.' };
     }
+    const effectiveDurationSeconds = Math.floor(Math.min(params.durationSeconds, elapsedSeconds));
+    if (effectiveDurationSeconds < 60) {
+      return { success: false, error: 'La partida debe durar al menos 60 segundos reales.' };
+    }
+    const allowedParticipantIds = new Set(
+      Array.isArray(verified.participantUserIds)
+        ? verified.participantUserIds
+            .map((id) => (typeof id === 'string' ? id.trim() : ''))
+            .filter(Boolean)
+        : []
+    );
+    if (allowedParticipantIds.size < 2) {
+      return { success: false, error: 'MatchToken sin participantes verificados suficientes.' };
+    }
     if (!Array.isArray(params.participants) || params.participants.length < 2) {
       return { success: false, error: 'Se requieren al menos 2 participantes activos.' };
+    }
+    const seenPlayerIds = new Set<string>();
+    const dedupedParticipants: MatchProgressionParticipant[] = [];
+    for (const p of params.participants) {
+      const pid = typeof p?.playerId === 'string' ? p.playerId.trim() : '';
+      if (!pid) {
+        return { success: false, error: 'Participante inválido en el reporte de progresión.' };
+      }
+      if (!allowedParticipantIds.has(pid)) {
+        return { success: false, error: 'Uno o más participantes no pertenecen a la sala verificada.' };
+      }
+      if (seenPlayerIds.has(pid)) {
+        continue;
+      }
+      seenPlayerIds.add(pid);
+      dedupedParticipants.push({ ...p, playerId: pid });
+    }
+    if (dedupedParticipants.length < 2) {
+      return { success: false, error: 'Se requieren al menos 2 participantes verificados distintos.' };
     }
     if (!this.serviceRoleKey) {
       return { success: false, error: 'SUPABASE_SERVICE_ROLE_KEY no configurada en el servidor.' };
     }
     try {
-      const updates = params.participants
-        .filter((p) => Boolean(p.playerId))
-        .map((p) => ({
-          player_id: p.playerId,
-          won: Boolean(p.won),
-          draw: Boolean(p.draw),
-          goals: Math.max(0, Math.floor(p.goals || 0)),
-          assists: Math.max(0, Math.floor(p.assists || 0)),
-          saves: Math.max(0, Math.floor(p.saves || 0)),
-          is_mvp: Boolean(p.isMvp)
-        }));
+      const updates = dedupedParticipants.map((p) => ({
+        player_id: p.playerId,
+        won: Boolean(p.won),
+        draw: Boolean(p.draw),
+        goals: Math.max(0, Math.floor(p.goals || 0)),
+        assists: Math.max(0, Math.floor(p.assists || 0)),
+        saves: Math.max(0, Math.floor(p.saves || 0)),
+        is_mvp: Boolean(p.isMvp)
+      }));
       const res = await this.callRpc<{ success: boolean; players?: any[]; error?: string }>(
         'grant_match_progression',
         {
           p_match_token: params.matchToken,
           p_mode: params.mode,
-          p_duration_seconds: Math.round(params.durationSeconds),
+          p_duration_seconds: effectiveDurationSeconds,
           p_player_updates: updates
         },
         undefined,
@@ -1343,11 +1534,15 @@ export class AuthService {
   }
 
   public async muteUserGlobal(params: {
-    accessToken?: string;
+    accessToken: string;
     targetUsername: string;
     minutes?: number;
     reason?: string;
   }): Promise<{ success: boolean; userId?: string; expiresAt?: string; error?: string }> {
+    const accessToken = typeof params.accessToken === 'string' ? params.accessToken.trim() : '';
+    if (!accessToken) {
+      return { success: false, error: 'No autenticado.' };
+    }
     try {
       const res = await this.callRpc<any>(
         'mute_user_global',
@@ -1356,8 +1551,8 @@ export class AuthService {
           p_minutes: params.minutes ?? 30,
           p_reason: params.reason ?? ''
         },
-        params.accessToken,
-        Boolean(this.serviceRoleKey && !params.accessToken)
+        accessToken,
+        false
       );
       return {
         success: Boolean(res?.success),
