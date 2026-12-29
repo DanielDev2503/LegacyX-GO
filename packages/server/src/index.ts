@@ -35,6 +35,12 @@ import {
   injectRouteMetadata,
   injectRouteBody
 } from './seo/routeMetadata.js';
+import { buildAndroidAssetLinksPayload, tryHandleAssetLinksRequest } from './replays/assetLinks.js';
+import {
+  tryHandleReplayApiRoute,
+  tryRenderDynamicShareRouteHtml
+} from './replays/replayHttpHandlers.js';
+export { buildAndroidAssetLinksPayload };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -90,53 +96,9 @@ const gzipAsync = promisify(zlib.gzip);
 
 const MAX_STATIC_COMPRESSED_CACHE_ENTRIES = 150;
 const MAX_SSR_HTML_CACHE_ENTRIES = 128;
-const DYNAMIC_ROOM_ROUTE_RE = /^\/room\/[A-Za-z0-9_-]+$/;
 
-export class LruCache<K, V> {
-  private readonly map = new Map<K, V>();
-
-  constructor(private readonly maxEntries: number) {}
-
-  get size(): number {
-    return this.map.size;
-  }
-
-  get(key: K): V | undefined {
-    const value = this.map.get(key);
-    if (value === undefined) return undefined;
-    this.map.delete(key);
-    this.map.set(key, value);
-    return value;
-  }
-
-  set(key: K, value: V): void {
-    if (this.map.has(key)) {
-      this.map.delete(key);
-    } else if (this.map.size >= this.maxEntries) {
-      const oldestKey = this.map.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.map.delete(oldestKey);
-      }
-    }
-    this.map.set(key, value);
-  }
-
-  has(key: K): boolean {
-    return this.map.has(key);
-  }
-
-  delete(key: K): boolean {
-    return this.map.delete(key);
-  }
-
-  clear(): void {
-    this.map.clear();
-  }
-
-  keys(): IterableIterator<K> {
-    return this.map.keys();
-  }
-}
+import { LruCache } from './httpLruCache.js';
+export { LruCache };
 
 interface StaticCompressedEntry {
   br: Buffer;
@@ -971,6 +933,19 @@ export function createHttpServer(
         );
       }
 
+      if (
+        await tryHandleAssetLinksRequest(
+          parsedUrl.pathname,
+          req,
+          res,
+          normalizedDistPath,
+          applySecurityHeaders,
+          sendCompressed
+        )
+      ) {
+        return;
+      }
+
       if (req.method === 'OPTIONS' && parsedUrl.pathname.startsWith('/api/')) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
@@ -1367,6 +1342,22 @@ export function createHttpServer(
             return sendJson(res, result.success ? 200 : 400, result);
           }
 
+          if (
+            await tryHandleReplayApiRoute(
+              parsedUrl.pathname,
+              req.method,
+              req,
+              res,
+              bearer,
+              activeAuthService,
+              readJsonBody,
+              asJsonRecord,
+              sendJson
+            )
+          ) {
+            return;
+          }
+
           if (parsedUrl.pathname === '/api/media/list' && req.method === 'GET') {
             const introDir = resolveMediaDir(distPath, 'video intro');
             const musicDir = resolveMediaDir(distPath, 'musica');
@@ -1507,31 +1498,37 @@ export function createHttpServer(
         const cleanPathname = normalizePathname(parsedUrl.pathname);
         const routeKey = cleanPathname.toLowerCase();
 
-        // Dynamic /room/:id routes depend on live room player counts, so bypass the static SSR cache
-        if (!isUnknownRoute && DYNAMIC_ROOM_ROUTE_RE.test(cleanPathname)) {
-          const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
-            const r = registry.getRoomById(roomId);
-            if (!r) return undefined;
-            return {
-              id: r.id,
-              name: r.name,
-              stadiumId: r.stadiumId,
-              currentPlayers: r.currentPlayers,
-              maxPlayers: r.maxPlayers,
-              roomType: r.roomType
-            };
-          });
-          const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
-          const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
-          const injectedHtml = injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
-          return await sendCompressed(
-            req,
-            res,
-            200,
-            headers,
-            Buffer.from(injectedHtml, 'utf8'),
-            ext
+        if (!isUnknownRoute) {
+          const dynamicHtml = await tryRenderDynamicShareRouteHtml(
+            cleanPathname,
+            parsedUrl.pathname,
+            indexData.content,
+            (await loadSsrBodies(normalizedDistPath)).bodies[routeKey],
+            activeAuthService,
+            (roomId) => {
+              const r = registry.getRoomById(roomId);
+              return r
+                ? {
+                    id: r.id,
+                    name: r.name,
+                    stadiumId: r.stadiumId,
+                    currentPlayers: r.currentPlayers,
+                    maxPlayers: r.maxPlayers,
+                    roomType: r.roomType
+                  }
+                : undefined;
+            }
           );
+          if (dynamicHtml) {
+            return await sendCompressed(
+              req,
+              res,
+              200,
+              headers,
+              Buffer.from(dynamicHtml, 'utf8'),
+              ext
+            );
+          }
         }
 
         if (isUnknownRoute) {

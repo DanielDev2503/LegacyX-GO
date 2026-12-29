@@ -7,6 +7,7 @@
   import { initAnalytics, trackPageView } from './analytics/analytics.js';
   import {
     resolveAppRoute,
+    resolveReplayIdFromPath,
     resolveSeoGuideFromPath,
     resolveDevlogSlugFromPath,
     resolveTrustPageFromPath,
@@ -19,6 +20,7 @@
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
+  const replayId = $derived(resolveReplayIdFromPath(currentPath));
   const legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
   const seoGuide = $derived(
     resolveSeoGuideFromPath(currentPath) ?? {
@@ -45,6 +47,10 @@
   );
   let LegalPageComp = $state<Component<{ initialDoc?: any }> | null>(null);
   let DeleteAccountComp = $state<Component | null>(null);
+  let PublicReplayComp = $state<Component<{
+    replayId: string;
+    onNavigate?: (href: string) => void;
+  }> | null>(null);
   let NotFoundComp = $state<Component<{ pathname?: string }> | null>(null);
 
   let playLoad: Promise<void> | null = null;
@@ -53,6 +59,7 @@
   let trustLoad: Promise<void> | null = null;
   let legalLoad: Promise<void> | null = null;
   let deleteLoad: Promise<void> | null = null;
+  let replayLoad: Promise<void> | null = null;
   let notFoundLoad: Promise<void> | null = null;
 
   function ensureViewLoaded(view: AppView): void {
@@ -109,6 +116,15 @@
         .catch((err) => {
           deleteLoad = null;
           console.error('[App] Failed to load DeleteAccountPage view:', err);
+        });
+    } else if (view === 'replay' && !PublicReplayComp && !replayLoad) {
+      replayLoad = import('./ui/screens/PublicReplayPage.svelte')
+        .then((m) => {
+          PublicReplayComp = m.default;
+        })
+        .catch((err) => {
+          replayLoad = null;
+          console.error('[App] Failed to load PublicReplayPage view:', err);
         });
     } else if (view === 'notFound' && !NotFoundComp && !notFoundLoad) {
       notFoundLoad = import('./ui/screens/NotFoundPage.svelte')
@@ -239,6 +255,15 @@
       <DeleteAccountComp />
     {:else}
       <div class="route-loader"><span>Cargando...</span></div>
+    {/if}
+  {:else if appView === 'replay'}
+    {#if PublicReplayComp}
+      <PublicReplayComp replayId={replayId ?? ''} onNavigate={navigateTo} />
+    {:else}
+      <div class="route-loader is-game" aria-label="Cargando repetición">
+        <img src="/icons/logo-72.webp" alt="LegacyX-GO" width="56" height="56" />
+        <span class="loader-text">Cargando repetición...</span>
+      </div>
     {/if}
   {:else if appView === 'notFound'}
     {#if NotFoundComp}

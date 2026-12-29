@@ -65,7 +65,11 @@
   function maybeStartIntro(): void {
     if (nativeOAuthBridgeMode !== 'none') return;
     if (hasPlayedIntroThisPageLoad || showIntroOverlay || typeof window === 'undefined') return;
-    if (hasPlayDeepLinkParams(window.location.search, window.location.hash)) return;
+    if (
+      hasPlayDeepLinkParams(window.location.search, window.location.hash, window.location.pathname)
+    ) {
+      return;
+    }
     showIntroOverlay = true;
   }
 
@@ -79,6 +83,10 @@
   }
 
   if (typeof window !== 'undefined') {
+    const initialInvite = gameUI.extractRoomIdFromLocation();
+    if (initialInvite && !gameUI.pendingInviteRoomId) {
+      gameUI.pendingInviteRoomId = initialInvite;
+    }
     const bridge = initNativeOAuthBridge();
     nativeOAuthBridgeMode = bridge.mode;
     nativeOAuthDeepLink = bridge.deepLink;

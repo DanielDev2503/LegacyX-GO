@@ -790,6 +790,7 @@ export interface Database {
           red_acronym: string;
           blue_acronym: string;
           file_size_bytes: number;
+          is_public: boolean;
           created_at: string;
         };
         Insert: {
@@ -804,6 +805,7 @@ export interface Database {
           red_acronym?: string;
           blue_acronym?: string;
           file_size_bytes?: number;
+          is_public?: boolean;
           created_at?: string;
         };
         Update: {
@@ -818,6 +820,7 @@ export interface Database {
           red_acronym?: string;
           blue_acronym?: string;
           file_size_bytes?: number;
+          is_public?: boolean;
           created_at?: string;
         };
       };

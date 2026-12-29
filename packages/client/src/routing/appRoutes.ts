@@ -1,7 +1,15 @@
 import { isLegalRoute } from '../legal/legalContent.js';
 
 export type AppView =
-  'landing' | 'seoPage' | 'devlog' | 'trustPage' | 'play' | 'legal' | 'deleteAccount' | 'notFound';
+  | 'landing'
+  | 'seoPage'
+  | 'devlog'
+  | 'trustPage'
+  | 'play'
+  | 'replay'
+  | 'legal'
+  | 'deleteAccount'
+  | 'notFound';
 export type SupportedLocale = 'es' | 'en' | 'pt';
 export type SeoGuideSlug = 'haxball' | 'friends' | 'howto' | 'magnus' | 'tactics';
 export type TrustPageKind = 'about' | 'contact';
@@ -157,7 +165,23 @@ const DEEP_LINK_QUERY_KEYS = [
   'native_oauth'
 ] as const;
 
-export function hasPlayDeepLinkParams(search: string, hash: string): boolean {
+export function resolveReplayIdFromPath(pathname: string): string | null {
+  const clean = normalizeAppPath(pathname);
+  const match = clean.match(/^\/replay\/([A-Za-z0-9_-]{3,64})$/i);
+  return match?.[1] ?? null;
+}
+
+export function resolveRoomIdFromPath(pathname: string): string | null {
+  const clean = normalizeAppPath(pathname);
+  const match = clean.match(/^\/room\/([A-Za-z0-9_-]{3,64})$/i);
+  return match?.[1] ?? null;
+}
+
+export function hasPlayDeepLinkParams(search: string, hash: string, pathname = ''): boolean {
+  if (pathname && resolveRoomIdFromPath(pathname) !== null) {
+    return true;
+  }
+
   try {
     if (search) {
       const params = new URLSearchParams(search);
@@ -211,6 +235,10 @@ export function resolveAppRoute(
     return { view: 'deleteAccount', redirectTo: null };
   }
 
+  if (resolveReplayIdFromPath(clean) !== null) {
+    return { view: 'replay', redirectTo: null };
+  }
+
   if (embedded) {
     return { view: 'play', redirectTo: null };
   }
@@ -234,7 +262,7 @@ export function resolveAppRoute(
     return { view: 'devlog', redirectTo: null };
   }
 
-  if (clean === PLAY_PATH || /^\/room\/[A-Za-z0-9_-]+$/.test(clean)) {
+  if (clean === PLAY_PATH || resolveRoomIdFromPath(clean) !== null) {
     return { view: 'play', redirectTo: null };
   }
 

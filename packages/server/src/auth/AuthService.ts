@@ -51,37 +51,13 @@ import { isPlaceholderEnvValue, validateServerEnv } from '../envValidation.js';
 import {
   fetchWithTimeout,
   getEmailHttpTimeoutMs,
+  getErrorMessage,
+  getErrorName,
   getUpstreamHttpTimeoutMs,
   isTimeoutError,
   readResponseTextSafe,
   safeParseJson
 } from '../upstreamHttp.js';
-
-function getErrorMessage(err: unknown): string | undefined {
-  if (err instanceof Error) return err.message;
-  if (
-    err &&
-    typeof err === 'object' &&
-    'message' in err &&
-    typeof (err as { message?: unknown }).message === 'string'
-  ) {
-    return (err as { message: string }).message;
-  }
-  return undefined;
-}
-
-function getErrorName(err: unknown): string | undefined {
-  if (err instanceof Error) return err.name;
-  if (
-    err &&
-    typeof err === 'object' &&
-    'name' in err &&
-    typeof (err as { name?: unknown }).name === 'string'
-  ) {
-    return (err as { name: string }).name;
-  }
-  return undefined;
-}
 
 interface GoTrueSignupResponse {
   msg?: string;
@@ -117,6 +93,8 @@ export interface DirectMessageEntry {
   created_at: string;
   senderUsername: string;
 }
+
+import type { ReplayShareAuthContext } from '../replays/ReplayShareService.js';
 
 const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
 
@@ -3524,6 +3502,15 @@ export class AuthService {
     } catch {
       return { success: false, threadsByPeerId: {}, usernamesById: {} };
     }
+  }
+  public getReplayShareContext(): ReplayShareAuthContext {
+    return {
+      supabaseUrl: this.supabaseUrl,
+      apiKey: this.apiKey,
+      serviceRoleKey: this.serviceRoleKey,
+      getPostgrestConfig: this.getPostgrestConfig.bind(this),
+      verifySession: this.verifySession.bind(this)
+    };
   }
 }
 

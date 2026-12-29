@@ -6,6 +6,11 @@
   import { exportReplayToWebm, triggerWebmDownload } from '../../recorder/ReplayHudCompositor.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import LobbyIcons from './LobbyIcons.svelte';
+  import ReplayShareControls from './ReplayShareControls.svelte';
+  import {
+    formatReplayDurationShort as formatDuration,
+    formatReplayRecordedDate as formatRecordedDate
+  } from '../../recorder/replayShareApi.js';
 
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
   const isOfficialUser = $derived(!isGuest);
@@ -39,27 +44,6 @@
       URL.revokeObjectURL(v.objectUrl);
     }
   });
-
-  function formatDuration(sec: number | null | undefined): string {
-    if (sec === null || sec === undefined || !Number.isFinite(sec)) return '--:--';
-    const safe = Math.max(0, Math.floor(sec));
-    const m = Math.floor(safe / 60);
-    const s = safe % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
-  }
-
-  function formatRecordedDate(raw: string | number | undefined | null): string {
-    if (!raw) return 'Fecha desconocida';
-    const dt = new Date(raw);
-    if (Number.isNaN(dt.getTime())) return 'Fecha desconocida';
-    return dt.toLocaleString('es-ES', {
-      day: '2-digit',
-      month: 'short',
-      year: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
 
   let videoPlaybackError = $state<string | null>(null);
 
@@ -145,7 +129,7 @@
     try {
       const replay = await userProfile.downloadUserReplay(row.storage_path);
       actionStatus = null;
-      matchRecorder.openReplayInPlayer(replay, true);
+      matchRecorder.openReplayInPlayer(replay, true, row.id);
       gameUI.openModal('REPLAY_VIEWER');
     } catch (err) {
       actionError = err instanceof Error ? err.message : 'No se pudo abrir la grabación.';
@@ -487,6 +471,15 @@
               >
                 9:16
               </button>
+
+              <ReplayShareControls
+                replayId={row.id}
+                replayName={row.name}
+                isPublic={Boolean(row.is_public)}
+                disabled={busyId !== null}
+                onStatus={(msg) => (actionStatus = msg)}
+                onError={(msg) => (actionError = msg)}
+              />
 
               {#if confirmDeleteId === row.id}
                 <button
