@@ -1,67 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { canChangeTeam } from '../../src/controllers/GameApp';
-import { MatchPhase as CoreMatchPhase } from '@legacyx/core';
+import { BinaryProtocol, EngineInstance, MatchPhase as CoreMatchPhase } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync';
-import { GameEngine } from '../../../core/src/game/GameEngine';
-import { Player } from '../../../core/src/game/Player';
-import { MatchPhase } from '../../../core/src/game/GameFSM';
-
-describe('canChangeTeam Authorization Logic', () => {
-  it('allows admin to move anyone regardless of teamsLocked', () => {
-    // canChangeTeam(senderPeerId, targetPlayerId, teamsLocked, isAdmin)
-    expect(canChangeTeam('host_1', 'peer_2', false, true)).toBe(true);
-    expect(canChangeTeam('host_1', 'peer_2', true, true)).toBe(true);
-    expect(canChangeTeam('host_1', 'host_1', true, true)).toBe(true);
-  });
-
-  it('allows non-admin to move self when teams are unlocked', () => {
-    expect(canChangeTeam('peer_2', 'peer_2', false, false)).toBe(true);
-  });
-
-  it('rejects non-admin moving self when teams are locked', () => {
-    expect(canChangeTeam('peer_2', 'peer_2', true, false)).toBe(false);
-  });
-
-  it('rejects non-admin moving another player even when teams are unlocked', () => {
-    expect(canChangeTeam('peer_2', 'peer_3', false, false)).toBe(false);
-  });
-});
 
 describe('Match State Sync and Pause Freeze', () => {
-  it('freezes velocities in GameEngine.getSnapshot during PAUSED', () => {
-    const engine = new GameEngine();
-    const p1 = new Player({ id: 'p1', name: 'Alice', team: 'red' });
-    engine.addPlayer(p1);
+  it('preserves velocities in EngineInstance during PAUSE without stepping physics', () => {
+    const engine = new EngineInstance('classic');
+    engine.addPlayer(1, 'red');
+    engine.startMatch(false);
+    engine.fsm.startPlaying();
 
-    engine.startMatch();
-    // Advance countdown (180 ticks = 3s)
-    const inputs = new Map<string, number>();
-    for (let i = 0; i < 180; i++) engine.tick(inputs);
-
-    expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
+    expect(engine.fsm.currentState).toBe(CoreMatchPhase.PLAYING);
 
     // Give ball and player some velocity
     engine.ball.vel.set(25, -15);
-    const disc = engine.playerDiscs.get('p1')!;
+    const disc = engine.players.get(1)!;
     disc.vel.set(-10, 30);
 
     // Active snapshot has velocities
-    const activeSnap = engine.getSnapshot();
-    expect(activeSnap.discs[0].vx).toBe(25);
-    expect(activeSnap.discs[0].vy).toBe(-15);
-    expect(activeSnap.discs[1].vx).toBe(-10);
-    expect(activeSnap.discs[1].vy).toBe(30);
+    const activeSnap = BinaryProtocol.decodeSnapshot(new DataView(engine.getSnapshot()))!;
+    expect(activeSnap.discs[0]!.vx).toBeCloseTo(25, 1);
+    expect(activeSnap.discs[0]!.vy).toBeCloseTo(-15, 1);
 
-    // Now pause match
+    // Pause match
     engine.togglePause();
-    expect(engine.fsm.currentState).toBe(MatchPhase.PAUSED);
+    expect(engine.fsm.currentState).toBe(CoreMatchPhase.PAUSE);
 
-    // Snapshot during pause must report vx: 0, vy: 0 to prevent client prediction drift
-    const pausedSnap = engine.getSnapshot();
-    expect(pausedSnap.discs[0].vx).toBe(0);
-    expect(pausedSnap.discs[0].vy).toBe(0);
-    expect(pausedSnap.discs[1].vx).toBe(0);
-    expect(pausedSnap.discs[1].vy).toBe(0);
+    const ballX = engine.ball.pos.x;
+    engine.step(new Map());
+    expect(engine.ball.pos.x).toBe(ballX);
 
     // Internal velocities on the discs are preserved for when the match resumes
     expect(engine.ball.vel.x).toBe(25);

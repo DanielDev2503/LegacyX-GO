@@ -37,7 +37,7 @@ import {
   MIN_SAVE_BALL_SPEED_PX_SEC,
   ASSIST_WINDOW_TICKS,
   isBallOnGoalCorridor
-} from './GameEngine.js';
+} from './ScoringRules.js';
 import {
   BinaryProtocol,
   PlayerInput,

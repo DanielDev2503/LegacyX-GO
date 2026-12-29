@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": ["files", "exports"],
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"],
+      "project": ["scripts/**/*.{js,mjs,ts}"]
+    },
+    "packages/core": {
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/client": {
+      "entry": ["src/main.ts", "src/vite-env.d.ts", "scripts/*.mjs"],
+      "project": ["src/**/*.{ts,svelte}", "scripts/**/*.{js,mjs,ts}"]
+    },
+    "packages/server": {
+      "entry": ["src/index.ts", "src/headless/DedicatedHost.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/desktop": {
+      "entry": ["src/main.ts", "src/preload.ts", "scripts/*.mjs"],
+      "project": ["src/**/*.ts", "scripts/**/*.{js,mjs,ts}"]
+    }
+  }
+}

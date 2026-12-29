@@ -12,9 +12,7 @@ const ZERO_WARNING_COMPONENTS = [
   'ui/modals/InventoryModal.svelte',
   'ui/modals/ReplayViewerModal.svelte',
   'ui/modals/TeamSelectModal.svelte',
-  'ui/modals/TutorialModal.svelte',
   'ui/hud/InGameHUD.svelte',
-  'ui/hud/ChatBox.svelte',
   'ui/components/ClubView.svelte',
   'ui/components/InboxDrawer.svelte',
   'ui/components/LobbyBottomDock.svelte',
@@ -28,7 +26,6 @@ const ZERO_WARNING_COMPONENTS = [
   'ui/components/LobbyTrainingView.svelte',
   'ui/components/ShopView.svelte',
   'ui/components/SocialDrawer.svelte',
-  'ui/components/TutorialPlayableStage.svelte',
   'ui/components/UnifiedChat.svelte'
 ] as const;
 

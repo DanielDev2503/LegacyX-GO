@@ -9,18 +9,18 @@ import {
 } from '../src/entities/Disc';
 import { Segment } from '../src/entities/Segment';
 import { CollisionEvent } from '../src/physics/ContinuousCollision';
-import { GameEngine } from '../src/game/GameEngine';
-import { MatchPhase } from '../src/game/GameFSM';
 import {
-  Player,
-  INPUT_UP,
-  INPUT_DOWN,
-  INPUT_LEFT,
-  INPUT_RIGHT,
-  INPUT_KICK,
-  INPUT_DASH
-} from '../src/game/Player';
-import { SOUND_POST_HIT } from '../src/protocol/BinaryProtocol';
+  BinaryProtocol,
+  EngineInstance,
+  INPUT_FLAG_DASH,
+  INPUT_FLAG_DOWN,
+  INPUT_FLAG_KICK,
+  INPUT_FLAG_LEFT,
+  INPUT_FLAG_RIGHT,
+  INPUT_FLAG_UP,
+  MatchPhase,
+  SOUND_POST_HIT
+} from '../src/index';
 
 describe('PhysicsWorld substep culling, damping cache, scratch CollisionEvent, and O(1) lookups', () => {
   it('reuses a single CollisionEvent object across callbacks and clears stale optional fields', () => {
@@ -179,59 +179,52 @@ describe('PhysicsWorld substep culling, damping cache, scratch CollisionEvent, a
     expect(seg.maxY).toBe(150);
   });
 
-  it('attributes player touches and post hits in O(1) across team switches, removals, and stadium changes', () => {
-    const engine = new GameEngine({}, {}, 'AF 3v3');
-    const p1 = new Player({ id: 'p1', name: 'P1', team: 'red' });
-    const p2 = new Player({ id: 'p2', name: 'P2', team: 'blue' });
-    engine.addPlayer(p1);
-    engine.addPlayer(p2);
-    engine.startMatch();
-    engine.fsm.currentState = MatchPhase.PLAYING;
-    engine.fsm.stateTicksRemaining = 0;
-    engine.kickoffState.active = false;
-    engine.updatePhysicsKickoffContext();
+  it('attributes player touches and post hits across team switches, removals, and stadium changes', () => {
+    const engine = new EngineInstance('AF 3v3');
+    engine.addPlayer(1, 'red');
+    engine.addPlayer(2, 'blue');
+    engine.startMatch(false);
+    engine.fsm.startPlaying();
 
     // 1. Player touch attribution
-    const p1Disc = engine.playerDiscs.get('p1')!;
+    const p1Disc = engine.players.get(1)!;
     engine.ball.pos.set(0, 0);
     engine.ball.vel.set(0, 0);
     p1Disc.pos.set(-engine.ball.radius - p1Disc.radius + 2, 0);
     p1Disc.vel.set(200, 0);
-    engine.tick(new Map());
-    expect(engine.touchHistory.length).toBeGreaterThan(0);
-    expect(engine.touchHistory[engine.touchHistory.length - 1].playerId).toBe('p1');
+    engine.step(new Map());
+    expect(engine.lastTouchPlayer?.id).toBe(1);
 
-    // 2. Switching stadium refreshes postDiscs index
-    engine.setStadium('AF 1v1');
+    // 2. Switching stadium refreshes post hits
+    engine.loadStadium('AF 1v1');
     let postHitCount = 0;
-    engine.onPostHit = () => {
+    engine.on('post_hit', () => {
       postHitCount++;
-    };
-    const post = engine.stadium.posts[0];
+    });
+    const post = engine.stadium.posts[0]!;
     engine.ball.pos.set(post.pos.x + post.radius + engine.ball.radius - 2, post.pos.y);
     engine.ball.vel.set(-150, 0);
     engine.soundMask = 0;
-    engine.tick(new Map());
+    engine.step(new Map());
     expect(postHitCount).toBeGreaterThan(0);
     expect(engine.soundMask & SOUND_POST_HIT).not.toBe(0);
 
     // 3. Moving player to spec and back re-indexes their disc cleanly
-    engine.setPlayerTeam('p1', 'spec');
-    expect(engine.playerDiscs.has('p1')).toBe(false);
-    engine.setPlayerTeam('p1', 'red');
-    const respawnedDisc = engine.playerDiscs.get('p1')!;
-    const touchesBefore = engine.touchHistory.length;
+    engine.setPlayerTeam(1, 'spec');
+    expect(engine.players.has(1)).toBe(false);
+    engine.setPlayerTeam(1, 'red');
+    const respawnedDisc = engine.players.get(1)!;
+    engine.lastTouchPlayer = null;
     engine.ball.pos.set(0, 0);
     engine.ball.vel.set(0, 0);
     respawnedDisc.pos.set(-engine.ball.radius - respawnedDisc.radius + 2, 0);
     respawnedDisc.vel.set(200, 0);
-    engine.tick(new Map());
-    expect(engine.touchHistory.length).toBeGreaterThan(touchesBefore);
-    expect(engine.touchHistory[engine.touchHistory.length - 1].playerId).toBe('p1');
+    engine.step(new Map());
+    expect((engine.lastTouchPlayer as { id: number } | null)?.id).toBe(1);
 
-    // 4. Removing player cleans up reverse index without breaking ticks
-    engine.removePlayer('p1');
-    expect(() => engine.tick(new Map())).not.toThrow();
+    // 4. Removing player cleans up without breaking ticks
+    engine.removePlayer(1);
+    expect(() => engine.step(new Map())).not.toThrow();
   });
 
   it('maintains determinism and fast tick runtime in a 30-player 60 Hz match', () => {
@@ -245,35 +238,37 @@ describe('PhysicsWorld substep culling, damping cache, scratch CollisionEvent, a
 
     const TICKS = 600;
     const rng = createRng(42);
-    const allInputs: Map<string, number>[] = [];
+    const allInputs: Map<number, { inputMask: number }>[] = [];
     for (let t = 0; t < TICKS; t++) {
-      const m = new Map<string, number>();
-      for (let i = 0; i < 30; i++) {
+      const m = new Map<number, { inputMask: number }>();
+      for (let i = 1; i <= 30; i++) {
         let mask = 0;
         const r = rng();
-        if (r < 0.25) mask |= INPUT_LEFT;
-        else if (r < 0.5) mask |= INPUT_RIGHT;
-        if (r > 0.4 && r < 0.65) mask |= INPUT_UP;
-        else if (r > 0.65 && r < 0.9) mask |= INPUT_DOWN;
-        if (r > 0.85) mask |= INPUT_KICK;
-        if (r > 0.94) mask |= INPUT_DASH;
-        m.set(`p${i}`, mask);
+        if (r < 0.25) mask |= INPUT_FLAG_LEFT;
+        else if (r < 0.5) mask |= INPUT_FLAG_RIGHT;
+        if (r > 0.4 && r < 0.65) mask |= INPUT_FLAG_UP;
+        else if (r > 0.65 && r < 0.9) mask |= INPUT_FLAG_DOWN;
+        if (r > 0.85) mask |= INPUT_FLAG_KICK;
+        if (r > 0.94) mask |= INPUT_FLAG_DASH;
+        m.set(i, { inputMask: mask });
       }
       allInputs.push(m);
     }
 
     const run30PlayerMatch = () => {
-      const engine = new GameEngine({}, {}, 'AF 3v3');
-      for (let i = 0; i < 30; i++) {
-        engine.addPlayer(new Player({ id: `p${i}`, name: `P${i}`, team: i < 15 ? 'red' : 'blue' }));
+      const engine = new EngineInstance('AF 3v3');
+      for (let i = 1; i <= 30; i++) {
+        engine.addPlayer(i, i <= 15 ? 'red' : 'blue');
       }
-      engine.startMatch();
+      engine.startMatch(false);
+      engine.fsm.startPlaying();
       const t0 = performance.now();
       for (let t = 0; t < TICKS; t++) {
-        engine.tick(allInputs[t]);
+        engine.step(allInputs[t]!);
       }
       const elapsedMs = performance.now() - t0;
-      return { snap: engine.getSnapshot(), avgMsPerTick: elapsedMs / TICKS };
+      const snap = BinaryProtocol.decodeSnapshot(new DataView(engine.getSnapshot()))!;
+      return { snap, avgMsPerTick: elapsedMs / TICKS };
     };
 
     const run1 = run30PlayerMatch();
@@ -285,10 +280,10 @@ describe('PhysicsWorld substep culling, damping cache, scratch CollisionEvent, a
     expect(run1.snap.blueScore).toBe(run2.snap.blueScore);
     expect(run1.snap.discs.length).toBe(run2.snap.discs.length);
     for (let i = 0; i < run1.snap.discs.length; i++) {
-      expect(run1.snap.discs[i].x).toBe(run2.snap.discs[i].x);
-      expect(run1.snap.discs[i].y).toBe(run2.snap.discs[i].y);
-      expect(run1.snap.discs[i].vx).toBe(run2.snap.discs[i].vx);
-      expect(run1.snap.discs[i].vy).toBe(run2.snap.discs[i].vy);
+      expect(run1.snap.discs[i]!.x).toBe(run2.snap.discs[i]!.x);
+      expect(run1.snap.discs[i]!.y).toBe(run2.snap.discs[i]!.y);
+      expect(run1.snap.discs[i]!.vx).toBe(run2.snap.discs[i]!.vx);
+      expect(run1.snap.discs[i]!.vy).toBe(run2.snap.discs[i]!.vy);
     }
 
     // Performance budget: 30-player 60 Hz tick must stay well within 16.67 ms budget

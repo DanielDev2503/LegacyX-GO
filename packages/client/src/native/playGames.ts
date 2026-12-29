@@ -1,7 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-export const PLAY_GAMES_PROJECT_ID = '565859365333';
-
 export const PLAY_GAMES_ACHIEVEMENTS = {
   FIRST_GOAL: 'CgkI1ePi_rsQEAIQAQ',
   FIRST_VICTORY: 'CgkI1ePi_rsQEAIQAg',

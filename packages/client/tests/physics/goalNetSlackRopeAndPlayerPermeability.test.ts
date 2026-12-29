@@ -4,7 +4,6 @@ import { PhysicsWorld } from '../../../core/src/physics/PhysicsWorld';
 import { Disc, COLLISION_GROUP_RED, COLLISION_GROUP_BLUE } from '../../../core/src/entities/Disc';
 import { UIStateMachine } from '../../src/controllers/UIStateMachine';
 import { MatchPhase } from '../../../core/src/game/GameFSM';
-import { TeamSelectModal } from '../../src/controllers/components/TeamSelectModal';
 
 describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle', () => {
   describe('1. Non-Host Universal Modal Toggle in UIStateMachine', () => {
@@ -267,73 +266,6 @@ describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle'
       expect(collisions).toHaveLength(0);
       // Player continues moving through the net unobstructed
       expect(player.pos.x).toBeLessThan(-610);
-    });
-  });
-
-  describe('4. TeamSelectModal Permissions Isolation for Non-Host', () => {
-    let elements: Record<string, any>;
-
-    beforeEach(() => {
-      elements = {
-        'ingame-menu': {
-          classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
-          style: {}
-        },
-        'menu-close-btn': { style: {}, addEventListener: vi.fn() },
-        'btn-return-game': { style: {}, addEventListener: vi.fn() },
-        'btn-match-toggle': {
-          style: {},
-          disabled: false,
-          textContent: '',
-          className: '',
-          addEventListener: vi.fn()
-        },
-        'btn-open-physics-modifiers': { style: {}, disabled: false, addEventListener: vi.fn() },
-        'btn-pick-stadium': { style: {}, disabled: false, addEventListener: vi.fn() },
-        'select-stadium-size': { disabled: false, addEventListener: vi.fn() },
-        'select-time-limit': { disabled: false, addEventListener: vi.fn() },
-        'select-goal-limit': { disabled: false, addEventListener: vi.fn() },
-        'btn-lock-teams': { style: {}, disabled: false, addEventListener: vi.fn() },
-        'btn-pause-resume': { style: {}, disabled: false, addEventListener: vi.fn() },
-        joinRedBtn: { disabled: false, addEventListener: vi.fn() },
-        joinBlueBtn: { disabled: false, addEventListener: vi.fn() },
-        joinSpecBtn: { disabled: false, addEventListener: vi.fn() },
-        'btn-copy-link': { addEventListener: vi.fn() },
-        'btn-leave-room': { addEventListener: vi.fn() }
-      };
-
-      (globalThis as any).document = {
-        getElementById: (id: string) => elements[id] || null,
-        querySelector: () => null,
-        querySelectorAll: () => []
-      };
-    });
-
-    it('hides or disables admin controls for non-host non-admin player while keeping team and leave buttons active', () => {
-      const modal = new TeamSelectModal();
-
-      // Configure as Non-Host & Non-Admin
-      modal.setHost(false);
-      modal.updateMatchControlButton(MatchPhase.STOPPED, false, false);
-
-      // Admin controls must be hidden or disabled
-      expect(elements['btn-match-toggle'].disabled).toBe(true);
-      expect(elements['btn-match-toggle'].style.display).toBe('none');
-
-      expect(elements['btn-pick-stadium'].disabled).toBe(true);
-      expect(elements['btn-pick-stadium'].style.display).toBe('none');
-
-      expect(elements['btn-open-physics-modifiers'].disabled).toBe(true);
-      expect(elements['btn-open-physics-modifiers'].style.display).toBe('none');
-
-      expect(elements['select-stadium-size'].disabled).toBe(true);
-      expect(elements['select-time-limit'].disabled).toBe(true);
-      expect(elements['select-goal-limit'].disabled).toBe(true);
-
-      // Team switch and interaction buttons must remain enabled
-      expect(elements['joinRedBtn'].disabled).toBe(false);
-      expect(elements['joinBlueBtn'].disabled).toBe(false);
-      expect(elements['joinSpecBtn'].disabled).toBe(false);
     });
   });
 });

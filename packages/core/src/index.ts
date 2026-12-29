@@ -20,10 +20,8 @@ export {
 } from './game/GameFSM.js';
 export * from './game/Player.js';
 export type * from './game/GameState.js';
-export * from './game/GameEngine.js';
+export * from './game/ScoringRules.js';
 export * from './protocol/BinaryProtocol.js';
-export * from './protocol/InputPacket.js';
-export * from './protocol/SnapshotPacket.js';
 export * from './physics/GoalExplosionPhysics.js';
 export * from './game/GameConfig.js';
 export * from './protocol/DomainDtos.js';

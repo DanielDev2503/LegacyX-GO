@@ -9,7 +9,6 @@ import { playerCardStore } from '../../src/ui/state/playerCardStore.svelte.js';
 import { presenceStore } from '../../src/ui/state/PresenceStore.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
-import ChatBox from '../../src/ui/hud/ChatBox.svelte';
 import UnifiedChat from '../../src/ui/components/UnifiedChat.svelte';
 import SocialDrawer from '../../src/ui/components/SocialDrawer.svelte';
 
@@ -212,10 +211,6 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     await fireEvent.keyDown(hudInput!, { key: 'Tab' });
     expect(chatStore.activeInGameChannel).toBe('club');
     hudView.unmount();
-
-    const chatBoxView = render(ChatBox);
-    expect(chatBoxView.container.querySelector('.chat-channel-tabs')).not.toBeNull();
-    chatBoxView.unmount();
 
     const unifiedView = render(UnifiedChat);
     expect(unifiedView.container.firstElementChild).not.toBeNull();

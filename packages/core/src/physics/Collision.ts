@@ -4,7 +4,6 @@ export {
   resolveGoalAndPitchBoundaries,
   resolvePredictivePlayerCollision,
   resolvePredictiveBallCollision,
-  sweptCircleCircle,
   type KickoffPhysicsContext,
   type CollisionEvent,
   type StadiumBoundariesConfig

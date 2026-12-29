@@ -25,15 +25,6 @@ import { mobileHaptics } from './MobileHaptics.js';
 export type MobileHudControlId =
   'joystick' | 'kickCluster' | 'dash' | 'turbo' | 'emotes' | 'chatBtn';
 
-export const MOBILE_HUD_CONTROL_IDS: readonly MobileHudControlId[] = [
-  'joystick',
-  'kickCluster',
-  'dash',
-  'turbo',
-  'emotes',
-  'chatBtn'
-] as const;
-
 export type ActionZone =
   'kick' | 'curveLeft' | 'curveRight' | 'dash' | 'turbo' | 'emotes' | 'minimap';
 
