@@ -132,7 +132,7 @@ class ChatStore {
       map.set(f.userId, {
         userId: f.userId,
         username: f.username,
-        online: Boolean(presenceStore.getPresence(f.userId)),
+        online: presenceStore.isOnline(f.userId),
         unread: this.unreadDmByUserId[f.userId] ?? 0,
         lastActivityAt: lastMsg ? lastMsg.createdAt : 0
       });
@@ -145,7 +145,7 @@ class ChatStore {
       map.set(peerId, {
         userId: peerId,
         username: nick,
-        online: Boolean(presenceStore.getPresence(peerId)),
+        online: presenceStore.isOnline(peerId),
         unread: this.unreadDmByUserId[peerId] ?? 0,
         lastActivityAt: lastMsg ? lastMsg.createdAt : existing?.lastActivityAt ?? 0
       });
@@ -259,6 +259,7 @@ class ChatStore {
         ...this.dmThreadsByUserId,
         [peerId]: list.slice(-80)
       };
+      this.syncDmPresencePeers();
     });
 
     sharedSignaling.on('DM_MSG', (msg: any) => {
@@ -304,7 +305,20 @@ class ChatStore {
           .slice(-80);
       }
       this.dmThreadsByUserId = nextThreads;
+      this.syncDmPresencePeers();
     });
+  }
+
+  private syncDmPresencePeers(): void {
+    const peers = new Set<string>();
+    const myId = userProfile.id;
+    for (const peerId of Object.keys(this.dmThreadsByUserId)) {
+      if (peerId && peerId !== myId) peers.add(peerId);
+    }
+    if (this.activeDmPeerId && this.activeDmPeerId !== myId) {
+      peers.add(this.activeDmPeerId);
+    }
+    presenceStore.setDmPeerIds(peers);
   }
 
   private async getFreshToken(): Promise<string | undefined> {
@@ -433,6 +447,7 @@ class ChatStore {
       this.activeDmPeerId = peerId;
       this.activeDmPeerName = this.dmUsernamesById[peerId] || item.senderUsername || 'Jugador';
     }
+    this.syncDmPresencePeers();
 
     if (!isSelf) {
       const viewingPeerDm =
@@ -472,6 +487,7 @@ class ChatStore {
     this.activeDmPeerId = userId;
     this.activeDmPeerName = username;
     this.dmUsernamesById = { ...this.dmUsernamesById, [userId]: username };
+    this.syncDmPresencePeers();
     this.unreadDmByUserId = { ...this.unreadDmByUserId, [userId]: 0 };
     this.activeLobbyChannel = 'dm';
     this.activeInGameChannel = 'dm';
@@ -498,6 +514,7 @@ class ChatStore {
     this.activeDmPeerId = userId;
     this.activeDmPeerName = username;
     this.dmUsernamesById = { ...this.dmUsernamesById, [userId]: username };
+    this.syncDmPresencePeers();
     const clearedCount = this.unreadDmByUserId[userId] ?? 0;
     this.unreadDmByUserId = { ...this.unreadDmByUserId, [userId]: 0 };
     this.unreadByChannel = {
@@ -754,6 +771,7 @@ class ChatStore {
       this.activeDmPeerId = resolved.userId;
       this.activeDmPeerName = resolved.username;
       this.dmUsernamesById = { ...this.dmUsernamesById, [resolved.userId]: resolved.username };
+      this.syncDmPresencePeers();
       if (!this.dmThreadsByUserId[resolved.userId] && userProfile.jwt) {
         void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
           .then(([token]) => {
@@ -840,6 +858,7 @@ class ChatStore {
     this.lastDmError = null;
     this.mutedUntilNotice = null;
     this.ownerUserId = null;
+    presenceStore.setDmPeerIds([]);
   }
 
   public resetForTests(): void {

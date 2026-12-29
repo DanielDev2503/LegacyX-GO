@@ -9,6 +9,7 @@ import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember, 
 import {
   authService,
   isValidUserRole,
+  type AuthService,
   type LeaderboardCategory,
   type UserRole,
   type SupabaseHealthCheckResult
@@ -618,6 +619,7 @@ export class ServerLifecycleController {
 export interface CreateHttpServerOptions {
   lifecycle?: ServerLifecycleController;
   checkSupabaseHealth?: () => Promise<SupabaseHealthCheckResult>;
+  authService?: AuthService;
 }
 
 export interface ShutdownOptions {
@@ -803,7 +805,8 @@ export function createHttpServer(
   options?: CreateHttpServerOptions
 ): http.Server {
   const lifecycle = options?.lifecycle ?? new ServerLifecycleController();
-  const checkSupabase = options?.checkSupabaseHealth ?? (() => authService.checkSupabaseHealth());
+  const activeAuthService = options?.authService ?? authService;
+  const checkSupabase = options?.checkSupabaseHealth ?? (() => activeAuthService.checkSupabaseHealth());
   const normalizedDistPath = path.resolve(distPath);
   const indexHtmlPath = path.join(normalizedDistPath, 'index.html');
 
@@ -1028,8 +1031,11 @@ export function createHttpServer(
           const seasonId = parsedUrl.searchParams.get('seasonId') || undefined;
           const limit = Number(parsedUrl.searchParams.get('limit') || 50);
           const playerId = parsedUrl.searchParams.get('playerId') || undefined;
-          const data = await authService.getLeaderboard(category, limit, playerId, scope, seasonId);
-          return sendJson(res, 200, { success: true, ...data });
+          const data = await activeAuthService.getLeaderboard(category, limit, playerId, scope, seasonId);
+          const cacheControl = playerId
+            ? 'private, max-age=15'
+            : 'public, max-age=15, stale-while-revalidate=30';
+          return sendJson(res, 200, { success: true, ...data }, { 'Cache-Control': cacheControl });
         }
 
         if (parsedUrl.pathname === '/api/players/search' && req.method === 'GET') {
@@ -1274,7 +1280,11 @@ export function createHttpServer(
               { success: false, error: err.message },
               { Connection: 'close' },
               () => {
-                setImmediate(destroyStream);
+                if (req.socket && !req.socket.destroyed) {
+                  req.socket.end();
+                }
+                const forceCloseTimer = setTimeout(destroyStream, 50);
+                forceCloseTimer.unref?.();
               }
             );
           }

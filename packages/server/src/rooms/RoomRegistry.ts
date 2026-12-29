@@ -587,7 +587,7 @@ export class RoomRegistry {
       }
       // Limpieza de estados zombi de invitados desconectados para no bloquear nuevos ingresos
       let removedGuest = false;
-      for (const guestId of [...room.guests]) {
+      for (const guestId of room.guests) {
         if (!activePeerIds.has(guestId)) {
           room.guests.delete(guestId);
           room.guestUserIds.delete(guestId);
