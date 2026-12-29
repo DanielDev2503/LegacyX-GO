@@ -301,7 +301,7 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
       if (url.includes('/rest/v1/rpc/report_ranked_match')) {
         rpcCalled = true;
       }
-      return new Response('{}', { status: 200 });
+      return new Response('{}', { status: 404 });
     });
 
     const res = await svc.reportRankedMatch({
@@ -504,5 +504,90 @@ describe('Ranked Match Integrity: HMAC Secret, Token TTL, Verified Room Membersh
     const guestUpdate = capturedRpcBody.p_player_updates.find((u: any) => u.player_id === 'guest-legit');
     expect(hostUpdate.elo_delta).toBe(calculateEloDelta(1200, 1100, 'win'));
     expect(guestUpdate.elo_delta).toBe(calculateEloDelta(1100, 1200, 'loss'));
+  });
+
+  it('removes kicked or banned guests from the ranked match participant allowlist', async () => {
+    const server = await createEphemeralSignaling();
+    cleanups.push(() => server.close());
+
+    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string | null) => {
+      if (token === 'host-tok-kick') {
+        return makeProfile({ id: 'host-kick', username: 'HostKick', role: 'representante', elo: 1200 });
+      }
+      if (token === 'guest-tok-kick') {
+        return makeProfile({ id: 'guest-kick', username: 'GuestKick', role: 'jugador', elo: 1100 });
+      }
+      return null;
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    const host = await connectClient(server.url);
+    const guest = await connectClient(server.url);
+    cleanups.push(() => host.ws.close(), () => guest.ws.close());
+
+    host.ws.send(
+      JSON.stringify({
+        type: 'CREATE_ROOM',
+        name: 'Kick Allowlist Test',
+        stadiumId: 'mediano',
+        maxPlayers: 4,
+        roomType: 'ranked',
+        accessToken: 'host-tok-kick'
+      })
+    );
+    const created = await host.waitFor((m) => m.type === 'ROOM_CREATED');
+
+    guest.ws.send(
+      JSON.stringify({
+        type: 'ROOM_JOIN',
+        roomId: created.roomId,
+        accessToken: 'guest-tok-kick'
+      })
+    );
+    const guestJoined = await host.waitFor((m) => m.type === 'PEER_JOINED');
+
+    host.ws.send(
+      JSON.stringify({
+        type: 'RANKED_MATCH_START',
+        roomId: created.roomId,
+        stadiumId: 'mediano',
+        accessToken: 'host-tok-kick'
+      })
+    );
+    const started = await host.waitFor((m) => m.type === 'RANKED_MATCH_TOKEN');
+
+    host.ws.send(
+      JSON.stringify({
+        type: 'ROOM_MODERATION_ACTION',
+        roomId: created.roomId,
+        action: 'kick',
+        targetPeerId: guestJoined.peerId,
+        targetUserId: 'guest-kick'
+      })
+    );
+    await guest.waitFor((m) => m.type === 'ROOM_MODERATION_NOTICE');
+
+    host.ws.send(
+      JSON.stringify({
+        type: 'RANKED_MATCH_REPORT',
+        roomId: created.roomId,
+        matchToken: started.matchToken,
+        stadiumId: 'mediano',
+        accessToken: 'host-tok-kick',
+        durationSeconds: 180,
+        redScore: 2,
+        blueScore: 0,
+        winner: 'red',
+        status: 'COMPLETED',
+        participants: [
+          { userId: 'host-kick', team: 'red', goals: 2, assists: 0, saves: 0, isMvp: true },
+          { userId: 'guest-kick', team: 'blue', goals: 0, assists: 0, saves: 0, isMvp: false }
+        ]
+      })
+    );
+    const reportRes = await host.waitFor((m) => m.type === 'RANKED_MATCH_RESULT');
+    expect(reportRes.success).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

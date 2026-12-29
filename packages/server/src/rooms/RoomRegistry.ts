@@ -31,6 +31,7 @@ export interface Room {
   createdAt: number;
   guests: Set<string>;
   guestUserIds: Map<string, string>;
+  verifiedUserIds: Set<string>;
   bannedPeerIds: Set<string>;
   bannedUserIds: Set<string>;
 }
@@ -128,6 +129,7 @@ export class RoomRegistry {
       createdAt: Date.now(),
       guests: new Set(),
       guestUserIds: new Map(),
+      verifiedUserIds: new Set(opts.hostUserId ? [opts.hostUserId] : []),
       bannedPeerIds: new Set(),
       bannedUserIds: new Set()
     };
@@ -178,10 +180,14 @@ export class RoomRegistry {
     const existingRoomId = this.peerToRoom.get(peerId);
     if (existingRoomId) {
       if (existingRoomId === roomId) {
-        if (joinerAuth?.isVerified && joinerAuth?.userId) {
-          room.guestUserIds.set(peerId, joinerAuth.userId);
+        if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+          const cleanUid = joinerAuth.userId.trim();
+          if (peerId !== room.hostPeerId) {
+            room.guestUserIds.set(peerId, cleanUid);
+          }
+          room.verifiedUserIds.add(cleanUid);
           if (room.roomType === 'ranked' && room.activeMatchToken) {
-            room.activeMatchParticipantUserIds.add(joinerAuth.userId);
+            room.activeMatchParticipantUserIds.add(cleanUid);
           }
         }
         return { ok: true, room };
@@ -194,10 +200,12 @@ export class RoomRegistry {
       return { ok: false, code: 'INVALID_PASSWORD' };
     }
     room.guests.add(peerId);
-    if (joinerAuth?.isVerified && joinerAuth?.userId) {
-      room.guestUserIds.set(peerId, joinerAuth.userId);
+    if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+      const cleanUid = joinerAuth.userId.trim();
+      room.guestUserIds.set(peerId, cleanUid);
+      room.verifiedUserIds.add(cleanUid);
       if (room.roomType === 'ranked' && room.activeMatchToken) {
-        room.activeMatchParticipantUserIds.add(joinerAuth.userId);
+        room.activeMatchParticipantUserIds.add(cleanUid);
       }
     }
     if (!room.isDedicated) {
@@ -282,9 +290,16 @@ export class RoomRegistry {
     const sessionMatches = Boolean(
       auth.hostClientSessionId && room.hostClientSessionId && auth.hostClientSessionId === room.hostClientSessionId
     );
-    const sameActiveHost = room.hostPeerId === newHostPeerId && room.hostDisconnectedAt == null;
+    const hostDisconnected = room.hostDisconnectedAt != null;
+    const sameActiveHost = room.hostPeerId === newHostPeerId && !hostDisconnected;
+    const validReconnect =
+      tokenMatches ||
+      (userMatches &&
+        (hostDisconnected ||
+          (Boolean(auth.previousHostPeerId) && auth.previousHostPeerId === room.hostPeerId))) ||
+      (sessionMatches && hostDisconnected);
 
-    if (!tokenMatches && !userMatches && !sessionMatches && !sameActiveHost) {
+    if (!sameActiveHost && !validReconnect) {
       return {
         ok: false,
         code: 'UNAUTHORIZED_RECLAIM',

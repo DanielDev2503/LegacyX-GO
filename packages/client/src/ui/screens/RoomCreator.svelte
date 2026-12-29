@@ -7,6 +7,7 @@
   import { gameApp } from '../../net/GameApp.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import { resolveApiUrl } from '../../net/apiBase.js';
+  import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
 
   type GrecaptchaApi = {
     ready: (cb: () => void) => void;
@@ -395,6 +396,13 @@
         captchaToken: tokenOverride || undefined
       });
       if (success) {
+        trackEvent('create_room', {
+          mode: resolveRoomMode(Math.max(2, Math.min(30, playerCount || 12))),
+          is_private: !(isPublic && !isPasswordProtected),
+          stadium: activeStadium || 'mediano',
+          room_type: effectiveRoomType,
+          platform: resolveAnalyticsPlatform()
+        });
         showCaptchaModal = false;
         gameUI.allowCaptainKitSwitch = allowCaptainKitSwitch;
         gameUI.currentScreen = 'IN_GAME';
