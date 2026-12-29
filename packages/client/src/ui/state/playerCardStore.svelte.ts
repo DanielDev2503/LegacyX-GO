@@ -1,5 +1,6 @@
 import { gameUI, type RosterPlayer } from './gameUI.svelte.js';
 import { userProfile } from './userProfile.svelte.js';
+import { presenceStore } from './PresenceStore.svelte.js';
 import { resolveApiUrl } from '../../net/apiBase.js';
 
 export const PLAYER_CARD_CACHE_TTL_MS = 60_000;
@@ -155,6 +156,7 @@ class PlayerCardStore {
     this.visible = false;
     this.showReportPanel = false;
     this.reportStatus = null;
+    presenceStore.setInspectedUserId(null);
   }
 
   public openFromRosterPlayer(
@@ -222,11 +224,13 @@ class PlayerCardStore {
     if (isGuestTarget) {
       this.cardData = null;
       this.isLoading = false;
+      presenceStore.setInspectedUserId(null);
       return;
     }
 
     const accountId = target.accountId!;
     if (userProfile.isAuthenticated && !userProfile.isGuest && userProfile.id === accountId) {
+      presenceStore.setInspectedUserId(null);
       this.cardData = {
         id: accountId,
         username: userProfile.username,
@@ -258,6 +262,7 @@ class PlayerCardStore {
     }
 
     const cached = this.getCachedCard(accountId, nowMs);
+    presenceStore.setInspectedUserId(accountId);
     if (cached) {
       this.cardData = cached;
       this.isLoading = false;

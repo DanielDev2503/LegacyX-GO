@@ -102,15 +102,15 @@ describe('HTTP URL parsing, media stream, and server error guards', () => {
 
   it('catches unexpected errors in createHttpServer and returns HTTP 500 when headers are not sent', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const readFileSpy = vi.spyOn(fs, 'readFile').mockImplementation(() => {
-      throw new Error('simulated readFile throw');
+    const resolveSpy = vi.spyOn(path, 'resolve').mockImplementationOnce(() => {
+      throw new Error('simulated unexpected handler throw');
     });
 
     const res = await sendGetRequest(port, '/');
 
     expect(res.status).toBe(500);
     expect(res.body).toContain('Internal Server Error');
-    expect(readFileSpy).toHaveBeenCalled();
+    expect(resolveSpy).toHaveBeenCalled();
     expect(consoleErrorSpy).toHaveBeenCalled();
   });
 

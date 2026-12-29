@@ -359,4 +359,345 @@ describe('Performance and FPS Optimizations (Non-Host, Physics Replay & Canvas 2
       expect(monitor.currentConnectionType).toBe('Direct (STUN/P2P)');
     });
   });
+
+  describe('G. DiscRenderer Sprite/Nickname Caching & GhostMap Pruning', () => {
+    function createCountingCtx(includeDrawImage: boolean = true) {
+      const counts = {
+        clip: 0,
+        fillText: 0,
+        strokeText: 0,
+        drawImage: 0,
+        fillRect: 0,
+        arc: 0,
+        save: 0,
+        restore: 0
+      };
+      const fillTexts: string[] = [];
+      const fillStylesUsed: string[] = [];
+
+      const noop = () => {};
+      const ctx: any = {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        lineJoin: 'miter',
+        lineCap: 'butt',
+        font: '',
+        textAlign: 'start',
+        textBaseline: 'alphabetic',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        save: () => { counts.save++; },
+        restore: () => { counts.restore++; },
+        scale: noop,
+        translate: noop,
+        rotate: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        quadraticCurveTo: noop,
+        arcTo: noop,
+        arc: () => { counts.arc++; },
+        clip: () => { counts.clip++; },
+        fill: noop,
+        stroke: noop,
+        fillRect: () => { counts.fillRect++; },
+        strokeText: () => { counts.strokeText++; },
+        fillText: (text: string) => {
+          counts.fillText++;
+          fillTexts.push(text);
+          fillStylesUsed.push(String(ctx.fillStyle));
+        },
+        measureText: (text: string) => ({ width: text.length * 6.5 })
+      };
+
+      if (includeDrawImage) {
+        ctx.drawImage = () => { counts.drawImage++; };
+      }
+
+      return { ctx, counts, fillTexts, fillStylesUsed };
+    }
+
+    function withMockOffscreenCanvas<T>(
+      fn: (createdCanvases: Array<{ width: number; height: number; ctx: ReturnType<typeof createCountingCtx> }>) => T
+    ): T {
+      const originalDocument = (globalThis as any).document;
+      const originalOffscreen = (globalThis as any).OffscreenCanvas;
+      const createdCanvases: Array<{ width: number; height: number; ctx: ReturnType<typeof createCountingCtx> }> = [];
+
+      (globalThis as any).document = {
+        createElement: (tag: string) => {
+          if (tag === 'canvas') {
+            const off = createCountingCtx(false);
+            const record = { width: 0, height: 0, ctx: off };
+            createdCanvases.push(record);
+            return {
+              get width() { return record.width; },
+              set width(v: number) { record.width = v; },
+              get height() { return record.height; },
+              set height(v: number) { record.height = v; },
+              getContext: () => off.ctx
+            };
+          }
+          return {};
+        }
+      };
+
+      try {
+        return fn(createdCanvases);
+      } finally {
+        (globalThis as any).document = originalDocument;
+        (globalThis as any).OffscreenCanvas = originalOffscreen;
+      }
+    }
+
+    it('reuses cached player disc and nickname sprites across frames without per-frame clip or text rasterization', () => {
+      withMockOffscreenCanvas((createdCanvases) => {
+        const renderer = new DiscRenderer();
+        renderer.useCustomTurboVfx = true;
+        renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#ffffff', tertiaryColor: '#fde047', pattern: 'vertical' };
+        renderer.blueKit = { primaryColor: '#00e5ff', secondaryColor: '#0f172a', tertiaryColor: '#ffffff', pattern: 'diagonal' };
+        renderer.playerInfos.set(1, { nickname: 'Striker', avatar: '9' });
+        renderer.playerInfos.set(2, { nickname: 'Keeper', avatar: '1' });
+
+        const main = createCountingCtx(true);
+        const discs = [
+          { id: 1, team: 1 as const, x: -40, y: 0, vx: 10, vy: 0, radius: 15, avatar: '9', kicking: false, stamina: 100, isDashing: false, isTurbo: false },
+          { id: 2, team: 2 as const, x: 40, y: 0, vx: -10, vy: 0, radius: 15, avatar: '1', kicking: false, stamina: 100, isDashing: false, isTurbo: false }
+        ];
+
+        for (let frame = 0; frame < 10; frame++) {
+          discs[0]!.x += 2;
+          discs[0]!.kicking = frame % 2 === 0;
+          renderer.render(main.ctx, discs, 1);
+        }
+
+        // 2 unique player discs + 2 unique nicknames = 4 offscreen canvases created once
+        expect(createdCanvases.length).toBe(4);
+        expect(renderer['playerDiscSpriteCache'].size).toBe(2);
+        expect(renderer['nicknameSpriteCache'].size).toBe(2);
+
+        // Main context never runs clip/fillText/strokeText; stamps 2 sprites per player per frame
+        expect(main.counts.clip).toBe(0);
+        expect(main.counts.fillText).toBe(0);
+        expect(main.counts.strokeText).toBe(0);
+        expect(main.counts.drawImage).toBe(10 * 2 * 2);
+      });
+    });
+
+    it('updates sprite and nickname caches when kit, avatar, showPlayerAvatars, or theme changes', () => {
+      withMockOffscreenCanvas((createdCanvases) => {
+        const renderer = new DiscRenderer();
+        renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#ffffff', pattern: 'vertical' };
+        renderer.playerInfos.set(1, { nickname: 'Captain', avatar: '10' });
+
+        const main = createCountingCtx(true);
+        const disc = {
+          id: 1, team: 1 as const, x: 0, y: 0, vx: 0, vy: 0,
+          radius: 15, avatar: '10', kicking: false, stamina: 100, isDashing: false, isTurbo: false
+        };
+
+        renderer.render(main.ctx, [disc], 1);
+        expect(renderer['playerDiscSpriteCache'].size).toBe(1);
+        expect(renderer['nicknameSpriteCache'].size).toBe(1);
+
+        // Kit change invalidates/creates new disc sprite, keeps nickname sprite
+        renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#000000', pattern: 'chevrons' };
+        renderer.render(main.ctx, [disc], 1);
+        expect(renderer['playerDiscSpriteCache'].size).toBe(2);
+        expect(renderer['nicknameSpriteCache'].size).toBe(1);
+
+        // Avatar change to emoji creates new disc sprite
+        renderer.playerInfos.set(1, { nickname: 'Captain', avatar: '🔥', avatarType: 'emoji' });
+        renderer.render(main.ctx, [disc], 1);
+        expect(renderer['playerDiscSpriteCache'].size).toBe(3);
+        expect(renderer['nicknameSpriteCache'].size).toBe(1);
+
+        // Toggling showPlayerAvatars creates a separate no-avatar sprite
+        renderer.showPlayerAvatars = false;
+        renderer.render(main.ctx, [disc], 1);
+        expect(renderer['playerDiscSpriteCache'].size).toBe(4);
+
+        // Theme switch creates a new nickname sprite with light-theme ink
+        renderer.theme = 'light';
+        renderer.render(main.ctx, [disc], 1);
+        expect(renderer['nicknameSpriteCache'].size).toBe(2);
+        const latestNicknameCanvas = createdCanvases[createdCanvases.length - 1]!;
+        expect(latestNicknameCanvas.ctx.fillStylesUsed).toContain('#0f172a');
+      });
+    });
+
+    it('enforces 128-entry cap with oldest-entry eviction on both sprite and nickname caches', () => {
+      withMockOffscreenCanvas(() => {
+        const renderer = new DiscRenderer();
+        const main = createCountingCtx(true);
+
+        for (let i = 0; i < 140; i++) {
+          const av = String(i % 100);
+          const color = `#${i.toString(16).padStart(6, '0')}`;
+          renderer.redKit = { primaryColor: color, secondaryColor: '#ffffff', pattern: 'solid' };
+          renderer.playerInfos.set(1, { nickname: `Player${i}`, avatar: av });
+          const disc = {
+            id: 1, team: 1 as const, x: 0, y: 0, vx: 0, vy: 0,
+            radius: 15, avatar: av, kicking: false, stamina: 100, isDashing: false, isTurbo: false
+          };
+          renderer.render(main.ctx, [disc], 1);
+        }
+
+        expect(renderer['playerDiscSpriteCache'].size).toBe(128);
+        expect(renderer['nicknameSpriteCache'].size).toBe(128);
+
+        // Oldest nickname ("Player0") was evicted; newest ("Player139") is retained
+        const nickKeys = Array.from(renderer['nicknameSpriteCache'].keys());
+        expect(nickKeys.some((k) => k.startsWith('Player0\0'))).toBe(false);
+        expect(nickKeys.some((k) => k.startsWith('Player139\0'))).toBe(true);
+      });
+    });
+
+    it('falls back to direct drawing when offscreen canvases or ctx.drawImage are unavailable', () => {
+      const originalDocument = (globalThis as any).document;
+      const originalOffscreen = (globalThis as any).OffscreenCanvas;
+
+      try {
+        (globalThis as any).document = undefined;
+        (globalThis as any).OffscreenCanvas = undefined;
+
+        const renderer = new DiscRenderer();
+        renderer.playerInfos.set(1, { nickname: 'Fallback', avatar: '7' });
+        const disc = {
+          id: 1, team: 1 as const, x: 10, y: 20, vx: 0, vy: 0,
+          radius: 15, avatar: '7', kicking: false, stamina: 100, isDashing: false, isTurbo: false
+        };
+
+        // Case A: drawImage exists, but neither document nor OffscreenCanvas exists
+        const ctxWithDrawImage = createCountingCtx(true);
+        renderer.render(ctxWithDrawImage.ctx, [disc], 1);
+        expect(ctxWithDrawImage.counts.drawImage).toBe(0);
+        expect(ctxWithDrawImage.counts.clip).toBe(1);
+        expect(ctxWithDrawImage.fillTexts).toEqual(['7', 'Fallback']);
+        expect(ctxWithDrawImage.counts.strokeText).toBe(2);
+
+        // Case B: ctx.drawImage is absent even if offscreen canvases exist
+        withMockOffscreenCanvas((createdCanvases) => {
+          const ctxNoDrawImage = createCountingCtx(false);
+          renderer.render(ctxNoDrawImage.ctx, [disc], 1);
+          expect(createdCanvases.length).toBe(0);
+          expect(ctxNoDrawImage.counts.clip).toBe(1);
+          expect(ctxNoDrawImage.fillTexts).toEqual(['7', 'Fallback']);
+        });
+      } finally {
+        (globalThis as any).document = originalDocument;
+        (globalThis as any).OffscreenCanvas = originalOffscreen;
+      }
+    });
+
+    it('prunes disconnected players from ghostMap once all dash ghost slots finish fading', () => {
+      const renderer = new DiscRenderer();
+      const main = createCountingCtx(false);
+
+      const p1 = {
+        id: 1, team: 1 as const, x: 0, y: 0, vx: 10, vy: 0,
+        radius: 15, avatar: '1', kicking: false, stamina: 100, isDashing: true, isTurbo: false
+      };
+      const p2 = {
+        id: 2, team: 2 as const, x: 20, y: 0, vx: -10, vy: 0,
+        radius: 15, avatar: '2', kicking: false, stamina: 100, isDashing: true, isTurbo: false
+      };
+
+      // Both players dash for 2 frames to populate ghostMap
+      renderer.render(main.ctx, [p1, p2], 1);
+      p1.x += 10;
+      p2.x -= 10;
+      renderer.render(main.ctx, [p1, p2], 1);
+
+      expect(renderer['ghostMap'].has(1)).toBe(true);
+      expect(renderer['ghostMap'].has(2)).toBe(true);
+
+      // Player 2 disconnects; Player 1 remains active (not dashing)
+      p1.isDashing = false;
+      renderer.render(main.ctx, [p1], 1);
+
+      // Still fading on the first frame after disconnect -> must not prune prematurely
+      expect(renderer['ghostMap'].has(2)).toBe(true);
+
+      // Advance frames until all ghost slots decay below alpha 0.025 (0.78 * 0.76^14 < 0.025)
+      for (let i = 0; i < 20; i++) {
+        renderer.render(main.ctx, [p1], 1);
+      }
+
+      expect(renderer['ghostMap'].has(2)).toBe(false);
+      expect(renderer['ghostMap'].has(1)).toBe(true);
+    });
+
+    it('benchmark: reduces Canvas 2D clip/text call counts over 600 frames for 12 and 30 active players', () => {
+      withMockOffscreenCanvas(() => {
+        for (const playerCount of [12, 30]) {
+          const buildScenario = () => {
+            const renderer = new DiscRenderer();
+            renderer.useCustomTurboVfx = true;
+            renderer.useCustomMagnusVfx = true;
+            renderer.redKit = { primaryColor: '#e74c3c', secondaryColor: '#ffffff', pattern: 'vertical' };
+            renderer.blueKit = { primaryColor: '#00e5ff', secondaryColor: '#0f172a', pattern: 'diagonal' };
+
+            const discs = Array.from({ length: playerCount }, (_, idx) => {
+              const id = idx + 1;
+              renderer.playerInfos.set(id, {
+                nickname: `Player_${id}`,
+                avatar: String(id),
+                position: (['GK', 'DFC', 'MC', 'ST'] as const)[idx % 4]
+              });
+              return {
+                id,
+                team: (idx % 2 === 0 ? 1 : 2) as 1 | 2,
+                x: (idx - playerCount / 2) * 24,
+                y: (idx % 3 - 1) * 30,
+                vx: 5,
+                vy: 2,
+                radius: 15,
+                avatar: String(id),
+                kicking: idx % 5 === 0,
+                stamina: 85,
+                isDashing: false,
+                isTurbo: false
+              };
+            });
+            return { renderer, discs };
+          };
+
+          // Baseline (direct-draw path without drawImage)
+          const baseline = buildScenario();
+          const baseCtx = createCountingCtx(false);
+          const t0 = performance.now();
+          for (let f = 0; f < 600; f++) {
+            baseline.renderer.render(baseCtx.ctx, baseline.discs, 1);
+          }
+          const baselineMs = performance.now() - t0;
+
+          // Optimized (cached offscreen sprite + nickname path)
+          const optimized = buildScenario();
+          const optCtx = createCountingCtx(true);
+          const t1 = performance.now();
+          for (let f = 0; f < 600; f++) {
+            optimized.renderer.render(optCtx.ctx, optimized.discs, 1);
+          }
+          const optimizedMs = performance.now() - t1;
+
+          expect(baseCtx.counts.clip).toBe(600 * playerCount);
+          expect(optCtx.counts.clip).toBe(0);
+          // Baseline draws avatar + nickname + position badge text = 3 fillText + 2 strokeText per player per frame
+          expect(baseCtx.counts.fillText).toBe(600 * playerCount * 3);
+          expect(baseCtx.counts.strokeText).toBe(600 * playerCount * 2);
+          // Optimized only draws position badge text on main ctx (1 fillText, 0 strokeText) + 2 drawImage stamps
+          expect(optCtx.counts.fillText).toBe(600 * playerCount);
+          expect(optCtx.counts.strokeText).toBe(0);
+          expect(optCtx.counts.drawImage).toBe(600 * playerCount * 2);
+          expect(optimized.renderer['playerDiscSpriteCache'].size).toBe(playerCount);
+          expect(optimized.renderer['nicknameSpriteCache'].size).toBe(playerCount);
+          expect(baselineMs).toBeGreaterThanOrEqual(0);
+          expect(optimizedMs).toBeGreaterThanOrEqual(0);
+        }
+      });
+    });
+  });
 });

@@ -1,6 +1,9 @@
+import { SvelteMap } from 'svelte/reactivity';
 import { sharedSignaling } from '../../net/SignalingClient.js';
 import { userProfile } from './userProfile.svelte.js';
 import { resolveApiUrl } from '../../net/apiBase.js';
+
+export const MAX_PRESENCE_SUBSCRIPTIONS = 500;
 
 export type OnlinePresenceStatus = 'lobby' | 'in_room' | 'training';
 
@@ -53,7 +56,8 @@ class PresenceStore {
   public incomingRequests = $state<IncomingFriendRequest[]>([]);
   public outgoingRequests = $state<OutgoingFriendRequest[]>([]);
   public blockedUsers = $state<BlockedUserEntry[]>([]);
-  public presenceByUserId = $state<Record<string, OnlinePresenceInfo>>({});
+  public readonly presenceByUserId = new SvelteMap<string, OnlinePresenceInfo>();
+  public readonly onlineByUserId = new SvelteMap<string, boolean>();
   public isDrawerOpen = $state<boolean>(false);
   public isLoading = $state<boolean>(false);
   public statusMessage = $state<string | null>(null);
@@ -61,6 +65,9 @@ class PresenceStore {
   public readonly pendingCount = $derived(this.incomingRequests.length);
 
   private wired = false;
+  private dmPeerIds: string[] = [];
+  private inspectedUserId: string | null = null;
+  private lastSubscribedKey: string | null = null;
 
   constructor() {
     this.wireSignaling();
@@ -70,30 +77,52 @@ class PresenceStore {
     if (this.wired) return;
     this.wired = true;
 
+    sharedSignaling.on('WELCOME', () => {
+      this.lastSubscribedKey = null;
+      if (!userProfile.isGuest && userProfile.isAuthenticated && userProfile.jwt) {
+        this.syncPresenceSubscriptions({ force: true });
+      }
+    });
+
     sharedSignaling.on('PRESENCE_SNAPSHOT', (msg: any) => {
       const list = Array.isArray(msg?.presences) ? msg.presences : [];
-      const next: Record<string, OnlinePresenceInfo> = {};
+      const incomingIds = new Set<string>();
       for (const p of list) {
-        if (p?.userId) next[String(p.userId)] = p as OnlinePresenceInfo;
+        if (!p?.userId) continue;
+        const uid = String(p.userId);
+        incomingIds.add(uid);
+        this.presenceByUserId.set(uid, p as OnlinePresenceInfo);
+        if (!this.onlineByUserId.get(uid)) {
+          this.onlineByUserId.set(uid, true);
+        }
       }
-      this.presenceByUserId = next;
+      for (const existingId of Array.from(this.presenceByUserId.keys())) {
+        if (!incomingIds.has(existingId)) {
+          this.presenceByUserId.delete(existingId);
+          if (this.onlineByUserId.get(existingId) === true) {
+            this.onlineByUserId.set(existingId, false);
+          }
+        }
+      }
     });
 
     sharedSignaling.on('PRESENCE_DELTA', (msg: any) => {
       const p = msg?.presence as OnlinePresenceInfo | undefined;
       if (!p?.userId) return;
-      this.presenceByUserId = {
-        ...this.presenceByUserId,
-        [p.userId]: p
-      };
+      const uid = String(p.userId);
+      this.presenceByUserId.set(uid, p);
+      if (this.onlineByUserId.get(uid) !== true) {
+        this.onlineByUserId.set(uid, true);
+      }
     });
 
     sharedSignaling.on('PRESENCE_OFFLINE', (msg: any) => {
       const uid = String(msg?.userId || '');
-      if (!uid || !(uid in this.presenceByUserId)) return;
-      const copy = { ...this.presenceByUserId };
-      delete copy[uid];
-      this.presenceByUserId = copy;
+      if (!uid) return;
+      this.presenceByUserId.delete(uid);
+      if (this.onlineByUserId.get(uid) === true) {
+        this.onlineByUserId.set(uid, false);
+      }
     });
 
     sharedSignaling.on('SOCIAL_UPDATED', () => {
@@ -130,19 +159,79 @@ class PresenceStore {
       .catch(() => {});
   }
 
-  public requestPresenceSnapshot(): void {
+  public getInterestUserIds(): string[] {
+    const myId = userProfile.id ? String(userProfile.id).trim() : '';
+    const seen = new Set<string>();
+    const out: string[] = [];
+    const pushId = (raw?: string | null) => {
+      if (out.length >= MAX_PRESENCE_SUBSCRIPTIONS) return;
+      if (typeof raw !== 'string') return;
+      const clean = raw.trim();
+      if (!clean || clean === myId || seen.has(clean)) return;
+      seen.add(clean);
+      out.push(clean);
+    };
+
+    pushId(this.inspectedUserId);
+    for (const f of this.friends) {
+      pushId(f.userId);
+    }
+    for (const peerId of this.dmPeerIds) {
+      pushId(peerId);
+    }
+    return out;
+  }
+
+  public setDmPeerIds(peerIds: Iterable<string>): void {
+    const next: string[] = [];
+    const seen = new Set<string>();
+    for (const rawId of peerIds) {
+      if (typeof rawId !== 'string') continue;
+      const clean = rawId.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      next.push(clean);
+      if (!this.onlineByUserId.has(clean)) {
+        this.onlineByUserId.set(clean, false);
+      }
+    }
+    this.dmPeerIds = next;
+    this.syncPresenceSubscriptions();
+  }
+
+  public setInspectedUserId(userId?: string | null): void {
+    const clean = typeof userId === 'string' && userId.trim() ? userId.trim() : null;
+    if (this.inspectedUserId === clean) return;
+    this.inspectedUserId = clean;
+    this.syncPresenceSubscriptions();
+  }
+
+  public syncPresenceSubscriptions(opts?: { force?: boolean }): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
+    const userIds = this.getInterestUserIds();
+    const signature = [...userIds].sort().join('\0');
+    if (!opts?.force && signature === this.lastSubscribedKey) return;
+    this.lastSubscribedKey = signature;
     void Promise.all([this.getToken(), sharedSignaling.ensureConnected()])
       .then(([token]) => {
         if (!token) return;
-        sharedSignaling.send({ type: 'PRESENCE_REQ', accessToken: token });
+        sharedSignaling.send({ type: 'PRESENCE_REQ', accessToken: token, userIds });
       })
       .catch(() => {});
   }
 
+  public requestPresenceSnapshot(opts?: { force?: boolean }): void {
+    this.syncPresenceSubscriptions({ force: opts?.force ?? true });
+  }
+
   public getPresence(userId?: string | null): OnlinePresenceInfo | null {
     if (!userId) return null;
-    return this.presenceByUserId[userId] ?? null;
+    return this.presenceByUserId.get(userId) ?? null;
+  }
+
+  public isOnline(userId?: string | null): boolean {
+    if (!userId) return false;
+    return this.onlineByUserId.get(userId) === true;
   }
 
   public isBlocked(userId?: string | null, nickname?: string | null): boolean {
@@ -186,9 +275,15 @@ class PresenceStore {
       const data = await res.json();
       if (data?.success) {
         this.friends = Array.isArray(data.friends) ? data.friends : [];
+        for (const f of this.friends) {
+          if (f?.userId && !this.onlineByUserId.has(f.userId)) {
+            this.onlineByUserId.set(f.userId, false);
+          }
+        }
         this.incomingRequests = Array.isArray(data.incomingRequests) ? data.incomingRequests : [];
         this.outgoingRequests = Array.isArray(data.outgoingRequests) ? data.outgoingRequests : [];
         this.blockedUsers = Array.isArray(data.blockedUsers) ? data.blockedUsers : [];
+        this.syncPresenceSubscriptions({ force: true });
       }
     } catch {
       // Silenciar en modo offline/test
@@ -275,6 +370,7 @@ class PresenceStore {
       if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error.' };
       this.friends = this.friends.filter((f) => f.userId !== targetUserId);
       this.outgoingRequests = this.outgoingRequests.filter((r) => r.userId !== targetUserId);
+      this.syncPresenceSubscriptions();
       return { ok: true };
     } catch {
       return { ok: false, error: 'Error de red.' };
@@ -303,6 +399,7 @@ class PresenceStore {
       this.friends = this.friends.filter((f) => f.userId !== targetUserId);
       this.incomingRequests = this.incomingRequests.filter((r) => r.userId !== targetUserId);
       this.outgoingRequests = this.outgoingRequests.filter((r) => r.userId !== targetUserId);
+      this.syncPresenceSubscriptions();
       return { ok: true };
     } catch {
       return { ok: false, error: 'Error de red.' };
@@ -324,6 +421,7 @@ class PresenceStore {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) return { ok: false, error: data?.error || 'Error.' };
       this.blockedUsers = this.blockedUsers.filter((b) => b.userId !== targetUserId);
+      this.syncPresenceSubscriptions();
       return { ok: true };
     } catch {
       return { ok: false, error: 'Error de red.' };
@@ -379,7 +477,11 @@ class PresenceStore {
     this.incomingRequests = [];
     this.outgoingRequests = [];
     this.blockedUsers = [];
-    this.presenceByUserId = {};
+    this.presenceByUserId.clear();
+    this.onlineByUserId.clear();
+    this.dmPeerIds = [];
+    this.inspectedUserId = null;
+    this.lastSubscribedKey = null;
     this.isDrawerOpen = false;
   }
 
