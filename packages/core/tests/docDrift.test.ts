@@ -167,11 +167,16 @@ describe('Canonical Documentation Drift Checks', () => {
   describe('docs/ARCHITECTURE.md', () => {
     const archMd = readDoc(ARCHITECTURE_MD_PATH);
 
-    it('documents main-thread SimulationTicker stepping, unused physics.worker.ts, MatchPhase, and backend/platform layers', () => {
+    it('documents main-thread SimulationTicker stepping, removal of unused legacy workers, MatchPhase, and backend/platform layers', () => {
       expect(archMd).toContain('SimulationTicker');
       expect(archMd).toContain('packages/client/src/net/SimulationTicker.ts');
       expect(archMd).toContain('packages/client/src/ui/PlayShell.svelte');
-      expect(archMd).toContain('packages/client/src/worker/physics.worker.ts');
+      expect(existsSync(resolve(REPO_ROOT, 'packages/client/src/worker/physics.worker.ts'))).toBe(
+        false
+      );
+      expect(existsSync(resolve(REPO_ROOT, 'packages/client/src/worker/ticker.worker.ts'))).toBe(
+        false
+      );
       expect(archMd).toContain('MatchPhase.GOAL');
       expect(archMd).toContain('@legacyx/server');
       expect(archMd).toContain('@legacyx/desktop');

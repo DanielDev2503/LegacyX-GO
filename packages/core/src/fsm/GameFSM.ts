@@ -406,7 +406,7 @@ export class GameFSM {
   }
 }
 
-/** Fases heredadas del adaptador secundario `GameEngine` (valores numéricos preservados). */
+/** Fases numéricas compatibles con GameMatchFSM (valores numéricos preservados). */
 export enum LegacyMatchPhase {
   STOPPED = 0,
   PLAYING = 1,
@@ -451,7 +451,7 @@ export interface LegacyFSMConfig {
   countdownDurationTicks?: number;
 }
 
-/** FSM consolidada para consumidores legacy (`GameEngine`, `SnapshotPacket`). */
+/** FSM consolidada para compatibilidad numérica de fases de partido. */
 export class LegacyGameFSM {
   public currentState: LegacyMatchPhase = LegacyMatchPhase.STOPPED;
   public countdownSeconds: number = 3;

@@ -75,17 +75,6 @@ export function getGuideContent(slug: SeoGuideSlug, locale: SupportedLocale): Gu
   return bucket[locale] ?? bucket.es ?? bucket.en!;
 }
 
-export function getAllGuideSummaries(locale: SupportedLocale): Array<{
-  slug: SeoGuideSlug;
-  article: GuideArticle;
-}> {
-  const slugs: readonly SeoGuideSlug[] = ['haxball', 'friends', 'howto', 'magnus', 'tactics'];
-  return slugs.map((slug) => ({
-    slug,
-    article: getGuideContent(slug, locale)
-  }));
-}
-
 export function getDevlogPosts(): readonly DevlogPost[] {
   return DATA.devlogPosts;
 }

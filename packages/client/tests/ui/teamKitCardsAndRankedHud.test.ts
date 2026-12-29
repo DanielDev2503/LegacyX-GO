@@ -9,7 +9,6 @@ import {
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { getKitPatternCss, KIT_PATTERNS } from '../../src/ui/utils/kitPatterns.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
-import PostMatchCarousel from '../../src/ui/hud/PostMatchCarousel.svelte';
 import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
 
 function makeKit(overrides: Partial<TeamKitConfig> = {}): TeamKitConfig {
@@ -278,12 +277,6 @@ describe('Team Kit Cards, World Cup Scoreboard, Goal Replay HUD & Ranked Room Ca
       expect(victoryView.container.querySelector('.victory-score-strip')).not.toBeNull();
       expect(victoryView.container.querySelector('.kit-pattern-badge')).not.toBeNull();
       victoryView.unmount();
-
-      gameUI.showPostMatchCarousel = true;
-      const carouselView = render(PostMatchCarousel);
-      expect(carouselView.container.querySelector('.stats-acronym-badge')).not.toBeNull();
-      expect(carouselView.container.querySelector('.captain-bicolor-header')).not.toBeNull();
-      carouselView.unmount();
 
       gameUI.matchPhase = 0;
       gameUI.hasCompletedMatch = true;

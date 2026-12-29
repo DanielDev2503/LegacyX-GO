@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   EngineInstance,
-  GameEngine,
-  Player,
   MatchPhase,
-  GameMatchPhase,
   applyPredictiveRenderSeparation,
   clampDiscToGoalAwareBounds,
   type GoalBannerDetails
@@ -92,26 +89,6 @@ describe('Wave 4 Core Physics Fixes', () => {
       engine.ball.vel.set(1, 0);
       engine.handleGoalScored('red');
       expect(goals[1]?.speedKmh).toBe(1);
-    });
-
-    it('GameEngine computes slow goal speeds accurately down to 1 km/h', () => {
-      const gameEngine = new GameEngine({}, {}, 'classic');
-      gameEngine.addPlayer(new Player({ id: 'p1', name: 'Scorer', team: 'red' }));
-      gameEngine.startMatch();
-      gameEngine.fsm.state = GameMatchPhase.PLAYING;
-
-      let goalCount = 0;
-      gameEngine.onGoal = () => {
-        goalCount++;
-      };
-
-      const hw = gameEngine.stadium.halfWidth;
-      gameEngine.ball.pos.set(hw + gameEngine.ball.radius + 2, 0);
-      gameEngine.ball.vel.set(30, 0); // Math.round(30 * 0.18) = 5 km/h
-      gameEngine.step(new Map());
-
-      expect(goalCount).toBe(1);
-      expect(gameEngine.lastGoalInfo?.speedKmh).toBe(5);
     });
   });
 

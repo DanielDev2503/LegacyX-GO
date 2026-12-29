@@ -315,8 +315,6 @@ export const SETTINGS_VERSION = 2;
 export const LEGACYX_PLAYER_NAME_KEY = 'legacyx_player_name';
 export const LEGACYX_PLAYER_AVATAR_KEY = 'legacyx_player_avatar';
 export const LEGACYX_AVATAR_TYPE_KEY = 'legacyx_avatar_type';
-export const NICKNAME_STORAGE_KEY = 'legacyx_player_name';
-export const AVATAR_STORAGE_KEY = 'legacyx_player_avatar';
 export const LEGACYX_EXTRAPOLATION_KEY = 'legacyx_extrapolation_ms';
 
 export interface NetDebugMetrics {
@@ -1315,12 +1313,6 @@ export function detectUserRegion(): string {
   } catch {
     return 'SA - Bogotá';
   }
-}
-
-export function validateNickname(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (trimmed.length < 1 || trimmed.length > 25) return false;
-  return /^[\p{L}\p{N}_\- ]+$/u.test(trimmed);
 }
 
 class GameUIStore {
@@ -2489,31 +2481,6 @@ class GameUIStore {
   constructor() {
     this.refreshDeviceEnvironment();
     this.loadPersistedState();
-    void import('./userProfile.svelte.js')
-      .then((mod) => {
-        if (mod?.userProfile && !this._authReader) {
-          this._authReader = () =>
-            Boolean(mod.userProfile.isAuthenticated && !mod.userProfile.isGuest);
-        }
-        if (mod?.userProfile && !this._profileReader) {
-          this._profileReader = () => ({
-            id: mod.userProfile.id || null,
-            isGuest: Boolean(mod.userProfile.isGuest),
-            avatarUrl: mod.userProfile.isGuest ? null : mod.userProfile.avatarUrl,
-            avatarPresetId: mod.userProfile.avatarPresetId || 'preset_cyber_01',
-            frameId: mod.userProfile.isGuest
-              ? 'frame_default'
-              : mod.userProfile.equippedFrameId || 'frame_default',
-            tagId: mod.userProfile.isGuest ? null : (mod.userProfile.equippedTagId ?? null),
-            level: mod.userProfile.isGuest ? 1 : mod.userProfile.level,
-            prestige: mod.userProfile.isGuest ? 0 : mod.userProfile.prestige,
-            turboSkinId: mod.userProfile.equippedTurboId || 'turbo_classic',
-            magnusSkinId: mod.userProfile.equippedMagnusId || 'magnus_cyan',
-            goalExplosionId: mod.userProfile.equippedExplosionId || 'explosion_cyber_wave'
-          });
-        }
-      })
-      .catch(() => {});
     if (typeof window !== 'undefined') {
       this.initSignaling();
     }

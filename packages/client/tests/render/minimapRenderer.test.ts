@@ -2,14 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Stadium } from '@legacyx/core';
 import { Camera } from '../../src/renderer/Camera';
 import { MinimapRenderer, DEFAULT_MINIMAP_SETTINGS } from '../../src/renderer/MinimapRenderer';
-import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
 import { GameSnapshot } from '../../../core/src/game/GameState';
-import {
-  SettingsModal,
-  DEFAULT_SETTINGS,
-  SETTINGS_STORAGE_KEY
-} from '../../src/controllers/components/SettingsModal';
-import { InputManager } from '../../src/controllers/InputManager';
 
 describe('MinimapRenderer - Real-time Radar & Coordinate Projections', () => {
   let stadium: Stadium;
@@ -310,54 +303,10 @@ describe('MinimapRenderer - Real-time Radar & Coordinate Projections', () => {
     });
   });
 
-  describe('5. Integración con SettingsModal y Persistencia haxball_settings_v1', () => {
-    it('SettingsModal contiene los valores por defecto del minimapa', () => {
-      expect(DEFAULT_SETTINGS.minimapEnabled).toBe(true);
-      expect(DEFAULT_SETTINGS.minimapOpacity).toBe(0.6);
-      expect(DEFAULT_SETTINGS.minimapSize).toBe(200);
-      expect(DEFAULT_SETTINGS.minimapCameraFrustum).toBe(true);
-      expect(SETTINGS_STORAGE_KEY).toBe('haxball_settings_v1');
+  describe('5. Valores por defecto del minimapa', () => {
+    it('DEFAULT_MINIMAP_SETTINGS contiene los valores por defecto del minimapa', () => {
       expect(DEFAULT_MINIMAP_SETTINGS.minimapEnabled).toBe(true);
       expect(DEFAULT_MINIMAP_SETTINGS.minimapSize).toBe(200);
-    });
-
-    it('CanvasRenderer tiene instanciado MinimapRenderer y sincroniza sus configuraciones', () => {
-      const mockCanvas = {
-        getContext: () => ({
-          save: vi.fn(),
-          restore: vi.fn(),
-          scale: vi.fn(),
-          translate: vi.fn(),
-          fillRect: vi.fn(),
-          clearRect: vi.fn()
-        }),
-        clientWidth: 800,
-        clientHeight: 600,
-        width: 800,
-        height: 600
-      } as unknown as HTMLCanvasElement;
-
-      const renderer = new CanvasRenderer(mockCanvas, stadium);
-      expect(renderer.minimapRenderer).toBeDefined();
-      expect(renderer.minimapEnabled).toBe(true);
-      expect(renderer.minimapOpacity).toBe(0.6);
-      expect(renderer.minimapSize).toBe(200);
-
-      // Simular enlace con SettingsModal
-      const inputManager = new InputManager();
-      const modal = new SettingsModal(inputManager, undefined, renderer);
-
-      modal.settings.minimapOpacity = 0.85;
-      modal.settings.minimapSize = 240;
-      modal.settings.minimapCameraFrustum = false;
-      modal.applySettings();
-
-      expect(renderer.minimapOpacity).toBe(0.85);
-      expect(renderer.minimapSize).toBe(240);
-      expect(renderer.minimapCameraFrustum).toBe(false);
-      expect(renderer.minimapRenderer.opacity).toBe(0.85);
-      expect(renderer.minimapRenderer.width).toBe(240);
-      expect(renderer.minimapRenderer.cameraFrustum).toBe(false);
     });
   });
 });

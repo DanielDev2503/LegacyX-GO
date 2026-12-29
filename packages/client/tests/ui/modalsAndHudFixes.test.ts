@@ -1,29 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { gameUI, type PlayerStatEntry } from '../../src/ui/state/gameUI.svelte.js';
+import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { matchRecorder } from '../../src/recorder/MatchRecorder.svelte.js';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
 import ReplayViewerModal from '../../src/ui/modals/ReplayViewerModal.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
-import PostMatchCarousel from '../../src/ui/hud/PostMatchCarousel.svelte';
-
-function makePlayerStat(
-  overrides: Partial<PlayerStatEntry> & { nickname: string; team: 'red' | 'blue' }
-): PlayerStatEntry {
-  return {
-    goals: 0,
-    assists: 0,
-    saves: 0,
-    touches: 12,
-    shots: 4,
-    passes: 6,
-    points: 100,
-    isMvp: false,
-    ...overrides
-  };
-}
 
 function makeFakeJwt(expOffsetSec = 3600): string {
   const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
@@ -292,47 +275,6 @@ describe('UI Fixes: Replay Modal Overlay, Golden Goal Ball Icon, Goal Banner, Ba
         expect(view.container.querySelector('.hud-sliding-event-card'), sc.name).not.toBeNull();
         expect(view.container.textContent, sc.name).toContain('ATAPA');
         expect(view.container.textContent, sc.name).toContain('+20');
-        view.unmount();
-      }
-    });
-
-    it('PostMatchCarousel displays Stats slide and anchors floating navigation buttons inside stage bounds across modes & roles', () => {
-      const scenarios = [
-        { name: 'Host Casual', isHost: true, isPracticeMode: false, mode: 'casual' as const },
-        { name: 'Non-Host Ranked', isHost: false, isPracticeMode: false, mode: 'ranked' as const },
-        {
-          name: 'Entrenamiento Practice',
-          isHost: true,
-          isPracticeMode: true,
-          mode: 'casual' as const
-        }
-      ];
-
-      gameUI.redScore = 4;
-      gameUI.blueScore = 2;
-      gameUI.redTeamStats = [
-        makePlayerStat({ nickname: 'CyberHost', team: 'red', goals: 3, points: 320, isMvp: true })
-      ];
-      gameUI.blueTeamStats = [
-        makePlayerStat({ nickname: 'Striker', team: 'blue', goals: 2, points: 210 })
-      ];
-      gameUI.mvp = { nickname: 'CyberHost', team: 'red', points: 320, goals: 3, assists: 0 };
-
-      for (const sc of scenarios) {
-        gameUI.showPostMatchCarousel = true;
-        gameUI.isHost = sc.isHost;
-        gameUI.isPracticeMode = sc.isPracticeMode;
-        gameUI.roomType = sc.mode;
-
-        const view = render(PostMatchCarousel);
-        expect(view.container.querySelector('#slide-stats'), sc.name).not.toBeNull();
-        expect(view.container.querySelector('#post-score-red'), sc.name).not.toBeNull();
-        expect(view.container.querySelector('#post-score-blue'), sc.name).not.toBeNull();
-        expect(view.container.querySelector('.slide-card-stage'), sc.name).not.toBeNull();
-        expect(view.container.textContent, sc.name).toContain('CyberHost');
-        expect(view.container.textContent, sc.name).toContain('Striker');
-        expect(view.container.querySelector('#btn-goto-menu'), sc.name).not.toBeNull();
-        expect(view.container.querySelector('#btn-goto-stats'), sc.name).not.toBeNull();
         view.unmount();
       }
     });

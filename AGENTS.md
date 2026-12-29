@@ -43,7 +43,7 @@ El repositorio es un monorepo TypeScript/Node.js con cuatro paquetes de workspac
   1. **Autoridad Estricta del Host:** Los clientes únicamente transmiten inputs empaquetados; el host es la única autoridad del mundo físico, puntuación y eventos de gol.
   2. **Serialización Binaria:** Serialización compacta en `ArrayBuffer` y `DataView` con cuantización de coordenadas a enteros fijos (e.g., int16/uint16).
   3. **DataChannels en Tiempo Real:** Configuración de RTCDataChannels en modo no ordenado y no confiable (`ordered: false`, `maxRetransmits: 0`) para prevenir bloqueo Head-of-Line.
-  4. **Hilo de Simulación en Cliente:** El stepping de `engine.step(...)` corre en el hilo principal impulsado por `SimulationTicker` (`packages/client/src/net/SimulationTicker.ts`, instanciado desde `packages/client/src/ui/PlayShell.svelte`), con un Blob Worker temporizador para evitar throttling en segundo plano. `packages/client/src/worker/physics.worker.ts` permanece sin uso en producción.
+  4. **Hilo de Simulación en Cliente:** El stepping de `engine.step(...)` corre en el hilo principal impulsado por `SimulationTicker` (`packages/client/src/net/SimulationTicker.ts`, instanciado desde `packages/client/src/ui/PlayShell.svelte`), con un Blob Worker temporizador para evitar throttling en segundo plano. Los antiguos workers heredados sin uso fueron eliminados.
 
 ### C. Interfaz de Usuario y Enrutado (`packages/client/src/ui/` y `packages/client/src/routing/`)
 * **Verificación:** `npm run check:client && npm run lint && npm run test`

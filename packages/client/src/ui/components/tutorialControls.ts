@@ -15,40 +15,6 @@ export interface TutorialStepMeta {
   mobileTitle?: string;
 }
 
-export const TUTORIAL_STEPS: readonly TutorialStepMeta[] = [
-  {
-    id: 'controls',
-    shortLabel: 'Controles',
-    title: 'Movimiento y Controles',
-    mobileTitle: 'Controles Táctiles y Mando'
-  },
-  {
-    id: 'curve',
-    shortLabel: 'Tiro y Rosca',
-    title: 'Disparo Potente y Efecto Magnus'
-  },
-  {
-    id: 'stamina',
-    shortLabel: 'Turbo y Dash',
-    title: 'Turbo, Dash y Estamina'
-  },
-  {
-    id: 'camera',
-    shortLabel: 'Cámara y HUD',
-    title: 'Cámara al Balón, Chat y HUD'
-  },
-  {
-    id: 'modes',
-    shortLabel: 'Modos',
-    title: 'Entrenamiento vs Salas Online'
-  },
-  {
-    id: 'lineup',
-    shortLabel: 'Táctica',
-    title: 'Capitanía y Posiciones en Cancha'
-  }
-] as const;
-
 export interface ActionKeyEntry {
   keys: string[];
   label: string;

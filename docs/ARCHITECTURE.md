@@ -68,7 +68,7 @@ LegacyX-GO se organiza en un monorepo de cuatro paquetes TypeScript, una capa de
 * **Ejecución en Cliente (Hilo Principal impulsado por `SimulationTicker`):**
   - En producción, el cliente ejecuta `engine.step(...)` **en el hilo principal** dentro de `packages/client/src/ui/PlayShell.svelte`, orquestado por `SimulationTicker` (`packages/client/src/net/SimulationTicker.ts`).
   - `SimulationTicker` utiliza un acumulador de paso fijo (`FIXED_STEP_MS = 1000 / 60`, `MAX_ACCUMULATOR_MS = 100`, `MAX_STEPS_PER_FRAME = 4`) impulsado en primer plano por `pump()` y respaldado en segundo plano por un **Blob Worker temporizador ligero** (con fallback a `setInterval` cuando `Worker` no está disponible) que emite pulsos `TICK` al hilo principal cuando `document.hidden === true`. De este modo se evita el *throttling* severo de pestañas inactivas sin requerir serialización de estado completo entre hilos.
-  - **Nota sobre archivos heredados sin uso:** `packages/client/src/worker/physics.worker.ts` (y `packages/client/src/worker/ticker.worker.ts`) existen en el repositorio pero **no se importan ni se ejecutan en producción**.
+  - **Nota sobre workers heredados:** Los antiguos archivos de worker sin uso (`physics.worker.ts` y `ticker.worker.ts`) fueron eliminados; toda la simulación del cliente corre en el hilo principal mediante `SimulationTicker`.
 * **Ejecución en Servidor (`@legacyx/server`):**
   - Se ejecuta de forma nativa en Node.js mediante `packages/server/src/headless/DedicatedHost.ts` para actuar como árbitro autoritativo en salas comunitarias headless 24/7 sin entorno gráfico.
 
@@ -121,7 +121,7 @@ flowchart TD
    - Normalización del vector de dirección ($\|\vec{v}_{\text{input}}\| \le 1.0$).
 2. **Integración de Velocidades, Amortiguamiento y Magnus Dirigido:**
    - Aplicación de aceleración, Turbo, Dash (con estamina y penalización post-dash) y patada a los jugadores (`stepPlayerKinematics`).
-   - Efecto Magnus dirigido gestionado por `EngineInstance` (`packages/core/src/index.ts`): `PhysicsWorld` se inicializa con `magnusCoefficient: 0`, y tras cada patada el pateador dispone de una ventana activa (`magnusTimer = 3.0` s, `magnusPressesRemaining = 2`) para aplicar curvatura lateral escalada por `magnusCurveStrength * 5.0`.
+   - Efecto Magnus dirigido gestionado por `EngineInstance` (`packages/core/src/game/EngineInstance.ts`, re-exportado por `packages/core/src/index.ts`): `PhysicsWorld` se inicializa con `magnusCoefficient: 0`, y tras cada patada el pateador dispone de una ventana activa (`magnusTimer = 3.0` s, `magnusPressesRemaining = 2`) para aplicar curvatura lateral escalada por `magnusCurveStrength * 5.0`.
    - Integración de Euler semi-implícita con amortiguamiento por tick (`playerFriction`, `ballFriction`).
 3. **Continuous Collision Detection (CCD) y Substepping:**
    - Subdivisión automática del tick (hasta `maxSubsteps: 10`) con pruebas de barrido (*swept circles* / *raycasts*) contra postes, vallas y discos de jugadores para impedir tunelización a altas velocidades (`POWER_SHOT_SPEED_THRESHOLD = 950` px/s).

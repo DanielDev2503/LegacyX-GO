@@ -1,6 +1,5 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Player } from '../src/game/Player';
-import { GameEngine } from '../src/game/GameEngine';
 
 describe('Host Admin Immutability Guarantee', () => {
   it('enforces that host player always has isAdmin=true and cannot be demoted', () => {
@@ -84,35 +83,5 @@ describe('Host Admin Immutability Guarantee', () => {
     expect(arrayJson[0].isHost).toBe(true);
     expect(arrayJson[1].isAdmin).toBe(false);
     expect(arrayJson[1].isHost).toBe(false);
-  });
-
-  it('preserves host admin immutability inside GameEngine', () => {
-    const engine = new GameEngine();
-    const host = new Player({ id: 'h1', name: 'Host', team: 'red', isHost: true });
-    const peer = new Player({
-      id: 'p1',
-      name: 'Peer',
-      team: 'blue',
-      isHost: false,
-      isAdmin: false
-    });
-
-    engine.addPlayer(host);
-    engine.addPlayer(peer);
-
-    expect(engine.players.get('h1')?.isAdmin).toBe(true);
-    expect(engine.players.get('p1')?.isAdmin).toBe(false);
-
-    // Try modifying directly
-    const engineHost = engine.players.get('h1')!;
-    engineHost.isAdmin = false;
-    expect(engineHost.isAdmin).toBe(true);
-
-    // Non-host can be promoted and demoted
-    const enginePeer = engine.players.get('p1')!;
-    enginePeer.isAdmin = true;
-    expect(enginePeer.isAdmin).toBe(true);
-    enginePeer.isAdmin = false;
-    expect(enginePeer.isAdmin).toBe(false);
   });
 });

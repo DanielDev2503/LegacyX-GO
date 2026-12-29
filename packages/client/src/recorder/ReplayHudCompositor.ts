@@ -765,14 +765,6 @@ export function deriveReplayHudTimelineState(
   };
 }
 
-export function deriveHudOverlayStateFromReplay(
-  replay: LxrReplayFile,
-  f0: LxrFrame,
-  currentTimeSec: number
-): ReplayTimelineHudState {
-  return deriveReplayHudTimelineState(replay, f0, currentTimeSec);
-}
-
 function formatClock(sec: number): string {
   const clamped = Math.max(0, Math.ceil(sec));
   const mins = Math.floor(clamped / 60)
