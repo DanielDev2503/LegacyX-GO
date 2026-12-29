@@ -28,7 +28,6 @@
     bindPlayMobileRuntime
   } from '../controllers/PlayShellRuntimeController.js';
   import { mountPlayGameSession } from '../controllers/PlayGameSessionController.js';
-
   import Gatekeeper from './screens/Gatekeeper.svelte';
   import LegalModal from './modals/LegalModal.svelte';
   import IntroVideoOverlay from './components/IntroVideoOverlay.svelte';
@@ -39,10 +38,15 @@
   import { engineTutorialController } from '../game/EngineTutorialController.svelte.js';
   import { parseLegalDocFromLocation } from '../legal/legalContent.js';
   import { hasPlayDeepLinkParams } from '../routing/appRoutes.js';
-
+  import { i18nState } from '../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../i18n/gameplayBootstrap.js';
+  bootstrapGameplayI18n();
+  $effect(() => {
+    void i18nState.locale;
+    void i18nState.loadGameplayNamespaces();
+  });
   type AnyComponentModule = { default: Component<any> };
   const lazyComponentCache = new Map<string, Promise<AnyComponentModule>>();
-
   function loadLazyComponent(
     key: string,
     loader: () => Promise<AnyComponentModule>
@@ -54,14 +58,12 @@
     }
     return pending;
   }
-
   const { onNavigate }: { onNavigate?: (href: string) => void } = $props();
   let showIntroOverlay = $state<boolean>(false);
   let nativeOAuthBridgeMode = $state<NativeOAuthBridgeMode>('none');
   let nativeOAuthDeepLink = $state<string>('');
   let roomEnteredAtMs = 0;
   let prevScreenForAds: string = gameUI.currentScreen;
-
   function maybeStartIntro(): void {
     if (nativeOAuthBridgeMode !== 'none') return;
     if (hasPlayedIntroThisPageLoad || showIntroOverlay || typeof window === 'undefined') return;
@@ -277,12 +279,12 @@
       <div class="native-oauth-card">
         <img src="/icons/logo-72.webp" alt="LegacyX-GO" width="52" height="52" />
         {#if nativeOAuthBridgeMode === 'starting'}
-          <h2>Conectando con Google...</h2>
-          <p>Te redirigimos al inicio de sesión oficial de LegacyX-GO.</p>
+          <h2>{i18nState.gatekeeper?.googleLoading ?? 'Conectando con Google...'}</h2>
+          <p>{i18nState.t.loader.startingPitch}</p>
         {:else}
-          <h2>Sesión verificada</h2>
-          <p>Volviendo automáticamente a LegacyX-GO...</p>
-          <a href={nativeOAuthDeepLink} class="native-oauth-return-btn">Abrir LegacyX-GO</a>
+          <h2>{i18nState.gatekeeper?.accountTitle ?? 'Sesión verificada'}</h2>
+          <p>{i18nState.t.loader.loading}</p>
+          <a href={nativeOAuthDeepLink} class="native-oauth-return-btn">LegacyX-GO</a>
         {/if}
       </div>
     </div>
@@ -383,10 +385,19 @@
       >
         <div class="portrait-rotate-card">
           <div class="portrait-rotate-icon" aria-hidden="true">📱</div>
-          <h2 class="portrait-rotate-title">Gira tu dispositivo a horizontal</h2>
+          <h2 class="portrait-rotate-title">
+            {i18nState.locale === 'en'
+              ? 'Rotate your device to landscape'
+              : i18nState.locale === 'pt'
+                ? 'Gire seu dispositivo para horizontal'
+                : 'Gira tu dispositivo a horizontal'}
+          </h2>
           <p class="portrait-rotate-desc">
-            LegacyX-GO funciona en orientación horizontal (landscape) para disfrutar toda la cancha
-            y los controles multitouch.
+            {i18nState.locale === 'en'
+              ? 'LegacyX-GO plays best in landscape orientation.'
+              : i18nState.locale === 'pt'
+                ? 'LegacyX-GO funciona melhor na orientação horizontal.'
+                : 'LegacyX-GO funciona en orientación horizontal (landscape).'}
           </p>
           <button
             type="button"
@@ -396,7 +407,11 @@
               void enterImmersiveMode();
             }}
           >
-            Bloquear Horizontal y Pantalla Completa
+            {i18nState.locale === 'en'
+              ? 'Lock Landscape'
+              : i18nState.locale === 'pt'
+                ? 'Bloquear Horizontal'
+                : 'Bloquear Horizontal'}
           </button>
         </div>
       </div>

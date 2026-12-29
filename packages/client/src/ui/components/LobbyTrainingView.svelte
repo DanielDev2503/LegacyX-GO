@@ -7,6 +7,7 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
   import LobbyIcons from './LobbyIcons.svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
 
   interface Props {
     onOpenTutorial?: () => void;
@@ -118,13 +119,13 @@
   }
 </script>
 
-<section class="training-view" aria-label="Selector de entrenamiento">
+<section class="training-view" aria-label={i18nState.lobby.trainingTitle}>
   {#if viewMode === 'hub'}
     <div class="hub-wrap">
       <header class="tr-head">
         <div class="tr-title-wrap">
-          <span class="tr-kicker">MODO ENTRENAMIENTO · SIN RIESGO DE ELO</span>
-          <h2 class="tr-title">ENTRENAMIENTO</h2>
+          <span class="tr-kicker">{i18nState.lobby.trainingSubtitle}</span>
+          <h2 class="tr-title">{i18nState.lobby.trainingTitle}</h2>
         </div>
       </header>
 
@@ -137,16 +138,13 @@
         >
           <div class="hub-card-badge">
             <LobbyIcons name="bot_practice" size={30} active={true} />
-            <span class="badge-pill">CON BOTS O SOLO</span>
+            <span class="badge-pill">{i18nState.lobby.navSolo}</span>
           </div>
           <div class="hub-card-copy">
-            <h3>Práctica Libre</h3>
-            <p>
-              Elige tamaño de cancha, límite de goles, duración, formato desde Solo hasta 11v11 y
-              dificultad de bots.
-            </p>
+            <h3>{i18nState.lobby.soloFreePracticeTitle}</h3>
+            <p>{i18nState.lobby.soloFreePracticeDesc}</p>
           </div>
-          <span class="hub-card-cta">Configurar y jugar →</span>
+          <span class="hub-card-cta">{i18nState.lobby.soloFreePracticeCta} →</span>
         </button>
 
         <button
@@ -157,16 +155,13 @@
         >
           <div class="hub-card-badge">
             <LobbyIcons name="tutorial_target" size={30} active={true} />
-            <span class="badge-pill is-gold">RECOMENDADO · EN CANCHA</span>
+            <span class="badge-pill is-gold">60 HZ · MAGNUS</span>
           </div>
           <div class="hub-card-copy">
-            <h3>Tutorial</h3>
-            <p>
-              Sala interactiva dentro del motor de juego con objetivos reales para moverte, patear,
-              usar turbo, hacer dash y aplicar curva Magnus.
-            </p>
+            <h3>{i18nState.lobby.soloTutorialTitle}</h3>
+            <p>{i18nState.lobby.soloTutorialDesc}</p>
           </div>
-          <span class="hub-card-cta">Entrar al Tutorial →</span>
+          <span class="hub-card-cta">{i18nState.lobby.soloTutorialCta} →</span>
         </button>
       </div>
     </div>
@@ -182,11 +177,11 @@
             viewMode = 'hub';
           }}
         >
-          ← Volver
+          ← {i18nState.lobby.back}
         </button>
         <div class="tr-title-wrap">
-          <span class="tr-kicker">ENTRENAMIENTO PERSONALIZADO</span>
-          <h2 class="tr-title is-sm">PRÁCTICA LIBRE</h2>
+          <span class="tr-kicker">{i18nState.lobby.trainingTitle}</span>
+          <h2 class="tr-title is-sm">{i18nState.lobby.soloFreePracticeTitle}</h2>
         </div>
       </div>
 

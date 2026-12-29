@@ -3,6 +3,7 @@ import { fetchWithTimeout, getRecaptchaHttpTimeoutMs, safeParseJson } from '../u
 export interface RecaptchaVerifyResult {
   ok: boolean;
   code?: 'CAPTCHA_REQUIRED' | 'CAPTCHA_INVALID' | 'CAPTCHA_UNAVAILABLE';
+  error_code?: 'CAPTCHA_REQUIRED' | 'CAPTCHA_INVALID' | 'CAPTCHA_UNAVAILABLE';
   error?: string;
   skipped?: boolean;
 }
@@ -36,6 +37,7 @@ export async function verifyRecaptchaToken(
       return {
         ok: false,
         code: 'CAPTCHA_UNAVAILABLE',
+        error_code: 'CAPTCHA_UNAVAILABLE',
         error: 'Verificación de seguridad reCAPTCHA no configurada en producción.'
       };
     }
@@ -48,6 +50,7 @@ export async function verifyRecaptchaToken(
     return {
       ok: false,
       code: 'CAPTCHA_REQUIRED',
+      error_code: 'CAPTCHA_REQUIRED',
       error: 'Completa la verificación Google reCAPTCHA ("No soy un robot") para crear la sala.'
     };
   }
@@ -73,6 +76,7 @@ export async function verifyRecaptchaToken(
       return {
         ok: false,
         code: 'CAPTCHA_UNAVAILABLE',
+        error_code: 'CAPTCHA_UNAVAILABLE',
         error: 'No se pudo verificar el reCAPTCHA con Google. Inténtalo de nuevo.'
       };
     }
@@ -82,6 +86,7 @@ export async function verifyRecaptchaToken(
       return {
         ok: false,
         code: 'CAPTCHA_UNAVAILABLE',
+        error_code: 'CAPTCHA_UNAVAILABLE',
         error: 'No se pudo verificar el reCAPTCHA con Google. Inténtalo de nuevo.'
       };
     }
@@ -98,12 +103,14 @@ export async function verifyRecaptchaToken(
         return {
           ok: false,
           code: 'CAPTCHA_UNAVAILABLE',
+          error_code: 'CAPTCHA_UNAVAILABLE',
           error: 'La clave secreta de Google reCAPTCHA en el servidor no es válida.'
         };
       }
       return {
         ok: false,
         code: 'CAPTCHA_INVALID',
+        error_code: 'CAPTCHA_INVALID',
         error: 'La verificación Google reCAPTCHA falló o expiró. Inténtalo nuevamente.'
       };
     }
@@ -113,6 +120,7 @@ export async function verifyRecaptchaToken(
     return {
       ok: false,
       code: 'CAPTCHA_UNAVAILABLE',
+      error_code: 'CAPTCHA_UNAVAILABLE',
       error: 'Error de red validando Google reCAPTCHA.'
     };
   }

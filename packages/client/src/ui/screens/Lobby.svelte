@@ -25,12 +25,14 @@
   import LobbyIcons from '../components/LobbyIcons.svelte';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+  bootstrapGameplayI18n();
   import {
     resolveAnalyticsPlatform,
     resolveRoomMode,
     trackEvent
   } from '../../analytics/analytics.js';
-
   let passwordInput = $state('');
   let passwordError = $state('');
   let isAutoJoiningInvite = $state(false);
@@ -43,12 +45,10 @@
   let isResizingLobbyChat = $state(false);
   const canDragResizeLobbyChat = $derived(!gameUI.isMobileLayout && !gameUI.hasCoarsePointer);
   let lobbyResizeCleanup: (() => void) | null = null;
-
   onDestroy(() => {
     lobbyResizeCleanup?.();
     lobbyResizeCleanup = null;
   });
-
   function startLobbyChatResize(e: PointerEvent) {
     if (!canDragResizeLobbyChat || typeof window === 'undefined') return;
     e.preventDefault();
@@ -72,7 +72,6 @@
     window.addEventListener('pointerup', cleanup);
     window.addEventListener('pointercancel', cleanup);
   }
-
   const visibleLobbyRooms = $derived.by(() => {
     const base = gameUI.filteredRooms;
     if (roomFilterChip === 'ranked') return base.filter((r) => r.roomType === 'ranked');
@@ -80,11 +79,9 @@
       return base.filter((r) => !r.isPrivate && r.playersCount < r.maxPlayers);
     return base;
   });
-
   const inspectedRoom = $derived(
     visibleLobbyRooms.find((r) => r.id === inspectedRoomId) ?? visibleLobbyRooms[0] ?? null
   );
-
   function mapStadiumToAspect(stadium?: string): '1v1' | '3v3' | '7v7' | '11v11' {
     const s = (stadium || '').toLowerCase();
     if (s.includes('individual') || s.includes('1v1')) return '1v1';
@@ -399,13 +396,13 @@
       <div class="err-actions">
         {#if userProfile.isGuest || pendingRankedInviteRoomId}
           <button type="button" class="err-login-btn" onclick={goCreateAccount}>
-            Crear cuenta / Iniciar sesión
+            {i18nState.lobby.topBarSignIn}
           </button>
         {/if}
         <button
           type="button"
           class="err-dismiss-btn"
-          aria-label="Cerrar aviso"
+          aria-label={i18nState.lobby.close}
           onclick={() => {
             gameUI.lobbyError = null;
             pendingRankedInviteRoomId = null;
@@ -420,11 +417,11 @@
   <main class="hub-stage">
     {#if gameUI.activeLobbyTab === 'play'}
       <div class="play-split-shell">
-        <section class="hero-rooms-tile" aria-label="Explorador de salas">
+        <section class="hero-rooms-tile" aria-label={i18nState.lobby.navRooms}>
           <header class="rooms-toolbar">
             <div class="rooms-heading">
-              <span class="hero-kicker">MULTIJUGADOR EN TIEMPO REAL</span>
-              <h1 class="hero-title">EXPLORADOR DE SALAS</h1>
+              <span class="hero-kicker">LEGACYX-GO · 60 HZ</span>
+              <h1 class="hero-title">{i18nState.lobby.navRooms.toUpperCase()}</h1>
             </div>
 
             <div class="rooms-controls">
@@ -435,7 +432,7 @@
                 <input
                   type="search"
                   class="room-search-input"
-                  placeholder="Buscar sala..."
+                  placeholder={i18nState.lobby.searchRoomsPlaceholder}
                   value={searchDraft}
                   oninput={handleSearchInput}
                 />
@@ -443,38 +440,38 @@
               <button
                 type="button"
                 class="toolbar-btn quick-play-btn"
-                title="Unirse a la mejor sala disponible"
+                title={i18nState.lobby.quickPlayBtn}
                 onclick={handleQuickPlay}
               >
                 <LobbyIcons name="bolt" size={14} active={true} />
-                <span>Rápida</span>
+                <span>{i18nState.lobby.quickPlayBtn}</span>
               </button>
               <button
                 type="button"
                 class="toolbar-btn refresh-btn"
-                title="Actualizar salas"
-                aria-label="Actualizar salas"
+                title={i18nState.lobby.refreshBtn}
+                aria-label={i18nState.lobby.refreshBtn}
                 onclick={handleRefreshRooms}
               >
                 <LobbyIcons name="refresh" size={14} />
-                <span class="refresh-lbl">Actualizar</span>
+                <span class="refresh-lbl">{i18nState.lobby.refreshBtn}</span>
               </button>
               <button
                 type="button"
                 class="toolbar-btn create-room-btn"
-                title="Crear nueva sala"
+                title={i18nState.lobby.createRoomBtn}
                 onclick={() => {
                   soundFX.playUIClick();
                   gameUI.navigateTo('ROOM_CREATOR');
                 }}
               >
                 <LobbyIcons name="plus" size={14} active={true} />
-                <span>Crear</span>
+                <span>{i18nState.lobby.createRoomBtn}</span>
               </button>
             </div>
           </header>
 
-          <div class="room-filter-row" role="tablist" aria-label="Filtrar salas">
+          <div class="room-filter-row" role="tablist" aria-label={i18nState.lobby.navRooms}>
             <button
               type="button"
               role="tab"
@@ -483,7 +480,7 @@
               class:is-active={roomFilterChip === 'all'}
               onclick={() => (roomFilterChip = 'all')}
             >
-              Todas ({gameUI.filteredRooms.length})
+              {i18nState.lobby.filterAll} ({gameUI.filteredRooms.length})
             </button>
             <button
               type="button"
@@ -493,7 +490,7 @@
               class:is-active={roomFilterChip === 'ranked'}
               onclick={() => (roomFilterChip = 'ranked')}
             >
-              Ranked
+              {i18nState.lobby.filterRanked}
             </button>
             <button
               type="button"
@@ -503,7 +500,7 @@
               class:is-active={roomFilterChip === 'open'}
               onclick={() => (roomFilterChip = 'open')}
             >
-              Abiertas
+              {i18nState.lobby.filterHideFull}
             </button>
             <div class="mobile-reward-slot">
               <RewardedCoinsButton onGoCreateAccount={goCreateAccount} compact={true} />
@@ -513,7 +510,7 @@
           <div class="rooms-list custom-scrollbar">
             {#if visibleLobbyRooms.length === 0}
               <div class="rooms-empty">
-                <p>No hay salas activas con ese filtro ahora mismo.</p>
+                <p>{i18nState.lobby.noRoomsTitle}</p>
                 <div class="empty-ctas">
                   <button
                     type="button"
@@ -530,7 +527,7 @@
                     }}
                   >
                     <LobbyIcons name="bolt" size={14} active={true} />
-                    <span>Jugar 3v3 vs Bots ahora</span>
+                    <span>{i18nState.lobby.soloVsBotsCta}</span>
                   </button>
                   <button
                     type="button"
@@ -541,7 +538,7 @@
                     }}
                   >
                     <LobbyIcons name="plus" size={14} active={true} />
-                    <span>Crear la primera sala</span>
+                    <span>{i18nState.lobby.createRoomBtn}</span>
                   </button>
                   <button
                     type="button"
@@ -552,7 +549,7 @@
                     }}
                   >
                     <LobbyIcons name="training" size={14} active={true} />
-                    <span>Practicar en Entrenamiento</span>
+                    <span>{i18nState.lobby.navTraining}</span>
                   </button>
                 </div>
               </div>
@@ -574,9 +571,9 @@
                   <span class="room-name">{room.name}</span>
                   <div class="room-badges">
                     {#if room.roomType === 'ranked'}
-                      <span class="mode-tag ranked">RANKED</span>
+                      <span class="mode-tag ranked">{i18nState.lobby.roomRankedBadge}</span>
                     {:else}
-                      <span class="mode-tag casual">CASUAL</span>
+                      <span class="mode-tag casual">{i18nState.lobby.roomCasualBadge}</span>
                     {/if}
                     {#if room.isPrivate}
                       <span class="mode-tag locked">PRIVADA</span>

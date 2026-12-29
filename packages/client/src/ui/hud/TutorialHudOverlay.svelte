@@ -7,6 +7,7 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import LobbyIcons from '../components/LobbyIcons.svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
 
   interface Props {
     onExit: () => void;
@@ -95,7 +96,9 @@
   <header class="tut-top-banner">
     <div class="tut-stage-info">
       <div class="tut-badge-row">
-        <span class="tut-badge">TUTORIAL EN CANCHA · {currentStage.index + 1}/5</span>
+        <span class="tut-badge"
+          >{i18nState.lobby.soloTutorialTitle.toUpperCase()} · {currentStage.index + 1}/5</span
+        >
         <span class="tut-title">{currentStage.title}</span>
       </div>
       <div class="tut-pills-row">

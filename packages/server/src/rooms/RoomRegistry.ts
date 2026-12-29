@@ -1,7 +1,6 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import type { RoomCategory } from '@legacyx/core';
 import { canJoinRankedRoom, RANKED_GUEST_REJECT_MESSAGE } from '../auth/AuthService.js';
-
 export const MAX_ROOM_PLAYERS = 30;
 export const DEFAULT_HOST_GRACE_MS = 45_000;
 export const SCRYPT_KEYLEN = 32;
@@ -11,7 +10,6 @@ export const SCRYPT_OPTIONS = {
   p: 1,
   maxmem: 32 * 1024 * 1024
 } as const;
-
 export interface Room {
   id: string;
   name: string;
@@ -42,7 +40,6 @@ export interface Room {
   bannedPeerIds: Set<string>;
   bannedUserIds: Set<string>;
 }
-
 export type JoinResult =
   | { ok: true; room: Room }
   | {
@@ -56,24 +53,23 @@ export type JoinResult =
         | 'ALREADY_IN_ROOM'
         | 'RANKED_ACCOUNT_REQUIRED'
         | 'HOST_RECONNECTING';
+      error_code?: string;
       message?: string;
     };
-
 export type ReclaimResult =
   | { ok: true; room: Room; guests: string[] }
   | {
       ok: false;
       code: 'ROOM_NOT_FOUND' | 'GRACE_EXPIRED' | 'UNAUTHORIZED_RECLAIM';
+      error_code?: string;
       message: string;
     };
-
 function safeTokenEquals(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
   if (bufA.length === 0 || bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
 }
-
 function deriveScryptKey(password: string, salt: string, keylen: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     scrypt(password, salt, keylen, SCRYPT_OPTIONS, (err, derivedKey) => {
@@ -85,13 +81,11 @@ function deriveScryptKey(password: string, salt: string, keylen: number): Promis
     });
   });
 }
-
 export async function hashPasswordAsync(password: string): Promise<string> {
   const salt = randomBytes(16).toString('hex');
   const derived = await deriveScryptKey(password, salt, SCRYPT_KEYLEN);
   return `${salt}:${derived.toString('hex')}`;
 }
-
 export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
   const parts = stored.split(':');
   if (parts.length !== 2) return false;
@@ -102,12 +96,10 @@ export async function verifyPasswordAsync(password: string, stored: string): Pro
   const actual = await deriveScryptKey(password, salt, expected.length);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
-
 /** Registro de salas en memoria. Una sala vive mientras su host siga conectado. */
 export class RoomRegistry {
   private rooms = new Map<string, Room>();
   private peerToRoom = new Map<string, string>();
-
   public createRoom(
     hostPeerId: string,
     opts: {
@@ -136,9 +128,7 @@ export class RoomRegistry {
       .trim()
       .toUpperCase()
       .slice(0, 2);
-
     const passwordHash = opts.passwordHash ?? null;
-
     const room: Room = {
       id: randomUUID().slice(0, 6).toUpperCase(),
       name: opts.name.slice(0, 50) || 'LegacyX Room',
@@ -173,7 +163,6 @@ export class RoomRegistry {
     this.peerToRoom.set(hostPeerId, room.id);
     return room;
   }
-
   public async createRoomAsync(
     hostPeerId: string,
     opts: {
@@ -212,13 +201,18 @@ export class RoomRegistry {
     | { ok: true; room: Room; alreadyInSameRoom: boolean }
     | { ok: false; result: Extract<JoinResult, { ok: false }> } {
     const room = this.rooms.get(roomId);
-    if (!room) return { ok: false, result: { ok: false, code: 'ROOM_NOT_FOUND' } };
+    if (!room)
+      return {
+        ok: false,
+        result: { ok: false, code: 'ROOM_NOT_FOUND', error_code: 'ROOM_NOT_FOUND' }
+      };
     if (room.hostDisconnectedAt != null) {
       return {
         ok: false,
         result: {
           ok: false,
           code: 'HOST_RECONNECTING',
+          error_code: 'ROOM_HOST_RECONNECTING',
           message: 'El anfitrión está reconectando. Intenta de nuevo en unos segundos.'
         }
       };
@@ -230,6 +224,7 @@ export class RoomRegistry {
         result: {
           ok: false,
           code: 'ROOM_BANNED',
+          error_code: 'ROOM_BANNED',
           message: 'Has sido baneado de esta sala y no puedes volver a ingresar.'
         }
       };
@@ -446,6 +441,7 @@ export class RoomRegistry {
       return {
         ok: false,
         code: 'GRACE_EXPIRED',
+        error_code: 'ROOM_RECLAIM_EXPIRED',
         message: 'La ventana de recuperación de la sala expiró.'
       };
     }
@@ -474,6 +470,7 @@ export class RoomRegistry {
       return {
         ok: false,
         code: 'UNAUTHORIZED_RECLAIM',
+        error_code: 'ROOM_RECLAIM_UNAUTHORIZED',
         message: 'No tienes autorización para reclamar esta sala.'
       };
     }

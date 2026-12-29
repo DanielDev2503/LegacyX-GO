@@ -13,6 +13,7 @@ import { chatStore } from '../ui/state/ChatStore.svelte.js';
 import { clubStore } from '../ui/state/ClubStore.svelte.js';
 import { presenceStore } from '../ui/state/PresenceStore.svelte.js';
 import { getExplosionPhysicsById } from '../ui/config/cosmeticsCatalog.js';
+import { i18nState } from '../i18n/locale.svelte.js';
 import { soundFX } from '../audio/SoundFX.js';
 import { triggerPitchEmote } from '../renderer/DiscRenderer.js';
 import {
@@ -21,7 +22,6 @@ import {
   type PlayerInput,
   type PlayerPosition
 } from '@legacyx/core';
-
 export interface CreateRoomParams {
   name: string;
   stadium: string;
@@ -35,7 +35,6 @@ export interface CreateRoomParams {
   roomType?: 'casual' | 'ranked';
   captchaToken?: string;
 }
-
 export function hasChatMentionForUser(
   text: string,
   localNickname: string,
@@ -54,7 +53,6 @@ export function hasChatMentionForUser(
   const escaped = cleanLocal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|\\s)@${escaped}(\\b|\\s|[.,!?:;]|$)`, 'i').test(lower);
 }
-
 export interface RoomConfigPatch {
   name?: string;
   stadiumId?: string;
@@ -73,14 +71,12 @@ export interface RoomConfigPatch {
 
 /** Acciones que un Admin no-Host puede delegar al Host vía `ADMIN_ACTION`. */
 const ADMIN_RULE_KEYS = ['stadiumId', 'timeLimit', 'scoreLimit', 'teamsLocked'] as const;
-
 function toChatTeam(team?: string): ChatEntry['team'] {
   if (team === 'red') return 'RED';
   if (team === 'blue') return 'BLUE';
   if (team === 'system') return 'SYSTEM';
   return 'SPEC';
 }
-
 export function mapPlayersToRoster(players: PlayerInfo[]): RosterPlayer[] {
   return players.map((p) => {
     const nick = p.nickname || p.name || `Player ${p.id}`;
@@ -119,19 +115,16 @@ export function mapPlayersToRoster(players: PlayerInfo[]): RosterPlayer[] {
     };
   });
 }
-
 interface PendingRankedReport {
   roomId: string;
   matchToken: string;
   payload: Extract<ClientSignalMessage, { type: 'RANKED_MATCH_REPORT' }>;
   attempts: number;
 }
-
 export class GameApp {
   private static readonly MAX_RANKED_REPORT_RETRIES = 6;
   private static readonly RANKED_REPORT_BASE_BACKOFF_MS = 1000;
   private static readonly RANKED_REPORT_MAX_BACKOFF_MS = 16_000;
-
   public signaling: SignalingClient;
   public networkHost: NetworkHost | null = null;
   public networkClient: NetworkClient | null = null;
@@ -170,11 +163,9 @@ export class GameApp {
   ) => void;
   public onJoinError?: (code: string | null, message: string) => void;
   public onJoinBanned?: (message: string, roomId?: string) => void;
-
   constructor(signaling: SignalingClient = sharedSignaling) {
     this.signaling = signaling;
     this.signaling.setUserId(userProfile?.id ?? null, userProfile?.jwt ?? null);
-
     gameUI.onLeaveRoom = () => this.leaveCurrentRoom();
     gameUI.onRoomConfigChanged = (patch: RoomConfigPatch) => this.updateRoomConfig(patch);
     gameUI.onAdminAction = (action: string, payload?: any) =>
@@ -817,8 +808,10 @@ export class GameApp {
           resolved = true;
           clearTimeout(timeout);
           cleanup();
-          const errMsg = String(
-            msg.message || 'No tienes permisos para crear salas Clasificatorias.'
+          const errMsg = i18nState.formatError(
+            msg?.error_code ?? msg?.code,
+            msg?.error_params,
+            msg?.message
           );
           this.lastJoinError = errMsg;
           gameUI.lobbyError = errMsg;
@@ -1438,7 +1431,11 @@ export class GameApp {
                       : code === 'HOST_RECONNECTING'
                         ? 'El anfitrión está reconectando. Intenta de nuevo en unos segundos.'
                         : 'No se pudo entrar a la sala.';
-          const errMsg = String(msg.message || fallbackMsg);
+          const errMsg = i18nState.formatError(
+            msg?.error_code ?? code,
+            msg?.error_params,
+            msg?.message || fallbackMsg
+          );
           this.lastJoinErrorCode = code;
           this.lastJoinError = errMsg;
           gameUI.lobbyError = errMsg;

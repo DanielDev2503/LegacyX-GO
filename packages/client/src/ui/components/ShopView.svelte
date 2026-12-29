@@ -27,13 +27,13 @@
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import LobbyIcons, { type LobbyIconName } from './LobbyIcons.svelte';
-
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+  bootstrapGameplayI18n();
   interface Props {
     onGoCreateAccount?: () => void;
   }
-
   const { onGoCreateAccount }: Props = $props();
-
   let activeCategory = $state<CosmeticCategory>('turbo');
   let selectedItemId = $state<string>('turbo_lightning');
   let hoveredItemId = $state<string | null>(null);
@@ -41,7 +41,6 @@
   let isPurchasing = $state(false);
   let feedback = $state<{ ok: boolean; msg: string } | null>(null);
   let previewPitchSize = $state<'3v3' | '1v1' | '7v7' | '11v11'>('3v3');
-
   $effect(() => {
     const pending = gameUI.pendingShopCategory as CosmeticCategory | null;
     if (pending && CATEGORIES.some((c) => c.id === pending)) {
@@ -49,25 +48,31 @@
       selectCategory(pending);
     }
   });
-
   const previewVfx = new VFXRegistry();
   const cardCanvases = new Map<string, HTMLCanvasElement>();
   let rafId = 0;
   let lastAnimatedCanvasId: string | null = null;
-
-  const CATEGORIES: ReadonlyArray<{ id: CosmeticCategory; label: string; icon: LobbyIconName }> = [
-    { id: 'frame', label: 'Marcos', icon: 'cat_frame' },
-    { id: 'tag', label: 'Etiquetas', icon: 'cat_tag' },
-    { id: 'avatar_preset', label: 'Avatares', icon: 'cat_avatar' },
-    { id: 'ball', label: 'Balones', icon: 'cat_ball' },
-    { id: 'turbo', label: 'Turbo', icon: 'cat_turbo' },
-    { id: 'magnus', label: 'Magnus', icon: 'cat_magnus' },
-    { id: 'goal_explosion', label: 'Explosiones', icon: 'cat_explosion' },
-    { id: 'pitch', label: 'Canchas', icon: 'cat_pitch' }
-  ];
-
+  const CATEGORIES = $derived<
+    ReadonlyArray<{ id: CosmeticCategory; label: string; icon: LobbyIconName }>
+  >([
+    { id: 'frame', label: i18nState.cosmetics.categories.frame || 'Marcos', icon: 'cat_frame' },
+    { id: 'tag', label: i18nState.cosmetics.categories.tag || 'Etiquetas', icon: 'cat_tag' },
+    {
+      id: 'avatar_preset',
+      label: i18nState.cosmetics.categories.avatar_preset || 'Avatares',
+      icon: 'cat_avatar'
+    },
+    { id: 'ball', label: i18nState.cosmetics.categories.ball || 'Balones', icon: 'cat_ball' },
+    { id: 'turbo', label: i18nState.cosmetics.categories.turbo || 'Turbo', icon: 'cat_turbo' },
+    { id: 'magnus', label: i18nState.cosmetics.categories.magnus || 'Magnus', icon: 'cat_magnus' },
+    {
+      id: 'goal_explosion',
+      label: i18nState.cosmetics.categories.explosion || 'Explosiones',
+      icon: 'cat_explosion'
+    },
+    { id: 'pitch', label: i18nState.cosmetics.categories.pitch || 'Canchas', icon: 'cat_pitch' }
+  ]);
   const PITCH_SIZES: readonly ('1v1' | '3v3' | '7v7' | '11v11')[] = ['1v1', '3v3', '7v7', '11v11'];
-
   const categoryItems = $derived.by(() => {
     if (activeCategory === 'frame') return [...FRAME_CATALOG];
     if (activeCategory === 'tag') return [...TAG_CATALOG];
@@ -78,9 +83,7 @@
     if (activeCategory === 'pitch') return [...PITCH_CATALOG];
     return [...EXPLOSION_CATALOG];
   });
-
   const activeAnimatedItemId = $derived(hoveredItemId || selectedItemId);
-
   function isCanvasCategory(cat: CosmeticCategory): boolean {
     return (
       cat === 'ball' ||
@@ -90,11 +93,9 @@
       cat === 'pitch'
     );
   }
-
   function isItemOwned(item: CosmeticItemDef): boolean {
     return item.unlockSource === 'free' || userProfile.unlockedCosmeticSet.has(item.id);
   }
-
   function isItemEquipped(item: CosmeticItemDef): boolean {
     if (item.category === 'frame') return userProfile.equippedFrameId === item.id;
     if (item.category === 'tag') return userProfile.equippedTagId === item.id;
@@ -111,11 +112,9 @@
     }
     return false;
   }
-
   function drawStaticCardThumbnail(canvas: HTMLCanvasElement, item: CosmeticItemDef): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-
     if (item.category === 'ball') {
       ctx.fillStyle = '#070b14';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -145,7 +144,6 @@
       renderStaticCosmeticThumbnail(ctx, canvas.width, canvas.height, item.category, item.id);
     }
   }
-
   function registerCardCanvas(
     node: HTMLCanvasElement,
     params: {
@@ -157,7 +155,6 @@
     let current = params.item;
     cardCanvases.set(current.id, node);
     drawStaticCardThumbnail(node, current);
-
     return {
       update(next: {
         item: CosmeticItemDef;
@@ -176,7 +173,6 @@
       }
     };
   }
-
   function selectCategory(cat: CosmeticCategory) {
     soundFX.playUIClick();
     activeCategory = cat;
@@ -201,7 +197,6 @@
                     : (EXPLOSION_CATALOG[1] ?? EXPLOSION_CATALOG[0]);
     selectedItemId = first?.id ?? '';
   }
-
   async function confirmPurchase() {
     const item = confirmingItem;
     if (!item || isPurchasing) return;
@@ -221,7 +216,6 @@
       isPurchasing = false;
     }
   }
-
   async function equipItem(item: CosmeticItemDef) {
     soundFX.playUIClick();
     selectedItemId = item.id;
@@ -232,7 +226,6 @@
       feedback = { ok: false, msg: res.error || 'No se pudo equipar.' };
     }
   }
-
   // Única animación activa: SOLO la tarjeta en hover o seleccionada
   $effect(() => {
     const targetId = activeAnimatedItemId;
@@ -417,13 +410,15 @@
           <div class="card-head">
             <span class="rarity-dot" style:color={rm.color}>{rm.label.toUpperCase()}</span>
             {#if equipped}
-              <span class="state-chip is-eq">Equipado ✓</span>
+              <span class="state-chip is-eq">{i18nState.lobby.shopEquippedBadge} ✓</span>
             {:else if owned}
-              <span class="state-chip is-owned">En propiedad</span>
+              <span class="state-chip is-owned">{i18nState.lobby.shopOwnedBadge}</span>
             {:else if item.unlockSource === 'shop'}
-              <span class="state-chip is-price">◈ {item.priceCoins}</span>
+              <span class="state-chip is-price">◈ {i18nState.formatNumber(item.priceCoins)}</span>
             {:else}
-              <span class="state-chip is-lock">{item.requirementLabel || 'Por logro'}</span>
+              <span class="state-chip is-lock"
+                >{item.requirementLabel || i18nState.lobby.shopLockedBadge}</span
+              >
             {/if}
           </div>
 
@@ -466,7 +461,7 @@
 
           <div class="card-footer">
             {#if equipped}
-              <span class="card-status-done">Equipado ✓</span>
+              <span class="card-status-done">{i18nState.lobby.shopEquippedBadge} ✓</span>
             {:else if owned}
               <button
                 type="button"
@@ -476,7 +471,7 @@
                   void equipItem(item);
                 }}
               >
-                Equipar
+                {i18nState.lobby.shopEquipBtn}
               </button>
             {:else if item.unlockSource === 'shop'}
               {#if userProfile.isGuest}
@@ -493,7 +488,7 @@
                     }
                   }}
                 >
-                  Iniciar sesión
+                  {i18nState.lobby.topBarSignIn}
                 </button>
               {:else}
                 <button
@@ -508,14 +503,16 @@
                   }}
                 >
                   {#if userProfile.coins < item.priceCoins}
-                    Faltan ◈ {item.priceCoins - userProfile.coins}
+                    -◈ {i18nState.formatNumber(item.priceCoins - userProfile.coins)}
                   {:else}
-                    Comprar ◈ {item.priceCoins}
+                    {i18nState.lobby.shopBuyBtn} ◈ {i18nState.formatNumber(item.priceCoins)}
                   {/if}
                 </button>
               {/if}
             {:else}
-              <span class="card-unlock-req">{item.requirementLabel || 'Por logro'}</span>
+              <span class="card-unlock-req"
+                >{item.requirementLabel || i18nState.lobby.shopLockedBadge}</span
+              >
             {/if}
           </div>
         </div>

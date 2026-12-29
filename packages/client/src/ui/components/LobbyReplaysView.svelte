@@ -5,11 +5,12 @@
   import { matchRecorder } from '../../recorder/MatchRecorder.svelte.js';
   import { exportReplayToWebm, triggerWebmDownload } from '../../recorder/ReplayHudCompositor.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
   import LobbyIcons from './LobbyIcons.svelte';
-
+  const lb = $derived(i18nState.lobby ?? lobbyEs);
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
   const isOfficialUser = $derived(!isGuest);
-
   interface LocalWebmEntry {
     id: string;
     name: string;
@@ -17,7 +18,6 @@
     recordedAt: number;
     durationSeconds: number | null;
   }
-
   let localVideos = $state<LocalWebmEntry[]>([]);
   let activeVideoEntry = $state<LocalWebmEntry | null>(null);
   let busyId = $state<string | null>(null);
@@ -27,19 +27,16 @@
   let confirmDeleteId = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let actionStatus = $state<string | null>(null);
-
   onMount(() => {
     if (!isGuest) {
       void userProfile.fetchUserReplays();
     }
   });
-
   onDestroy(() => {
     for (const v of localVideos) {
       URL.revokeObjectURL(v.objectUrl);
     }
   });
-
   function formatDuration(sec: number | null | undefined): string {
     if (sec === null || sec === undefined || !Number.isFinite(sec)) return '--:--';
     const safe = Math.max(0, Math.floor(sec));
@@ -49,10 +46,10 @@
   }
 
   function formatRecordedDate(raw: string | number | undefined | null): string {
-    if (!raw) return 'Fecha desconocida';
+    if (!raw) return '—';
     const dt = new Date(raw);
-    if (Number.isNaN(dt.getTime())) return 'Fecha desconocida';
-    return dt.toLocaleString('es-ES', {
+    if (Number.isNaN(dt.getTime())) return '—';
+    return i18nState.formatDateTime(dt, {
       day: '2-digit',
       month: 'short',
       year: '2-digit',

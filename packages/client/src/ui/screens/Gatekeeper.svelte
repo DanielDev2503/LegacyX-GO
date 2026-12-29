@@ -9,12 +9,16 @@
   import { EMOJI_CATALOG } from '../utils/constants.js';
   import EmojiPickerPopover from '../components/EmojiPickerPopover.svelte';
   import { CONSENT_STORAGE_KEY, getLegalHref } from '../../legal/legalContent.js';
-  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { i18nState, interpolate } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+
+  bootstrapGameplayI18n();
+  import { gatekeeperEs } from '../../i18n/namespaces/gatekeeper/es.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
   import type { SupportedLocale } from '../../routing/appRoutes.js';
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
-  const gkCopy = $derived(i18nState.t.gatekeeper);
+  const gkCopy = $derived(i18nState.gatekeeper ?? gatekeeperEs);
 
   let acceptedLegalTerms = $state(false);
   if (typeof localStorage !== 'undefined') {
@@ -319,13 +323,12 @@
         </div>
         <div class="invite-banner-copy">
           <div class="invite-banner-heading">
-            <span class="invite-badge">INVITACIÓN A SALA</span>
-            <strong class="invite-room-code">#{gameUI.pendingInviteRoomId}</strong>
+            <span class="invite-badge">{gkCopy.inviteBannerTitle}</span>
+            <strong class="invite-room-code">
+              {interpolate(gkCopy.inviteBannerRoom, { roomId: gameUI.pendingInviteRoomId })}
+            </strong>
           </div>
-          <p class="invite-banner-text">
-            Has sido invitado a la sala <strong>#{gameUI.pendingInviteRoomId}</strong>. Inicia
-            sesión o elige un nickname de invitado para unirte automáticamente.
-          </p>
+          <p class="invite-banner-text">{gkCopy.inviteBannerHint}</p>
         </div>
       </div>
     {/if}
@@ -356,7 +359,7 @@
                 d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
               ></path>
             </svg>
-            <span>Guarda tu ELO, rango y victorias</span>
+            <span>{gkCopy.benefits[0]}</span>
           </li>
           <li class="benefit-item">
             <svg
@@ -368,7 +371,7 @@
             >
               <path d="M18 20V10M12 20V4M6 20v-6"></path>
             </svg>
-            <span>Compite en el Ranking Global (ELO, Goles, Asistencias, Atajadas)</span>
+            <span>{gkCopy.benefits[1]}</span>
           </li>
           <li class="benefit-item">
             <svg
@@ -380,7 +383,7 @@
             >
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
             </svg>
-            <span>Historial y progreso persistente</span>
+            <span>{gkCopy.benefits[2]}</span>
           </li>
         </ul>
 
@@ -396,7 +399,7 @@
             </div>
             <div class="session-actions">
               <button type="button" class="primary-cyan-btn" onclick={handleContinueLoggedAccount}>
-                <span>CONTINUAR AL LOBBY</span>
+                <span>{gkCopy.loginBtn}</span>
                 <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
                   <path
                     fill-rule="evenodd"
@@ -406,7 +409,7 @@
                 </svg>
               </button>
               <button type="button" class="ghost-outline-btn" onclick={() => userProfile.logout()}>
-                CERRAR SESIÓN
+                {i18nState.settings?.accountLogoutBtn ?? 'CERRAR SESIÓN'}
               </button>
             </div>
           </div>
@@ -426,10 +429,11 @@
                 <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
               </svg>
               <div>
-                <h3>VERIFICACIÓN DE 6 DÍGITOS</h3>
+                <h3>{gkCopy.otpTitle}</h3>
                 <p>
-                  Código enviado a <strong>{userProfile.pendingVerificationEmail}</strong> (expira en
-                  15 min)
+                  {interpolate(gkCopy.otpSubtitle, {
+                    email: userProfile.pendingVerificationEmail ?? ''
+                  })}
                 </p>
               </div>
             </div>
@@ -470,14 +474,14 @@
                 class="primary-cyan-btn"
                 disabled={otpJoined.length !== 6 || userProfile.isLoading}
               >
-                {userProfile.isLoading ? 'VALIDANDO...' : 'ACTIVAR CUENTA (1000 ELO)'}
+                {userProfile.isLoading ? gkCopy.otpVerifying : gkCopy.otpVerifyBtn}
               </button>
               <div class="verify-sub-links">
                 <button type="button" class="text-link-btn" onclick={handleResendOtp}>
-                  Reenviar código
+                  {gkCopy.otpResendBtn}
                 </button>
                 <button type="button" class="text-link-btn" onclick={() => switchAuthTab('login')}>
-                  Volver a Iniciar Sesión
+                  {gkCopy.otpBackBtn}
                 </button>
               </div>
             </div>
@@ -513,7 +517,7 @@
             </button>
             <div class="oauth-divider">
               <span class="divider-line"></span>
-              <span class="divider-text">O CON CORREO ELECTRÓNICO</span>
+              <span class="divider-text">{gkCopy.orEmailDivider}</span>
               <span class="divider-line"></span>
             </div>
           </div>
@@ -528,7 +532,7 @@
               class:active={userProfile.gatekeeperTab === 'login'}
               onclick={() => switchAuthTab('login')}
             >
-              Iniciar Sesión
+              {gkCopy.tabLogin}
             </button>
             <button
               type="button"
@@ -538,7 +542,7 @@
               class:active={userProfile.gatekeeperTab === 'register'}
               onclick={() => switchAuthTab('register')}
             >
-              Registrarse
+              {gkCopy.tabRegister}
             </button>
           </div>
 
@@ -552,14 +556,12 @@
           {#if userProfile.gatekeeperTab === 'login'}
             <form class="auth-form" onsubmit={handleAccountLogin}>
               <div class="field-block">
-                <label class="field-label" for="login-identifier"
-                  >USUARIO O CORREO ELECTRÓNICO</label
-                >
+                <label class="field-label" for="login-identifier">{gkCopy.emailOrUserLabel}</label>
                 <input
                   id="login-identifier"
                   type="text"
                   class="styled-input"
-                  placeholder="Ej: StrikerPro o correo@dominio.com"
+                  placeholder={gkCopy.emailOrUserPlaceholder}
                   autocomplete="username"
                   bind:value={loginIdentifier}
                   required
@@ -567,12 +569,12 @@
               </div>
 
               <div class="field-block">
-                <label class="field-label" for="login-password">CONTRASEÑA</label>
+                <label class="field-label" for="login-password">{gkCopy.passwordLabel}</label>
                 <input
                   id="login-password"
                   type="password"
                   class="styled-input"
-                  placeholder="Tu contraseña..."
+                  placeholder={gkCopy.passwordPlaceholder}
                   autocomplete="current-password"
                   bind:value={loginPassword}
                   required
@@ -584,7 +586,7 @@
                 class="primary-cyan-btn"
                 disabled={userProfile.isLoading || !loginIdentifier.trim() || !loginPassword}
               >
-                <span>{userProfile.isLoading ? 'CONECTANDO...' : 'INICIAR SESIÓN'}</span>
+                <span>{userProfile.isLoading ? gkCopy.loginLoading : gkCopy.loginBtn}</span>
                 <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
                   <path
                     fill-rule="evenodd"
@@ -599,9 +601,7 @@
               <div class="reg-fields-2col">
                 <div class="field-block">
                   <div class="label-split">
-                    <label class="field-label" for="reg-username"
-                      >NOMBRE DE USUARIO (3-15 ALFANUMÉRICO)</label
-                    >
+                    <label class="field-label" for="reg-username">{gkCopy.usernameLabel}</label>
                     <span class="hint-mono">{regUsername.trim().length}/15</span>
                   </div>
                   <input
@@ -609,7 +609,7 @@
                     type="text"
                     maxlength="15"
                     class="styled-input"
-                    placeholder="Sin prefijo inv_ (ej: CyberStriker)"
+                    placeholder={gkCopy.usernamePlaceholder}
                     autocomplete="username"
                     bind:value={regUsername}
                     required
@@ -620,12 +620,12 @@
                 </div>
 
                 <div class="field-block">
-                  <label class="field-label" for="reg-email">CORREO ELECTRÓNICO</label>
+                  <label class="field-label" for="reg-email">{gkCopy.emailLabel}</label>
                   <input
                     id="reg-email"
                     type="email"
                     class="styled-input"
-                    placeholder="correo@ejemplo.com"
+                    placeholder={gkCopy.emailPlaceholder}
                     autocomplete="email"
                     bind:value={regEmail}
                     required
@@ -634,13 +634,13 @@
               </div>
 
               <div class="field-block">
-                <label class="field-label" for="reg-password">CONTRASEÑA (MÍN. 8 CARACTERES)</label>
+                <label class="field-label" for="reg-password">{gkCopy.passwordLabel}</label>
                 <input
                   id="reg-password"
                   type="password"
                   minlength="8"
                   class="styled-input"
-                  placeholder="Mínimo 8 caracteres..."
+                  placeholder={gkCopy.passwordPlaceholder}
                   autocomplete="new-password"
                   bind:value={regPassword}
                   required
@@ -650,25 +650,24 @@
               <label class="legal-consent-row">
                 <input type="checkbox" bind:checked={acceptedLegalTerms} />
                 <span>
-                  Confirmo ser mayor de 13 años (16 en EEE/UK) y acepto los
+                  {gkCopy.legalAgreePrefix}
                   <a
-                    href={getLegalHref('terms')}
+                    href={getLegalHref('terms', i18nState.locale)}
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-legal-link"
                   >
-                    Términos de Servicio
+                    {gkCopy.legalTerms}
                   </a>
-                  y la
+                  {gkCopy.legalAnd}
                   <a
-                    href={getLegalHref('privacy')}
+                    href={getLegalHref('privacy', i18nState.locale)}
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-legal-link"
                   >
-                    Política de Privacidad
-                  </a>
-                  (incluye aviso de IP en WebRTC P2P).
+                    {gkCopy.legalPrivacy}
+                  </a>.
                 </span>
               </label>
 
@@ -682,11 +681,7 @@
                   !regEmail.trim() ||
                   regPassword.length < 8}
               >
-                <span
-                  >{userProfile.isLoading
-                    ? 'CREANDO CUENTA...'
-                    : 'CREAR CUENTA Y ENVIAR CÓDIGO'}</span
-                >
+                <span>{userProfile.isLoading ? gkCopy.registerLoading : gkCopy.registerBtn}</span>
               </button>
             </form>
           {/if}
@@ -734,7 +729,7 @@
                 type="text"
                 maxlength="18"
                 class="prefixed-input"
-                placeholder="Tu apodo..."
+                placeholder={gkCopy.guestNickPlaceholder}
                 value={guestRawName}
                 oninput={handleGuestInput}
               />
@@ -998,11 +993,6 @@
     font-size: 12.5px;
     line-height: 1.4;
     color: #d6e2f2;
-  }
-
-  .invite-banner-text strong {
-    color: #ffffff;
-    font-family: 'JetBrains Mono', monospace;
   }
 
   .dual-grid {

@@ -1,11 +1,15 @@
 <script lang="ts">
   import { LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
 
   const {
     pathname = '/'
   }: {
     pathname?: string;
   } = $props();
+
+  const lobby = $derived(i18nState.lobby);
+  const legal = $derived(i18nState.legal);
 </script>
 
 <div class="notfound-root" data-testid="not-found-page">
@@ -14,7 +18,7 @@
   <main class="notfound-card">
     <div class="error-code-badge">
       <span class="pulse-dot" aria-hidden="true"></span>
-      <span>ERROR 404 · FUERA DE LA CANCHA</span>
+      <span>ERROR 404</span>
     </div>
 
     <div class="notfound-hero">
@@ -25,21 +29,20 @@
       </div>
     </div>
 
-    <h1>Balón fuera del estadio</h1>
+    <h1>{lobby.notFoundTitle}</h1>
     <p class="notfound-desc">
-      La ruta <code class="path-chip">{pathname}</code> no existe o fue movida en
-      <strong>{LEGAL_OPERATOR.domain}</strong>. Regresa al campo para seguir jugando o consulta
-      nuestro Centro Legal independiente.
+      <code class="path-chip">{pathname}</code> — {lobby.notFoundDesc}
+      <strong>{LEGAL_OPERATOR.domain}</strong>
     </p>
 
     <div class="notfound-actions">
       <a href="/" class="cta-primary">
         <span aria-hidden="true">⚽</span>
-        <span>VOLVER AL CAMPO ({LEGAL_OPERATOR.domain})</span>
+        <span>{lobby.notFoundHome}</span>
       </a>
-      <a href={getLegalHref('privacy')} class="cta-secondary">
+      <a href={getLegalHref('privacy', i18nState.locale)} class="cta-secondary">
         <span aria-hidden="true">⚖️</span>
-        <span>CENTRO LEGAL ({LEGAL_OPERATOR.domain}/legal)</span>
+        <span>{legal.centerTitle}</span>
       </a>
     </div>
   </main>

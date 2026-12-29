@@ -47,7 +47,12 @@ export function normalizeAppPath(pathname: string): string {
 
 export function isDeleteAccountRoute(pathname: string): boolean {
   const clean = normalizeAppPath(pathname).toLowerCase();
-  return clean === '/delete-account' || clean === '/eliminar-cuenta';
+  return (
+    clean === '/delete-account' ||
+    clean === '/eliminar-cuenta' ||
+    clean === '/en/delete-account' ||
+    clean === '/pt/delete-account'
+  );
 }
 
 export function resolveSeoGuideFromPath(
@@ -66,15 +71,15 @@ export function resolveTrustPageFromPath(
 
 export function resolveDevlogSlugFromPath(pathname: string): string | null {
   const clean = normalizeAppPath(pathname).toLowerCase();
-  if (clean === '/novedades') return null;
-  const m = clean.match(/^\/novedades\/([a-z0-9-]+)$/);
+  if (clean === '/novedades' || clean === '/en/devlog' || clean === '/pt/devlog') return null;
+  const m = clean.match(/^\/(?:novedades|en\/devlog|pt\/devlog)\/([a-z0-9-]+)$/);
   if (!m || !m[1]) return null;
   return DEVLOG_SLUGS.includes(m[1]) ? m[1] : null;
 }
 
 export function isDevlogRoute(pathname: string): boolean {
   const clean = normalizeAppPath(pathname).toLowerCase();
-  if (clean === '/novedades') return true;
+  if (clean === '/novedades' || clean === '/en/devlog' || clean === '/pt/devlog') return true;
   return resolveDevlogSlugFromPath(clean) !== null;
 }
 
@@ -93,7 +98,11 @@ export function resolveLocaleFromPath(pathname: string): SupportedLocale | null 
     clean === '/acerca-de' ||
     clean === '/contacto' ||
     clean === '/novedades' ||
-    clean.startsWith('/novedades/')
+    clean.startsWith('/novedades/') ||
+    clean === '/legal' ||
+    clean.startsWith('/legal/') ||
+    clean === '/delete-account' ||
+    clean === '/eliminar-cuenta'
   ) {
     return 'es';
   }
@@ -105,7 +114,9 @@ export function getLocalizedPath(
     | { kind: 'landing' }
     | { kind: 'seo'; slug: SeoGuideSlug }
     | { kind: 'trust'; page: TrustPageKind }
-    | { kind: 'devlog'; slug?: string },
+    | { kind: 'devlog'; slug?: string }
+    | { kind: 'legal'; doc?: string }
+    | { kind: 'deleteAccount' },
   locale: SupportedLocale
 ): string {
   if (target.kind === 'landing') {
@@ -120,7 +131,19 @@ export function getLocalizedPath(
   }
 
   if (target.kind === 'devlog') {
-    return target.slug ? `/novedades/${target.slug}` : '/novedades';
+    const base = locale === 'en' ? '/en/devlog' : locale === 'pt' ? '/pt/devlog' : '/novedades';
+    return target.slug ? `${base}/${target.slug}` : base;
+  }
+
+  if (target.kind === 'legal') {
+    const prefix = locale === 'es' ? '' : `/${locale}`;
+    return target.doc ? `${prefix}/legal/${target.doc}` : `${prefix}/legal/privacy`;
+  }
+
+  if (target.kind === 'deleteAccount') {
+    if (locale === 'en') return '/en/delete-account';
+    if (locale === 'pt') return '/pt/delete-account';
+    return '/delete-account';
   }
 
   switch (target.slug) {

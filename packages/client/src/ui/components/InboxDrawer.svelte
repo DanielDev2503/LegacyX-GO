@@ -4,6 +4,10 @@
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
+
+  const lb = $derived(i18nState.lobby ?? lobbyEs);
 
   interface Props {
     onGoCreateAccount: () => void;
@@ -41,13 +45,13 @@
       if (e.target === e.currentTarget) closeDrawer();
     }}
   >
-    <aside class="inbox-drawer" aria-label="Buzón de notificaciones e invitaciones">
+    <aside class="inbox-drawer" aria-label={lb.inboxTitle}>
       <header class="inb-head">
         <div>
-          <span class="inb-kicker">CORREO DEL JUGADOR</span>
-          <h3>BUZÓN ({totalItems})</h3>
+          <span class="inb-kicker">{lb.inboxTitle}</span>
+          <h3>{lb.inboxTitle} ({i18nState.formatNumber(totalItems)})</h3>
         </div>
-        <button type="button" class="inb-close" aria-label="Cerrar buzón" onclick={closeDrawer}>
+        <button type="button" class="inb-close" aria-label={lb.close} onclick={closeDrawer}>
           ✕
         </button>
       </header>
@@ -90,7 +94,7 @@
                         void clubStore.respondClubInvite(inv.id, true);
                       }}
                     >
-                      Aceptar
+                      {lb.socialAccept}
                     </button>
                     <button
                       type="button"
@@ -100,7 +104,7 @@
                         void clubStore.respondClubInvite(inv.id, false);
                       }}
                     >
-                      Rechazar
+                      {lb.socialDecline}
                     </button>
                   </div>
                 </div>
@@ -130,7 +134,7 @@
                         );
                       }}
                     >
-                      Aceptar
+                      {lb.socialAccept}
                     </button>
                     <button
                       type="button"
@@ -144,7 +148,7 @@
                         );
                       }}
                     >
-                      Rechazar
+                      {lb.socialDecline}
                     </button>
                   </div>
                 </div>
@@ -164,13 +168,13 @@
                     userProfile.markNotificationsRead();
                   }}
                 >
-                  Marcar leídas
+                  {lb.inboxMarkRead}
                 </button>
               {/if}
             </div>
 
             {#if userProfile.notifications.length === 0}
-              <p class="inb-empty">No tienes avisos pendientes en el buzón.</p>
+              <p class="inb-empty">{lb.inboxEmpty}</p>
             {:else}
               <ul class="inb-notif-list">
                 {#each userProfile.notifications.slice(0, 12) as n (n.id)}

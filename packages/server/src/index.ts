@@ -27,6 +27,8 @@ import {
   type EnvValidationResult,
   type ValidateServerEnvOptions
 } from './envValidation.js';
+import { parseAcceptLanguageHeader } from '@legacyx/core';
+import { attachErrorCode } from './httpErrors.js';
 import {
   CANONICAL_ORIGIN,
   isKnownServerRoute,
@@ -35,20 +37,16 @@ import {
   injectRouteMetadata,
   injectRouteBody
 } from './seo/routeMetadata.js';
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
 const possibleClientDistPaths = [
   path.resolve(__dirname, '../../client/dist'),
   path.resolve(__dirname, '../client/dist'),
   path.resolve(process.cwd(), 'packages/client/dist'),
   path.resolve(process.cwd(), 'dist')
 ];
-
 export const clientDistPath =
   possibleClientDistPaths.find((p) => fs.existsSync(p)) || possibleClientDistPaths[0];
-
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -73,7 +71,6 @@ const MIME_TYPES: Record<string, string> = {
   '.webm': 'video/webm',
   '.woff2': 'font/woff2'
 };
-
 const COMPRESSIBLE_EXTS = new Set([
   '.html',
   '.js',
@@ -84,23 +81,17 @@ const COMPRESSIBLE_EXTS = new Set([
   '.txt',
   '.webmanifest'
 ]);
-
 const brotliCompressAsync = promisify(zlib.brotliCompress);
 const gzipAsync = promisify(zlib.gzip);
-
 const MAX_STATIC_COMPRESSED_CACHE_ENTRIES = 150;
 const MAX_SSR_HTML_CACHE_ENTRIES = 128;
 const DYNAMIC_ROOM_ROUTE_RE = /^\/room\/[A-Za-z0-9_-]+$/;
-
 export class LruCache<K, V> {
   private readonly map = new Map<K, V>();
-
   constructor(private readonly maxEntries: number) {}
-
   get size(): number {
     return this.map.size;
   }
-
   get(key: K): V | undefined {
     const value = this.map.get(key);
     if (value === undefined) return undefined;
@@ -108,7 +99,6 @@ export class LruCache<K, V> {
     this.map.set(key, value);
     return value;
   }
-
   set(key: K, value: V): void {
     if (this.map.has(key)) {
       this.map.delete(key);
@@ -120,46 +110,37 @@ export class LruCache<K, V> {
     }
     this.map.set(key, value);
   }
-
   has(key: K): boolean {
     return this.map.has(key);
   }
-
   delete(key: K): boolean {
     return this.map.delete(key);
   }
-
   clear(): void {
     this.map.clear();
   }
-
   keys(): IterableIterator<K> {
     return this.map.keys();
   }
 }
-
 interface StaticCompressedEntry {
   br: Buffer;
   gz: Buffer;
   etag: string;
 }
-
 interface PrecompressedHtmlEntry {
   raw: Buffer;
   br: Buffer | null;
   gz: Buffer | null;
 }
-
 interface CachedIndexHtml {
   mtimeMs: number;
   content: string;
 }
-
 interface CachedSsrBodies {
   mtimeMs: number;
   bodies: Record<string, string>;
 }
-
 const staticCompressedCache = new LruCache<string, StaticCompressedEntry>(
   MAX_STATIC_COMPRESSED_CACHE_ENTRIES
 );
@@ -170,7 +151,6 @@ const indexHtmlCache = new Map<string, CachedIndexHtml>();
 const indexHtmlInFlight = new Map<string, Promise<CachedIndexHtml | null>>();
 const ssrBodiesCache = new Map<string, CachedSsrBodies>();
 const ssrBodiesInFlight = new Map<string, Promise<CachedSsrBodies>>();
-
 export function getHttpCacheStats(): {
   staticCompressedSize: number;
   ssrHtmlSize: number;
@@ -184,7 +164,6 @@ export function getHttpCacheStats(): {
     ssrBodiesSize: ssrBodiesCache.size
   };
 }
-
 async function loadIndexHtml(
   htmlPath: string,
   knownMtimeMs?: number
@@ -205,7 +184,6 @@ async function loadIndexHtml(
       return null;
     }
   }
-
   const cached = indexHtmlCache.get(htmlPath);
   if (cached && cached.mtimeMs === mtimeMs) {
     return cached;
@@ -216,7 +194,6 @@ async function loadIndexHtml(
   if (pending) {
     return pending;
   }
-
   const loadPromise = fs.promises
     .readFile(htmlPath, 'utf8')
     .then((content) => {
@@ -832,14 +809,18 @@ function sendJson(
   extraHeaders?: Record<string, string>,
   onFinish?: () => void
 ): void {
+  const payload =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? attachErrorCode(body as Record<string, unknown>, status)
+      : body;
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept-Language',
     ...extraHeaders
   });
-  res.end(JSON.stringify(body), onFinish);
+  res.end(JSON.stringify(payload), onFinish);
 }
 
 function handleUnhandledRequestError(res: http.ServerResponse, err: unknown): void {
@@ -975,20 +956,23 @@ export function createHttpServer(
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept-Language'
         });
         return res.end();
       }
-
-      // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
       if (parsedUrl.pathname.startsWith('/api/')) {
         try {
           if (parsedUrl.pathname === '/api/auth/register' && req.method === 'POST') {
             const body = asJsonRecord(await readJsonBody(req));
+            const acceptLang =
+              typeof req.headers['accept-language'] === 'string'
+                ? req.headers['accept-language']
+                : undefined;
             const result = await authService.register({
               username: readStringField(body, 'username'),
               email: readStringField(body, 'email'),
-              password: readStringField(body, 'password')
+              password: readStringField(body, 'password'),
+              locale: readOptionalStringField(body, 'locale') ?? acceptLang
             });
             return sendJson(res, result.success ? 200 : 400, result);
           }
@@ -1009,7 +993,14 @@ export function createHttpServer(
             req.method === 'POST'
           ) {
             const body = asJsonRecord(await readJsonBody(req));
-            const result = await authService.resendVerificationCode(readStringField(body, 'email'));
+            const acceptLang =
+              typeof req.headers['accept-language'] === 'string'
+                ? req.headers['accept-language']
+                : undefined;
+            const result = await authService.resendVerificationCode(
+              readStringField(body, 'email'),
+              readOptionalStringField(body, 'locale') ?? acceptLang
+            );
             return sendJson(res, result.success ? 200 : 400, result);
           }
 
@@ -1544,9 +1535,15 @@ export function createHttpServer(
         }
 
         const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
-        const ssrCacheKey = `${normalizedFilePath}|${routeKey}|${indexData.mtimeMs}|${ssrBodiesData.mtimeMs}`;
+        const acceptLang =
+          typeof req.headers['accept-language'] === 'string'
+            ? req.headers['accept-language']
+            : undefined;
+        const playLang = routeKey === '/play' ? parseAcceptLanguageHeader(acceptLang) : '';
+        if (playLang) headers['Vary'] = 'Accept-Language';
+        const ssrCacheKey = `${normalizedFilePath}|${routeKey}|${playLang}|${indexData.mtimeMs}|${ssrBodiesData.mtimeMs}`;
         const entry = await getOrBuildCachedSsrHtml(ssrCacheKey, () => {
-          const routeMeta = resolveRouteSeoMeta(routeKey);
+          const routeMeta = resolveRouteSeoMeta(routeKey, undefined, acceptLang);
           const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
           return injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
         });

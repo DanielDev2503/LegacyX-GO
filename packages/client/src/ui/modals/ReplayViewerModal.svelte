@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
   import { createStadium, type GameStateSnapshot, type StadiumId } from '@legacyx/core';
   import { GameRenderer } from '../../renderer/GameRenderer.js';
   import { gameUI } from '../state/gameUI.svelte.js';
@@ -30,29 +31,24 @@
     triggerWebmDownload
   } from '../../recorder/ReplayHudCompositor.js';
   import { soundFX } from '../../audio/SoundFX.js';
-
   let viewMode = $state<'list' | 'player'>('list');
   let stageWrapEl = $state<HTMLDivElement | null>(null);
   let replayCanvas = $state<HTMLCanvasElement | null>(null);
-
   let isPlaying = $state(true);
   let playbackSpeed = $state<0.5 | 1 | 2>(1);
   let currentTimeSec = $state(0);
   let followRecorder = $state(true);
   let stageWidth = $state(960);
   let stageHeight = $state(540);
-
   let loadError = $state<string | null>(null);
   let statusMessage = $state<string | null>(null);
   let isActionLoading = $state(false);
   let exportingReplayId = $state<string | null>(null);
   let exportProgress = $state<number>(0);
-
   // Renombrado y confirmación de borrado inline (sin window.confirm)
   let renamingReplayId = $state<string | null>(null);
   let renamingNameValue = $state('');
   let confirmDeleteId = $state<string | null>(null);
-
   const activeReplay = $derived<LxrReplayFile | null>(matchRecorder.lastReplayData);
   const activeReplayV3 = $derived<LxrReplayV3 | null>(
     activeReplay && activeReplay.magic === 'LXR3' ? (activeReplay as LxrReplayV3) : null
@@ -62,7 +58,6 @@
   );
   const activeCamMeta = $derived(activeReplayV3 ?? activeReplayV2);
   const canFollowRecorder = $derived(activeCamMeta?.recordingPlayerId != null);
-
   const totalDuration = $derived(
     activeReplay && activeReplay.durationSeconds > 0
       ? activeReplay.durationSeconds
@@ -1098,7 +1093,9 @@
                       <td class="td-stadium">{replay.stadium_id.toUpperCase()}</td>
                       <td class="td-duration">{formatSec(replay.duration_seconds)}</td>
                       <td class="td-size">{(replay.file_size_bytes / 1024).toFixed(1)} KB</td>
-                      <td class="td-date">{new Date(replay.created_at).toLocaleDateString()}</td>
+                      <td class="td-date"
+                        >{i18nState.formatDateTime(replay.created_at, { dateStyle: 'short' })}</td
+                      >
                       <td class="td-actions">
                         {#if confirmDeleteId === replay.id}
                           <div class="delete-confirm-inline">

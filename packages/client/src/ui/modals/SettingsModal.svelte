@@ -5,6 +5,12 @@
   import { mouseButtonToCode } from '../../controllers/InputManager.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { musicPlayer } from '../../audio/MusicPlayer.svelte.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+
+  bootstrapGameplayI18n();
+  import { settingsEs } from '../../i18n/namespaces/settings/es.js';
+  import type { SupportedLocale } from '../../routing/appRoutes.js';
   import './settings/SettingsModal.css';
   import SettingsControlsTab from './settings/SettingsControlsTab.svelte';
   import SettingsAudioTab from './settings/SettingsAudioTab.svelte';
@@ -18,6 +24,9 @@
 
   type SettingsTab =
     'controls' | 'audio' | 'video' | 'visual' | 'kits' | 'avatar' | 'account' | 'social' | 'legal';
+
+  const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
+  const st = $derived(i18nState.settings ?? settingsEs);
 
   let activeTab = $state<SettingsTab>(
     (gameUI.activeSettingsTab as string) === 'club'
@@ -223,7 +232,7 @@
           class="header-back-btn"
           data-testid="settings-back-btn"
           onclick={handleClose}
-          title="Volver"
+          title={st.backBtn}
         >
           <svg
             class="back-arrow-svg"
@@ -237,7 +246,7 @@
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span>Volver</span>
+          <span>{st.backBtn}</span>
         </button>
       </div>
 
@@ -260,8 +269,28 @@
           </svg>
         </span>
         <div>
-          <h2 id="settings-dialog-title" class="main-header">Ajustes generales</h2>
-          <span class="sub-header">CONFIGURACIÓN</span>
+          <h2 id="settings-dialog-title" class="main-header">{st.title}</h2>
+          <span class="sub-header">{st.languageHint}</span>
+        </div>
+      </div>
+
+      <div class="settings-lang-block" data-testid="settings-language-switcher">
+        <span class="settings-lang-label">{st.languageLabel}</span>
+        <div class="settings-lang-pills" role="group" aria-label={st.languageLabel}>
+          {#each LOCALES as loc (loc)}
+            <button
+              type="button"
+              class="settings-lang-btn"
+              class:active={i18nState.locale === loc}
+              data-testid={`settings-lang-${loc}`}
+              onclick={() => {
+                soundFX.playUIClick();
+                i18nState.setLocale(loc);
+              }}
+            >
+              {loc.toUpperCase()}
+            </button>
+          {/each}
         </div>
       </div>
 
@@ -290,7 +319,7 @@
               <circle cx="18" cy="13" r="1" fill="currentColor" />
             </svg>
           </span>
-          <span class="tab-label">Controles</span>
+          <span class="tab-label">{st.tabControls}</span>
         </button>
 
         <button
@@ -315,7 +344,7 @@
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
             </svg>
           </span>
-          <span class="tab-label">Sonido</span>
+          <span class="tab-label">{st.tabAudio}</span>
         </button>
 
         <button
@@ -340,7 +369,7 @@
               <line x1="12" y1="17" x2="12" y2="21" />
             </svg>
           </span>
-          <span class="tab-label">Video y gráficos</span>
+          <span class="tab-label">{st.tabVideo}</span>
         </button>
 
         <button
@@ -366,7 +395,7 @@
               <path d="M3 12h18" />
             </svg>
           </span>
-          <span class="tab-label">Personalización visual</span>
+          <span class="tab-label">{st.tabVisual}</span>
           {#if !userProfile.isAuthenticated}
             {@render lockBadge()}
           {/if}
@@ -395,7 +424,7 @@
               />
             </svg>
           </span>
-          <span class="tab-label">Equipaciones</span>
+          <span class="tab-label">{st.tabKits}</span>
           {#if !userProfile.isAuthenticated}
             {@render lockBadge()}
           {/if}
@@ -425,7 +454,7 @@
               <line x1="15" y1="9.5" x2="15.01" y2="9.5" />
             </svg>
           </span>
-          <span class="tab-label">Avatar y emotes</span>
+          <span class="tab-label">{st.tabAvatar}</span>
           {#if !userProfile.isAuthenticated}
             {@render lockBadge()}
           {/if}
@@ -453,7 +482,7 @@
               <circle cx="12" cy="7" r="4" />
             </svg>
           </span>
-          <span class="tab-label">Cuenta</span>
+          <span class="tab-label">{st.tabAccount}</span>
           {#if !userProfile.isAuthenticated}
             {@render lockBadge()}
           {/if}
@@ -483,7 +512,7 @@
               <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
             </svg>
           </span>
-          <span class="tab-label">Comunidad y Redes</span>
+          <span class="tab-label">{st.tabSocial}</span>
         </button>
 
         <button
@@ -508,7 +537,7 @@
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
           </span>
-          <span class="tab-label">Legal y Privacidad</span>
+          <span class="tab-label">{st.tabLegal}</span>
         </button>
       </nav>
     </aside>

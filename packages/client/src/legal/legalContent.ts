@@ -25,7 +25,7 @@ export interface LegalDocumentDefinition {
   sections: readonly LegalSectionItem[];
 }
 
-export const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
+const LEGAL_DOCUMENTS: readonly LegalDocumentDefinition[] = [
   {
     id: 'privacy',
     shortLabel: 'Privacidad',
@@ -225,10 +225,12 @@ export function parseLegalDocFromLocation(
       return 'rights';
     }
     const lowerPath = pathname.toLowerCase().replace(/\/+$/, '') || '/';
-    if (lowerPath === '/legal') {
+    if (lowerPath === '/legal' || lowerPath === '/en/legal' || lowerPath === '/pt/legal') {
       return 'privacy';
     }
-    const match = lowerPath.match(/^\/legal\/(privacy|terms|legal|cookies|rights)$/);
+    const match = lowerPath.match(
+      /^(?:\/(?:en|pt))?\/legal\/(privacy|terms|legal|cookies|rights)$/
+    );
     if (match && match[1] && isValidLegalDocId(match[1])) {
       return match[1];
     }
@@ -238,13 +240,19 @@ export function parseLegalDocFromLocation(
   return null;
 }
 
-export function getLegalHref(docId: LegalDocId = 'privacy'): string {
-  return docId === 'privacy' ? '/legal/privacy' : `/legal/${docId}`;
+export function getLegalHref(docId: LegalDocId = 'privacy', locale?: 'es' | 'en' | 'pt'): string {
+  const prefix = locale === 'en' || locale === 'pt' ? `/${locale}` : '';
+  return docId === 'privacy' ? `${prefix}/legal/privacy` : `${prefix}/legal/${docId}`;
 }
 
 export function isLegalRoute(pathname: string): boolean {
   const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
-  return clean === '/legal' || /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(clean);
+  return (
+    clean === '/legal' ||
+    clean === '/en/legal' ||
+    clean === '/pt/legal' ||
+    /^(?:\/(?:en|pt))?\/legal\/(privacy|terms|legal|cookies|rights)$/.test(clean)
+  );
 }
 
 export function isKnownAppRoute(pathname: string): boolean {
@@ -270,13 +278,22 @@ export function isKnownAppRoute(pathname: string): boolean {
     lower === '/contacto' ||
     lower === '/en/contact' ||
     lower === '/novedades' ||
-    lower === '/novedades/motor-fisico-60hz-ccd' ||
-    lower === '/novedades/netcode-webrtc-p2p-baja-latencia' ||
-    lower === '/novedades/actualizacion-v1-1-movil-replays-rendimiento'
+    lower === '/en/devlog' ||
+    lower === '/pt/devlog' ||
+    /^\/(?:novedades|en\/devlog|pt\/devlog)\/(motor-fisico-60hz-ccd|netcode-webrtc-p2p-baja-latencia|actualizacion-v1-1-movil-replays-rendimiento)$/.test(
+      lower
+    )
   ) {
     return true;
   }
-  if (lower === '/delete-account' || lower === '/eliminar-cuenta') return true;
+  if (
+    lower === '/delete-account' ||
+    lower === '/eliminar-cuenta' ||
+    lower === '/en/delete-account' ||
+    lower === '/pt/delete-account'
+  ) {
+    return true;
+  }
   if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
   return isLegalRoute(clean);
 }

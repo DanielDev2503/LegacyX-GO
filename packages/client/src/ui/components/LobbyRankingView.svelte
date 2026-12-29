@@ -16,28 +16,28 @@
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import LobbyIcons, { type LobbyIconName } from './LobbyIcons.svelte';
-
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+  bootstrapGameplayI18n();
   interface Props {
     onGoCreateAccount: () => void;
   }
-
   const { onGoCreateAccount }: Props = $props();
-
-  const FILTER_CARDS: ReadonlyArray<{
-    id: LeaderboardCategory;
-    label: string;
-    unit: string;
-    icon: LobbyIconName;
-  }> = [
-    { id: 'elo', label: 'ELO', unit: 'ELO', icon: 'trophy_elo' },
-    { id: 'goals', label: 'Goles', unit: 'GOL', icon: 'ball_goals' },
-    { id: 'assists', label: 'Asistencias', unit: 'ASIST', icon: 'boot_assists' },
-    { id: 'saves', label: 'Atajadas', unit: 'ATAJ', icon: 'glove_saves' }
-  ];
-
+  const FILTER_CARDS = $derived<
+    ReadonlyArray<{
+      id: LeaderboardCategory;
+      label: string;
+      unit: string;
+      icon: LobbyIconName;
+    }>
+  >([
+    { id: 'elo', label: i18nState.lobby.rankingColElo, unit: 'ELO', icon: 'trophy_elo' },
+    { id: 'goals', label: i18nState.lobby.rankingColGoals, unit: 'G', icon: 'ball_goals' },
+    { id: 'assists', label: i18nState.lobby.rankingColAssists, unit: 'A', icon: 'boot_assists' },
+    { id: 'saves', label: i18nState.lobby.rankingColSaves, unit: 'S', icon: 'glove_saves' }
+  ]);
   const activeCategory = $derived(userProfile.leaderboardCategory);
   const activeUnit = $derived(FILTER_CARDS.find((t) => t.id === activeCategory)?.unit ?? 'ELO');
-
   const seasonEntries = $derived(userProfile.seasonLeaderboardByCategory[activeCategory] ?? []);
   const seasonPodium = $derived.by(() => {
     const first = seasonEntries[0] ?? null;
@@ -51,19 +51,16 @@
     ];
   });
   const seasonRestEntries = $derived(seasonEntries.slice(3));
-
   const allTimeEntries = $derived(userProfile.leaderboardByCategory[activeCategory] ?? []);
   const isColdLoading = $derived(
     userProfile.isLeaderboardLoading &&
       !userProfile.leaderboardLoadedByCategory[activeCategory] &&
       !userProfile.seasonLeaderboardLoadedByCategory[activeCategory]
   );
-
   const personalSeason = $derived(userProfile.personalSeasonRankByCategory[activeCategory] ?? null);
   const personalAllTime = $derived(
     userProfile.personalRankByCategory[activeCategory] ?? userProfile.personalRank
   );
-
   onMount(() => {
     userProfile.selectLeaderboardCategory(userProfile.leaderboardCategory);
   });
@@ -99,11 +96,11 @@
   }
 </script>
 
-<section class="ranking-sketch-root" aria-label="Ranking de Temporada y All-Time">
+<section class="ranking-sketch-root" aria-label={i18nState.lobby.rankingTitle}>
   <!-- COLUMNA IZQUIERDA: PRE-TEMPORADA (PODIO ESCALONADO + LISTA #4+) -->
   <div class="rank-panel season-panel">
     <header class="panel-head">
-      <span class="panel-kicker">TEMPORADA ACTIVA</span>
+      <span class="panel-kicker">{i18nState.lobby.rankingTitle}</span>
       <h2 class="panel-title">{userProfile.activeSeasonName}</h2>
     </header>
 

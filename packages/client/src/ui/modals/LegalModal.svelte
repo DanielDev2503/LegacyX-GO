@@ -1,11 +1,13 @@
 <script lang="ts">
   import { gameUI, type LegalDocId } from '../state/gameUI.svelte.js';
-  import { LEGAL_DOCUMENTS, LEGAL_OPERATOR } from '../../legal/legalContent.js';
+  import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { legalEs } from '../../i18n/namespaces/legal/es.js';
 
-  const activeDoc = $derived(
-    LEGAL_DOCUMENTS.find((d) => d.id === gameUI.activeLegalDoc) ?? LEGAL_DOCUMENTS[0]!
-  );
+  const lc = $derived(i18nState.legal ?? legalEs);
+  const docs = $derived(lc.documents);
+  const activeDoc = $derived(docs.find((d) => d.id === gameUI.activeLegalDoc) ?? docs[0]!);
 
   function selectDoc(id: LegalDocId) {
     soundFX.playUIClick();
@@ -38,10 +40,11 @@
     <div class="legal-card" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
       <header class="legal-header">
         <div class="legal-brand">
-          <span class="legal-badge">CENTRO LEGAL GLOBAL</span>
+          <span class="legal-badge">{lc.centerTitle}</span>
           <h2 id="legal-modal-title" class="legal-title">{activeDoc.title}</h2>
           <span class="legal-meta">
-            Titular: {LEGAL_OPERATOR.owner} ({LEGAL_OPERATOR.country}) · Actualizado: {LEGAL_OPERATOR.lastUpdated}
+            {lc.ownerLabel}: {LEGAL_OPERATOR.owner} ({LEGAL_OPERATOR.country}) · {lc.updatedLabel}:
+            {LEGAL_OPERATOR.lastUpdated}
           </span>
         </div>
 
@@ -49,14 +52,14 @@
           type="button"
           class="legal-close-btn"
           onclick={handleClose}
-          aria-label="Cerrar documento legal"
+          aria-label={i18nState.lobby?.close ?? 'Close'}
         >
           ✕
         </button>
       </header>
 
-      <nav class="legal-tabs" aria-label="Documentos legales">
-        {#each LEGAL_DOCUMENTS as doc (doc.id)}
+      <nav class="legal-tabs" aria-label={lc.docsNavAria}>
+        {#each docs as doc (doc.id)}
           <button
             type="button"
             class="legal-tab-btn"
@@ -86,9 +89,11 @@
           class="legal-support-link"
           href="mailto:{LEGAL_OPERATOR.supportEmail}?subject=Consulta%20Legal%20LegacyX-GO"
         >
-          Contacto: {LEGAL_OPERATOR.supportEmail}
+          {lc.contactLabel}: {LEGAL_OPERATOR.supportEmail}
         </a>
-        <button type="button" class="legal-accept-btn" onclick={handleClose}> Entendido </button>
+        <button type="button" class="legal-accept-btn" onclick={handleClose}>
+          {i18nState.lobby?.close ?? 'OK'}
+        </button>
       </footer>
     </div>
   </div>

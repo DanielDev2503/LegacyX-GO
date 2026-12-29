@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { buildOtpVerificationEmail } from './otpEmailTemplates.js';
 import {
   callTypedRpc,
   deleteFromTable,
@@ -29,7 +30,6 @@ import {
   type UserProfileRecord,
   type UserRole
 } from '@legacyx/core';
-
 export type {
   ClubAnnouncementEntry,
   ClubInviteEntry,
@@ -56,7 +56,6 @@ import {
   readResponseTextSafe,
   safeParseJson
 } from '../upstreamHttp.js';
-
 function getErrorMessage(err: unknown): string | undefined {
   if (err instanceof Error) return err.message;
   if (
@@ -69,7 +68,6 @@ function getErrorMessage(err: unknown): string | undefined {
   }
   return undefined;
 }
-
 function getErrorName(err: unknown): string | undefined {
   if (err instanceof Error) return err.name;
   if (
@@ -82,14 +80,12 @@ function getErrorName(err: unknown): string | undefined {
   }
   return undefined;
 }
-
 interface GoTrueSignupResponse {
   msg?: string;
   error_description?: string;
   message?: string;
   user?: { id?: string; email?: string };
 }
-
 interface GoTrueTokenResponse {
   access_token?: string;
   refresh_token?: string;
@@ -99,15 +95,12 @@ interface GoTrueTokenResponse {
   msg?: string;
   message?: string;
 }
-
 interface GoTrueUserResponse {
   id?: string;
 }
-
 export type GlobalChatHistoryEntry = GlobalChatMessage;
 export type ClubMemberWithProfile = ClubMemberEntry;
 export type ClubInviteWithClub = ClubInviteEntry;
-
 export interface DirectMessageEntry {
   id: string;
   sender_id: string;
@@ -117,16 +110,12 @@ export interface DirectMessageEntry {
   created_at: string;
   senderUsername: string;
 }
-
 const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
-
 export function isValidUserRole(role: unknown): role is UserRole {
   return typeof role === 'string' && VALID_USER_ROLES.has(role as UserRole);
 }
-
 export const RANKED_GUEST_REJECT_MESSAGE =
   'Esta sala es Clasificatoria. Debes iniciar sesión con una cuenta verificada para entrar.';
-
 export interface RankedMatchReportInput {
   matchToken: string;
   hostUserId?: string;
@@ -138,20 +127,16 @@ export interface RankedMatchReportInput {
   status?: 'COMPLETED' | 'ABORTED';
   participants: RankedParticipantStat[];
 }
-
 export interface RankedMatchValidationResult {
   valid: boolean;
   error?: string;
 }
-
 const MAX_RANKED_DURATION_SECONDS = 7200;
 const MAX_RANKED_SCORE = 100;
 const MAX_RANKED_SAVES = 300;
 const MAX_RANKED_PARTICIPANTS = 30;
 export const MATCH_TOKEN_MAX_AGE_MS = 3 * 60 * 60 * 1000;
-
 let devFallbackMatchTokenSecret: string | null = null;
-
 function resolveMatchTokenSecret(): string {
   const configured = (process.env.MATCH_TOKEN_SECRET || '').trim();
   if (configured && !(process.env.NODE_ENV === 'production' && isPlaceholderEnvValue(configured))) {
@@ -165,7 +150,6 @@ function resolveMatchTokenSecret(): string {
   }
   return devFallbackMatchTokenSecret;
 }
-
 export function validateRankedMatchReport(
   report: RankedMatchReportInput,
   options?: { expectedMatchToken?: string | null }
@@ -895,18 +879,17 @@ export class AuthService {
   private async maybeSendVerificationEmail(
     email: string,
     username: string,
-    code: string
+    code: string,
+    locale?: string
   ): Promise<boolean> {
     const brevoApiKey = (process.env.BREVO_API_KEY || '').trim();
     const resendKey = (process.env.RESEND_API_KEY || '').trim();
     const from = process.env.VERIFICATION_FROM_EMAIL || 'LegacyX-GO <noreply@legacyx-go.gg>';
-
-    const emailHtml = `<div style="font-family:sans-serif;background:#090d14;color:#e6edf3;padding:24px;border:1px solid #00e5ff;border-radius:8px;max-width:480px;margin:0 auto">
-      <h2 style="color:#00e5ff;margin:0 0 12px;letter-spacing:1px">LEGACYX-GO // VERIFICACIÓN</h2>
-      <p style="color:#cbd5e1;font-size:15px;line-height:1.5">Hola <strong>${username}</strong>, ingresa este código de 6 dígitos en la aplicación web para activar tu cuenta competitiva:</p>
-      <div style="font-size:36px;font-weight:700;letter-spacing:10px;color:#ffd700;margin:24px 0;background:#05070a;padding:16px;text-align:center;border-radius:6px;border:1px dashed #ffd700">${code}</div>
-      <p style="font-size:13px;color:#8b949e;margin:0">Válido durante 15 minutos. Si no solicitaste esta cuenta, puedes ignorar este mensaje.</p>
-    </div>`;
+    const { subject: emailSubject, html: emailHtml } = buildOtpVerificationEmail(
+      username,
+      code,
+      locale
+    );
 
     // 1. Envío directo mediante Brevo API (Recomendado)
     if (brevoApiKey) {
@@ -927,7 +910,7 @@ export class AuthService {
             body: JSON.stringify({
               sender: { name: senderName, email: senderEmail },
               to: [{ email, name: username }],
-              subject: `Tu código de verificación LegacyX-GO: ${code}`,
+              subject: emailSubject,
               htmlContent: emailHtml
             })
           },
@@ -961,7 +944,7 @@ export class AuthService {
             body: JSON.stringify({
               from,
               to: [email],
-              subject: `Tu código de verificación LegacyX-GO: ${code}`,
+              subject: emailSubject,
               html: emailHtml
             })
           },
@@ -1067,7 +1050,12 @@ export class AuthService {
     }
   }
 
-  public async register(params: { username: string; email: string; password: string }): Promise<{
+  public async register(params: {
+    username: string;
+    email: string;
+    password: string;
+    locale?: string;
+  }): Promise<{
     success: boolean;
     requiresVerification?: boolean;
     email?: string;
@@ -1184,7 +1172,12 @@ export class AuthService {
       }
     }
 
-    const delivered = await this.maybeSendVerificationEmail(cleanEmail, cleanUsername, code);
+    const delivered = await this.maybeSendVerificationEmail(
+      cleanEmail,
+      cleanUsername,
+      code,
+      params.locale
+    );
 
     return {
       success: true,
@@ -1274,7 +1267,10 @@ export class AuthService {
     };
   }
 
-  public async resendVerificationCode(email: string): Promise<{
+  public async resendVerificationCode(
+    email: string,
+    locale?: string
+  ): Promise<{
     success: boolean;
     emailDelivered?: boolean;
     error?: string;
@@ -1322,7 +1318,8 @@ export class AuthService {
     const delivered = await this.maybeSendVerificationEmail(
       cleanEmail,
       cleanEmail.split('@')[0] || 'Jugador',
-      newCode
+      newCode,
+      locale
     );
     return {
       success: true,

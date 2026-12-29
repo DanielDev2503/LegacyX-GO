@@ -4,6 +4,18 @@
   import { userProfile } from '../state/userProfile.svelte.js';
   import { gameUI } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { i18nState, interpolate } from '../../i18n/locale.svelte.js';
+  import { legalEs } from '../../i18n/namespaces/legal/es.js';
+  import { getLocalizedPath } from '../../routing/appRoutes.js';
+
+  i18nState.registerNamespaceFallback('legal', legalEs);
+  $effect(() => {
+    void i18nState.locale;
+    void i18nState.loadNamespaces(['legal', 'errors']);
+  });
+
+  const lc = $derived(i18nState.legal ?? legalEs);
+  const confirmWord = $derived(lc.deleteConfirmWord);
 
   let loginIdentifier = $state('');
   let loginPassword = $state('');
@@ -17,7 +29,7 @@
 
   const isOfficialAccount = $derived(Boolean(userProfile.isAuthenticated && !userProfile.isGuest));
   const canConfirmDelete = $derived(
-    isOfficialAccount && confirmText.trim().toUpperCase() === 'ELIMINAR' && !isDeleting
+    isOfficialAccount && confirmText.trim().toUpperCase() === confirmWord && !isDeleting
   );
 
   // Clear previous transient auth errors on mount so the standalone page starts clean
@@ -92,7 +104,7 @@
 <div class="delete-page-root" data-testid="standalone-delete-account-page">
   <header class="delete-topbar">
     <div class="brand-area">
-      <a href="/" class="brand-home-link">
+      <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)} class="brand-home-link">
         <img
           src="/icons/logo-72.webp"
           alt="Logo de LegacyX-GO"
@@ -103,67 +115,51 @@
         <span>LegacyX-GO</span>
       </a>
       <div class="brand-meta">
-        <strong class="brand-title">ELIMINACIÓN DE CUENTA · {LEGAL_OPERATOR.domain}</strong>
-        <span class="brand-sub">/delete-account · Proceso definitivo e inmediato</span>
+        <strong class="brand-title">{lc.deletePageBrandTitle} · {LEGAL_OPERATOR.domain}</strong>
+        <span class="brand-sub">{lc.deletePageBrandSub}</span>
       </div>
     </div>
 
     <div class="topbar-actions">
-      <a href={getLegalHref('privacy')} class="topbar-secondary-link">Privacidad</a>
-      <a href="/play" class="topbar-play-link">Ir al juego</a>
+      <a href={getLegalHref('privacy', i18nState.locale)} class="topbar-secondary-link"
+        >{lc.deletePagePrivacyLink}</a
+      >
+      <a href="/play" class="topbar-play-link">{lc.deletePagePlayLink}</a>
     </div>
   </header>
 
   <main class="delete-main-shell">
     <section class="delete-card info-card">
       <header class="card-head">
-        <span class="badge-chip">AUTOGESTIÓN · GDPR / PLAY STORE / APP STORE</span>
-        <h1>Eliminar mi cuenta de {LEGAL_OPERATOR.appName}</h1>
-        <p class="card-lead">
-          Desde esta página puedes eliminar permanentemente tu cuenta oficial y todos los datos
-          asociados en nuestros servidores de forma inmediata.
-        </p>
+        <span class="badge-chip">{lc.deletePageBadge}</span>
+        <h1>{interpolate(lc.deletePageHeading, { appName: LEGAL_OPERATOR.appName })}</h1>
+        <p class="card-lead">{lc.deletePageLead}</p>
       </header>
 
       <div class="info-grid">
         <div class="info-block">
-          <h2>Qué se elimina permanentemente</h2>
+          <h2>{lc.deletePageRemovedHeading}</h2>
           <ul>
-            <li>Perfil público, apodo único, rol y preferencias de cuenta.</li>
-            <li>Foto de perfil personalizada (PFP) y cosméticos equipados.</li>
-            <li>Calificación ELO, estadísticas globales, historial de nivel, XP y prestigio.</li>
-            <li>Inventario de artículos, Créditos Legacy, misiones y logros.</li>
-            <li>
-              Replays guardados en la nube, relaciones sociales, mensajes y credencial de acceso en
-              Auth.
-            </li>
+            {#each lc.deletePageRemovedItems as item (item)}
+              <li>{item}</li>
+            {/each}
           </ul>
         </div>
 
         <div class="info-block">
-          <h2>Notas importantes antes de confirmar</h2>
+          <h2>{lc.deletePageNotesHeading}</h2>
           <ul>
-            <li>
-              <strong>Acción irreversible:</strong> una vez eliminada la cuenta, no es posible recuperarla
-              ni restaurar el ELO o cosméticos.
-            </li>
-            <li>
-              <strong>Clubes:</strong> si eres presidente de un club con más integrantes, la presidencia
-              se transferirá al capitán o miembro más antiguo; si eras el único miembro, el club se eliminará.
-            </li>
-            <li>
-              <strong>Cuentas invitado (<code>inv_*</code>):</strong> no crean cuenta en servidor ni almacenan
-              datos personales; basta con cerrar la sesión en tu navegador.
-            </li>
+            {#each lc.deletePageNotesItems as note (note)}
+              <li>{note}</li>
+            {/each}
           </ul>
         </div>
       </div>
 
       <p class="support-fallback">
-        ¿Perdiste acceso a tu correo o necesitas asistencia manual? Escríbenos desde tu dirección
-        registrada a
+        {lc.deletePageSupportBefore}
         <a
-          href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=${encodeURIComponent('Solicitud de Eliminación de Cuenta - LegacyX-GO')}`}
+          href={`mailto:${LEGAL_OPERATOR.supportEmail}?subject=${encodeURIComponent(lc.deletePageSupportSubject)}`}
         >
           {LEGAL_OPERATOR.supportEmail}
         </a>.
@@ -173,57 +169,52 @@
     <section class="delete-card action-card" aria-live="polite">
       {#if deletedSuccess}
         <div class="success-box" data-testid="delete-account-success">
-          <div class="status-pill is-ok">CUENTA ELIMINADA</div>
-          <h2>Tu cuenta ha sido eliminada permanentemente.</h2>
-          <p>
-            Hemos revocado tu sesión activa y borrado tu perfil, estadísticas, replays en la nube y
-            credenciales de acceso.
-          </p>
+          <div class="status-pill is-ok">{lc.deletePageSuccessPill}</div>
+          <h2>{lc.deletePageSuccessHeading}</h2>
+          <p>{lc.deletePageSuccessBody}</p>
           <div class="success-links">
-            <a href="/" class="btn-secondary">Volver al inicio</a>
-            <a href="/play" class="btn-primary">Ir a LegacyX-GO</a>
+            <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)} class="btn-secondary"
+              >{lc.deletePageBackHome}</a
+            >
+            <a href="/play" class="btn-primary">{lc.deletePageGoPlay}</a>
           </div>
         </div>
       {:else if isOfficialAccount}
         <div class="account-active-box">
-          <div class="status-pill is-warn">CONFIRMACIÓN REQUERIDA</div>
-          <h2>Confirmar eliminación definitiva</h2>
+          <div class="status-pill is-warn">{lc.deletePageConfirmPill}</div>
+          <h2>{lc.deletePageConfirmHeading}</h2>
 
           <div class="active-user-summary" data-testid="delete-account-active-user">
             <div class="user-row">
-              <span class="user-label">Cuenta activa</span>
-              <strong>{userProfile.username || userProfile.displayName || 'Jugador'}</strong>
+              <span class="user-label">{lc.deletePageActiveAccount}</span>
+              <strong>{userProfile.username || userProfile.displayName || 'Player'}</strong>
             </div>
             {#if userProfile.email}
               <div class="user-row">
-                <span class="user-label">Correo</span>
+                <span class="user-label">{lc.deletePageEmailLabel}</span>
                 <span class="mono">{userProfile.email}</span>
               </div>
             {/if}
-            <div class="user-row">
-              <span class="user-label">Nivel</span>
-              <span>Nivel {userProfile.level}</span>
-            </div>
             <button
               type="button"
               class="switch-account-btn"
               onclick={handleSwitchAccount}
               disabled={isDeleting}
             >
-              Cambiar de cuenta
+              {lc.deletePageSwitchAccount}
             </button>
           </div>
 
           <form class="confirm-form" onsubmit={handleConfirmDeletion}>
             <label for="delete-confirm-input" class="field-label">
-              Para evitar borrados accidentales, escribe <strong>ELIMINAR</strong> exactamente:
+              {interpolate(lc.deletePageTypePrompt, { word: confirmWord })}
             </label>
             <input
               id="delete-confirm-input"
               data-testid="delete-account-confirm-input"
               type="text"
               class="text-input is-danger"
-              placeholder="Escribe &quot;ELIMINAR&quot; para confirmar"
+              placeholder={confirmWord}
               autocomplete="off"
               bind:value={confirmText}
               disabled={isDeleting}
@@ -239,29 +230,24 @@
               class="btn-danger"
               disabled={!canConfirmDelete}
             >
-              {isDeleting
-                ? 'Eliminando cuenta permanentemente...'
-                : 'Eliminar mi cuenta permanentemente'}
+              {isDeleting ? lc.deletePageDeletingBtn : lc.deletePageConfirmBtn}
             </button>
           </form>
         </div>
       {:else}
         <div class="login-required-box">
-          <div class="status-pill">VERIFICACIÓN DE IDENTIDAD</div>
-          <h2>Inicia sesión con la cuenta que deseas eliminar</h2>
-          <p class="login-desc">
-            Por seguridad, debes verificar que eres el titular de la cuenta antes de ejecutar el
-            borrado permanente.
-          </p>
+          <div class="status-pill">{lc.deletePageSignInPill}</div>
+          <h2>{lc.deletePageSignInHeading}</h2>
+          <p class="login-desc">{lc.deletePageSignInBody}</p>
 
           <form class="login-form" onsubmit={handleInlineLogin}>
             <label class="field-group">
-              <span class="field-label">Usuario o correo electrónico</span>
+              <span class="field-label">{lc.deletePageIdentifierLabel}</span>
               <input
                 id="delete-login-identifier"
                 type="text"
                 class="text-input"
-                placeholder="Tu usuario o email"
+                placeholder={lc.deletePageIdentifierLabel}
                 autocomplete="username"
                 required
                 bind:value={loginIdentifier}
@@ -270,7 +256,7 @@
             </label>
 
             <label class="field-group">
-              <span class="field-label">Contraseña</span>
+              <span class="field-label">{lc.deletePagePasswordLabel}</span>
               <input
                 id="delete-login-password"
                 type="password"
@@ -288,11 +274,11 @@
             {/if}
 
             <button type="submit" class="btn-primary" disabled={isSigningIn}>
-              {isSigningIn ? 'Verificando...' : 'Iniciar sesión para continuar'}
+              {isSigningIn ? lc.deletePageSigningInBtn : lc.deletePageSignInBtn}
             </button>
           </form>
 
-          <div class="divider-row"><span>o si creaste tu cuenta con Google</span></div>
+          <div class="divider-row"><span>{lc.deletePageOrGoogle}</span></div>
 
           <button
             type="button"
@@ -319,7 +305,7 @@
                 d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.73-2.9c-1.08.72-2.45 1.16-4.21 1.16-2.94 0-5.44-1.85-6.45-4.58l-4.27 3.31C3.25 21.31 7.31 24 12 24z"
               />
             </svg>
-            <span>Continuar con Google</span>
+            <span>{lc.deletePageGoogleBtn}</span>
           </button>
         </div>
       {/if}

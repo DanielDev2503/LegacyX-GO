@@ -7,6 +7,7 @@
   import { gameApp } from '../../net/GameApp.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
   import {
     resolveAnalyticsPlatform,
     resolveRoomMode,
@@ -131,16 +132,16 @@
       if (e.target === e.currentTarget) presenceStore.openDrawer(false);
     }}
   >
-    <aside class="social-drawer" aria-label="Amigos, solicitudes y bloqueos">
+    <aside class="social-drawer" aria-label={i18nState.lobby.socialTitle}>
       <header class="sd-head">
         <div>
-          <span class="sd-kicker">SISTEMA SOCIAL</span>
-          <h3>AMIGOS Y PRESENCIA</h3>
+          <span class="sd-kicker">{i18nState.lobby.navSocial.toUpperCase()}</span>
+          <h3>{i18nState.lobby.socialTitle}</h3>
         </div>
         <button
           type="button"
           class="sd-close"
-          aria-label="Cerrar panel social"
+          aria-label={i18nState.lobby.close}
           onclick={() => presenceStore.openDrawer(false)}>✕</button
         >
       </header>
@@ -148,11 +149,8 @@
       <div class="sd-body custom-scrollbar">
         {#if userProfile.isGuest || !userProfile.isAuthenticated}
           <div class="sd-guest-box">
-            <strong>Amigos exclusivo de cuentas oficiales</strong>
-            <p>
-              Inicia sesión o crea tu cuenta gratuita para agregar amigos, unirte a sus salas con 1
-              clic y chatear en privado.
-            </p>
+            <strong>{i18nState.lobby.socialTitle}</strong>
+            <p>{i18nState.lobby.missionsGuestNotice}</p>
             {#if onGoCreateAccount}
               <button
                 type="button"

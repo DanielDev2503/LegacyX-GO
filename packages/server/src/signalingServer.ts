@@ -29,6 +29,7 @@ import {
 } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
 import { fetchWithTimeout, getIceHttpTimeoutMs, safeParseJson } from './upstreamHttp.js';
+import { enrichSignalError } from './httpErrors.js';
 import {
   parseClientSignalMessage,
   type IceServerConfig,
@@ -38,7 +39,6 @@ import {
   type ServerSignalMessage,
   type SignalType
 } from '@legacyx/core';
-
 export interface RoomConfig {
   name: string;
   maxPlayers: number;
@@ -52,7 +52,6 @@ export interface RoomConfig {
   roomType?: RoomCategory | undefined;
   countryCode?: string | undefined;
 }
-
 export interface Room {
   id: string;
   config: RoomConfig;
@@ -61,7 +60,6 @@ export interface Room {
   peers: Map<string, WebSocket>;
   pendingPeers?: Map<string, WebSocket>;
 }
-
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const DEFAULT_ROOM_LIST_BROADCAST_DEBOUNCE_MS = 200;
 const DEFAULT_HOST_RTT_BROADCAST_THRESHOLD_MS = 5;
@@ -81,7 +79,6 @@ const DEFAULT_MAX_PENDING_PROBES_GLOBAL = 512;
 const DEFAULT_SOFT_BUFFERED_AMOUNT_BYTES = 256 * 1024;
 const DEFAULT_HARD_BUFFERED_AMOUNT_BYTES = 1024 * 1024;
 const DEFAULT_MAX_SOFT_BACKPRESSURE_MS = 15_000;
-
 function createPublicStunFallback(): RTCIceServer[] {
   return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 }
@@ -743,7 +740,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
   function send(ws: WebSocket, data: ServerSignalMessage, opts?: { droppable?: boolean }): boolean {
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    return sendRaw(ws, JSON.stringify(data), opts);
+    return sendRaw(ws, JSON.stringify(enrichSignalError(data)), opts);
   }
 
   function enforceSingleSessionForUser(socket: WebSocket, userId?: string): void {

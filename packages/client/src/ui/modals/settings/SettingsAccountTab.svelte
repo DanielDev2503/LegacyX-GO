@@ -2,9 +2,14 @@
   import { gameUI } from '../../state/gameUI.svelte.js';
   import { userProfile, validateAccountUsername } from '../../state/userProfile.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
+  import { i18nState, interpolate } from '../../../i18n/locale.svelte.js';
+  import { settingsEs } from '../../../i18n/namespaces/settings/es.js';
+  import { legalEs } from '../../../i18n/namespaces/legal/es.js';
   import GuestLockCard from './GuestLockCard.svelte';
 
   const { onClose }: { onClose: () => void } = $props();
+  const st = $derived(i18nState.settings ?? settingsEs);
+  const confirmWord = $derived((i18nState.legal ?? legalEs).deleteConfirmWord);
 
   let newUsernameInput = $state(userProfile.username || gameUI.nickname || '');
   let isSavingName = $state(false);
@@ -50,7 +55,7 @@
   }
 
   async function handleDeleteOwnAccount() {
-    if (deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR' || isDeletingAccount) return;
+    if (deleteConfirmText.trim().toUpperCase() !== confirmWord || isDeletingAccount) return;
     isDeletingAccount = true;
     deleteAccountError = null;
     try {
@@ -73,7 +78,7 @@
 
 <div class="tab-pane">
   <div class="section-header-row">
-    <h3 class="section-heading">Cuenta y Perfil Oficial</h3>
+    <h3 class="section-heading">{st.accountHeading}</h3>
   </div>
 
   <div class="settings-scroll-area">
@@ -240,7 +245,7 @@
           data-testid="btn-settings-logout"
           onclick={handleLogoutFromSettings}
         >
-          Cerrar sesión
+          {st.accountLogoutBtn}
         </button>
       </div>
 
@@ -248,11 +253,8 @@
       <div class="danger-delete-card">
         <div class="card-header-flex">
           <div class="header-info-title">
-            <h4 class="card-title danger-title">Eliminar cuenta permanentemente</h4>
-            <small class="bind-hint">
-              Borra definitivamente tu perfil, ELO, estadísticas, replays en la nube y credencial de
-              autenticación. Esta acción no se puede revertir.
-            </small>
+            <h4 class="card-title danger-title">{st.accountDeleteTitle}</h4>
+            <small class="bind-hint">{st.accountDeleteHint}</small>
           </div>
         </div>
 
@@ -260,17 +262,17 @@
           <input
             type="text"
             class="initials-input-field delete-confirm-input"
-            placeholder="Escribe &quot;ELIMINAR&quot; para confirmar"
+            placeholder={interpolate(st.accountDeletePlaceholder, { word: confirmWord })}
             bind:value={deleteConfirmText}
             disabled={isDeletingAccount}
           />
           <button
             type="button"
             class="danger-delete-btn"
-            disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'}
+            disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== confirmWord}
             onclick={handleDeleteOwnAccount}
           >
-            {isDeletingAccount ? 'Eliminando...' : 'Eliminar mi cuenta'}
+            {isDeletingAccount ? st.accountDeleteDeleting : st.accountDeleteBtn}
           </button>
         </div>
 
