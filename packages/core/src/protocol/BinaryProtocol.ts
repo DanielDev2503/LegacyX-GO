@@ -473,6 +473,57 @@ export class BinaryProtocol {
       return false;
     }
 
+    const discCount = view.getUint8(11);
+    const payloadBytes = view.byteLength - this.SNAPSHOT_HEADER_SIZE;
+    let discStride = this.DISC_RECORD_SIZE;
+
+    if (discCount > 0) {
+      const hasCurrentRecordFormat = payloadBytes >= discCount * this.DISC_RECORD_SIZE;
+      if (hasCurrentRecordFormat) {
+        discStride = this.DISC_RECORD_SIZE;
+      } else {
+        if (payloadBytes % discCount !== 0) {
+          return false;
+        }
+        discStride = payloadBytes / discCount;
+        if (discStride !== 32 && discStride !== 18 && discStride !== 16) {
+          return false;
+        }
+      }
+
+      if (payloadBytes < discCount * discStride) {
+        return false;
+      }
+
+      for (let i = 0, checkOffset = this.SNAPSHOT_HEADER_SIZE; i < discCount; i++, checkOffset += discStride) {
+        if (checkOffset + discStride > view.byteLength) {
+          return false;
+        }
+        if (discStride === 35 || discStride === 32) {
+          const x = view.getFloat32(checkOffset + 4, true);
+          const y = view.getFloat32(checkOffset + 8, true);
+          const vx = view.getFloat32(checkOffset + 12, true);
+          const vy = view.getFloat32(checkOffset + 16, true);
+          const stamina = view.getFloat32(checkOffset + 20, true);
+          if (
+            !Number.isFinite(x) ||
+            !Number.isFinite(y) ||
+            !Number.isFinite(vx) ||
+            !Number.isFinite(vy) ||
+            !Number.isFinite(stamina)
+          ) {
+            return false;
+          }
+        } else {
+          const x = view.getFloat32(checkOffset + 4, false);
+          const y = view.getFloat32(checkOffset + 8, false);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            return false;
+          }
+        }
+      }
+    }
+
     target.tick = view.getUint32(1, false);
     target.phase = decodeWirePhase(view.getUint8(5));
     target.matchTimer = view.getUint16(6, false);
@@ -484,14 +535,8 @@ export class BinaryProtocol {
     target.isGoldenGoal = (metaByte & SNAPSHOT_FLAG_GOLDEN_GOAL) !== 0;
     target.isNeutralKickoff = (metaByte & SNAPSHOT_FLAG_NEUTRAL_KICKOFF) !== 0;
     target.kickoffPossessingTeam = (metaByte & SNAPSHOT_FLAG_KICKOFF_BLUE) !== 0 ? 'blue' : 'red';
-    const discCount = view.getUint8(11);
 
     const discs = target.discs;
-    const hasCurrentRecordFormat =
-      discCount === 0 || view.byteLength >= this.SNAPSHOT_HEADER_SIZE + discCount * this.DISC_RECORD_SIZE;
-    const discStride = hasCurrentRecordFormat
-      ? this.DISC_RECORD_SIZE
-      : Math.floor((view.byteLength - this.SNAPSHOT_HEADER_SIZE) / discCount);
     let offset = this.SNAPSHOT_HEADER_SIZE;
     let written = 0;
 
@@ -502,7 +547,7 @@ export class BinaryProtocol {
         discs[written] = slot;
       }
 
-      if (discStride >= 32 && offset + 32 <= view.byteLength) {
+      if (discStride === 35 || discStride === 32) {
         slot.id = view.getUint16(offset, true);
         slot.team = view.getUint8(offset + 2);
         slot.flags = view.getUint8(offset + 3);
@@ -515,7 +560,7 @@ export class BinaryProtocol {
         slot.dashTimer = view.getUint8(offset + 28);
         slot.spin = view.getInt8(offset + 29) / 50;
         slot.dashCooldown = view.getUint16(offset + 30, true) / 1000;
-        if (discStride >= 35 && offset + 35 <= view.byteLength) {
+        if (discStride === 35) {
           slot.inputMask = view.getUint16(offset + 32, true);
           slot.aimAngleByte = view.getUint8(offset + 34);
         } else {
@@ -524,7 +569,7 @@ export class BinaryProtocol {
         }
         offset += discStride;
         written++;
-      } else if (offset + 18 <= view.byteLength) {
+      } else if (discStride === 18) {
         slot.id = view.getUint16(offset, false);
         slot.team = view.getUint8(offset + 2);
         slot.flags = view.getUint8(offset + 3);
@@ -539,9 +584,9 @@ export class BinaryProtocol {
         slot.dashCooldown = 0;
         slot.inputMask = 0;
         slot.aimAngleByte = AIM_ANGLE_BYTE_NONE;
-        offset += discStride > 0 ? discStride : 18;
+        offset += 18;
         written++;
-      } else if (offset + 16 <= view.byteLength) {
+      } else if (discStride === 16) {
         slot.id = view.getUint16(offset, false);
         slot.team = view.getUint8(offset + 2);
         slot.flags = view.getUint8(offset + 3);
@@ -556,10 +601,10 @@ export class BinaryProtocol {
         slot.dashCooldown = 0;
         slot.inputMask = 0;
         slot.aimAngleByte = AIM_ANGLE_BYTE_NONE;
-        offset += discStride > 0 ? discStride : 16;
+        offset += 16;
         written++;
       } else {
-        break;
+        return false;
       }
     }
 

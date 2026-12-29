@@ -605,6 +605,10 @@ export class RoomRegistry {
     return this.rooms.get(roomId);
   }
 
+  public getAllRooms(): Room[] {
+    return [...this.rooms.values()];
+  }
+
   public getRoomOfPeer(peerId: string): Room | undefined {
     const id = this.peerToRoom.get(peerId);
     return id ? this.rooms.get(id) : undefined;

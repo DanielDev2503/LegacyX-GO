@@ -313,20 +313,25 @@ class ChatStore {
   }
 
   public joinGlobalChat(): void {
-    void sharedSignaling.ensureConnected().then(() => {
-      sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
-    });
+    void sharedSignaling
+      .ensureConnected()
+      .then(() => {
+        sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
+      })
+      .catch(() => {});
   }
 
   public loadRecentDmConversations(): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
-    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      if (!token) return;
-      sharedSignaling.send({
-        type: 'DM_CONVERSATIONS_REQ',
-        accessToken: token
-      });
-    });
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        if (!token) return;
+        sharedSignaling.send({
+          type: 'DM_CONVERSATIONS_REQ',
+          accessToken: token
+        });
+      })
+      .catch(() => {});
   }
 
   public normalizeRegion(raw?: string | null): GlobalChatRegion {
@@ -452,12 +457,14 @@ class ChatStore {
 
   public joinClubChat(): void {
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt || !clubStore.myClub) return;
-    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      sharedSignaling.send({
-        type: 'CLUB_CHAT_JOIN',
-        accessToken: token
-      });
-    });
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        sharedSignaling.send({
+          type: 'CLUB_CHAT_JOIN',
+          accessToken: token
+        });
+      })
+      .catch(() => {});
   }
 
   public openDmWith(userId: string, username: string): void {
@@ -474,14 +481,16 @@ class ChatStore {
     }
     this.focusInputNonce++;
     if (userProfile.jwt) {
-      void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-        if (!token) return;
-        sharedSignaling.send({
-          type: 'DM_HISTORY_REQ',
-          accessToken: token,
-          peerUserId: userId
-        });
-      });
+      void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+        .then(([token]) => {
+          if (!token) return;
+          sharedSignaling.send({
+            type: 'DM_HISTORY_REQ',
+            accessToken: token,
+            peerUserId: userId
+          });
+        })
+        .catch(() => {});
     }
   }
 
@@ -496,14 +505,16 @@ class ChatStore {
       dm: Math.max(0, this.unreadByChannel.dm - clearedCount)
     };
     if (userProfile.jwt) {
-      void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-        if (!token) return;
-        sharedSignaling.send({
-          type: 'DM_HISTORY_REQ',
-          accessToken: token,
-          peerUserId: userId
-        });
-      });
+      void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+        .then(([token]) => {
+          if (!token) return;
+          sharedSignaling.send({
+            type: 'DM_HISTORY_REQ',
+            accessToken: token,
+            peerUserId: userId
+          });
+        })
+        .catch(() => {});
     }
   }
 
@@ -511,9 +522,12 @@ class ChatStore {
     const next = this.normalizeRegion(region);
     this.globalRegion = next;
     this.lastGlobalError = null;
-    void sharedSignaling.ensureConnected().then(() => {
-      sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: next });
-    });
+    void sharedSignaling
+      .ensureConnected()
+      .then(() => {
+        sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: next });
+      })
+      .catch(() => {});
   }
 
   public enterRoom(): void {
@@ -531,9 +545,12 @@ class ChatStore {
     this.activeInGameChannel = channel;
     this.unreadByChannel = { ...this.unreadByChannel, [channel]: 0 };
     if (channel === 'global') {
-      void sharedSignaling.ensureConnected().then(() => {
-        sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
-      });
+      void sharedSignaling
+        .ensureConnected()
+        .then(() => {
+          sharedSignaling.send({ type: 'GLOBAL_CHAT_JOIN', region: this.globalRegion });
+        })
+        .catch(() => {});
     } else if (channel === 'club') {
       this.joinClubChat();
     }
@@ -589,16 +606,18 @@ class ChatStore {
       this.slowModeUntilMs = nowMs + GLOBAL_SLOW_MODE_MS;
     }
 
-    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      sharedSignaling.send({
-        type: 'GLOBAL_CHAT_SEND',
-        region: this.globalRegion,
-        text: clean,
-        accessToken: token,
-        level: userProfile.level,
-        prestige: userProfile.prestige
-      });
-    });
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        sharedSignaling.send({
+          type: 'GLOBAL_CHAT_SEND',
+          region: this.globalRegion,
+          text: clean,
+          accessToken: token,
+          level: userProfile.level,
+          prestige: userProfile.prestige
+        });
+      })
+      .catch(() => {});
 
     return { ok: true };
   }
@@ -622,13 +641,15 @@ class ChatStore {
       return { ok: false, error: err };
     }
 
-    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      sharedSignaling.send({
-        type: 'CLUB_CHAT_SEND',
-        accessToken: token,
-        text: clean
-      });
-    });
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        sharedSignaling.send({
+          type: 'CLUB_CHAT_SEND',
+          accessToken: token,
+          text: clean
+        });
+      })
+      .catch(() => {});
 
     return { ok: true };
   }
@@ -656,14 +677,16 @@ class ChatStore {
       return { ok: false, error: err };
     }
 
-    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-      sharedSignaling.send({
-        type: 'DM_SEND',
-        accessToken: token,
-        receiverId: uid,
-        text: clean
-      });
-    });
+    void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+      .then(([token]) => {
+        sharedSignaling.send({
+          type: 'DM_SEND',
+          accessToken: token,
+          receiverId: uid,
+          text: clean
+        });
+      })
+      .catch(() => {});
 
     return { ok: true };
   }
@@ -732,14 +755,16 @@ class ChatStore {
       this.activeDmPeerName = resolved.username;
       this.dmUsernamesById = { ...this.dmUsernamesById, [resolved.userId]: resolved.username };
       if (!this.dmThreadsByUserId[resolved.userId] && userProfile.jwt) {
-        void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
-          if (!token) return;
-          sharedSignaling.send({
-            type: 'DM_HISTORY_REQ',
-            accessToken: token,
-            peerUserId: resolved.userId
-          });
-        });
+        void Promise.all([this.getFreshToken(), sharedSignaling.ensureConnected()])
+          .then(([token]) => {
+            if (!token) return;
+            sharedSignaling.send({
+              type: 'DM_HISTORY_REQ',
+              accessToken: token,
+              peerUserId: resolved.userId
+            });
+          })
+          .catch(() => {});
       }
       const res = this.sendDirectMessage(resolved.userId, body);
       return { ...res, routedChannel: 'dm' };

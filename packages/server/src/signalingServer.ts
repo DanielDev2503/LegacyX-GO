@@ -25,6 +25,7 @@ import {
 } from './chat/GlobalChatService.js';
 import { PresenceAndSocialService, type UserPresenceRecord } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
+import { fetchWithTimeout, getIceHttpTimeoutMs, safeParseJson } from './upstreamHttp.js';
 import type { RoomCategory } from '@legacyx/core';
 
 export interface RoomConfig {
@@ -52,8 +53,12 @@ export interface Room {
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const DEFAULT_ICE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const DEFAULT_ICE_FAILURE_BACKOFF_MS = 30_000;
 const ICE_CREDENTIAL_SAFETY_MARGIN_MS = 5 * 60 * 1000;
 const ICE_PROACTIVE_REFRESH_FRACTION = 0.1;
+const DEFAULT_RANKED_ABORT_MAX_RETRIES = 3;
+const DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS = 250;
+const DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS = 2_000;
 const DEFAULT_PASSWORD_RATE_LIMIT_MAX = 5;
 const DEFAULT_PASSWORD_RATE_LIMIT_WINDOW_MS = 10_000;
 const DEFAULT_MAX_CONCURRENT_PASSWORD_OPS = 4;
@@ -63,6 +68,17 @@ const DEFAULT_MAX_PENDING_PROBES_GLOBAL = 512;
 const DEFAULT_SOFT_BUFFERED_AMOUNT_BYTES = 256 * 1024;
 const DEFAULT_HARD_BUFFERED_AMOUNT_BYTES = 1024 * 1024;
 const DEFAULT_MAX_SOFT_BACKPRESSURE_MS = 15_000;
+
+function createPublicStunFallback(): RTCIceServer[] {
+  return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+}
+
+function getIceFailureBackoffMs(): number {
+  const configured = Number(process.env.METERED_ICE_FAILURE_BACKOFF_MS);
+  return Number.isFinite(configured) && configured > 0
+    ? Math.floor(configured)
+    : DEFAULT_ICE_FAILURE_BACKOFF_MS;
+}
 
 class PasswordConcurrencyBusyError extends Error {
   constructor() {
@@ -186,6 +202,7 @@ export function resolveCountryCode(opts: {
 let cachedIceServers: RTCIceServer[] | null = null;
 let cacheExpiry = 0;
 let cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
+let iceNegativeCacheExpiry = 0;
 let inFlightIceFetch: Promise<RTCIceServer[]> | null = null;
 
 function computeIceCacheExpiry(servers: RTCIceServer[], now: number): { expiry: number; ttlMs: number } {
@@ -219,33 +236,37 @@ async function fetchFreshMeteredIceServers(cleanDomain: string, apiKey: string):
   const task = (async () => {
     const now = Date.now();
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-
       const url = `https://${cleanDomain}/api/v1/turn/credentials?apiKey=${apiKey}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
+      const res = await fetchWithTimeout(url, {}, getIceHttpTimeoutMs());
 
       if (!res.ok) {
-        throw new Error(`Metered API status ${res.status}: ${await res.text()}`);
+        const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+        throw new Error(`Metered API status ${res.status}: ${errBody}`);
       }
 
-      const servers = (await res.json()) as RTCIceServer[];
+      const parsed = await safeParseJson<RTCIceServer[]>(res);
+      if (!parsed.ok) {
+        throw new Error(`Respuesta no JSON de Metered: ${parsed.error.message}`);
+      }
+      const servers = parsed.data;
       if (Array.isArray(servers) && servers.length > 0) {
         cachedIceServers = servers;
         const computed = computeIceCacheExpiry(servers, now);
         cacheExpiry = computed.expiry;
         cacheTtlMs = computed.ttlMs;
+        iceNegativeCacheExpiry = 0;
         console.log(`[SignalingServer] ${servers.length} servidores ICE cacheados exitosamente.`);
         return cachedIceServers;
       }
       throw new Error('Respuesta inválida de Metered');
     } catch (err) {
       console.error('[SignalingServer] Error consultando Metered.ca:', err);
-      if (cachedIceServers && Date.now() < cacheExpiry) {
+      const failureNow = Date.now();
+      iceNegativeCacheExpiry = failureNow + getIceFailureBackoffMs();
+      if (cachedIceServers && failureNow < cacheExpiry) {
         return cachedIceServers;
       }
-      return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+      return createPublicStunFallback();
     } finally {
       inFlightIceFetch = null;
     }
@@ -264,15 +285,25 @@ export async function getMeteredIceServers(): Promise<RTCIceServer[]> {
   if (cachedIceServers && now < cacheExpiry) {
     // Renovación proactiva en segundo plano cuando queda menos del 10% del TTL
     const remainingMs = cacheExpiry - now;
-    if (cleanDomain && apiKey && !inFlightIceFetch && remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION) {
+    if (
+      cleanDomain &&
+      apiKey &&
+      !inFlightIceFetch &&
+      now >= iceNegativeCacheExpiry &&
+      remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION
+    ) {
       void fetchFreshMeteredIceServers(cleanDomain, apiKey);
     }
     return cachedIceServers;
   }
 
+  if (now < iceNegativeCacheExpiry) {
+    return createPublicStunFallback();
+  }
+
   if (!cleanDomain || !apiKey) {
     console.warn('[SignalingServer] METERED_DOMAIN o METERED_API_KEY no configurados. Usando STUN público.');
-    return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+    return createPublicStunFallback();
   }
 
   return fetchFreshMeteredIceServers(cleanDomain, apiKey);
@@ -282,6 +313,7 @@ export function resetCachedIceServers(): void {
   cachedIceServers = null;
   cacheExpiry = 0;
   cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
+  iceNegativeCacheExpiry = 0;
   inFlightIceFetch = null;
 }
 
@@ -339,6 +371,9 @@ export interface SignalingServerOptions {
   softBufferedAmountBytes?: number;
   hardBufferedAmountBytes?: number;
   maxSoftBackpressureMs?: number;
+  rankedAbortMaxRetries?: number;
+  rankedAbortRetryBaseDelayMs?: number;
+  rankedAbortRetryMaxDelayMs?: number;
 }
 
 export function setupSignalingServer(wss: WebSocketServer, options?: SignalingServerOptions) {
@@ -424,7 +459,31 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const passwordOpTimestamps = new WeakMap<WebSocket, number[]>();
   let activePasswordOps = 0;
   const passwordOpQueue: Array<() => void> = [];
+  const rankedAbortMaxRetries = Math.max(
+    0,
+    Math.floor(options?.rankedAbortMaxRetries ?? DEFAULT_RANKED_ABORT_MAX_RETRIES)
+  );
+  const rankedAbortRetryBaseDelayMs = Math.max(
+    1,
+    Math.floor(options?.rankedAbortRetryBaseDelayMs ?? DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS)
+  );
+  const rankedAbortRetryMaxDelayMs = Math.max(
+    rankedAbortRetryBaseDelayMs,
+    Math.floor(options?.rankedAbortRetryMaxDelayMs ?? DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS)
+  );
   const hostGraceTimers = new Map<string, NodeJS.Timeout>();
+  const activeRankedAborts = new Set<Promise<unknown>>();
+  const rankedAbortRetryTimers = new Set<{ timer: NodeJS.Timeout; cancel: () => void }>();
+  let isShuttingDown = false;
+  let serverClosed = false;
+
+  function cancelPendingAbortRetryWaits(): void {
+    for (const entry of [...rankedAbortRetryTimers]) {
+      clearTimeout(entry.timer);
+      rankedAbortRetryTimers.delete(entry);
+      entry.cancel();
+    }
+  }
 
   function checkPasswordRateLimit(sock: WebSocket, now: number = Date.now()): { ok: true } | { ok: false; retryAfterMs: number } {
     const timestamps = passwordOpTimestamps.get(sock) ?? [];
@@ -779,18 +838,84 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     hostUserId?: string;
     hostAccessToken?: string;
     stadiumId: string;
-  }): void {
+  }): Promise<unknown> | null {
     if (room.roomType === 'ranked' && room.activeMatchToken && room.hostUserId) {
       const tokenToAbort = room.activeMatchToken;
+      const hostUserId = room.hostUserId;
+      const stadiumId = room.stadiumId;
+      const accessToken = room.hostAccessToken;
       room.activeMatchToken = null;
       room.activeMatchParticipantUserIds?.clear();
-      void authService.abortRankedMatch({
-        matchToken: tokenToAbort,
-        hostUserId: room.hostUserId,
-        stadiumId: room.stadiumId,
-        accessToken: room.hostAccessToken
-      });
+
+      const executeAbortWithRetry = async (): Promise<void> => {
+        const totalAttempts = 1 + rankedAbortMaxRetries;
+        for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+          let lastError = 'Unknown error';
+          try {
+            const res = await authService.abortRankedMatch({
+              matchToken: tokenToAbort,
+              hostUserId,
+              stadiumId,
+              accessToken
+            });
+            if (res?.success) {
+              return;
+            }
+            lastError = res?.error || 'abortRankedMatch returned unsuccessful result';
+          } catch (err: any) {
+            lastError = err?.message || String(err);
+          }
+
+          const isFinalAttempt = attempt >= totalAttempts || serverClosed || isShuttingDown;
+          console.error('[SignalingServer] Failed to abort ranked match:', {
+            hostUserId,
+            stadiumId,
+            attempt,
+            maxAttempts: totalAttempts,
+            finalFailure: isFinalAttempt,
+            error: lastError
+          });
+
+          if (isFinalAttempt) {
+            return;
+          }
+
+          const delayMs = Math.min(
+            rankedAbortRetryMaxDelayMs,
+            rankedAbortRetryBaseDelayMs * Math.pow(2, attempt - 1)
+          );
+          const shouldContinue = await new Promise<boolean>((resolve) => {
+            if (serverClosed || isShuttingDown) {
+              resolve(false);
+              return;
+            }
+            const waitEntry = {
+              timer: undefined as unknown as NodeJS.Timeout,
+              cancel: () => resolve(false)
+            };
+            waitEntry.timer = setTimeout(() => {
+              rankedAbortRetryTimers.delete(waitEntry);
+              resolve(!serverClosed && !isShuttingDown);
+            }, delayMs);
+            rankedAbortRetryTimers.add(waitEntry);
+          });
+          if (!shouldContinue) {
+            return;
+          }
+        }
+      };
+
+      const abortPromise = executeAbortWithRetry()
+        .catch((err) => {
+          console.warn('[SignalingServer] Error aborting ranked match:', err);
+        })
+        .finally(() => {
+          activeRankedAborts.delete(abortPromise);
+        });
+      activeRankedAborts.add(abortPromise);
+      return abortPromise;
     }
+    return null;
   }
 
   function handlePeerLeave(
@@ -906,7 +1031,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     }
   }, heartbeatIntervalMs);
 
+  wss.on('error', (err) => {
+    console.error('[LegacyX-GO Signaling] WebSocketServer error:', err);
+  });
+
   wss.on('close', () => {
+    serverClosed = true;
     clearInterval(heartbeatInterval);
     activeClubChatEvictors.delete(evictClubChatMemberLocal);
     socketClubBinding.clear();
@@ -914,6 +1044,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       clearTimeout(timer);
     }
     hostGraceTimers.clear();
+    cancelPendingAbortRetryWaits();
     for (const entry of pendingPingProbes.values()) {
       clearTimeout(entry.timer);
     }
@@ -921,7 +1052,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     pendingProbeCountByPeer.clear();
   });
 
-  wss.on('connection', async (socket: WebSocket, req?: IncomingMessage) => {
+  wss.on('connection', (socket: WebSocket, req?: IncomingMessage) => {
     const ws = socket as AliveWebSocket;
     ws.isAlive = true;
     ws.rttMs = undefined;
@@ -936,34 +1067,6 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
     ws.on('error', () => {
       socketIdentity.delete(socket);
-    });
-
-    const iceServers = await getMeteredIceServers();
-    if (socket.readyState === WebSocket.OPEN) {
-      send(socket, {
-        type: 'ice_config',
-        iceServers,
-        onlineCount: getRealOnlineCount()
-      });
-      send(socket, {
-        type: 'WELCOME',
-        peerId: initialPeerId,
-        iceServers,
-        detectedCountry: ws.detectedCountry,
-        recaptchaSiteKey: getPublicRecaptchaSiteKey()
-      });
-      ws.lastPingSentAt = Date.now();
-      try {
-        ws.ping();
-      } catch {
-        // Ignore
-      }
-    }
-
-    send(socket, {
-      type: 'room_list',
-      rooms: registry.getPublicRooms(new Set(peerSockets.keys())),
-      onlineCount: getRealOnlineCount()
     });
 
     ws.on('pong', () => {
@@ -2793,21 +2896,104 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
 
-      handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
-      registry.purgeInactiveRooms(new Set(peerSockets.keys()));
-      broadcastRoomList();
+      if (!isShuttingDown) {
+        handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
+        registry.purgeInactiveRooms(new Set(peerSockets.keys()));
+        broadcastRoomList();
+      }
     });
+
+    void getMeteredIceServers()
+      .catch(() => createPublicStunFallback())
+      .then((iceServers) => {
+        if (socket.readyState !== WebSocket.OPEN) {
+          return;
+        }
+        send(socket, {
+          type: 'ice_config',
+          iceServers,
+          onlineCount: getRealOnlineCount()
+        });
+        send(socket, {
+          type: 'WELCOME',
+          peerId: initialPeerId,
+          iceServers,
+          detectedCountry: ws.detectedCountry,
+          recaptchaSiteKey: getPublicRecaptchaSiteKey()
+        });
+        ws.lastPingSentAt = Date.now();
+        try {
+          ws.ping();
+        } catch {
+          // Ignore
+        }
+        send(socket, {
+          type: 'room_list',
+          rooms: registry.getPublicRooms(new Set(peerSockets.keys())),
+          onlineCount: getRealOnlineCount()
+        });
+      });
   });
+
+  async function drainForShutdown(): Promise<void> {
+    isShuttingDown = true;
+    cancelPendingAbortRetryWaits();
+
+    for (const timer of hostGraceTimers.values()) {
+      clearTimeout(timer);
+    }
+    hostGraceTimers.clear();
+
+    for (const entry of pendingPingProbes.values()) {
+      clearTimeout(entry.timer);
+    }
+    pendingPingProbes.clear();
+    pendingProbeCountByPeer.clear();
+
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        send(client, {
+          type: 'SERVER_SHUTDOWN',
+          code: 'SERVER_SHUTDOWN',
+          reason: 'server_shutdown',
+          message: 'El servidor se está reiniciando. Por favor reconecta en unos segundos.'
+        });
+      }
+    }
+
+    const rooms = registry.getAllRooms();
+    for (const room of rooms) {
+      maybeAbortRankedRoomMatch(room);
+      registry.deleteRoom(room.id);
+    }
+
+    if (activeRankedAborts.size > 0) {
+      await Promise.allSettled([...activeRankedAborts]);
+    }
+
+    for (const client of wss.clients) {
+      try {
+        if (client.readyState === WebSocket.OPEN || client.readyState === WebSocket.CONNECTING) {
+          client.close(1001, 'Server shutting down');
+        }
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }
 
   return {
     registry,
     peerSockets,
+    socketToPeerId,
+    socketIdentity,
     pendingPingProbes,
     broadcastRoomList,
     getRealOnlineCount,
     globalChat,
     socialService,
-    evictClubChatMember: evictClubChatMemberLocal
+    evictClubChatMember: evictClubChatMemberLocal,
+    drainForShutdown
   };
 }
 

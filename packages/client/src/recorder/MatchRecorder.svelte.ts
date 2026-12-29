@@ -270,7 +270,13 @@ export interface MatchRecorderMetadata {
   vfxCosmeticMode?: 'all' | 'self_only' | 'basic';
   initialChatMessages?: LxrChatEntry[];
   initialUiOverlay?: Partial<LxrUiOverlayState>;
+  maxFrames?: number;
 }
+
+export const DEFAULT_RECORD_MIN_INTERVAL_MS = 33;
+export const DEFAULT_MAX_RECORDED_FRAMES = 18000;
+const FRAME_CAP_REACHED_NOTICE_TEXT =
+  'Se alcanzó el límite máximo de fotogramas de la grabación. La repetición se detuvo y guardó automáticamente.';
 
 const VALID_SCOREBOARD_DESIGNS = new Set<LxrScoreboardDesign>([
   'original',
@@ -666,6 +672,7 @@ class MatchRecorderStore {
   isUploadingToCloud = $state(false);
   cloudSaveError = $state<string | null>(null);
   savedCloudNotice = $state<string | null>(null);
+  frameCapReachedNotice = $state<string | null>(null);
   lastReplayData = $state<LxrReplayFile | null>(null);
   lastFileBaseName = $state<string>('legacyx-partido');
   pendingPlayerOpen = $state<boolean>(false);
@@ -682,6 +689,7 @@ class MatchRecorderStore {
 
   private startedAtMs = 0;
   private lastRecordedFrameMs = -999;
+  private maxRecordedFrames = DEFAULT_MAX_RECORDED_FRAMES;
   private timerHandle: ReturnType<typeof setInterval> | null = null;
   private noticeTimeoutHandle: ReturnType<typeof setTimeout> | null = null;
   private activeUploadPromise: Promise<void> | null = null;
@@ -754,6 +762,11 @@ class MatchRecorderStore {
     this.showPostRecordPrompt = false;
     this.cloudSaveError = null;
     this.savedCloudNotice = null;
+    this.frameCapReachedNotice = null;
+    this.maxRecordedFrames =
+      typeof meta?.maxFrames === 'number' && Number.isFinite(meta.maxFrames) && meta.maxFrames >= 1
+        ? Math.floor(meta.maxFrames)
+        : DEFAULT_MAX_RECORDED_FRAMES;
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const cleanRoom = (meta?.roomName || 'legacyx-partido')
@@ -923,7 +936,10 @@ class MatchRecorderStore {
     }
   }
 
-  public recordFrame(snapshot: GameStateSnapshot, minIntervalMs: number = 0): void {
+  public recordFrame(
+    snapshot: GameStateSnapshot,
+    minIntervalMs: number = DEFAULT_RECORD_MIN_INTERVAL_MS
+  ): void {
     if (!this.isRecording || !snapshot || !Array.isArray(snapshot.discs)) return;
     const now = this.nowMs();
     if (minIntervalMs > 0 && now - this.lastRecordedFrameMs < minIntervalMs && this.framesBuffer.length > 0) {
@@ -937,6 +953,10 @@ class MatchRecorderStore {
       t: Math.round(elapsedSec * 1000) / 1000,
       snapshot: cloneSnapshotForReplay(snapshot)
     });
+    if (this.framesBuffer.length >= this.maxRecordedFrames) {
+      this.frameCapReachedNotice = FRAME_CAP_REACHED_NOTICE_TEXT;
+      this.stop();
+    }
   }
 
   public recordGoal(goal: {
@@ -1149,9 +1169,21 @@ class MatchRecorderStore {
     );
     this.elapsedSeconds = Math.round(totalSec);
 
-    const sortedHudEvents = this.hudEventsBuffer
-      .slice()
-      .sort((a, b) => a.t - b.t);
+    const initialChatMessages = this.initialChatBuffer;
+    const chatMessages = this.chatBuffer;
+    const banners = this.bannersBuffer;
+    const sortedHudEvents = this.hudEventsBuffer;
+    const frames = this.framesBuffer;
+    const goals = this.goalsBuffer;
+
+    sortedHudEvents.sort((a, b) => a.t - b.t);
+
+    this.framesBuffer = [];
+    this.goalsBuffer = [];
+    this.chatBuffer = [];
+    this.bannersBuffer = [];
+    this.hudEventsBuffer = [];
+    this.initialChatBuffer = [];
 
     const ballRadius = normalizePositiveRadius(this.currentMeta.ballRadius);
     const playerRadius = normalizePositiveRadius(this.currentMeta.playerRadius);
@@ -1203,13 +1235,13 @@ class MatchRecorderStore {
       redKit: cloneKit(this.currentMeta.redKit),
       blueKit: cloneKit(this.currentMeta.blueKit),
       players: this.currentMeta.players,
-      initialChatMessages: this.initialChatBuffer.slice(),
+      initialChatMessages,
       initialUiOverlay: defaultUiOverlay(this.initialUiOverlayState),
-      chatMessages: this.chatBuffer.slice(),
-      banners: this.bannersBuffer.slice(),
+      chatMessages,
+      banners,
       hudEvents: sortedHudEvents,
-      frames: this.framesBuffer.slice(),
-      goals: this.goalsBuffer.slice()
+      frames,
+      goals
     };
 
     this.lastReplayData = replayFile;
@@ -1240,6 +1272,7 @@ class MatchRecorderStore {
     this.dismissSavedCloudNotice();
     this.showPostRecordPrompt = false;
     this.cloudSaveError = null;
+    this.frameCapReachedNotice = null;
   }
 
   public parseReplayText(raw: string): LxrReplayFile {

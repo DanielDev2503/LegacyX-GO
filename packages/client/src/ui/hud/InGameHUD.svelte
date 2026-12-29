@@ -1091,7 +1091,9 @@
     {#if matchRecorder.showPostRecordPrompt && matchRecorder.hasRecordedClip && !matchRecorder.isRecording}
       <div class="rec-export-toast" role="status" aria-live="polite" aria-label="Grabación guardada">
         <div class="rec-export-head">
-          <span class="rec-export-title">GRABACIÓN GUARDADA</span>
+          <span class="rec-export-title">
+            {matchRecorder.frameCapReachedNotice ? 'LÍMITE DE GRABACIÓN ALCANZADO' : 'GRABACIÓN GUARDADA'}
+          </span>
           <button
             type="button"
             class="rec-export-close"
@@ -1105,7 +1107,11 @@
           </button>
         </div>
         <p class="rec-saved-notice">
-          Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para verla o descargar el video.
+          {#if matchRecorder.frameCapReachedNotice}
+            {matchRecorder.frameCapReachedNotice}
+          {:else}
+            Grabación guardada en tu cuenta. Ve al Visor de Repeticiones en el Lobby o HUD para verla o descargar el video.
+          {/if}
         </p>
       </div>
     {/if}

@@ -283,7 +283,52 @@ export class GameEngine {
   }
 
   public shouldBypassKickoffBarriers(): boolean {
-    return this.isPracticeMode === true;
+    if (this.isPracticeMode === true) return true;
+    if (
+      this.kickoffState.active &&
+      this.kickoffState.mode === 'TEAM_KICKOFF' &&
+      this.kickoffState.possessingTeam !== null &&
+      this.getTeamActiveCount(this.kickoffState.possessingTeam) === 0
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  public reconcileKickoffState(): void {
+    if (!this.kickoffState.active) {
+      this.updatePhysicsKickoffContext();
+      return;
+    }
+
+    const redCount = this.getTeamActiveCount('red');
+    const blueCount = this.getTeamActiveCount('blue');
+
+    if (redCount === 0 && blueCount === 0) {
+      this.kickoffState = {
+        active: false,
+        mode: 'NEUTRAL',
+        possessingTeam: null
+      };
+      this.updatePhysicsKickoffContext();
+      if (this.fsm.currentState === MatchPhase.KICKOFF && this.fsm.stateTicksRemaining <= 0) {
+        this.fsm.currentState = MatchPhase.PLAYING;
+      }
+      return;
+    }
+
+    if (this.kickoffState.mode === 'TEAM_KICKOFF' && this.kickoffState.possessingTeam) {
+      const possessingCount = this.getTeamActiveCount(this.kickoffState.possessingTeam);
+      if (possessingCount === 0) {
+        this.kickoffState = {
+          active: true,
+          mode: 'NEUTRAL',
+          possessingTeam: null
+        };
+      }
+    }
+
+    this.updatePhysicsKickoffContext();
   }
 
   public getOrCreatePlayerStats(playerId: string): PlayerMatchStats {
@@ -543,6 +588,7 @@ export class GameEngine {
       this.playerDiscs.delete(playerId);
     }
     this.players.delete(playerId);
+    this.reconcileKickoffState();
   }
 
   public updateConfig(newConfig: Partial<MatchConfig>): void {
@@ -686,7 +732,7 @@ export class GameEngine {
     }
 
     if (this.kickoffState.active) {
-      this.updatePhysicsKickoffContext();
+      this.reconcileKickoffState();
     }
 
     if (this.fsm.currentState === MatchPhase.PLAYING) {
@@ -740,7 +786,7 @@ export class GameEngine {
       mode: 'TEAM_KICKOFF',
       possessingTeam: 'red'
     };
-    this.updatePhysicsKickoffContext();
+    this.reconcileKickoffState();
     this.activePlayTicks = 0;
     this.matchTimerSeconds = this.config.timeLimitSeconds > 0 ? this.config.timeLimitSeconds : 0;
     this.resetKickoffPositions(false);
@@ -1414,10 +1460,10 @@ export class GameEngine {
         const possessingTeam = this.lastScoringTeam === 'red' ? 'blue' : (this.lastScoringTeam === 'blue' ? 'red' : null);
         this.kickoffState = {
           active: true,
-          mode: 'TEAM_KICKOFF',
+          mode: possessingTeam ? 'TEAM_KICKOFF' : 'NEUTRAL',
           possessingTeam
         };
-        this.updatePhysicsKickoffContext();
+        this.reconcileKickoffState();
         this.lastScoringTeam = null;
         this.resetPositionsForKickoff(true);
         if (this.onStateChange) {
@@ -1734,6 +1780,11 @@ export class GameEngine {
         target.removePlayer(existingId);
       }
     }
+
+    target.fsm.currentState = this.fsm.currentState;
+    target.kickoffState.active = this.kickoffState.active;
+    target.kickoffState.mode = this.kickoffState.mode;
+    target.kickoffState.possessingTeam = this.kickoffState.possessingTeam;
 
     target.physicsWorld.isPracticeMode = this.physicsWorld.isPracticeMode;
     target.updatePhysicsKickoffContext();

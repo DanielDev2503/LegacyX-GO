@@ -120,6 +120,7 @@ export class PeerConnection {
   private isPollingStats: boolean = false;
   public hasEverConnected: boolean = false;
   private notifiedConnected: boolean = false;
+  private notifiedDisconnected: boolean = false;
   private signalingClient?: { isOpen: () => boolean; reconnect: () => void };
   private isClosingIntentionally = false;
   private options: PeerConnectionOptions | null = null;
@@ -216,6 +217,7 @@ export class PeerConnection {
     };
 
     this.pc.oniceconnectionstatechange = () => {
+      if (this.isClosingIntentionally) return;
       const state = this.pc.iceConnectionState;
       if (state === 'connected' || state === 'completed') {
         this.linkState = 'connected';
@@ -244,19 +246,27 @@ export class PeerConnection {
         this.linkState = 'failed';
         this.notifiedConnected = false;
         this.clearDisconnectedGraceTimer();
-        if (!this.isClosingIntentionally && this.hasEverConnected) {
-          this.scheduleRecovery();
+        if (!this.isClosingIntentionally) {
+          if (this.hasEverConnected) {
+            this.scheduleRecovery();
+          } else {
+            this.emitDisconnectedOnce();
+            this.close();
+          }
         }
       } else if (state === 'closed') {
         this.linkState = 'closed';
         this.notifiedConnected = false;
         this.clearRestartTimer();
         this.clearDisconnectedGraceTimer();
-        if (this.onDisconnected) this.onDisconnected();
+        if (!this.isClosingIntentionally) {
+          this.emitDisconnectedOnce();
+        }
       }
     };
 
     this.pc.onconnectionstatechange = () => {
+      if (this.isClosingIntentionally) return;
       const state = this.pc.connectionState;
       if (state === 'connected') {
         this.linkState = 'connected';
@@ -271,15 +281,22 @@ export class PeerConnection {
         this.linkState = 'failed';
         this.notifiedConnected = false;
         this.clearDisconnectedGraceTimer();
-        if (!this.isClosingIntentionally && this.hasEverConnected) {
-          this.scheduleRecovery();
+        if (!this.isClosingIntentionally) {
+          if (this.hasEverConnected) {
+            this.scheduleRecovery();
+          } else {
+            this.emitDisconnectedOnce();
+            this.close();
+          }
         }
       } else if (state === 'closed') {
         this.linkState = 'closed';
         this.notifiedConnected = false;
         this.clearRestartTimer();
         this.clearDisconnectedGraceTimer();
-        if (this.onDisconnected) this.onDisconnected();
+        if (!this.isClosingIntentionally) {
+          this.emitDisconnectedOnce();
+        }
       }
     };
 
@@ -366,7 +383,7 @@ export class PeerConnection {
     if (this.iceRetryCount >= this.maxIceRetries) {
       this.isRecovering = false;
       this.linkState = 'failed';
-      if (this.onDisconnected) this.onDisconnected();
+      this.emitDisconnectedOnce();
       return;
     }
 
@@ -418,6 +435,12 @@ export class PeerConnection {
     this.notifiedConnected = true;
     this.startStatsPolling();
     if (this.onConnected) this.onConnected();
+  }
+
+  private emitDisconnectedOnce(): void {
+    if (this.isClosingIntentionally || this.notifiedDisconnected) return;
+    this.notifiedDisconnected = true;
+    if (this.onDisconnected) this.onDisconnected();
   }
 
   public async executeIceRestart(): Promise<RTCSessionDescriptionInit | null> {
@@ -564,9 +587,14 @@ export class PeerConnection {
       }
     };
     channel.onclose = () => {
-      if (this.isClosingIntentionally && this.onDisconnected) {
-        this.onDisconnected();
+      if (!this.isClosingIntentionally) {
+        this.emitDisconnectedOnce();
       }
+    };
+    channel.onerror = (event) => {
+      if (this.isClosingIntentionally) return;
+      console.warn(`[WebRTC] Reliable DataChannel error for peer ${this.peerId}:`, event);
+      this.emitDisconnectedOnce();
     };
     channel.onmessage = (event) => {
       if (typeof event.data === 'string') {
@@ -604,9 +632,16 @@ export class PeerConnection {
 
     channel.onclose = () => {
       this.stopNatKeepAlive();
-      if (this.isClosingIntentionally && this.onDisconnected) {
-        this.onDisconnected();
+      if (!this.isClosingIntentionally) {
+        this.emitDisconnectedOnce();
       }
+    };
+
+    channel.onerror = (event) => {
+      if (this.isClosingIntentionally) return;
+      this.stopNatKeepAlive();
+      console.warn(`[WebRTC] Unreliable DataChannel error for peer ${this.peerId}:`, event);
+      this.emitDisconnectedOnce();
     };
 
     channel.onmessage = (event) => {
@@ -858,6 +893,7 @@ export class PeerConnection {
   }
 
   public close(): void {
+    if (this.isClosingIntentionally) return;
     this.isClosingIntentionally = true;
     this.isRecovering = false;
     this.notifiedConnected = false;
@@ -867,15 +903,35 @@ export class PeerConnection {
     this.stopStatsPolling();
     this.pendingCandidates = [];
     if (this.reliableChannel) {
-      this.reliableChannel.close();
+      this.reliableChannel.onopen = null;
+      this.reliableChannel.onclose = null;
+      this.reliableChannel.onerror = null;
+      this.reliableChannel.onmessage = null;
+      try {
+        this.reliableChannel.close();
+      } catch {
+        // Ignore close error on already-closed channel
+      }
       this.reliableChannel = null;
     }
     if (this.unreliableChannel) {
-      this.unreliableChannel.close();
+      this.unreliableChannel.onopen = null;
+      this.unreliableChannel.onclose = null;
+      this.unreliableChannel.onerror = null;
+      this.unreliableChannel.onmessage = null;
+      try {
+        this.unreliableChannel.close();
+      } catch {
+        // Ignore close error on already-closed channel
+      }
       this.unreliableChannel = null;
     }
     this.dataChannel = null;
-    this.pc.close();
+    try {
+      this.pc.close();
+    } catch {
+      // Ignore close error on already-closed RTCPeerConnection
+    }
     this.linkState = 'closed';
   }
 }
