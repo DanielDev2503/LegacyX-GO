@@ -17,8 +17,6 @@ import LobbyRankingView from '../../src/ui/components/LobbyRankingView.svelte';
 import LobbyReplaysView from '../../src/ui/components/LobbyReplaysView.svelte';
 import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
 import UnifiedChat from '../../src/ui/components/UnifiedChat.svelte';
-import ChatBox from '../../src/ui/hud/ChatBox.svelte';
-import TutorialModal from '../../src/ui/modals/TutorialModal.svelte';
 
 describe('Phase 3 Batch Fixes Verification', () => {
   beforeEach(() => {
@@ -148,9 +146,7 @@ describe('Phase 3 Batch Fixes Verification', () => {
       { Component: LobbyRankingView },
       { Component: LobbyReplaysView },
       { Component: InGameHUD },
-      { Component: UnifiedChat },
-      { Component: ChatBox },
-      { Component: TutorialModal, props: { isOpen: true, onClose: () => {} } }
+      { Component: UnifiedChat }
     ];
 
     for (const { Component, props } of components) {

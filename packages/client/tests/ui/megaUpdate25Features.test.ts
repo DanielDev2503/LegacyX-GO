@@ -12,7 +12,6 @@ import EmojiPickerPopover from '../../src/ui/components/EmojiPickerPopover.svelt
 import MatchScoreboard, {
   SCOREBOARD_DESIGNS
 } from '../../src/ui/components/MatchScoreboard.svelte';
-import TutorialModal from '../../src/ui/modals/TutorialModal.svelte';
 import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
 import PhysicsModal from '../../src/ui/modals/PhysicsModal.svelte';
 import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
@@ -97,7 +96,7 @@ describe('Mega Update 25 Features Verification', () => {
     expect(padHud.body).not.toContain('mobile-controls-overlay');
   });
 
-  it('renders EmojiPickerPopover cleanly, removes social/legal footers from Gatekeeper & Lobby, and renders TutorialModal', () => {
+  it('renders EmojiPickerPopover cleanly and removes social/legal footers from Gatekeeper & Lobby', () => {
     const picker = render(EmojiPickerPopover, {
       props: { value: '🧤', onSelect: () => {}, testId: 'unit-emoji-picker' }
     });
@@ -116,10 +115,6 @@ describe('Mega Update 25 Features Verification', () => {
     expect(lobby.body).toContain('data-testid="btn-start-engine-tutorial"');
     expect(lobby.body).toContain('data-testid="card-free-practice"');
     gameUI.activeLobbyTab = 'play';
-
-    const tutorial = render(TutorialModal, { props: { isOpen: true, onClose: () => {} } });
-    expect(tutorial.body).toContain('data-testid="tutorial-modal"');
-    expect(tutorial.body).toContain('data-testid="tutorial-step-controls"');
   });
 
   it('splits Settings Controls into 3 subsections and adds dash slowdown to PhysicsModal Mechanics', () => {

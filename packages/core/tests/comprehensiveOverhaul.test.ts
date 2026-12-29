@@ -1,16 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   EngineInstance,
-  GameEngine,
-  Player,
   MatchPhase,
   createStadium,
   DEFAULT_GAMEPLAY_CONFIG,
   GAMEPLAY_PRESETS,
   sanitizeGameplayConfig,
-  INPUT_RIGHT,
-  INPUT_KICK,
-  INPUT_TURBO,
   INPUT_FLAG_RIGHT,
   INPUT_FLAG_UP,
   INPUT_FLAG_DOWN,
@@ -23,11 +18,10 @@ import {
   resolvePredictiveBallCollision,
   type GameStateSnapshot
 } from '../src/index';
-import { MatchPhase as GameEngineMatchPhase } from '../src/game/GameFSM';
 
 describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitboxes & Network Determinism', () => {
   describe('1. Stamina Recharge Idle Delay (staminaRechargeDelay)', () => {
-    it('blocks stamina recharge for 1.0s (60 ticks) of immobility, ignores INPUT_KICK during delay, and recharges afterwards (EngineInstance & GameEngine)', () => {
+    it('blocks stamina recharge for 1.0s (60 ticks) of immobility, ignores INPUT_KICK during delay, and recharges afterwards', () => {
       const engine = new EngineInstance('mediano');
       engine.applyModifiers({ staminaRechargeDelay: 1.0, staminaRechargeRate: 25 });
       engine.addPlayer(1, 'red');
@@ -55,69 +49,55 @@ describe('Overhaul Regression Suite: Stamina Delay, Kick Parity, Presets, Hitbox
       expect(rt.staminaRegenUnlocked).toBe(true);
       engine.step(new Map([[1, { inputMask: INPUT_FLAG_KICK }]]));
       expect(player.stamina).toBeCloseTo(40 + 25 / 60, 4);
-
-      // GameEngine parity
-      const ge = new GameEngine();
-      const p1 = new Player({ id: 'p1', name: 'P1', team: 'red', isHost: true });
-      ge.addPlayer(p1);
-      ge.fsm.currentState = GameEngineMatchPhase.PLAYING;
-      p1.stamina = 40;
-      p1.staminaIdleTimer = 0;
-      p1.staminaRegenUnlocked = false;
-      ge.setGameplayConfig({ staminaRechargeDelay: 1.0, staminaRechargeRate: 25 });
-
-      for (let i = 0; i < 59; i++) {
-        ge.tick(new Map([['p1', i % 5 === 0 ? INPUT_KICK : 0]]));
-      }
-      expect(p1.stamina).toBeCloseTo(40, 5);
-      ge.tick(new Map([['p1', INPUT_KICK]]));
-      expect(p1.staminaRegenUnlocked).toBe(true);
-      ge.tick(new Map([['p1', INPUT_KICK]]));
-      expect(p1.stamina).toBeCloseTo(40 + 25 / 60, 4);
     });
 
     it('with staminaRegenMoving=true, enforces idle delay once, then allows moving recharge until Turbo or Dash re-locks', () => {
-      const ge = new GameEngine();
-      const p1 = new Player({ id: 'p1', name: 'Runner', team: 'red', isHost: true });
-      ge.addPlayer(p1);
-      ge.fsm.currentState = GameEngineMatchPhase.PLAYING;
-      ge.ball.pos.set(1000, 1000);
-      ge.setGameplayConfig({
+      const engine = new EngineInstance('mediano');
+      engine.addPlayer(1, 'red');
+      engine.fsm.state = MatchPhase.PLAYING;
+      engine.ball.pos.set(1000, 1000);
+      engine.applyModifiers({
         staminaRechargeDelay: 1.0,
         staminaRechargeRate: 20,
         staminaRegenMoving: true,
         staminaRegenMovingRate: 100
       });
+      const rt = (
+        engine as unknown as {
+          getRuntime(id: number): { staminaIdleTimer: number; staminaRegenUnlocked: boolean };
+        }
+      ).getRuntime(1);
+      const p1 = engine.players.get(1)!;
       p1.stamina = 30;
-      p1.staminaIdleTimer = 0;
-      p1.staminaRegenUnlocked = false;
+      rt.staminaIdleTimer = 0;
+      rt.staminaRegenUnlocked = false;
 
       // Moving right off the bat does NOT recharge before waiting 1.0s idle
       for (let i = 0; i < 70; i++) {
-        ge.tick(new Map([['p1', INPUT_RIGHT]]));
+        engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT }]]));
       }
       expect(p1.stamina).toBe(30);
 
       // Stand idle for 1.0s (60 ticks) -> unlocks recharge; tick 61 recharges
       for (let i = 0; i < 61; i++) {
-        ge.tick(new Map([['p1', 0]]));
+        engine.step(new Map([[1, { inputMask: 0 }]]));
       }
-      expect(p1.staminaRegenUnlocked).toBe(true);
+      expect(rt.staminaRegenUnlocked).toBe(true);
       const afterWait = p1.stamina;
       expect(afterWait).toBeGreaterThan(30);
 
       // Moving now continues recharging!
       for (let i = 0; i < 30; i++) {
-        ge.tick(new Map([['p1', INPUT_RIGHT]]));
+        engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT }]]));
       }
       expect(p1.stamina).toBeGreaterThan(afterWait);
 
       // Pressing TURBO drains and re-locks until another 1.0s idle
-      ge.tick(new Map([['p1', INPUT_RIGHT | INPUT_TURBO]]));
-      expect(p1.staminaRegenUnlocked).toBe(false);
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO }]]));
+      expect(rt.staminaRegenUnlocked).toBe(false);
       const afterTurbo = p1.stamina;
       for (let i = 0; i < 20; i++) {
-        ge.tick(new Map([['p1', INPUT_RIGHT]]));
+        engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT }]]));
       }
       expect(p1.stamina).toBe(afterTurbo);
     });

@@ -9,13 +9,12 @@ import {
   INPUT_FLAG_RIGHT,
   INPUT_FLAG_TURBO,
   MatchPhase,
-  SnapshotPacket,
   decodeAimAngleByte,
   encodeAimAngleByte
 } from '../src/index.js';
 
 describe('Option 3 Core Protocol (inputMask + aimAngleByte) & Silent Zero-Alloc Extrapolation', () => {
-  it('roundtrips inputMask (Uint16), aimAngleByte (Uint8 + 0xFF sentinel) and Float32 coords in BinaryProtocol & SnapshotPacket', () => {
+  it('roundtrips inputMask (Uint16), aimAngleByte (Uint8 + 0xFF sentinel) and Float32 coords in BinaryProtocol', () => {
     const aimByte = encodeAimAngleByte(Math.PI / 3);
     expect(aimByte).not.toBe(AIM_ANGLE_BYTE_NONE);
 
@@ -101,47 +100,6 @@ describe('Option 3 Core Protocol (inputMask + aimAngleByte) & Silent Zero-Alloc 
     expect(target.discs[2].inputMask).toBe(INPUT_FLAG_MAGNUS_RIGHT);
     expect(target.discs[2].aimAngleByte).toBe(AIM_ANGLE_BYTE_NONE);
     expect(decodeAimAngleByte(target.discs[2].aimAngleByte)).toBeNull();
-
-    // SnapshotPacket (legacy protocol compatibility)
-    expect(SnapshotPacket.DISC_LENGTH).toBe(34);
-    const legacyBuf = SnapshotPacket.encode({
-      tick: 42,
-      matchPhase: 1,
-      matchState: 1,
-      timerSeconds: 50,
-      matchTimerSeconds: 50,
-      subStateTimer: 0,
-      targetTeam: 0,
-      scoreRed: 1,
-      redScore: 1,
-      scoreBlue: 2,
-      blueScore: 2,
-      discs: [
-        {
-          id: 2,
-          team: 1,
-          x: -55.25,
-          y: 18.5,
-          vx: 220.5,
-          vy: -40.75,
-          radius: 15,
-          kicking: true,
-          avatar: '7',
-          stamina: 84,
-          lastAckedInputSeq: 90,
-          dashTimer: 4,
-          dashCooldown: 0.75,
-          inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_DASH,
-          aimAngleByte: aimByte
-        }
-      ]
-    });
-    const decodedLegacy = SnapshotPacket.decode(legacyBuf)!;
-    expect(decodedLegacy.discs[0]!.x).toBeCloseTo(-55.25, 4);
-    expect(decodedLegacy.discs[0]!.y).toBeCloseTo(18.5, 4);
-    expect(decodedLegacy.discs[0]!.vx).toBeCloseTo(220.5, 4);
-    expect(decodedLegacy.discs[0]!.inputMask).toBe(INPUT_FLAG_RIGHT | INPUT_FLAG_DASH);
-    expect(decodedLegacy.discs[0]!.aimAngleByte).toBe(aimByte);
   });
 
   it('copyStateTo + silent extrapolation matches live EngineInstance physics bit-exactly without mutating GoalNets, stats, sounds, or goals', () => {

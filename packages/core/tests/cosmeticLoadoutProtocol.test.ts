@@ -7,7 +7,7 @@ import {
   type GoalExplosionMessage
 } from '../src/index';
 
-describe('Cosmetic Loadout Synchronization & Zero SnapshotPacket Bloat', () => {
+describe('Cosmetic Loadout Synchronization & Zero BinaryProtocol Bloat', () => {
   it('stores and retrieves player cosmetic loadout metadata on EngineInstance without altering BinaryProtocol sizes', () => {
     const engine = new EngineInstance('AF 3v3');
     engine.addPlayer(1, 'red');

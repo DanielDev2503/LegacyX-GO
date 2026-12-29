@@ -1,8 +1,6 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { GoalNet } from '../src/entities/GoalNet';
-import { GameEngine } from '../src/game/GameEngine';
-import { MatchPhase } from '../src/game/GameFSM';
-import { Player } from '../src/game/Player';
+import { EngineInstance, INPUT_FLAG_UP, MatchPhase } from '../src/index';
 
 describe('Stadium Box Net Model (4 Rigid Anchors, Anti-Loop Bending & Unilateral Containment)', () => {
   describe('1. 4-Anchor Geometry and Structural Topology', () => {
@@ -278,54 +276,48 @@ describe('Stadium Box Net Model (4 Rigid Anchors, Anti-Loop Bending & Unilateral
     });
   });
 
-  describe('6. 5-Second (300 Ticks) Active Victory Celebration with Score Lock', () => {
-    it('executes 300 ticks of active physics with player motor control and locked scoreboard', () => {
-      const engine = new GameEngine({ scoreLimit: 1, timeLimitSeconds: 180 });
-      const p1 = new Player({ id: 'p1', name: 'WinnerRed', team: 'red' });
-      engine.addPlayer(p1);
+  describe('6. Active Victory Celebration with Score Lock', () => {
+    it('executes active physics with player motor control and locked scoreboard before transitioning to STOP', () => {
+      const engine = new EngineInstance('classic');
+      engine.setScoreLimit(1);
+      engine.setTimeLimit(180);
+      engine.addPlayer(1, 'red');
+      engine.addPlayer(2, 'blue');
 
-      let winnerReported: 'red' | 'blue' | null | undefined = undefined;
-      engine.onMatchEnd = (winner) => {
-        winnerReported = winner;
-      };
+      let winnerReported: string | undefined = undefined;
+      engine.on('match_end', (payload: { winner: string }) => {
+        winnerReported = payload.winner;
+      });
 
-      engine.startMatch();
-      const emptyInputs = new Map<string, number>();
-      for (let i = 0; i < 180; i++) {
-        engine.tick(emptyInputs);
-      }
+      engine.startMatch(false);
+      engine.fsm.startPlaying();
+      const emptyInputs = new Map();
       expect(engine.fsm.currentState).toBe(MatchPhase.PLAYING);
 
       // Score winning goal
       engine.ball.pos.set(engine.stadium.halfWidth + 20, 0);
-      engine.tick(emptyInputs);
+      engine.step(emptyInputs);
 
-      expect(engine.redScore).toBe(1);
-      expect(engine.fsm.currentState).toBe(MatchPhase.VICTORY_CELEBRATION);
-      expect(engine.fsm.stateTicksRemaining).toBe(299); // 1 tick elapsed out of 300
+      expect(engine.fsm.redScore).toBe(1);
+      expect(engine.fsm.currentState).toBe(MatchPhase.CELEBRATION);
 
-      // During the 300 ticks:
-      // 1. Players move and retain control
-      const moveInput = new Map<string, number>();
-      moveInput.set('p1', 1); // UP key
-      const startY = engine.playerDiscs.get('p1')!.pos.y;
-      engine.tick(moveInput);
-      expect(engine.playerDiscs.get('p1')!.pos.y).not.toBe(startY);
+      // 1. Players move and retain control during celebration
+      const startY = engine.players.get(1)!.pos.y;
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_UP }]]));
+      expect(engine.players.get(1)!.pos.y).not.toBe(startY);
 
       // 2. Score Lock: ball entering goal does NOT change score
       engine.ball.pos.set(engine.stadium.halfWidth + 20, 0);
-      engine.tick(emptyInputs);
-      expect(engine.redScore).toBe(1);
+      engine.step(emptyInputs);
+      expect(engine.fsm.redScore).toBe(1);
 
-      // Advance remaining 296 ticks
-      for (let i = 0; i < 296; i++) {
-        expect(engine.fsm.currentState).toBe(MatchPhase.VICTORY_CELEBRATION);
-        engine.tick(emptyInputs);
+      // Advance until celebration finishes and transitions to STATS
+      for (let i = 0; i < 360; i++) {
+        engine.step(emptyInputs);
+        if (engine.fsm.currentState === MatchPhase.STATS) break;
       }
 
-      // 300th tick finishes celebration and transitions to STOPPED
-      engine.tick(emptyInputs);
-      expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
+      expect(engine.fsm.currentState).toBe(MatchPhase.STATS);
       expect(winnerReported).toBe('red');
     });
   });

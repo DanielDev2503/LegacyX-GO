@@ -1,12 +1,10 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { STADIUM_PRESETS, createStadium } from '../src/stadiums/StadiumRegistry';
 import { PhysicsWorld } from '../src/physics/PhysicsWorld';
 import { COLLISION_GROUP_BALL } from '../src/entities/Disc';
 import { GoalNet } from '../src/entities/GoalNet';
 import { Disc } from '../src/entities/Disc';
-import { GameEngine } from '../src/game/GameEngine';
-import { Player } from '../src/game/Player';
-import { MatchPhase } from '../src/game/GameFSM';
+import { EngineInstance, MatchPhase } from '../src/index';
 
 describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
   describe('1. Purge of Rigid Goal Boundaries in all Registered Stadiums', () => {
@@ -184,24 +182,23 @@ describe('Universal Slack Rope Net Physics & Goal Boundary Purge', () => {
     });
   });
 
-  describe('3. GameEngine Non-Host Admin Match Control Flow', () => {
-    it('allows GameEngine to start and stop match when authorized', () => {
-      const engine = new GameEngine();
-      expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
+  describe('3. EngineInstance Match Control Flow', () => {
+    it('allows EngineInstance to start and stop match cleanly', () => {
+      const engine = new EngineInstance('classic');
+      expect(engine.fsm.currentState).toBe(MatchPhase.STOP);
 
-      // Add dummy players using Player class
-      engine.addPlayer(new Player({ id: 'host_1', name: 'HostPlayer', team: 'red', isHost: true }));
-      engine.addPlayer(
-        new Player({ id: 'client_admin', name: 'AdminPlayer', team: 'blue', isAdmin: true })
+      engine.addPlayer(1, 'red');
+      engine.addPlayer(2, 'blue');
+
+      // Start match with intro countdown
+      engine.startMatch(true);
+      expect([MatchPhase.PRE_MATCH_VS, MatchPhase.START_COUNTDOWN]).toContain(
+        engine.fsm.currentState
       );
-
-      // Start match
-      engine.startMatch();
-      expect(engine.fsm.currentState).toBe(MatchPhase.COUNTDOWN);
 
       // Stop match
       engine.stopMatch();
-      expect(engine.fsm.currentState).toBe(MatchPhase.STOPPED);
+      expect(engine.fsm.currentState).toBe(MatchPhase.STOP);
     });
   });
 });

@@ -460,5 +460,3 @@ export class StadiumRenderer {
     ctx.restore();
   }
 }
-
-export { StadiumRenderer as PitchRenderer };

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   EngineInstance,
-  GameEngine,
   PhysicsWorld,
   Player,
   MatchPhase,
@@ -191,28 +190,6 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       world.isPracticeMode = true;
       expect(world.shouldBypassKickoffBarrier('blue', 1)).toBe(true);
       expect(world.shouldBypassKickoffBarrier(null, 1)).toBe(true);
-    });
-
-    it('GameEngine.shouldBypassKickoffBarriers enforces 1v1+ barriers, bypasses empty possessing team, and always bypasses practice mode', () => {
-      const ge = new GameEngine({}, {}, 'classic');
-      ge.isPracticeMode = false;
-      ge.addPlayer(new Player({ id: 'r1', name: 'Red1', team: 'red', isHost: true }));
-      ge.addPlayer(new Player({ id: 'b1', name: 'Blue1', team: 'blue' }));
-      ge.kickoffState = { active: true, mode: 'TEAM_KICKOFF', possessingTeam: 'blue' };
-      expect(ge.shouldBypassKickoffBarriers()).toBe(false);
-
-      // Practice mode bypasses even in 1v1
-      ge.isPracticeMode = true;
-      expect(ge.shouldBypassKickoffBarriers()).toBe(true);
-
-      // Non-practice bypasses when possessing team has 0 active players
-      ge.isPracticeMode = false;
-      ge.removePlayer('b1');
-      // removePlayer reconciles TEAM_KICKOFF -> NEUTRAL; test direct TEAM_KICKOFF check as well
-      expect(ge.kickoffState.mode).toBe('NEUTRAL');
-      expect(ge.kickoffState.possessingTeam).toBeNull();
-      ge.kickoffState = { active: true, mode: 'TEAM_KICKOFF', possessingTeam: 'blue' };
-      expect(ge.shouldBypassKickoffBarriers()).toBe(true);
     });
 
     it('EngineInstance enforces 1v1 non-practice barriers, bypasses in practice mode, and unblocks 1v0 after goals or disconnects', () => {
@@ -518,29 +495,6 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
       expect(soloStats.goals).toBe(1);
       expect(soloStats.shots).toBe(1);
       expect(soloStats.points).toBe(120);
-
-      // 3) GameEngine parity: canAwardPoints() true in PLAYING for both practice & 1v0
-      const ge = new GameEngine({}, {}, 'classic');
-      ge.isPracticeMode = true;
-      ge.addPlayer(new Player({ id: 'r1', name: 'Trainer', team: 'red', isHost: true }));
-      ge.fsm.currentState = GameMatchPhase.PLAYING;
-      expect(ge.canAwardPoints()).toBe(true);
-
-      const geEvents: Array<{ playerId: string; text: string; points: number; category?: string }> =
-        [];
-      ge.onScoreEvent = (playerId, text, points, _x, _y, _color, category) => {
-        geEvents.push({ playerId, text, points, category });
-      };
-      ge.ball.pos.set(ge.stadium.halfWidth - 15, 0);
-      ge.ball.vel.set(400, 0);
-      ge.playerDiscs.get('r1')!.pos.set(ge.stadium.halfWidth - 35, 0);
-      ge.registerBallTouch('r1', true);
-      ge.ball.pos.set(ge.stadium.halfWidth + ge.ball.radius + 4, 0);
-      ge.tick(new Map());
-      expect(geEvents.some((e) => e.category === 'shot' && e.points === 20)).toBe(true);
-      expect(
-        geEvents.some((e) => e.category === 'goal' && e.points >= 100 && !/km\/h/i.test(e.text))
-      ).toBe(true);
     });
 
     it('awards ZERO points and emits ZERO score_event outside MatchPhase.PLAYING (STOP, KICKOFF, PAUSED, GOAL, CELEBRATION)', () => {
@@ -567,21 +521,6 @@ describe('Core Task 1 Fixes & Anti-Cheat Hardening', () => {
 
         expect(events.length).toBe(0);
         expect(engine.getMatchStats().every((s) => s.points === 0)).toBe(true);
-      }
-
-      const ge = new GameEngine({}, {}, 'classic');
-      ge.addPlayer(new Player({ id: 'r1', name: 'Red', team: 'red', isHost: true }));
-      ge.addPlayer(new Player({ id: 'b1', name: 'Blue', team: 'blue' }));
-      for (const gePhase of [
-        GameMatchPhase.STOPPED,
-        GameMatchPhase.PAUSED,
-        GameMatchPhase.KICKOFF,
-        GameMatchPhase.GOAL_CELEBRATION,
-        GameMatchPhase.MATCH_ENDED,
-        GameMatchPhase.VICTORY_CELEBRATION
-      ]) {
-        ge.fsm.currentState = gePhase;
-        expect(ge.canAwardPoints()).toBe(false);
       }
     });
 

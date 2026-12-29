@@ -1,238 +1,70 @@
 import type { CompactDiscState, GameStateSnapshot } from '@legacyx/core';
-import type { MatchBannerPayload } from '../ui/state/gameUI.svelte.js';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
+import {
+  cloneJsonSafe,
+  cloneKit,
+  compressReplayGzip,
+  decompressReplayGzip,
+  defaultUiOverlay,
+  normalizeBallSkin,
+  normalizeFiniteOpacity,
+  normalizeMinimapSize,
+  normalizeParsedReplay,
+  normalizePositiveRadius,
+  normalizeScoreboardDesign,
+  type LxrBallSkin,
+  type LxrBannerEvent,
+  type LxrBannerPayload,
+  type LxrChatEntry,
+  type LxrChatPayload,
+  type LxrEmotePayload,
+  type LxrFrame,
+  type LxrGoalExplosionPayload,
+  type LxrGoalMarker,
+  type LxrHudEvent,
+  type LxrKitsUpdatedPayload,
+  type LxrModifiersUpdatedPayload,
+  type LxrPlayerMeta,
+  type LxrReplayFile,
+  type LxrReplayV1,
+  type LxrReplayV2,
+  type LxrReplayV3,
+  type LxrRoomType,
+  type LxrScoreboardDesign,
+  type LxrScoreEventPayload,
+  type LxrTelemetryPayload,
+  type LxrTheme,
+  type LxrUiOverlayState
+} from './replayCodec.js';
 
-export type LxrRoomType = 'casual' | 'ranked';
-
-export type LxrScoreboardDesign =
-  'original' | 'champions' | 'wc2006' | 'wc2010' | 'wc2014' | 'wc2018' | 'wc2022' | 'wc2026';
-
-export type LxrBallSkin =
-  | 'classic'
-  | 'retro'
-  | 'neon'
-  | 'cyber'
-  | 'gold'
-  | 'solid'
-  | 'champions'
-  | 'wc2006'
-  | 'wc2010'
-  | 'wc2014'
-  | 'wc2018'
-  | 'wc2022'
-  | 'wc2026'
-  | 'futsal'
-  | 'neon_pulse'
-  | 'cyber_carbon'
-  | 'gold_trophy'
-  | 'plasma_core';
-
-export type LxrTheme = 'dark' | 'light';
-
-export interface LxrPlayerMeta {
-  id: number;
-  nickname: string;
-  team: 'red' | 'blue' | 'spectator';
-  avatar?: string;
-  avatarType?: string;
-  number?: number | string;
-  avatarUrl?: string | null;
-  avatarPresetId?: string;
-  frameId?: string;
-  tagId?: string | null;
-  level?: number;
-  prestige?: number;
-  position?: string;
-  turboSkinId?: string;
-  magnusSkinId?: string;
-  goalExplosionId?: string;
-  goalExplosionPhysics?: string;
-}
-
-export interface LxrGoalMarker {
-  t: number;
-  scoringTeam: 'red' | 'blue';
-  scorerName: string;
-  redScore: number;
-  blueScore: number;
-}
-
-export interface LxrChatEntry {
-  t: number;
-  kind: 'chat' | 'system' | 'goal' | 'whisper' | 'team';
-  sender: string;
-  senderTeam?: 'RED' | 'BLUE' | 'SPECTATOR';
-  text: string;
-}
-
-export type LxrBannerPayload = Omit<MatchBannerPayload, 'kind'> & {
-  kind: MatchBannerPayload['kind'] | 'GOAL_REPLAY';
+export {
+  compressReplayGzip,
+  decompressReplayGzip,
+  normalizeParsedReplay,
+  type LxrBallSkin,
+  type LxrBannerEvent,
+  type LxrBannerPayload,
+  type LxrChatEntry,
+  type LxrChatPayload,
+  type LxrEmotePayload,
+  type LxrFrame,
+  type LxrGoalExplosionPayload,
+  type LxrGoalMarker,
+  type LxrHudEvent,
+  type LxrKitsUpdatedPayload,
+  type LxrModifiersUpdatedPayload,
+  type LxrPlayerMeta,
+  type LxrReplayFile,
+  type LxrReplayV1,
+  type LxrReplayV2,
+  type LxrReplayV3,
+  type LxrRoomType,
+  type LxrScoreboardDesign,
+  type LxrScoreEventPayload,
+  type LxrTelemetryPayload,
+  type LxrTheme,
+  type LxrUiOverlayState
 };
-
-export interface LxrBannerEvent {
-  t: number;
-  payload: LxrBannerPayload;
-}
-
-export interface LxrTelemetryPayload {
-  pingMs: number;
-  fps: number;
-}
-
-export interface LxrScoreEventPayload {
-  kind: string;
-  points: number;
-  label: string;
-  playerName: string;
-  team: 'red' | 'blue' | 'neutral';
-  color?: string;
-}
-
-export interface LxrChatPayload {
-  kind: 'chat' | 'system' | 'goal' | 'whisper' | 'team';
-  sender: string;
-  senderTeam?: 'RED' | 'BLUE' | 'SPECTATOR';
-  text: string;
-}
-
-export interface LxrUiOverlayState {
-  overlay: string;
-  activeSlide: string;
-  isPaused: boolean;
-  postMatchStats: Record<string, unknown> | null;
-}
-
-export interface LxrKitsUpdatedPayload {
-  redKit?: Record<string, unknown>;
-  blueKit?: Record<string, unknown>;
-}
-
-export interface LxrEmotePayload {
-  playerId: number;
-  emoji: string;
-  durationMs?: number;
-}
-
-export interface LxrModifiersUpdatedPayload {
-  ballRadius: number;
-  playerRadius: number;
-}
-
-export interface LxrGoalExplosionPayload {
-  x: number;
-  y: number;
-  skinId: string;
-  scorerPlayerId: number | null;
-  team?: 'red' | 'blue';
-}
-
-export type LxrHudEvent =
-  | { t: number; type: 'telemetry'; payload: LxrTelemetryPayload }
-  | { t: number; type: 'score_event'; payload: LxrScoreEventPayload }
-  | { t: number; type: 'chat'; payload: LxrChatPayload }
-  | { t: number; type: 'banner'; payload: LxrBannerPayload }
-  | { t: number; type: 'ui_overlay'; payload: LxrUiOverlayState }
-  | { t: number; type: 'kits_updated'; payload: LxrKitsUpdatedPayload }
-  | { t: number; type: 'emote'; payload: LxrEmotePayload }
-  | { t: number; type: 'modifiers_updated'; payload: LxrModifiersUpdatedPayload }
-  | { t: number; type: 'goal_explosion'; payload: LxrGoalExplosionPayload };
-
-export interface LxrFrame {
-  t: number;
-  snapshot: GameStateSnapshot;
-}
-
-export interface LxrReplayV1 {
-  magic: 'LXR1';
-  version: 1;
-  createdAt: string;
-  roomName: string;
-  stadiumId: string;
-  durationSeconds: number;
-  redScore: number;
-  blueScore: number;
-  redKit?: Record<string, unknown>;
-  blueKit?: Record<string, unknown>;
-  players: LxrPlayerMeta[];
-  frames: LxrFrame[];
-  goals: LxrGoalMarker[];
-}
-
-export interface LxrReplayV2 {
-  magic: 'LXR2';
-  version: 2;
-  createdAt: string;
-  roomName: string;
-  stadiumId: string;
-  durationSeconds: number;
-  redScore: number;
-  blueScore: number;
-  recordingPlayerId: number | null;
-  recordingPlayerName: string;
-  cameraZoom: number;
-  viewportWidth: number;
-  viewportHeight: number;
-  timeLimitSeconds: number;
-  redKit?: Record<string, unknown>;
-  blueKit?: Record<string, unknown>;
-  players: LxrPlayerMeta[];
-  chatMessages: LxrChatEntry[];
-  banners: LxrBannerEvent[];
-  frames: LxrFrame[];
-  goals: LxrGoalMarker[];
-}
-
-export interface LxrReplayV3 {
-  magic: 'LXR3';
-  version: 3;
-  createdAt: string;
-  roomName: string;
-  roomType: LxrRoomType;
-  stadiumId: string;
-  durationSeconds: number;
-  redScore: number;
-  blueScore: number;
-  recordingPlayerId: number | null;
-  recordingPlayerName: string;
-  cameraZoom: number;
-  viewportWidth: number;
-  viewportHeight: number;
-  timeLimitSeconds: number;
-  scoreboardDesign: LxrScoreboardDesign;
-  theme: LxrTheme;
-  ballMode: 'texture' | 'color';
-  ballSkin: LxrBallSkin;
-  ballCustomColor: string;
-  chatOpacity: number;
-  minimapEnabled: boolean;
-  minimapOpacity: number;
-  minimapSize: 'small' | 'medium' | 'large' | number;
-  minimapCameraFrustum: boolean;
-  ballRadius?: number;
-  playerRadius?: number;
-  pitchDesign?: string;
-  vfxCosmeticMode?: 'all' | 'self_only' | 'basic';
-  meta?: {
-    ballRadius?: number;
-    playerRadius?: number;
-  };
-  modifiers?: {
-    ballRadius?: number;
-    playerRadius?: number;
-  };
-  redKit?: Record<string, unknown>;
-  blueKit?: Record<string, unknown>;
-  players: LxrPlayerMeta[];
-  initialChatMessages: LxrChatEntry[];
-  initialUiOverlay: LxrUiOverlayState;
-  chatMessages: LxrChatEntry[];
-  banners: LxrBannerEvent[];
-  hudEvents: LxrHudEvent[];
-  frames: LxrFrame[];
-  goals: LxrGoalMarker[];
-}
-
-export type LxrReplayFile = LxrReplayV1 | LxrReplayV2 | LxrReplayV3;
 
 export interface MatchRecorderMetadata {
   roomName: string;
@@ -270,347 +102,6 @@ export const DEFAULT_RECORD_MIN_INTERVAL_MS = 33;
 export const DEFAULT_MAX_RECORDED_FRAMES = 18000;
 const FRAME_CAP_REACHED_NOTICE_TEXT =
   'Se alcanzó el límite máximo de fotogramas de la grabación. La repetición se detuvo y guardó automáticamente.';
-
-const VALID_SCOREBOARD_DESIGNS = new Set<LxrScoreboardDesign>([
-  'original',
-  'champions',
-  'wc2006',
-  'wc2010',
-  'wc2014',
-  'wc2018',
-  'wc2022',
-  'wc2026'
-]);
-
-const VALID_BALL_SKINS = new Set<LxrBallSkin>([
-  'classic',
-  'retro',
-  'neon',
-  'cyber',
-  'gold',
-  'solid',
-  'champions',
-  'wc2006',
-  'wc2010',
-  'wc2014',
-  'wc2018',
-  'wc2022',
-  'wc2026',
-  'futsal',
-  'neon_pulse',
-  'cyber_carbon',
-  'gold_trophy',
-  'plasma_core'
-]);
-
-function normalizeScoreboardDesign(val: unknown): LxrScoreboardDesign {
-  return typeof val === 'string' && VALID_SCOREBOARD_DESIGNS.has(val as LxrScoreboardDesign)
-    ? (val as LxrScoreboardDesign)
-    : 'original';
-}
-
-function normalizeBallSkin(val: unknown): LxrBallSkin {
-  return typeof val === 'string' && VALID_BALL_SKINS.has(val as LxrBallSkin)
-    ? (val as LxrBallSkin)
-    : 'classic';
-}
-
-function cloneKit(kit?: Record<string, unknown>): Record<string, unknown> | undefined {
-  return kit ? { ...kit } : undefined;
-}
-
-function cloneJsonSafe<T>(val: T): T {
-  if (val === null || val === undefined) return val;
-  try {
-    return JSON.parse(JSON.stringify(val)) as T;
-  } catch {
-    return val;
-  }
-}
-
-function defaultUiOverlay(partial?: Partial<LxrUiOverlayState> | null): LxrUiOverlayState {
-  return {
-    overlay: typeof partial?.overlay === 'string' && partial.overlay ? partial.overlay : 'NONE',
-    activeSlide:
-      typeof partial?.activeSlide === 'string' && partial.activeSlide
-        ? partial.activeSlide
-        : 'NONE',
-    isPaused: Boolean(partial?.isPaused),
-    postMatchStats:
-      partial?.postMatchStats && typeof partial.postMatchStats === 'object'
-        ? cloneJsonSafe(partial.postMatchStats)
-        : null
-  };
-}
-
-function normalizeFiniteOpacity(raw: unknown, fallback: number): number {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) return fallback;
-  return n;
-}
-
-function normalizeMinimapSize(raw: unknown): 'small' | 'medium' | 'large' | number {
-  if (raw === 'small' || raw === 'medium' || raw === 'large') return raw;
-  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw;
-  return 'medium';
-}
-
-function normalizePositiveRadius(raw: unknown): number | undefined {
-  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return undefined;
-  return raw;
-}
-
-function concatChunks(chunks: Uint8Array[]): Uint8Array {
-  const totalLength = chunks.reduce((acc, c) => acc + c.length, 0);
-  const result = new Uint8Array(totalLength);
-  let offset = 0;
-  for (const c of chunks) {
-    result.set(c, offset);
-    offset += c.length;
-  }
-  return result;
-}
-
-export async function compressReplayGzip(replay: LxrReplayFile): Promise<Uint8Array> {
-  const jsonStr = JSON.stringify(replay);
-  const uncompressed = new TextEncoder().encode(jsonStr);
-  if (typeof CompressionStream !== 'undefined') {
-    const cs = new CompressionStream('gzip');
-    const writer = cs.writable.getWriter();
-    const writePromise = (async () => {
-      await writer.write(uncompressed);
-      await writer.close();
-    })();
-
-    const reader = cs.readable.getReader();
-    const chunks: Uint8Array[] = [];
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) chunks.push(value);
-    }
-    await writePromise;
-    return concatChunks(chunks);
-  }
-  return uncompressed;
-}
-
-export function normalizeParsedReplay(parsed: Partial<LxrReplayFile>): LxrReplayFile {
-  if (
-    !parsed ||
-    (parsed.magic !== 'LXR1' && parsed.magic !== 'LXR2' && parsed.magic !== 'LXR3') ||
-    !Array.isArray(parsed.frames)
-  ) {
-    throw new Error('Archivo .lxr inválido o corrupto.');
-  }
-
-  const durationFallback =
-    parsed.frames.length > 0 ? parsed.frames[parsed.frames.length - 1]!.t : 1;
-  const durationSeconds = Math.max(0.5, Number(parsed.durationSeconds ?? durationFallback));
-
-  if (parsed.magic === 'LXR3' || parsed.version === 3) {
-    const v3 = parsed as Partial<LxrReplayV3>;
-    const hudEvents: LxrHudEvent[] = Array.isArray(v3.hudEvents)
-      ? v3.hudEvents
-          .filter((ev): ev is LxrHudEvent => Boolean(ev && typeof ev.t === 'number' && ev.type))
-          .map((ev) => ({ ...ev, payload: cloneJsonSafe(ev.payload) }) as LxrHudEvent)
-          .sort((a, b) => a.t - b.t)
-      : [];
-
-    const initialChatMessages: LxrChatEntry[] = Array.isArray(v3.initialChatMessages)
-      ? v3.initialChatMessages.map((m) => ({ ...m }))
-      : [];
-
-    const chatMessages: LxrChatEntry[] = Array.isArray(v3.chatMessages)
-      ? v3.chatMessages.map((m) => ({ ...m }))
-      : hudEvents
-          .filter((ev): ev is Extract<LxrHudEvent, { type: 'chat' }> => ev.type === 'chat')
-          .map((ev) => ({ t: ev.t, ...ev.payload }));
-
-    const banners: LxrBannerEvent[] = Array.isArray(v3.banners)
-      ? v3.banners.map((b) => ({ ...b, payload: { ...b.payload } }))
-      : hudEvents
-          .filter((ev): ev is Extract<LxrHudEvent, { type: 'banner' }> => ev.type === 'banner')
-          .map((ev) => ({ t: ev.t, payload: { ...ev.payload } }));
-
-    const ballRadius =
-      normalizePositiveRadius(v3.ballRadius) ??
-      normalizePositiveRadius(v3.meta?.ballRadius) ??
-      normalizePositiveRadius(v3.modifiers?.ballRadius);
-    const playerRadius =
-      normalizePositiveRadius(v3.playerRadius) ??
-      normalizePositiveRadius(v3.meta?.playerRadius) ??
-      normalizePositiveRadius(v3.modifiers?.playerRadius);
-
-    return {
-      magic: 'LXR3',
-      version: 3,
-      createdAt: v3.createdAt || new Date().toISOString(),
-      roomName: v3.roomName || 'Repetición LegacyX-GO',
-      roomType: v3.roomType === 'ranked' ? 'ranked' : 'casual',
-      stadiumId: v3.stadiumId || 'mediano',
-      durationSeconds,
-      redScore: Number(v3.redScore ?? 0),
-      blueScore: Number(v3.blueScore ?? 0),
-      recordingPlayerId: v3.recordingPlayerId ?? null,
-      recordingPlayerName: String(v3.recordingPlayerName ?? ''),
-      cameraZoom:
-        typeof v3.cameraZoom === 'number' && Number.isFinite(v3.cameraZoom) && v3.cameraZoom > 0
-          ? v3.cameraZoom
-          : 1,
-      viewportWidth:
-        typeof v3.viewportWidth === 'number' &&
-        Number.isFinite(v3.viewportWidth) &&
-        v3.viewportWidth > 0
-          ? v3.viewportWidth
-          : 1280,
-      viewportHeight:
-        typeof v3.viewportHeight === 'number' &&
-        Number.isFinite(v3.viewportHeight) &&
-        v3.viewportHeight > 0
-          ? v3.viewportHeight
-          : 720,
-      timeLimitSeconds:
-        typeof v3.timeLimitSeconds === 'number' && Number.isFinite(v3.timeLimitSeconds)
-          ? v3.timeLimitSeconds
-          : 180,
-      scoreboardDesign: normalizeScoreboardDesign(v3.scoreboardDesign),
-      theme: v3.theme === 'light' ? 'light' : 'dark',
-      ballMode: v3.ballMode === 'color' ? 'color' : 'texture',
-      ballSkin: normalizeBallSkin(v3.ballSkin),
-      ballCustomColor:
-        typeof v3.ballCustomColor === 'string' && v3.ballCustomColor.trim()
-          ? v3.ballCustomColor
-          : '#ffffff',
-      chatOpacity: normalizeFiniteOpacity(v3.chatOpacity, 0.95),
-      minimapEnabled: v3.minimapEnabled !== false,
-      minimapOpacity: normalizeFiniteOpacity(v3.minimapOpacity, 0.6),
-      minimapSize: normalizeMinimapSize(v3.minimapSize),
-      minimapCameraFrustum: v3.minimapCameraFrustum !== false,
-      ...(ballRadius !== undefined ? { ballRadius } : {}),
-      ...(playerRadius !== undefined ? { playerRadius } : {}),
-      ...(typeof v3.pitchDesign === 'string' && v3.pitchDesign.trim()
-        ? { pitchDesign: v3.pitchDesign.trim() }
-        : {}),
-      ...(v3.vfxCosmeticMode === 'all' ||
-      v3.vfxCosmeticMode === 'self_only' ||
-      v3.vfxCosmeticMode === 'basic'
-        ? { vfxCosmeticMode: v3.vfxCosmeticMode }
-        : {}),
-      ...(ballRadius !== undefined || playerRadius !== undefined
-        ? {
-            meta: {
-              ...(ballRadius !== undefined ? { ballRadius } : {}),
-              ...(playerRadius !== undefined ? { playerRadius } : {})
-            },
-            modifiers: {
-              ...(ballRadius !== undefined ? { ballRadius } : {}),
-              ...(playerRadius !== undefined ? { playerRadius } : {})
-            }
-          }
-        : {}),
-      redKit: cloneKit(v3.redKit),
-      blueKit: cloneKit(v3.blueKit),
-      players: Array.isArray(v3.players) ? v3.players : [],
-      initialChatMessages,
-      initialUiOverlay: defaultUiOverlay(v3.initialUiOverlay),
-      chatMessages,
-      banners,
-      hudEvents,
-      frames: v3.frames ?? [],
-      goals: Array.isArray(v3.goals) ? v3.goals : []
-    };
-  }
-
-  if (parsed.magic === 'LXR2' || parsed.version === 2) {
-    const v2 = parsed as Partial<LxrReplayV2>;
-    return {
-      magic: 'LXR2',
-      version: 2,
-      createdAt: v2.createdAt || new Date().toISOString(),
-      roomName: v2.roomName || 'Repetición LegacyX-GO',
-      stadiumId: v2.stadiumId || 'mediano',
-      durationSeconds,
-      redScore: Number(v2.redScore ?? 0),
-      blueScore: Number(v2.blueScore ?? 0),
-      recordingPlayerId: v2.recordingPlayerId ?? null,
-      recordingPlayerName: String(v2.recordingPlayerName ?? ''),
-      cameraZoom:
-        typeof v2.cameraZoom === 'number' && Number.isFinite(v2.cameraZoom) && v2.cameraZoom > 0
-          ? v2.cameraZoom
-          : 1,
-      viewportWidth:
-        typeof v2.viewportWidth === 'number' &&
-        Number.isFinite(v2.viewportWidth) &&
-        v2.viewportWidth > 0
-          ? v2.viewportWidth
-          : 1280,
-      viewportHeight:
-        typeof v2.viewportHeight === 'number' &&
-        Number.isFinite(v2.viewportHeight) &&
-        v2.viewportHeight > 0
-          ? v2.viewportHeight
-          : 720,
-      timeLimitSeconds:
-        typeof v2.timeLimitSeconds === 'number' && Number.isFinite(v2.timeLimitSeconds)
-          ? v2.timeLimitSeconds
-          : 180,
-      redKit: v2.redKit,
-      blueKit: v2.blueKit,
-      players: Array.isArray(v2.players) ? v2.players : [],
-      chatMessages: Array.isArray(v2.chatMessages) ? v2.chatMessages : [],
-      banners: Array.isArray(v2.banners) ? v2.banners : [],
-      frames: v2.frames ?? [],
-      goals: Array.isArray(v2.goals) ? v2.goals : []
-    };
-  }
-
-  return {
-    magic: 'LXR1',
-    version: 1,
-    createdAt: parsed.createdAt || new Date().toISOString(),
-    roomName: parsed.roomName || 'Repetición LegacyX-GO',
-    stadiumId: parsed.stadiumId || 'mediano',
-    durationSeconds,
-    redScore: Number(parsed.redScore ?? 0),
-    blueScore: Number(parsed.blueScore ?? 0),
-    redKit: parsed.redKit,
-    blueKit: parsed.blueKit,
-    players: Array.isArray(parsed.players) ? parsed.players : [],
-    frames: parsed.frames,
-    goals: Array.isArray(parsed.goals) ? parsed.goals : []
-  };
-}
-
-export async function decompressReplayGzip(data: ArrayBuffer | Uint8Array): Promise<LxrReplayFile> {
-  const uint8 = data instanceof Uint8Array ? data : new Uint8Array(data);
-  if (
-    uint8.length >= 2 &&
-    uint8[0] === 0x1f &&
-    uint8[1] === 0x8b &&
-    typeof DecompressionStream !== 'undefined'
-  ) {
-    const ds = new DecompressionStream('gzip');
-    const writer = ds.writable.getWriter();
-    const payloadBytes = new Uint8Array(uint8);
-    const writePromise = (async () => {
-      await writer.write(payloadBytes);
-      await writer.close();
-    })();
-    const reader = ds.readable.getReader();
-    const chunks: Uint8Array[] = [];
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) chunks.push(value);
-    }
-    await writePromise;
-    const str = new TextDecoder().decode(concatChunks(chunks));
-    return normalizeParsedReplay(JSON.parse(str) as Partial<LxrReplayFile>);
-  }
-  const str = new TextDecoder().decode(uint8);
-  return normalizeParsedReplay(JSON.parse(str) as Partial<LxrReplayFile>);
-}
 
 function cloneSnapshotForReplay(snap: GameStateSnapshot): GameStateSnapshot {
   const discs: CompactDiscState[] = snap.discs.map((d) => ({
@@ -1028,7 +519,7 @@ class MatchRecorderStore {
     });
   }
 
-  public recordBanner(payload: MatchBannerPayload, t?: number): void {
+  public recordBanner(payload: LxrBannerPayload, t?: number): void {
     if (!this.isRecording) return;
     const time = typeof t === 'number' && Number.isFinite(t) ? t : this.elapsedSec();
     const cloned = { ...payload };

@@ -1363,5 +1363,4 @@ export class SoundFX {
   }
 }
 
-export { SoundFX as AudioManager, SoundFX as AudioEngine };
 export const soundFX = new SoundFX();

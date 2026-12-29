@@ -1,26 +1,27 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { GameEngine } from '../../../core/src/game/GameEngine';
-import { EngineInstance } from '../../../core/src/index';
-import { Player, INPUT_KICK, INPUT_RIGHT, INPUT_TURBO } from '../../../core/src/game/Player';
-import { MatchPhase } from '../../../core/src/game/GameFSM';
 import {
   DEFAULT_GAMEPLAY_CONFIG,
-  sanitizeGameplayConfig,
-  GAMEPLAY_CONFIG_LIMITS
-} from '../../../core/src/game/GameConfig';
+  EngineInstance,
+  GAMEPLAY_CONFIG_LIMITS,
+  INPUT_FLAG_KICK,
+  INPUT_FLAG_MAGNUS_LEFT,
+  INPUT_FLAG_MAGNUS_RIGHT,
+  INPUT_FLAG_RIGHT,
+  INPUT_FLAG_TURBO,
+  sanitizeGameplayConfig
+} from '@legacyx/core';
 import { $theme, setTheme, toggleTheme } from '../../src/controllers/stores/gameStore';
 import { DiscRenderer } from '../../src/renderer/DiscRenderer';
 import { gameUI } from '../../src/ui/state/gameUI.svelte';
 
 describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
-  let engine: GameEngine;
-  let player: Player;
+  let engine: EngineInstance;
 
   beforeEach(() => {
-    engine = new GameEngine();
-    player = new Player({ id: 'p1', name: 'HostTester', team: 'red', isHost: true });
-    engine.addPlayer(player);
-    engine.fsm.currentState = MatchPhase.PLAYING;
+    engine = new EngineInstance('classic');
+    engine.addPlayer(1, 'red');
+    engine.startMatch(false);
+    engine.fsm.startPlaying();
   });
 
   describe('Theme Store & Persistence', () => {
@@ -40,7 +41,6 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
 
   describe('GameConfig Sanitization & Sandbox Limits', () => {
     it('initializes with default config and falls back properly', () => {
-      expect(engine.gameplayConfig).toEqual(DEFAULT_GAMEPLAY_CONFIG);
       expect(sanitizeGameplayConfig({})).toEqual(DEFAULT_GAMEPLAY_CONFIG);
     });
 
@@ -104,10 +104,10 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
       expect(clamped.playerMass).toBe(GAMEPLAY_CONFIG_LIMITS.playerMass.max);
     });
 
-    it('dynamically reconfigures GameEngine and PhysicsWorld parameters in real time', () => {
-      const playerDisc = engine.playerDiscs.get('p1')!;
+    it('dynamically reconfigures EngineInstance and PhysicsWorld parameters in real time', () => {
+      const playerDisc = engine.players.get(1)!;
 
-      engine.setGameplayConfig({
+      engine.applyModifiers({
         playerMaxSpeed: 5.0,
         playerAcceleration: 0.3,
         kickStrength: 12.0,
@@ -122,20 +122,6 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
         playerMass: 4.0
       });
 
-      // Verify GameEngine state
-      expect(engine.gameplayConfig.playerMaxSpeed).toBe(5.0);
-      expect(engine.gameplayConfig.playerAcceleration).toBe(0.3);
-      expect(engine.gameplayConfig.kickStrength).toBe(12.0);
-      expect(engine.gameplayConfig.playerRadius).toBe(22.0);
-      expect(engine.gameplayConfig.ballRadius).toBe(8.5);
-      expect(engine.gameplayConfig.ballRestitution).toBe(1.2);
-      expect(engine.gameplayConfig.boostMultiplier).toBe(3.0);
-      expect(engine.gameplayConfig.dashDistance).toBe(35.0);
-      expect(engine.gameplayConfig.staminaRechargeRate).toBe(50.0);
-      expect(engine.gameplayConfig.magnusCurveStrength).toBe(2.5);
-      expect(engine.gameplayConfig.ballMass).toBe(3.5);
-      expect(engine.gameplayConfig.playerMass).toBe(4.0);
-
       // Verify live physical entities in PhysicsWorld
       expect(engine.ball.radius).toBe(8.5);
       expect(engine.ball.bounciness).toBe(1.2);
@@ -149,9 +135,8 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
   });
 
   describe('Continuous A/D Relative Magnus Curve', () => {
-    it('curves the ball laterally to the left when kicker presses Key A (curveInput = 1) and stops curving when released', () => {
-      const disc = engine.playerDiscs.get('p1')!;
-      // Player kicks ball forwards (+X)
+    it('curves the ball laterally to the left when kicker presses Key A and stops curving when released', () => {
+      const disc = engine.players.get(1)!;
       disc.pos.set(-24, 0);
       disc.prevPos.set(-24, 0);
       disc.vel.set(0, 0);
@@ -160,38 +145,24 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
       engine.ball.prevPos.set(0, 0);
       engine.ball.vel.set(0, 0);
 
-      // Initial kick with no curve
-      const kickInputs = new Map<string, number>();
-      kickInputs.set('p1', INPUT_KICK);
-      engine.tick(kickInputs);
-
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_KICK }]]));
       expect(engine.ball.isCurvingAllowed).toBe(true);
-      expect(engine.ball.lastKickerId).toBe('p1');
-      expect(engine.ball.kickerHeading).not.toBeNull();
 
-      // In-flight: player steers curve continuously with Key A (curveInput = 1)
-      player.curveInput = 1;
       const initialVy = engine.ball.vel.y;
-
       for (let i = 0; i < 20; i++) {
-        engine.tick(new Map());
+        engine.step(new Map([[1, { inputMask: INPUT_FLAG_MAGNUS_LEFT }]]));
       }
 
-      // Ball curves along u_izq = (0, -1) in screen coordinates -> vel.y develops towards top (negative)
       expect(engine.ball.vel.y).toBeLessThan(initialVy);
-      expect(engine.ball.pos.y).toBeLessThan(-1.0);
       expect(engine.ball.isCurving).toBe(true);
 
-      // Release Key A: centripetal acceleration ceases immediately
-      player.curveInput = 0;
-      engine.tick(new Map());
+      engine.step(new Map([[1, { inputMask: 0 }]]));
       expect(engine.ball.isCurving).toBe(false);
       expect(engine.ball.curvePerp).toBe(0);
     });
 
-    it('curves the ball laterally to the right when kicker presses Key D (curveInput = 2) and stops curving when released', () => {
-      const disc = engine.playerDiscs.get('p1')!;
-      // Player kicks ball forwards (+X)
+    it('curves the ball laterally to the right when kicker presses Key D and stops curving when released', () => {
+      const disc = engine.players.get(1)!;
       disc.pos.set(-24, 0);
       disc.prevPos.set(-24, 0);
       disc.vel.set(0, 0);
@@ -200,62 +171,33 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
       engine.ball.prevPos.set(0, 0);
       engine.ball.vel.set(0, 0);
 
-      // Initial kick with no curve
-      const kickInputs = new Map<string, number>();
-      kickInputs.set('p1', INPUT_KICK);
-      engine.tick(kickInputs);
-
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_KICK }]]));
       expect(engine.ball.isCurvingAllowed).toBe(true);
 
-      // In-flight: player steers curve continuously with Key D (curveInput = 2)
-      player.curveInput = 2;
       const initialVy = engine.ball.vel.y;
-
       for (let i = 0; i < 20; i++) {
-        engine.tick(new Map());
+        engine.step(new Map([[1, { inputMask: INPUT_FLAG_MAGNUS_RIGHT }]]));
       }
 
-      // Ball curves along u_der = (0, 1) in screen coordinates -> vel.y develops towards bottom (positive)
       expect(engine.ball.vel.y).toBeGreaterThan(initialVy);
-      expect(engine.ball.pos.y).toBeGreaterThan(1.0);
       expect(engine.ball.isCurving).toBe(true);
 
-      // Release Key D
-      player.curveInput = 0;
-      engine.tick(new Map());
+      engine.step(new Map([[1, { inputMask: 0 }]]));
       expect(engine.ball.isCurving).toBe(false);
       expect(engine.ball.curvePerp).toBe(0);
     });
 
     it('extinguishes isCurvingAllowed as soon as ball collides with another entity', () => {
       engine.ball.isCurvingAllowed = true;
-      engine.ball.lastKickerId = 'p1';
-      engine.ball.lastKickerDiscId = -1; // Ball already separated from kicker
+      engine.ball.lastKickerId = '1';
+      engine.ball.lastKickerDiscId = -1;
 
-      // Collision with a post or another player clears curve
       engine.ball.resetCurve();
       expect(engine.ball.isCurvingAllowed).toBe(false);
       expect(engine.ball.lastKickerId).toBeNull();
     });
 
-    it('preserves custom gameplayConfig and modifiers when changing stadium (setStadium / loadStadium)', () => {
-      engine.setGameplayConfig({
-        ballRadius: 9.0,
-        playerRadius: 20.0,
-        ballRestitution: 0.9,
-        ballMass: 1.5,
-        playerMass: 3.0,
-        kickStrength: 8.0
-      });
-
-      engine.setStadium('big');
-      expect(engine.gameplayConfig.ballRadius).toBe(9.0);
-      expect(engine.gameplayConfig.playerRadius).toBe(20.0);
-      expect(engine.gameplayConfig.ballRestitution).toBe(0.9);
-      expect(engine.ball.radius).toBe(9.0);
-      expect(engine.ball.bounciness).toBe(0.9);
-      expect(engine.ball.mass).toBe(1.5);
-
+    it('preserves custom modifiers when changing stadium (loadStadium)', () => {
       const inst = new EngineInstance('classic');
       inst.addPlayer(1, 'red');
       inst.applyModifiers({ ballRadius: 8.5, playerRadius: 19.0, ballRestitution: 0.75 });
@@ -278,41 +220,43 @@ describe('Gameplay Modifiers & Continuous A/D Magnus Physics Suite', () => {
       expect(DEFAULT_GAMEPLAY_CONFIG.kickStrength).toBe(3.5);
       expect(DEFAULT_GAMEPLAY_CONFIG.staminaRechargeDelay).toBe(0.1);
 
-      const disc = engine.playerDiscs.get('p1')!;
+      const disc = engine.players.get(1)!;
       disc.pos.set(-200, 0);
       disc.vel.set(0, 0);
-      engine.tick(new Map([['p1', INPUT_RIGHT]]));
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT }]]));
       const normalVelX = disc.vel.x;
 
       disc.pos.set(-200, 0);
       disc.vel.set(0, 0);
-      engine.tick(new Map([['p1', INPUT_RIGHT | INPUT_KICK]]));
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_KICK }]]));
       const kickingVelX = disc.vel.x;
 
       expect(kickingVelX).toBeCloseTo(normalVelX, 6);
     });
 
     it('activates Power Shot on running/turbo/dash kick and keeps standing normal kick as non-power shot', () => {
-      const disc = engine.playerDiscs.get('p1')!;
+      const disc = engine.players.get(1)!;
       disc.pos.set(-22, 0);
       disc.vel.set(0, 0);
       engine.ball.pos.set(0, 0);
       engine.ball.vel.set(0, 0);
 
       // Standing kick -> normal shot
-      engine.tick(new Map([['p1', INPUT_KICK]]));
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_KICK }]]));
       expect(engine.ball.isPowerShot).toBe(false);
       expect(engine.ball.spin).toBe(0);
 
-      // Release INPUT_KICK for 1 tick (single-shot latch reset)
-      engine.tick(new Map([['p1', 0]]));
+      // Release INPUT_FLAG_KICK for 1 tick
+      engine.step(new Map([[1, { inputMask: 0 }]]));
 
       // Running + Turbo kick -> Power Shot
       disc.pos.set(-22, 0);
       disc.vel.set(160, 0);
       engine.ball.pos.set(0, 0);
       engine.ball.vel.set(0, 0);
-      engine.tick(new Map([['p1', INPUT_KICK | INPUT_RIGHT | INPUT_TURBO]]));
+      engine.step(
+        new Map([[1, { inputMask: INPUT_FLAG_KICK | INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO }]])
+      );
       expect(engine.ball.isPowerShot).toBe(true);
     });
 

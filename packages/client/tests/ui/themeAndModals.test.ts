@@ -5,10 +5,6 @@ import {
   toggleTheme,
   applyThemeToDOM
 } from '../../src/controllers/stores/gameStore';
-import { ScoreboardHUD } from '../../src/controllers/components/ScoreboardHUD';
-import { GameplayModifierModal } from '../../src/controllers/components/GameplayModifierModal';
-import { DEFAULT_GAMEPLAY_CONFIG, GAMEPLAY_CONFIG_LIMITS } from '../../../core/src/game/GameConfig';
-import { TeamSelectModal } from '../../src/controllers/components/TeamSelectModal';
 
 // Helper mock DOM Element
 function createMockElement(id: string = '', tag: string = 'div') {
@@ -71,68 +67,30 @@ function createMockElement(id: string = '', tag: string = 'div') {
   return el;
 }
 
-describe('Theme Synchronization & ScoreboardHUD Tokens', () => {
+describe('Theme Synchronization', () => {
   let docEl: any;
   let bodyEl: any;
   let appEl: any;
-  let scoreboardCapsule: any;
-  let hudContainer: any;
-  let matchClockContainer: any;
-  let clockSlot: any;
-  let wifiSlot: any;
-  let redScoreEl: any;
-  let blueScoreEl: any;
-  let matchTimerEl: any;
-  let goldenGoalBadgeEl: any;
-  let pingValueEl: any;
-  let fpsValueEl: any;
-  let themeToggleBtnEl: any;
+  let originalDocument: any;
 
   beforeEach(() => {
+    originalDocument = (globalThis as any).document;
     docEl = createMockElement('html', 'html');
     bodyEl = createMockElement('body', 'body');
     appEl = createMockElement('app-root', 'div');
-    scoreboardCapsule = createMockElement('scoreboard-capsule', 'div');
-    hudContainer = createMockElement('hud-container', 'header');
-    matchClockContainer = createMockElement('match-clock-container', 'div');
-    clockSlot = createMockElement('clockIconSlot', 'span');
-    wifiSlot = createMockElement('wifiIconSlot', 'span');
-    redScoreEl = createMockElement('redScore', 'span');
-    blueScoreEl = createMockElement('blueScore', 'span');
-    matchTimerEl = createMockElement('matchTimer', 'span');
-    goldenGoalBadgeEl = createMockElement('goldenGoalBadge', 'span');
-    pingValueEl = createMockElement('pingValue', 'span');
-    fpsValueEl = createMockElement('fpsValue', 'span');
-    themeToggleBtnEl = createMockElement('theme-toggle-btn', 'button');
 
     const domRegistry: Record<string, any> = {
       html: docEl,
       body: bodyEl,
       app: appEl,
-      'app-root': appEl,
-      redScore: redScoreEl,
-      blueScore: blueScoreEl,
-      matchTimer: matchTimerEl,
-      goldenGoalBadge: goldenGoalBadgeEl,
-      pingValue: pingValueEl,
-      fpsValue: fpsValueEl,
-      clockIconSlot: clockSlot,
-      wifiIconSlot: wifiSlot,
-      'theme-toggle-btn': themeToggleBtnEl,
-      'scoreboard-capsule': scoreboardCapsule,
-      'match-clock-container': matchClockContainer
+      'app-root': appEl
     };
 
     (globalThis as any).document = {
       documentElement: docEl,
       body: bodyEl,
       getElementById: (id: string) => domRegistry[id] || null,
-      querySelector: (sel: string) => {
-        if (sel === '.scoreboard-capsule' || sel === '.scoreboard') return scoreboardCapsule;
-        if (sel === '.hud-container') return hudContainer;
-        if (sel === '.match-clock-container') return matchClockContainer;
-        return null;
-      },
+      querySelector: () => null,
       querySelectorAll: () => [],
       createElement: (tag: string) => createMockElement('', tag),
       addEventListener: vi.fn(),
@@ -142,6 +100,7 @@ describe('Theme Synchronization & ScoreboardHUD Tokens', () => {
 
   afterEach(() => {
     setTheme('light');
+    (globalThis as any).document = originalDocument;
   });
 
   it('propagates dark theme to documentElement and #app-root when $theme is set to dark', () => {
@@ -175,144 +134,5 @@ describe('Theme Synchronization & ScoreboardHUD Tokens', () => {
     expect(docEl.getAttribute('data-theme')).toBe('light');
     expect(appEl.classList.contains('dark')).toBe(false);
     expect(appEl.getAttribute('data-theme')).toBe('light');
-  });
-
-  it('updates ScoreboardHUD tokens and classes reactively when theme changes', () => {
-    const hud = new ScoreboardHUD();
-
-    // Verify initial light mode tokens on capsule
-    expect(scoreboardCapsule.classList.contains('scoreboard-light')).toBe(true);
-    expect(scoreboardCapsule.classList.contains('bg-slate-900/10')).toBe(true);
-    expect(scoreboardCapsule.classList.contains('border-slate-900/15')).toBe(true);
-    expect(scoreboardCapsule.classList.contains('text-slate-800')).toBe(true);
-
-    // Switch to dark mode
-    $theme.set('dark');
-
-    expect(scoreboardCapsule.classList.contains('scoreboard-dark')).toBe(true);
-    expect(scoreboardCapsule.classList.contains('dark:bg-slate-950/70')).toBe(true);
-    expect(scoreboardCapsule.classList.contains('dark:border-cyan-500/20')).toBe(true);
-    expect(scoreboardCapsule.classList.contains('dark:text-slate-100')).toBe(true);
-    expect(scoreboardCapsule.getAttribute('data-theme')).toBe('dark');
-
-    // Switch back to light mode
-    $theme.set('light');
-    expect(scoreboardCapsule.classList.contains('scoreboard-light')).toBe(true);
-    expect(scoreboardCapsule.getAttribute('data-theme')).toBe('light');
-
-    hud.destroy();
-  });
-});
-
-describe('Modal Lifecycle & Orphan Body Lock Prevention', () => {
-  beforeEach(() => {
-    const docEl = createMockElement('html', 'html');
-    const bodyEl = createMockElement('body', 'body');
-    const ingameMenuEl = createMockElement('ingame-menu', 'div');
-    ingameMenuEl.classList.add('hidden');
-    const closeBtnEl = createMockElement('menu-close-btn', 'button');
-    const returnGameBtnEl = createMockElement('btn-return-game', 'button');
-    const matchToggleBtnEl = createMockElement('btn-match-toggle', 'button');
-
-    const domRegistry: Record<string, any> = {
-      'ingame-menu': ingameMenuEl,
-      'menu-close-btn': closeBtnEl,
-      'btn-return-game': returnGameBtnEl,
-      'btn-match-toggle': matchToggleBtnEl,
-      redPlayersList: createMockElement('redPlayersList'),
-      bluePlayersList: createMockElement('bluePlayersList'),
-      specPlayersList: createMockElement('specPlayersList'),
-      redCount: createMockElement('redCount'),
-      blueCount: createMockElement('blueCount'),
-      specCount: createMockElement('specCount'),
-      joinRedBtn: createMockElement('joinRedBtn', 'button'),
-      joinBlueBtn: createMockElement('joinBlueBtn', 'button'),
-      joinSpecBtn: createMockElement('joinSpecBtn', 'button')
-    };
-
-    (globalThis as any).document = {
-      documentElement: docEl,
-      body: bodyEl,
-      getElementById: (id: string) => domRegistry[id] || null,
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      createElement: (tag: string) => createMockElement('', tag),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn()
-    };
-  });
-
-  it('opening and closing TeamSelectModal does not leave orphan blocking classes on body', () => {
-    const modal = new TeamSelectModal();
-
-    modal.open(true);
-    expect(modal.isOpen()).toBe(true);
-    expect(document.body.classList.contains('modal-open')).toBe(false);
-    expect(document.body.classList.contains('overflow-hidden')).toBe(false);
-
-    modal.close(true);
-    expect(modal.isOpen()).toBe(false);
-    expect(document.body.classList.contains('modal-open')).toBe(false);
-    expect(document.body.classList.contains('overflow-hidden')).toBe(false);
-
-    modal.destroy();
-  });
-
-  it('opening and closing GameplayModifierModal does not leave orphan blocking classes on body', () => {
-    const onChange = vi.fn();
-    const isHost = () => true;
-    const modifierModal = new GameplayModifierModal(DEFAULT_GAMEPLAY_CONFIG, onChange, isHost);
-
-    modifierModal.show();
-    expect(modifierModal.isOpen()).toBe(true);
-    expect(document.body.classList.contains('modal-open')).toBe(false);
-    expect(document.body.classList.contains('overflow-hidden')).toBe(false);
-
-    modifierModal.hide();
-    expect(modifierModal.isOpen()).toBe(false);
-    expect(document.body.classList.contains('modal-open')).toBe(false);
-    expect(document.body.classList.contains('overflow-hidden')).toBe(false);
-  });
-});
-
-describe('GameplayModifierModal Numerical Limits & Sanitization', () => {
-  it('enforces config limits and prevents values exceeding min or max', () => {
-    let currentConfig = { ...DEFAULT_GAMEPLAY_CONFIG };
-    const onChange = vi.fn((cfg) => {
-      currentConfig = { ...cfg };
-    });
-    const modifierModal = new GameplayModifierModal(currentConfig, onChange, () => true);
-
-    // Try setting values beyond max and below min using real GameplayConfig properties
-    modifierModal.setConfig({
-      playerMaxSpeed: 9999, // Exceeds max (9.0)
-      kickStrength: 0.1, // Below min (2.0)
-      ballRestitution: 2.5 // Exceeds max (0.95)
-    });
-
-    const config = modifierModal.getConfig();
-    expect(config.playerMaxSpeed).toBeLessThanOrEqual(GAMEPLAY_CONFIG_LIMITS.playerMaxSpeed.max);
-    expect(config.kickStrength).toBeGreaterThanOrEqual(GAMEPLAY_CONFIG_LIMITS.kickStrength.min);
-    expect(config.ballRestitution).toBeLessThanOrEqual(GAMEPLAY_CONFIG_LIMITS.ballRestitution.max);
-  });
-
-  it('resets to defaults cleanly when resetToDefaults is invoked', () => {
-    let currentConfig = { ...DEFAULT_GAMEPLAY_CONFIG };
-    const onChange = vi.fn((cfg) => {
-      currentConfig = { ...cfg };
-    });
-    const modifierModal = new GameplayModifierModal(currentConfig, onChange, () => true);
-
-    modifierModal.setConfig({
-      playerMaxSpeed: 4.5,
-      kickStrength: 8.0
-    });
-
-    expect(modifierModal.getConfig().playerMaxSpeed).toBe(4.5);
-
-    modifierModal.resetToDefaults();
-    expect(modifierModal.getConfig().playerMaxSpeed).toBe(DEFAULT_GAMEPLAY_CONFIG.playerMaxSpeed);
-    expect(modifierModal.getConfig().kickStrength).toBe(DEFAULT_GAMEPLAY_CONFIG.kickStrength);
-    expect(onChange).toHaveBeenCalled();
   });
 });

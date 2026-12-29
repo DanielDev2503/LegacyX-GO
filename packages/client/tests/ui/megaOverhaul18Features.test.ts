@@ -2,8 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from 'svelte/server';
 import {
   EngineInstance,
-  GameEngine,
-  Player,
   PLAYER_POSITIONS,
   GAMEPLAY_CONFIG_LIMITS,
   DEFAULT_GAMEPLAY_CONFIG,
@@ -17,7 +15,6 @@ import {
   INPUT_RIGHT,
   INPUT_MAGNUS_LEFT
 } from '@legacyx/core';
-import { MatchPhase as GameEngineMatchPhase } from '../../../core/src/game/GameFSM.js';
 import { gameUI, DEFAULT_GAMEPAD_BINDS } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import { EMOJI_CATALOG } from '../../src/ui/utils/constants.js';
@@ -153,25 +150,24 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     expect(sanitized.turboStaminaDrain).toBe(80);
     expect(sanitized.dashStaminaCost).toBe(25);
 
-    const engine = new GameEngine();
-    engine.fsm.currentState = GameEngineMatchPhase.PLAYING;
+    const engine = new EngineInstance('classic');
+    engine.addPlayer(1, 'red');
+    engine.startMatch(false);
+    engine.fsm.startPlaying();
     engine.ball.pos.set(1000, 1000);
-    engine.setGameplayConfig({
+    engine.applyModifiers({
       turboStaminaDrain: 60,
       dashStaminaCost: 20,
       staminaRegenMoving: false
     });
-    const p = new Player({ id: 'p1', name: 'Runner', team: 'red' });
-    engine.addPlayer(p);
-    const inputs = new Map<string, number>([['p1', INPUT_RIGHT | INPUT_TURBO]]);
+    const p = engine.players.get(1)!;
     for (let i = 0; i < 60; i++) {
-      engine.tick(inputs);
+      engine.step(new Map([[1, { inputMask: INPUT_RIGHT | INPUT_TURBO }]]));
     }
     expect(p.stamina).toBeCloseTo(40, 0);
 
     p.stamina = 100;
-    inputs.set('p1', INPUT_DASH);
-    engine.tick(inputs);
+    engine.step(new Map([[1, { inputMask: INPUT_DASH }]]));
     expect(p.stamina).toBeCloseTo(80, 4);
 
     gameUI.activeModifiersTab = 'mechanics';

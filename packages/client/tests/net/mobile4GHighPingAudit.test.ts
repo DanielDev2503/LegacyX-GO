@@ -2,7 +2,6 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   BinaryProtocol,
   EngineInstance,
-  InputPacket,
   MatchPhase,
   INPUT_FLAG_RIGHT,
   INPUT_FLAG_TURBO,
@@ -130,8 +129,7 @@ describe('4G Mobile High-Ping (260 ms RTT + ±40 ms Jitter + 3–5% Loss) Verifi
     expect(errPx).toBeLessThan(0.05);
   });
 
-  it('Test 3 (InputPacket 4x redundancia): entrega 100% de Kick/Dash con 0 duplicados ante 5% pérdida aleatoria + ráfaga de 3 pérdidas consecutivas', () => {
-    expect(InputPacket.REDUNDANCY_COUNT).toBe(4);
+  it('Test 3 (BinaryProtocol 4x redundancia): entrega 100% de Kick/Dash con 0 duplicados ante 5% pérdida aleatoria + ráfaga de 3 pérdidas consecutivas', () => {
     expect(BinaryProtocol.INPUT_BUNDLE_MAX_COUNT).toBe(4);
 
     const sig = new SignalingClient('ws://localhost:8080', false);

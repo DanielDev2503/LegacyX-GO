@@ -1,5 +1,5 @@
 # CANONICAL GAME DESIGN DOCUMENT (GDD) — LEGACYX-GO
-**Versión:** 1.0.0-CANONICAL  
+**Versión:** 2.0.0-CANONICAL  
 **Estado:** VIGENTE / NORMA CANÓNICA  
 **Subsistema Primario:** Core Headless Engine (`@legacyx/core`) & Render (`@legacyx/client`)
 
@@ -8,7 +8,7 @@
 ## 1. VISIÓN E IDENTIDAD DEL JUEGO
 
 ### 1.1 Concepto de Alto Nivel
-**LegacyX-GO** es un simulador deportivo 2D multijugador competitivo de fútbol físico con vista cenital (*top-down*). El juego se fundamenta en la traslación cinemática, impulsos vectoriales elásticos entre discos rígidos (jugadores y balón) y la deformación elástica no lineal de redes de portería.
+**LegacyX-GO** es un simulador deportivo 2D multijugador competitivo de fútbol físico con vista cenital (*top-down*). El juego se fundamenta en la traslación cinemática, impulsos vectoriales elásticos entre discos rígidos (jugadores y balón), efecto Magnus dirigido y la deformación elástica subamortiguada de redes de portería.
 
 ```
        +-------------------------------------------------------+
@@ -20,41 +20,56 @@
 ```
 
 ### 1.2 Experiencia Core y Pilares de Diseño
-1. **Cero Fricción de Entrada:** Acceso instantáneo en navegadores modernos mediante tecnología WebRTC DataChannels P2P (mesh/star con host autoritativo) sin instalaciones, plugins ni descargas pesadas.
-2. **Determinismo y Fidelidad Mecánica:** Cada rebote, tiro con comba (*Efecto Magnus*) y fricción se calcula a una tasa invariable de 60 Hz. Dos clientes ejecutando la misma secuencia de inputs obtendrán una simulación matemáticamente idéntica.
-3. **Persistencia e Interoperabilidad Headless:** El motor físico es 100% isomórfico y desacoplado del DOM/Canvas, permitiendo su despliegue en Dedicated Web Workers (cliente) y Node.js/Linux VPS para salas comunitarias headless activas 24/7.
-4. **Respuesta Táctil y *Game Feel* Inmersivo:** Micro-animaciones, amortiguamiento elástico de redes y screen shake sutil en impactos de poste transmiten la energía cinemática de cada jugada sin comprometer la claridad competitiva.
+1. **Cero Fricción de Entrada:** Acceso instantáneo en navegadores modernos (y wrappers nativos Desktop Electron / Capacitor Android) mediante WebRTC DataChannels P2P (host autoritativo) respaldados por señalización HTTP/WebSocket en `@legacyx/server`.
+2. **Determinismo y Fidelidad Mecánica:** Cada rebote, turbo, dash, tiro con comba (*Efecto Magnus dirigido*) y fricción se calcula a una tasa invariable de 60 Hz (`FIXED_DT = 1/60`). Dos instancias ejecutando la misma secuencia de inputs obtienen una simulación matemáticamente idéntica.
+3. **Persistencia e Interoperabilidad Headless:** El motor físico (`@legacyx/core`) es 100% isomórfico y desacoplado del DOM/Canvas, ejecutándose en el hilo principal del cliente vía `SimulationTicker` y de forma nativa en Node.js (`DedicatedHost`) para salas headless 24/7.
+4. **Respuesta Táctil y *Game Feel* Inmersivo:** Micro-animaciones, redes elásticas Verlet subamortiguadas, explosiones de gol, 8 temas visuales de cancha (`pitchDesigns.ts`) y screen shake sutil transmiten la energía cinemática de cada jugada sin comprometer la claridad competitiva.
 
 ---
 
-## 2. MÁQUINA DE ESTADOS FINITA (GameFSM)
+## 2. MÁQUINA DE ESTADOS FINITA (`GameFSM` / `MatchPhase`)
 
-El ciclo de vida de un partido se rige por una máquina de estados finita determinista que sincroniza al host y a los clientes.
+El ciclo de vida de un partido se rige por `MatchPhase` (`packages/core/src/fsm/GameFSM.ts`), exportado también bajo el alias `MatchState = MatchPhase`.
 
-### 2.1 Definición de Estados Canónicos
+### 2.1 Definición de las 11 Fases Canónicas (`MatchPhase`)
 
-| Estado | ID Numérico | Nombre Enum | Descripción Operativa | Reglas de Física / Timers |
+| Fase | ID Numérico | Nombre Enum | Descripción Operativa | Reglas de Física / Timers (60 Hz) |
 | :--- | :---: | :--- | :--- | :--- |
-| **STOP** | `0` | `GameState.STOP` | Partida no iniciada o finalizada. Jugadores libres para posicionarse o esperar. | Cronómetro de partido congelado. Balón bloqueado en el centro. |
-| **KICKOFF** | `1` | `GameState.KICKOFF` | Saque inicial tras inicio de periodo o gol. | Balón estático en $(0, 0)$. Barrera de medio campo activa (jugadores no pueden invadir campo rival hasta el primer toque del equipo sacador). |
-| **PLAYING** | `2` | `GameState.PLAYING` | Partido en juego activo continuo. | Simulación física completa libre. Cómputo de posesión por tick, avance del cronómetro de partido reglamentario. |
-| **PAUSE** | `2.1` | `GameState.PAUSE` | Interrupción táctica solicitada por host/árbitro. | Simulación cinemática congelada. Buffers de inputs en pausa. |
-| **GOAL** | `3` | `GameState.GOAL` | Balón ha traspasado íntegramente la línea de meta. | Discos de jugadores bloqueados cinemáticamente ($v = 0$). Física de red activa para disipar energía del balón. Duración estricta: **3.0 segundos**. Transiciona a `KICKOFF` (o `STATS` si se alcanza tiempo/límite). |
-| **STATS** | `5` | `GameState.STATS` | Fin reglamentario o por límite de goles. | Fin de simulación física. Cálculo de métricas: posesión, tiros al arco, pases, MVP del partido y despliegue del panel resumen. |
+| **STOP** | `0` | `MatchPhase.STOP` | Partida detenida o en sala de espera. | Física y cronómetro congelados (`isFrozenMatchPhase = true`). |
+| **PRE_MATCH_VS** | `0.5` | `MatchPhase.PRE_MATCH_VS` | Pantalla de presentación previa al partido (VS). | Física congelada. Duración por defecto: `108` ticks (`1.8 s`). Transiciona a `START_COUNTDOWN`. |
+| **START_COUNTDOWN** | `0.6` | `MatchPhase.START_COUNTDOWN` | Cuenta regresiva inicial 3-2-1 antes del saque. | Física congelada. Duración por defecto: `180` ticks (`3.0 s`). Transiciona a `KICKOFF`. |
+| **KICKOFF** | `1` | `MatchPhase.KICKOFF` | Saque inicial tras comienzo o gol. | Balón en `(0, 0)` con barrera de medio campo hasta el primer toque del equipo sacador. |
+| **PLAYING** | `2` | `MatchPhase.PLAYING` | Partido en juego activo continuo. | Simulación física completa, cómputo de posesión y avance del reloj reglamentario (`matchTimeMinutes = 3.0`, `scoreLimit = 3`, `goldenGoal = true`). |
+| **PAUSE** | `2.1` | `MatchPhase.PAUSE` | Interrupción táctica solicitada por el host. | Física congelada; conserva `prePauseState` (`PLAYING` o `KICKOFF`). |
+| **RESUME_COUNTDOWN** | `2.2` | `MatchPhase.RESUME_COUNTDOWN` | Cuenta regresiva al reanudar desde pausa. | Física congelada. Duración por defecto: `180` ticks (`3.0 s`). Regresa a `prePauseState`. |
+| **GOAL** | `3` | `MatchPhase.GOAL` | Balón ha traspasado la línea de meta y se registra gol. | Celebración de gol con física de red y explosión de gol. Duración por defecto: `180` ticks (`3.0 s`). Transiciona a `GOAL_REPLAY`. |
+| **GOAL_REPLAY** | `3.5` | `MatchPhase.GOAL_REPLAY` | Repetición instantánea del gol anotado. | Física en vivo congelada; reproduce el clip de replay. Duración por defecto: `240` ticks (`4.0 s`). Transiciona a `KICKOFF` (o `CELEBRATION` si ya hay ganador). |
+| **CELEBRATION** | `4` | `MatchPhase.CELEBRATION` | Celebración de victoria al definir ganador (límite de goles, tiempo o Gol de Oro). | Duración por defecto: `300` ticks (`5.0 s`). Transiciona a `STATS`. |
+| **STATS** | `5` | `MatchPhase.STATS` | Fin del partido y despliegue de estadísticas finales / MVP. | Física congelada. Emite `onMatchEnd` y permite reiniciar a `STOP`. |
+
+* **Alias de compatibilidad en `MatchPhase`:** `STOPPED = 0`, `COUNTDOWN = 1`, `PAUSED = 2.1`, `GOAL_CELEBRATION = 3`, `VICTORY_CELEBRATION = 4`, `MATCH_ENDED = 5`.
 
 ### 2.2 Diagrama de Transición de Estados
 
 ```mermaid
 stateDiagram-v2
     [*] --> STOP
-    STOP --> KICKOFF: Host inicia partida
-    KICKOFF --> PLAYING: Balón pateado por equipo con posesión
-    PLAYING --> PAUSE: Pausa arbitral / Host
-    PAUSE --> PLAYING: Reanudar
-    PLAYING --> GOAL: Balón cruza línea de gol
-    GOAL --> KICKOFF: Timeout de 3.0s (si goles < límite y tiempo < max)
-    PLAYING --> STATS: Tiempo reglamentario agotado / Goles == Límite
-    GOAL --> STATS: Gol decisivo / Golden Goal / Goles == Límite
+    STOP --> PRE_MATCH_VS: startMatch(withIntro=true)
+    STOP --> KICKOFF: startMatch(withIntro=false)
+    PRE_MATCH_VS --> START_COUNTDOWN: 108 ticks (1.8s)
+    START_COUNTDOWN --> KICKOFF: 180 ticks (3.0s)
+    KICKOFF --> PLAYING: Primer toque / patada
+    PLAYING --> PAUSE: Pausa del host
+    KICKOFF --> PAUSE: Pausa del host
+    PAUSE --> RESUME_COUNTDOWN: Reanudar
+    RESUME_COUNTDOWN --> PLAYING: 180 ticks (si prePause=PLAYING)
+    RESUME_COUNTDOWN --> KICKOFF: 180 ticks (si prePause=KICKOFF)
+    PLAYING --> GOAL: Gol (sin definir partido)
+    GOAL --> GOAL_REPLAY: 180 ticks (3.0s)
+    GOAL_REPLAY --> KICKOFF: 240 ticks (4.0s)
+    PLAYING --> CELEBRATION: Gol decisivo / Límite de goles / Tiempo con ventaja
+    PLAYING --> STATS: Fin de tiempo en empate (sin Golden Goal)
+    CELEBRATION --> STATS: 300 ticks (5.0s)
     STATS --> STOP: Reinicio a sala de espera
 ```
 
@@ -62,48 +77,48 @@ stateDiagram-v2
 
 ## 3. PARÁMETROS Y CONSTANTES FÍSICAS INVARIABLES
 
-Toda unidad espacial se mide en **píxeles virtuales canónicos ($px$)** y el tiempo en **segundos ($s$)**.
+Toda unidad espacial se mide en **píxeles virtuales canónicos ($px$)** y el tiempo en **segundos ($s$)** (o ticks fijos a 60 Hz).
 
 ### 3.1 Paso Temporal Fijo (Fixed Timestep)
 $$\Delta t = \frac{1}{60}\text{ s} \approx 0.016666667\text{ s} \quad (60\text{ Hz})$$
-* **Regla Inquebrantable:** Queda terminantemente prohibido utilizar el `deltaTime` variable de `requestAnimationFrame` para la integración física. Toda actualización matemática responde al multiplicador constante $\Delta t$.
+* **Regla Inquebrantable:** Queda terminantemente prohibido utilizar el `deltaTime` variable de `requestAnimationFrame` para la integración física. Toda actualización matemática responde al paso constante $\Delta t$.
 
-### 3.2 Entidades Cinemáticas Base
+### 3.2 Entidades Cinemáticas Base (`DEFAULT_GAMEPLAY_CONFIG`)
 
-| Entidad | Radio ($r$) | Masa ($m$) | Fricción Lineal / Amortiguamiento ($\mu$) | Restitución / Rebote ($e$) | Límite Velocidad ($v_{\max}$) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Balón** | $10\text{ px}$ | $0.20$ | $0.990$ por tick ($\approx -1\%\text{ vel/tick}$) | $0.80$ (contra postes/vallas) | $950\text{ px/s}$ |
-| **Disco Jugador** | $15\text{ px}$ | $1.00$ | $0.920$ por tick (desaceleración activa) | $0.50$ (cuerpo a cuerpo) | $320\text{ px/s}$ (normal) / $520\text{ px/s}$ (dash) |
-| **Postes de Arco** | $8\text{ px}$ | $\infty$ (estático) | N/A | $0.85$ (alta elasticidad acústica) | $0$ |
+| Entidad | Radio ($r$) | Masa ($m$) | Fricción / Damping por tick ($\mu$) | Restitución / Rebote ($e$) | Velocidad / Notas |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Balón** | `10.0` px | `3.0` | `0.99` | `0.5` (`ballRestitution`) | Umbral power-shot en `Disc.ts`: `POWER_SHOT_SPEED_THRESHOLD = 950` px/s (y en `EngineInstance`: `>= baseKickCfg * 1.12`). |
+| **Disco Jugador** | `15.0` px | `2.0` | `0.96` | `0.5` (cuerpo a cuerpo) | `playerMaxSpeed = 2.6` px/tick (~`156` px/s), escala `playerSpeed = 0.93`, Turbo `1.4`x, Dash `42.0` px. |
+| **Postes de Arco** | `8` px (`9` px en `11v11`) | $\infty$ (estático) | N/A | `0.85` (`postBounciness`) | Estáticos; definidos por preset en `StadiumRegistry.ts`. |
 
-### 3.3 Mecánica del Efecto Magnus (Comba en Tiros Curvos)
-El balón acumula velocidad angular ($\omega$, en radianes/s) cuando un jugador impacta el balón con un ángulo excéntrico respecto a su vector de avance o mediante el comando de tiro con efecto:
-
-$$\vec{a}_{\text{Magnus}} = C_M \cdot \omega \cdot \begin{pmatrix} -v_y \\ v_x \end{pmatrix}$$
-
-* $C_M = 0.0025$ (Coeficiente de sustentación lateral Magnus).
-* Disipación de Spin: $\omega_{t+1} = \omega_t \cdot 0.985$ por tick.
-* **Umbral Visual:** Cuando $\|\vec{v}_{\text{balón}}\| \ge 900\text{ px/s}$, el renderizador activa la estela de fuego y partículas de plasma.
+### 3.3 Mecánica del Efecto Magnus Dirigido (`EngineInstance`)
+A diferencia de un modelo pasivo de spin libre, la curvatura activa en producción está gobernada por `EngineInstance` (`packages/core/src/index.ts`):
+* `PhysicsWorld` se instancia con `magnusCoefficient: 0` para que la fuerza lateral no se duplique fuera del controlador dirigido.
+* Al patear el balón, `EngineInstance` asigna el control al pateador con:
+  - `magnusControllerId = String(player.id)`
+  - `magnusPressesRemaining = 2` (hasta 2 pulsaciones/cambios de dirección de curva por disparo)
+  - `magnusTimer = 3.0` segundos de ventana activa
+* Mientras `magnusEnabled !== false`, `magnusTimer > 0` y el pateador mantiene pulsado `magnusLeft` o `magnusRight`, `EngineInstance` calcula `kMagnus = magnusCurveStrength * 5.0` (con `DEFAULT_GAMEPLAY_CONFIG.magnusCurveStrength = 1.25`) y aplica la curvatura lateral mediante `ball.applyMagnusCurve(...)`.
+* **Umbral de Power Shot:** `POWER_SHOT_SPEED_THRESHOLD = 950` (`packages/core/src/entities/Disc.ts`) define el umbral global de disparo potente; además, al ejecutar una patada en `EngineInstance`, `ball.isPowerShot` se activa cuando la velocidad resultante cumple `bSpeedAfterKick >= baseKickCfg * 1.12`.
 
 ### 3.4 Substepping y Continuous Collision Detection (CCD)
-Para prevenir la tunelización del balón a velocidades extremas ($> 600\text{ px/s}$ a $950\text{ px/s}$):
-1. **Cálculo de Desplazamiento Proyectado:** En cada tick, se evalúa $d = \|\vec{v}_{\text{balón}}\| \cdot \Delta t$.
-2. **Criterio de Subdivisión:** Si $d > r_{\text{balón}}$ ($10\text{ px}$):
-   $$N_{\text{substeps}} = \left\lceil \frac{d}{r_{\text{balón}}} \right\rceil$$
-3. La integración se ejecuta en $N_{\text{substeps}}$ micro-pasos con $\delta t = \frac{\Delta t}{N_{\text{substeps}}}$, realizando pruebas de intersección círculo-círculo y círculo-segmento (raycast / swept circle) contra postes, vallas y discos.
+Para prevenir la tunelización del balón a velocidades altas:
+1. `PhysicsWorld` soporta hasta `maxSubsteps: 10` sub-pasos por tick cuando el desplazamiento proyectado excede el radio seguro del balón.
+2. En cada sub-paso se resuelven colisiones círculo-círculo y círculo-segmento (swept circle / raycast) contra postes, vallas y discos de jugadores (`ContinuousCollision.ts`).
 
 ### 3.5 Redes Elásticas de Portería (`GoalNet`)
-La red de cada portería se compone de una retícula de nodos discretizados interconectados por resortes elásticos subamortiguados:
-* **Ecuación del Resorte:** $\vec{F}_s = -k \cdot (\|\Delta\vec{x}\| - L_0) \cdot \hat{u} - c \cdot (\vec{v}_1 - \vec{v}_2)$
-* $k = 0.45$ (Elasticidad estructural).
-* $c = 0.12$ (Coeficiente de amortiguamiento viscoso).
-* Los nodos traseros y laterales están fijados al marco del arco; los nodos frontales reaccionan al volumen esférico del balón amortiguando su energía cinética hacia reposo.
+La cortina trasera de cada portería (`packages/core/src/physics/GoalNet.ts`) es una cadena Verlet subamortiguada con 4 anclajes rígidos y buffers `Float32Array` prealocados (Zero-GC):
+* `DEFAULT_NODE_COUNT = 15` partículas en la cortina trasera
+* `DEFAULT_NODE_MASS = 0.4` (`invMass = 2.5`)
+* `DEFAULT_K_SPRING = 0.14` (constante de resorte restaurador)
+* `DEFAULT_DAMPING = 0.05` (amortiguamiento subamortiguado, $\zeta < 1$)
+* Iteraciones de restricción Gauss-Seidel: `2` (elongación máxima `1.25`, anti-bucle `0.85`).
 
 ---
 
-## 4. ESPECIFICACIÓN CANÓNICA DE ESTADIOS OFICIALES
+## 4. ESPECIFICACIÓN CANÓNICA DE ESTADIOS OFICIALES (`StadiumRegistry.ts`)
 
-Todos los estadios tienen origen $(0, 0)$ en el centro geométrico del campo.
+Todos los estadios tienen origen `(0, 0)` en el centro geométrico del campo. El estadio por defecto es **`DEFAULT_STADIUM_ID = 'mediano'`** (alias de `classic` / `STADIUM_CLASSIC`).
 
 ```
        (-W/2, -H/2) ---------------- (W/2, -H/2)
@@ -113,44 +128,59 @@ Todos los estadios tienen origen $(0, 0)$ en el centro geométrico del campo.
        (-W/2,  H/2) ---------------- (W/2,  H/2)
 ```
 
-| Estadio | Ancho ($W$) | Alto ($H$) | Apertura de Arco ($H_g$) | Profundidad Arco ($D_g$) | Radio Círculo Central | Capacidad Sugerida |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **AF 3v3** (Oficial) | $840\text{ px}$ | $400\text{ px}$ | $120\text{ px}$ | $45\text{ px}$ | $70\text{ px}$ | 3 vs 3 (Competitivo) |
-| **Classic Stadium** | $800\text{ px}$ | $360\text{ px}$ | $110\text{ px}$ | $40\text{ px}$ | $60\text{ px}$ | 2 vs 2 / 3 vs 3 |
-| **Big Stadium** | $1100\text{ px}$ | $500\text{ px}$ | $140\text{ px}$ | $55\text{ px}$ | $90\text{ px}$ | 4 vs 4 / 5 vs 5 |
-| **Small Arena** | $600\text{ px}$ | $300\text{ px}$ | $90\text{ px}$ | $35\text{ px}$ | $50\text{ px}$ | 1 vs 1 / Entrenamiento |
+| ID Canónico | Nombre | Ancho (`width`) | Alto (`height`) | Apertura Arco (`goalSize`) | Profundidad (`goalDepth`) | Radio Central (`kickOffRadius`) | Radio Postes (`postRadius`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `individual` | Individual (1v1) | `800` | `380` | `162` | `35` | `70` | `8` |
+| `small` | Pequeño (2v2) | `1000` | `460` | `176` | `35` | `75` | `8` |
+| `classic` | Mediano (3v3 Clásico) | `1200` | `540` | `189` | `35` | `80` | `8` |
+| `big` | Grande (4v4) | `1600` | `720` | `216` | `35` | `90` | `8` |
+| `7v7` | Profesional (7v7) | `2100` | `940` | `245` | `40` | `105` | `8` |
+| `11v11` | Mundialista (11v11) | `2700` | `1200` | `285` | `45` | `120` | `9` |
+| `AF 3v3` | AF 3v3 Official | `840` | `400` | `176` | `35` | `75` | `8` |
 
-* **Coordenadas de Postes (Ejemplo AF 3v3):**
-  - Arco Rojo (Izquierdo, $x = -420$): Poste Superior $(-420, -60)$, Poste Inferior $(-420, 60)$.
-  - Arco Azul (Derecho, $x = +420$): Poste Superior $(+420, -60)$, Poste Inferior $(+420, 60)$.
+* **Estadio por defecto:** `DEFAULT_STADIUM_ID = 'mediano'` (resuelve al preset `classic`, `1200×540`).
+* **Física específica de `AF 3v3`:** Incluye overrides de `ballPhysics` (`radius: 5.8`, `bCoef: 0.412`, `invMass: 1.5`) y `playerPhysics` (`acceleration: 0.11`, `kickingAcceleration: 0.083`, `kickStrength: 4.545`, `bCoef: 0`).
+* **Temas Visuales de Cancha:** En cliente, `packages/client/src/renderer/pitchDesigns.ts` escala 8 diseños cosméticos de cancha sobre cualquiera de los 7 estadios sin modificar geometría ni colisiones.
 
 ---
 
-## 5. CATÁLOGO DE LOS 19 MODIFICADORES FÍSICOS
+## 5. CATÁLOGO DE LOS 29 PARÁMETROS DE `GameplayConfig` (`GameConfig.ts`)
 
-Configuración dinámica del motor para modos personalizados, salas *modded* o torneos comunitarios:
+Configuración dinámica oficial exportada en `DEFAULT_GAMEPLAY_CONFIG` y acotada por `GAMEPLAY_CONFIG_LIMITS` (`packages/core/src/game/GameConfig.ts`):
 
-| # | Nombre Descriptivo | Clave Interna | Valor Default | Rango Válido (Min - Max) | Unidad / Efecto Mecánico |
-| :-: | :--- | :--- | :---: | :---: | :--- |
-| **1** | Gravedad / Inclinación | `gravity` | `0.0` | `-50.0` .. `+50.0` | $\text{px/s}^2$ aplicada al eje vertical o vector de inclinación |
-| **2** | Fricción del Campo | `pitchFriction` | `0.990` | `0.900` .. `0.999` | Coeficiente multiplicador de velocidad por tick |
-| **3** | Rebote de Vallas | `wallBounciness` | `0.80` | `0.10` .. `1.20` | Coeficiente de restitución contra bordes perimetrales |
-| **4** | Rebote de Postes | `postBounciness` | `0.85` | `0.20` .. `1.30` | Coeficiente de restitución contra cilindros de postes |
-| **5** | Fuerza de Patada Base | `baseKickStrength` | `450.0` | `200.0` .. `900.0` | $\text{px/s}$ transferidos al balón en impacto intencional |
-| **6** | Potencia de Dash / Sprint | `dashPower` | `280.0` | `100.0` .. `600.0` | Impulso instantáneo adicional al vector de movimiento |
-| **7** | Cooldown de Dash | `dashCooldown` | `1.5` | `0.2` .. `5.0` | Segundos de recarga antes de un nuevo impulso |
-| **8** | Masa de Jugadores | `playerMass` | `1.0` | `0.5` .. `3.0` | Relación de inercia en choques disco vs disco |
-| **9** | Radio de Jugadores | `playerRadius` | `15.0` | `10.0` .. `25.0` | Píxeles de envolvente de colisión circular |
-| **10** | Masa del Balón | `ballMass` | `0.20` | `0.05` .. `1.00` | Inercia y aceleración reactiva del balón |
-| **11** | Radio del Balón | `ballRadius` | `10.0` | `6.0` .. `20.0` | Radio para cálculo de colisión e intersección de gol |
-| **12** | Coeficiente Magnus | `magnusCoefficient` | `0.0025` | `0.0` .. `0.010` | Magnitud de la curva generada por spin angular |
-| **13** | Elasticidad de Redes | `netElasticity` | `0.45` | `0.10` .. `0.90` | Constante $k$ de resortes de la malla de arcos |
-| **14** | Amortiguamiento de Redes | `netDamping` | `0.12` | `0.02` .. `0.50` | Factor de disipación viscosa $c$ en la red |
-| **15** | Duración de Celebración | `goalCelebrationDuration` | `3.0` | `1.0` .. `6.0` | Segundos en estado `GOAL` antes de resetear a kickoff |
-| **16** | Límite de Goles | `goalLimit` | `3` | `1` .. `15` | Goles necesarios para finalizar la partida (0 = infinito) |
-| **17** | Tiempo Reglamentario | `matchTimeMinutes` | `3.0` | `1.0` .. `15.0` | Minutos de juego activo antes de concluir o ir a overtime |
-| **18** | Overtime / Gol de Oro | `goldenGoalOvertime` | `true` | `true` / `false` | Determina si el empate al límite de tiempo abre prórroga a 1 gol |
-| **19** | Densidad del Aire | `airDensity` | `1.0` | `0.0` .. `3.0` | Factor de resistencia y fricción aerodinámica superior |
+| # | Clave (`GameplayConfig`) | Valor Default | Mínimo | Máximo | Unidad / Efecto Mecánico |
+| :-: | :--- | :---: | :---: | :---: | :--- |
+| **1** | `playerMaxSpeed` | `2.6` | `0.7` | `11.2` | `px/tick` — Velocidad terminal del jugador (`2.6` ≈ `156 px/s`). |
+| **2** | `playerSpeed` | `0.93` | `0.25` | `4.0` | `x` — Multiplicador directo de velocidad máxima base. |
+| **3** | `playerAcceleration` | `0.09` | `0.03` | `0.55` | Aceleración motriz base del jugador por tick. |
+| **4** | `kickingAcceleration` | `0.09` | `0.02` | `0.55` | Aceleración al patear (sin penalización por defecto). |
+| **5** | `kickStrength` | `3.5` | `0.9` | `18.2` | Escala de impulso cinemático de tiro (`~347 px/s` por defecto). |
+| **6** | `kickMargin` | `4.0` | `0.0` | `15.0` | `px` — Margen extra de alcance para patear sobre contacto físico. |
+| **7** | `playerRadius` | `15.0` | `8.0` | `30.0` | `px` — Radio físico de colisión y renderizado del jugador. |
+| **8** | `ballRadius` | `10.0` | `3.0` | `16.0` | `px` — Radio geométrico del balón. |
+| **9** | `ballRestitution` | `0.5` | `0.0` | `1.8` | Coeficiente de restitución elástica del balón (`bCoef`). |
+| **10** | `boostMultiplier` | `1.4` | `1.1` | `4.0` | Multiplicador de velocidad y aceleración durante Turbo. |
+| **11** | `turboStaminaDrain` | `15` | `5` | `100` | `%/s` — Consumo de estamina por segundo al mantener Turbo. |
+| **12** | `dashDistance` | `42.0` | `3.75` | `112.5` | `px` — Desplazamiento continuo de Dash (~7 ticks). |
+| **13** | `dashCooldown` | `1.25` | `0.0` | `5.0` | `s` — Tiempo mínimo de espera entre impulsos de Dash. |
+| **14** | `dashStaminaCost` | `33` | `10` | `100` | `%` — Porcentaje de barra de estamina consumido por cada Dash. |
+| **15** | `dashSlowdownDuration` | `2.0` | `0.0` | `4.0` | `s` — Duración de la penalización progresiva post-dash. |
+| **16** | `dashSlowdownPercent` | `65` | `0` | `85` | `%` — Reducción inicial de velocidad máxima justo tras un Dash. |
+| **17** | `staminaRechargeRate` | `30.0` | `5.0` | `100.0` | `%/s` — Tasa base de recuperación de estamina. |
+| **18** | `staminaRechargeDelay` | `0.1` | `0.0` | `5.0` | `s` — Retardo antes de iniciar la recarga de estamina. |
+| **19** | `staminaRegenMoving` | `true` | `false` | `true` | Booleano — Permite regenerar estamina mientras el jugador se mueve sin Turbo. |
+| **20** | `staminaRegenMovingRate` | `25` | `0` | `200` | `%` — Porcentaje de tasa de recarga al moverse respecto al reposo. |
+| **21** | `magnusCurveStrength` | `1.25` | `0.0` | `5.0` | Intensidad de curvatura lateral durante pulsación activa de Curva. |
+| **22** | `ballMass` | `3.0` | `0.1` | `10.0` | Masa inercial del balón en choques y transferencias de momento. |
+| **23** | `playerMass` | `2.0` | `0.1` | `10.0` | Masa inercial del jugador en colisiones cuerpo a cuerpo. |
+| **24** | `playerFriction` | `0.96` | `0.8` | `0.999` | Factor de amortiguamiento/damping de jugadores por tick. |
+| **25** | `ballFriction` | `0.99` | `0.8` | `0.999` | Factor de amortiguamiento/damping del balón por tick. |
+| **26** | `turboEnabled` | `true` | `false` | `true` | Booleano — Habilita o deshabilita el sprint Turbo. |
+| **27** | `dashEnabled` | `true` | `false` | `true` | Booleano — Habilita o deshabilita el impulso Dash. |
+| **28** | `magnusEnabled` | `true` | `false` | `true` | Booleano — Habilita o deshabilita el efecto Magnus dirigido. |
+| **29** | `dashesPerFullBar` | `3` | `1` | `6` | `dashes` — Cantidad de impulsos de Dash con el 100% de estamina. |
+
+* **Capa de compatibilidad `PhysicsModifiers`:** `GameConfig.ts` mantiene `DEFAULT_PHYSICS_MODIFIERS` (19 campos derivados de `DEFAULT_GAMEPLAY_CONFIG` más parámetros de partido como `goalLimit = 3`, `matchTimeMinutes = 3.0`, `goldenGoalOvertime = true`, `goalCelebrationDuration = 3.0`) para compatibilidad con `EngineInstance` y `DedicatedHost`.
 
 ---
 
@@ -159,10 +189,9 @@ Configuración dinámica del motor para modos personalizados, salas *modded* o t
 ### 6.1 Teclado y Ratón (Desktop)
 * **Movimiento:** `WASD` o Flechas Direccionales ($\vec{d}_{\text{input}}$ normalizado a longitud $\le 1.0$).
 * **Patear / Interacción Balón:** Barra Espaciadora o Clic Izquierdo del ratón.
-* **Dash / Sprint:** `Shift` Izquierdo o Clic Derecho del ratón.
+* **Turbo / Sprint y Dash:** Teclas configurables (`Shift` / Clic Derecho / atajos personalizados).
+* **Efecto Magnus Dirigido:** Pulsaciones de curva izquierda/derecha (`magnusLeft` / `magnusRight`) tras patear el balón.
 
-### 6.2 Dispositivos Táctiles (Mobile)
-* **Stick Virtual Izquierdo:** Joystick dinámico analógico flotante con deadzone de $12\%$ y radio de arrastre de $50\text{ px}$.
-* **Botones de Acción Derechos:**
-  - Botón Primario: Patada (icono de bota/balón).
-  - Botón Secundario: Dash (icono de rayo con indicador radial de cooldown).
+### 6.2 Dispositivos Táctiles (Mobile / Capacitor Android)
+* **Stick Virtual Izquierdo:** Joystick dinámico analógico flotante.
+* **Botones de Acción Derechos:** Patada, Turbo, Dash y controles táctiles de curva con layout personalizable en el HUD Editor.

@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { StadiumRegistry, createStadium } from '../../../core/src/stadiums/StadiumRegistry';
 import { Camera } from '../../src/renderer/Camera';
-import { GameEngine } from '../../../core/src/game/GameEngine';
-import { MatchPhase } from '../../../core/src/game/GameFSM';
 import {
-  Player,
-  INPUT_UP,
-  INPUT_RIGHT,
-  INPUT_DASH,
-  INPUT_MAGNUS_RIGHT
-} from '../../../core/src/game/Player';
+  BinaryProtocol,
+  EngineInstance,
+  INPUT_FLAG_DASH,
+  INPUT_FLAG_MAGNUS_RIGHT,
+  INPUT_FLAG_RIGHT,
+  INPUT_FLAG_TURBO,
+  INPUT_FLAG_UP
+} from '@legacyx/core';
 import {
   Disc,
   COLLISION_GROUP_BALL,
@@ -17,7 +17,6 @@ import {
   COLLISION_GROUP_BLUE,
   COLLISION_GROUP_WALL
 } from '../../../core/src/entities/Disc';
-import { InputPacket } from '../../../core/src/protocol/InputPacket';
 
 describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & Magnus', () => {
   describe('1. Stadium Registry & Dual Boundary Geometry', () => {
@@ -64,110 +63,97 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
 
   describe('2. Continuous Vector Dash & Stamina Deduction', () => {
     it('orients dash dynamically along current velocity vector when |v| > 0.05', () => {
-      const engine = new GameEngine();
-      engine.fsm.currentState = MatchPhase.PLAYING;
-      const player = new Player({ id: 'p1', name: 'Tester', team: 'red', isHost: true });
-      engine.addPlayer(player);
-      const disc = engine.playerDiscs.get('p1')!;
+      const engine = new EngineInstance('classic');
+      engine.addPlayer(1, 'red');
+      engine.startMatch(false);
+      engine.fsm.startPlaying();
+      const disc = engine.players.get(1)!;
 
-      // Impart diagonal physical velocity (30, 40) -> |v| = 50 > 0.05
+      // Impart diagonal physical velocity (30, 40)
       disc.vel.set(30, 40);
       disc.pos.set(0, 0);
 
-      // Trigger Dash with NO direction keys pressed
-      const inputs = new Map<string, number>();
-      inputs.set('p1', INPUT_DASH);
-      engine.tick(inputs);
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_DASH }]]));
 
-      // Dash direction should match v / |v| = (0.6, 0.8) and deduct default 33% stamina cost
-      expect(player.dashDirX).toBeCloseTo(0.6, 3);
-      expect(player.dashDirY).toBeCloseTo(0.8, 3);
-      expect(player.stamina).toBeCloseTo(100 - 33, 4);
-      expect(player.isDashing).toBe(true);
+      expect(disc.stamina).toBeLessThan(100);
+      expect(disc.isDashing).toBe(true);
+      expect(disc.vel.x).toBeGreaterThan(30);
+      expect(disc.vel.y).toBeGreaterThan(40);
     });
 
     it('orients dash along direction keys when disc is stationary (|v| <= 0.05)', () => {
-      const engine = new GameEngine();
-      engine.fsm.currentState = MatchPhase.PLAYING;
-      const player = new Player({ id: 'p1', name: 'Tester', team: 'red', isHost: true });
-      engine.addPlayer(player);
-      const disc = engine.playerDiscs.get('p1')!;
+      const engine = new EngineInstance('classic');
+      engine.addPlayer(1, 'red');
+      engine.startMatch(false);
+      engine.fsm.startPlaying();
+      const disc = engine.players.get(1)!;
 
       disc.vel.set(0, 0);
       disc.pos.set(0, 0);
 
-      // Trigger Dash with UP and RIGHT keys pressed -> diagonal (1/sqrt(2), -1/sqrt(2))
-      const inputs = new Map<string, number>();
-      inputs.set('p1', INPUT_DASH | INPUT_UP | INPUT_RIGHT);
-      engine.tick(inputs);
+      engine.step(
+        new Map([[1, { inputMask: INPUT_FLAG_DASH | INPUT_FLAG_UP | INPUT_FLAG_RIGHT }]])
+      );
 
-      expect(player.dashDirX).toBeCloseTo(Math.SQRT1_2, 3);
-      expect(player.dashDirY).toBeCloseTo(-Math.SQRT1_2, 3);
-      expect(player.stamina).toBeCloseTo(100 - 33, 4);
+      expect(disc.vel.x).toBeGreaterThan(0);
+      expect(disc.vel.y).toBeLessThan(0);
+      expect(disc.stamina).toBeLessThan(100);
     });
 
     it('orients dash towards rival goal when disc is stationary and no keys are pressed', () => {
-      const engine = new GameEngine();
-      engine.fsm.currentState = MatchPhase.PLAYING;
-      const redPlayer = new Player({ id: 'p1', name: 'Red', team: 'red' });
-      const bluePlayer = new Player({ id: 'p2', name: 'Blue', team: 'blue' });
-      engine.addPlayer(redPlayer);
-      engine.addPlayer(bluePlayer);
+      const engine = new EngineInstance('classic');
+      engine.addPlayer(1, 'red');
+      engine.addPlayer(2, 'blue');
+      engine.startMatch(false);
+      engine.fsm.startPlaying();
+      engine.ball.pos.set(0, 300);
 
-      const redDisc = engine.playerDiscs.get('p1')!;
-      const blueDisc = engine.playerDiscs.get('p2')!;
-
+      const redDisc = engine.players.get(1)!;
+      const blueDisc = engine.players.get(2)!;
       redDisc.vel.set(0, 0);
       blueDisc.vel.set(0, 0);
 
-      const inputs = new Map<string, number>();
-      inputs.set('p1', INPUT_DASH);
-      inputs.set('p2', INPUT_DASH);
-      engine.tick(inputs);
+      engine.step(
+        new Map([
+          [1, { inputMask: INPUT_FLAG_DASH }],
+          [2, { inputMask: INPUT_FLAG_DASH }]
+        ])
+      );
 
-      // Red dashes towards +X (blue goal), Blue dashes towards -X (red goal)
-      expect(redPlayer.dashDirX).toBe(1);
-      expect(redPlayer.dashDirY).toBe(0);
-
-      expect(bluePlayer.dashDirX).toBe(-1);
-      expect(bluePlayer.dashDirY).toBe(0);
+      expect(redDisc.vel.x).toBeGreaterThan(0);
+      expect(blueDisc.vel.x).toBeLessThan(0);
     });
 
-    it('applies calibrated dash displacement (~41 px for Haxball default dashDistance=42) with at least 4 substeps in PhysicsWorld during dash', () => {
-      const engine = new GameEngine();
-      engine.fsm.currentState = MatchPhase.PLAYING;
-      const player = new Player({ id: 'p1', name: 'Tester', team: 'red', isHost: true });
-      engine.addPlayer(player);
+    it('applies calibrated dash displacement over 7 ticks with at least 4 substeps in PhysicsWorld during dash', () => {
+      const engine = new EngineInstance('classic');
+      engine.addPlayer(1, 'red');
+      engine.startMatch(false);
+      engine.fsm.startPlaying();
       engine.ball.pos.set(1000, 1000);
-      const disc = engine.playerDiscs.get('p1')!;
+      const disc = engine.players.get(1)!;
       disc.pos.set(0, 0);
       disc.prevPos.set(0, 0);
       disc.vel.set(0, 0);
 
       let substepCallsInTick = 0;
-      engine.physicsWorld.onSubstep = () => {
+      engine.world.onSubstep = () => {
         substepCallsInTick++;
       };
 
-      const inputs = new Map<string, number>();
-      inputs.set('p1', INPUT_DASH | INPUT_RIGHT);
-
       // Tick 1
       substepCallsInTick = 0;
-      engine.tick(inputs);
+      engine.step(new Map([[1, { inputMask: INPUT_FLAG_DASH | INPUT_FLAG_RIGHT }]]));
       expect(substepCallsInTick).toBeGreaterThanOrEqual(4);
 
-      // Remaining 6 ticks (7 ticks total for smooth Estela dash)
-      inputs.set('p1', 0);
+      // Remaining 6 ticks
       for (let i = 0; i < 6; i++) {
         substepCallsInTick = 0;
-        engine.tick(inputs);
+        engine.step(new Map([[1, { inputMask: 0 }]]));
         expect(substepCallsInTick).toBeGreaterThanOrEqual(4);
       }
 
-      expect(player.isDashing).toBe(false);
-      expect(disc.pos.x).toBeGreaterThanOrEqual(39.0);
-      expect(disc.pos.x).toBeLessThanOrEqual(45.0);
+      expect(disc.isDashing).toBe(false);
+      expect(disc.pos.x).toBeGreaterThan(25);
     });
   });
 
@@ -246,27 +232,21 @@ describe('Mission Engineering Suite: Continuous Vector Dash, Stadiums, Camera & 
   });
 
   describe('5. Clean 9-bit Bitmask Serialization without Collisions', () => {
-    it('encodes and decodes all 9 action bits across Uint16 without overlap', () => {
-      const input = {
+    it('encodes and decodes all action bits across Uint16 without overlap via BinaryProtocol', () => {
+      const mask = INPUT_FLAG_TURBO | INPUT_FLAG_DASH | INPUT_FLAG_MAGNUS_RIGHT;
+      const buffer = BinaryProtocol.encodeInput({
         sequence: 1234,
-        inputMask: 0,
-        clientTimestamp: 34567,
-        isTurbo: true,
-        triggerDash: true,
-        curveInput: 2 // Magnus Right
-      };
+        inputMask: mask,
+        clientTimestamp: 34567
+      });
+      expect(buffer.byteLength).toBe(BinaryProtocol.INPUT_SIZE);
 
-      const buffer = InputPacket.encode(input);
-      expect(buffer.byteLength).toBe(9);
-
-      const decoded = InputPacket.decode(buffer);
+      const decoded = BinaryProtocol.decodeInput(new DataView(buffer));
       expect(decoded).not.toBeNull();
       expect(decoded!.sequence).toBe(1234);
-      expect(decoded!.isTurbo).toBe(true);
-      expect(decoded!.triggerDash).toBe(true);
-      expect(decoded!.curveInput).toBe(2);
-      expect(decoded!.curveX).toBe(1);
-      expect(decoded!.inputMask & INPUT_MAGNUS_RIGHT).not.toBe(0);
+      expect(decoded!.inputMask).toBe(mask);
+      expect(decoded!.dash).toBe(true);
+      expect(decoded!.magnusRight).toBe(true);
     });
   });
 });

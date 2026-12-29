@@ -8,7 +8,6 @@ import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import IntroVideoOverlay from '../../src/ui/components/IntroVideoOverlay.svelte';
 import Gatekeeper from '../../src/ui/screens/Gatekeeper.svelte';
 import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
-import PostMatchCarousel from '../../src/ui/hud/PostMatchCarousel.svelte';
 
 describe('Mobile & Android 6-goal regression suite', () => {
   beforeEach(() => {
@@ -67,7 +66,7 @@ describe('Mobile & Android 6-goal regression suite', () => {
     expect(resolveApiUrl('https://other.example/x')).toBe('https://other.example/x');
   });
 
-  it('Goal 6: Mobile Stats in TeamSelectModal and PostMatchCarousel render interactive team tabs', async () => {
+  it('Goal 6: Mobile Stats in TeamSelectModal renders interactive team tabs', async () => {
     const redPlayer = {
       nickname: 'RojoUno',
       goals: 2,
@@ -114,14 +113,5 @@ describe('Mobile & Android 6-goal regression suite', () => {
       0
     );
     teamSelectView.unmount();
-
-    const carouselView = render(PostMatchCarousel);
-    const pmTabs = carouselView.container.querySelector('.stats-mobile-team-tabs');
-    expect(pmTabs).not.toBeNull();
-    const pmTabButtons = pmTabs!.querySelectorAll('button');
-    expect(pmTabButtons.length).toBeGreaterThanOrEqual(2);
-    await fireEvent.click(pmTabButtons[1]!);
-    expect(carouselView.container.querySelectorAll('.is-mobile-hidden').length).toBeGreaterThan(0);
-    carouselView.unmount();
   });
 });
