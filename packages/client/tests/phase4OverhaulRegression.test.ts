@@ -205,7 +205,11 @@ describe('Phase 4 Overhaul Regression Suite', () => {
     expect(hudSrc).toContain('top-left-cluster');
     expect(hudSrc).toContain('chat-width-resize-handle');
 
-    const teamSrc = readClientSrc('ui/modals/TeamSelectModal.svelte');
+    const teamSrc = [
+      readClientSrc('ui/modals/TeamSelectModal.svelte'),
+      readClientSrc('ui/modals/team-select/TeamMobileChatSlide.svelte'),
+      readClientSrc('ui/modals/team-select/TeamSelectModal.css')
+    ].join('\n');
     expect(teamSrc).toContain('hideChannelTabs={true}');
     expect(teamSrc).toContain('channelOverride={mobileChatTab}');
     expect(teamSrc).toContain('chatStore.selectLobbyChannel(tab)');

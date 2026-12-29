@@ -2489,31 +2489,6 @@ class GameUIStore {
   constructor() {
     this.refreshDeviceEnvironment();
     this.loadPersistedState();
-    void import('./userProfile.svelte.js')
-      .then((mod) => {
-        if (mod?.userProfile && !this._authReader) {
-          this._authReader = () =>
-            Boolean(mod.userProfile.isAuthenticated && !mod.userProfile.isGuest);
-        }
-        if (mod?.userProfile && !this._profileReader) {
-          this._profileReader = () => ({
-            id: mod.userProfile.id || null,
-            isGuest: Boolean(mod.userProfile.isGuest),
-            avatarUrl: mod.userProfile.isGuest ? null : mod.userProfile.avatarUrl,
-            avatarPresetId: mod.userProfile.avatarPresetId || 'preset_cyber_01',
-            frameId: mod.userProfile.isGuest
-              ? 'frame_default'
-              : mod.userProfile.equippedFrameId || 'frame_default',
-            tagId: mod.userProfile.isGuest ? null : (mod.userProfile.equippedTagId ?? null),
-            level: mod.userProfile.isGuest ? 1 : mod.userProfile.level,
-            prestige: mod.userProfile.isGuest ? 0 : mod.userProfile.prestige,
-            turboSkinId: mod.userProfile.equippedTurboId || 'turbo_classic',
-            magnusSkinId: mod.userProfile.equippedMagnusId || 'magnus_cyan',
-            goalExplosionId: mod.userProfile.equippedExplosionId || 'explosion_cyber_wave'
-          });
-        }
-      })
-      .catch(() => {});
     if (typeof window !== 'undefined') {
       this.initSignaling();
     }

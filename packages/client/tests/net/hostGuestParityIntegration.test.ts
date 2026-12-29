@@ -28,7 +28,26 @@ import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 
 const CLIENT_SRC_DIR = resolve(import.meta.dirname, '../../src');
 
+const PLAY_SHELL_CONTROLLERS = [
+  'ui/PlayShell.svelte',
+  'controllers/PlayGameSessionController.ts',
+  'controllers/PlayOAuthBridgeController.ts',
+  'controllers/PlayShellRuntimeController.ts',
+  'controllers/play/playSessionContext.ts',
+  'controllers/play/PlayHostEventsController.ts',
+  'controllers/play/PlayInputController.ts',
+  'controllers/play/PlayMatchLifecycleController.ts',
+  'controllers/play/PlayNetworkSyncController.ts',
+  'controllers/play/PlayRenderLoopController.ts',
+  'controllers/play/PlayViewportLayoutController.ts'
+];
+
 function readClientFile(relPath: string): string {
+  if (relPath === 'ui/PlayShell.svelte') {
+    return PLAY_SHELL_CONTROLLERS.map((p) => readFileSync(resolve(CLIENT_SRC_DIR, p), 'utf8')).join(
+      '\n'
+    );
+  }
   return readFileSync(resolve(CLIENT_SRC_DIR, relPath), 'utf8');
 }
 
