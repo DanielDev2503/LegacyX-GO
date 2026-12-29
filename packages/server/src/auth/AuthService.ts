@@ -1694,16 +1694,26 @@ export class AuthService {
     const headers = this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey && !accessToken));
     const uid = encodeURIComponent(profile.id);
     try {
-      const res = await fetch(
-        `${this.supabaseUrl}/rest/v1/friendships?or=(requester_id.eq.${uid},addressee_id.eq.${uid})&select=id,requester_id,addressee_id,status,created_at`,
-        { headers }
-      );
-      if (!res.ok) {
+      const [res, blocksRes] = await Promise.all([
+        fetch(
+          `${this.supabaseUrl}/rest/v1/friendships?or=(requester_id.eq.${uid},addressee_id.eq.${uid})&select=id,requester_id,addressee_id,status,created_at`,
+          { headers }
+        ),
+        fetch(
+          `${this.supabaseUrl}/rest/v1/user_blocks?blocker_id=eq.${uid}&select=blocked_id,created_at`,
+          { headers }
+        )
+      ]);
+      if (!res.ok || !blocksRes.ok) {
         return { success: false, friends: [], incomingRequests: [], outgoingRequests: [], blockedUsers: [], error: 'No disponible.' };
       }
       const rows = (await res.json()) as Array<{ id: string; requester_id: string; addressee_id: string; status: string }>;
+      const blockRows = (await blocksRes.json()) as Array<{ blocked_id: string; created_at?: string }>;
       const otherIds = Array.from(
-        new Set(rows.map((r) => (r.requester_id === profile.id ? r.addressee_id : r.requester_id)))
+        new Set([
+          ...rows.map((r) => (r.requester_id === profile.id ? r.addressee_id : r.requester_id)),
+          ...blockRows.map((b) => b.blocked_id)
+        ])
       );
       const profileMap = new Map<string, any>();
       if (otherIds.length > 0) {
@@ -1751,9 +1761,13 @@ export class AuthService {
           } else {
             outgoingRequests.push({ friendshipId: r.id, userId: otherId, username });
           }
-        } else if (r.status === 'blocked' && r.requester_id === profile.id) {
-          blockedUsers.push({ userId: otherId, username });
         }
+      }
+
+      for (const b of blockRows) {
+        const p = profileMap.get(b.blocked_id);
+        const username = p?.username || 'Jugador';
+        blockedUsers.push({ userId: b.blocked_id, username });
       }
 
       return { success: true, friends, incomingRequests, outgoingRequests, blockedUsers };
@@ -1838,7 +1852,7 @@ export class AuthService {
     if (!prof) return { success: false, error: 'No autenticado.' };
     try {
       const res = await fetch(
-        `${this.supabaseUrl}/rest/v1/friendships?requester_id=eq.${encodeURIComponent(prof.id)}&addressee_id=eq.${encodeURIComponent(targetUserId)}&status=eq.blocked`,
+        `${this.supabaseUrl}/rest/v1/user_blocks?blocker_id=eq.${encodeURIComponent(prof.id)}&blocked_id=eq.${encodeURIComponent(targetUserId)}`,
         {
           method: 'DELETE',
           headers: this.buildHeaders(accessToken, Boolean(this.serviceRoleKey))
