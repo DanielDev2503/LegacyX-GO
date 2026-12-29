@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { createHttpServer, registry } from '../src/index.js';
+import { createHttpServer, registry, LruCache, getHttpCacheStats } from '../src/index.js';
 import { DedicatedHost } from '../src/headless/DedicatedHost.js';
 
 function requestRaw(
@@ -330,5 +330,221 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
 
     host.unregisterPlayer('human-2');
     expect(host.getBotCount()).toBe(4);
+  });
+
+  it('serves cached br, gzip, and raw SSR HTML with identical content and deduplicates concurrent cold misses', async () => {
+    const [brRes, gzRes, rawRes, brRes2] = await Promise.all([
+      requestRaw(port, '/juegos-como-haxball', { 'Accept-Encoding': 'br, gzip' }),
+      requestRaw(port, '/juegos-como-haxball', { 'Accept-Encoding': 'gzip' }),
+      requestRaw(port, '/juegos-como-haxball'),
+      requestRaw(port, '/juegos-como-haxball', { 'Accept-Encoding': 'br' })
+    ]);
+
+    expect(brRes.status).toBe(200);
+    expect(brRes.headers['content-encoding']).toBe('br');
+    expect(brRes.headers['vary']).toMatch(/accept-encoding/i);
+    expect(brRes.headers['cache-control']).toBe('no-cache, must-revalidate');
+
+    expect(gzRes.status).toBe(200);
+    expect(gzRes.headers['content-encoding']).toBe('gzip');
+    expect(gzRes.headers['vary']).toMatch(/accept-encoding/i);
+
+    expect(rawRes.status).toBe(200);
+    expect(rawRes.headers['content-encoding']).toBeUndefined();
+    expect(rawRes.headers['vary']).toMatch(/accept-encoding/i);
+
+    const decodedBr = zlib.brotliDecompressSync(brRes.body).toString('utf8');
+    const decodedBr2 = zlib.brotliDecompressSync(brRes2.body).toString('utf8');
+    const decodedGz = zlib.gunzipSync(gzRes.body).toString('utf8');
+    const decodedRaw = rawRes.body.toString('utf8');
+
+    expect(decodedBr).toBe(decodedRaw);
+    expect(decodedBr2).toBe(decodedRaw);
+    expect(decodedGz).toBe(decodedRaw);
+    expect(decodedRaw).toContain('Juegos como HaxBall');
+    expect(decodedRaw).toContain('Guía SSR HaxBall');
+  });
+
+  it('bypasses static SSR cache for dynamic /room/:id routes so live player count updates immediately', async () => {
+    const liveRoom = registry.createRoom('host-live-og-test', {
+      name: 'Copa Live 3v3',
+      stadiumId: 'grande',
+      maxPlayers: 6,
+      roomType: 'casual'
+    });
+
+    try {
+      const firstBr = await requestRaw(port, `/room/${liveRoom.id}`, { 'Accept-Encoding': 'br' });
+      expect(firstBr.status).toBe(200);
+      expect(firstBr.headers['content-encoding']).toBe('br');
+      const firstHtml = zlib.brotliDecompressSync(firstBr.body).toString('utf8');
+      expect(firstHtml).toContain('Copa Live 3v3');
+      expect(firstHtml).toContain('1/6 jugadores');
+
+      const joinRes = registry.joinRoom('guest-live-og-test', liveRoom.id);
+      expect(joinRes.ok).toBe(true);
+
+      const secondBr = await requestRaw(port, `/room/${liveRoom.id}`, { 'Accept-Encoding': 'br' });
+      expect(secondBr.status).toBe(200);
+      expect(secondBr.headers['content-encoding']).toBe('br');
+      const secondHtml = zlib.brotliDecompressSync(secondBr.body).toString('utf8');
+      expect(secondHtml).toContain('2/6 jugadores');
+
+      const secondGz = await requestRaw(port, `/room/${liveRoom.id}`, { 'Accept-Encoding': 'gzip' });
+      expect(secondGz.status).toBe(200);
+      expect(secondGz.headers['content-encoding']).toBe('gzip');
+      expect(zlib.gunzipSync(secondGz.body).toString('utf8')).toContain('2/6 jugadores');
+    } finally {
+      registry.leaveRoom('guest-live-og-test');
+      registry.removeRoom(liveRoom.id);
+    }
+  });
+
+  it('shares a single cached 404 entry across arbitrary unknown URLs without growing SSR cache', async () => {
+    // Prime one unknown 404 route first
+    const first404 = await requestRaw(port, '/unknown-crawler-seed-0', { 'Accept-Encoding': 'br' });
+    expect(first404.status).toBe(404);
+    expect(first404.headers['content-encoding']).toBe('br');
+    expect(zlib.brotliDecompressSync(first404.body).toString('utf8')).toContain('noindex, nofollow');
+
+    const sizeAfterFirst404 = getHttpCacheStats().ssrHtmlSize;
+
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) =>
+        requestRaw(port, `/random-crawler-probe-${i}-xyz`, {
+          'Accept-Encoding': i % 2 === 0 ? 'br' : 'gzip'
+        })
+      )
+    );
+
+    for (let i = 0; i < results.length; i++) {
+      const res = results[i]!;
+      expect(res.status).toBe(404);
+      const html =
+        i % 2 === 0
+          ? zlib.brotliDecompressSync(res.body).toString('utf8')
+          : zlib.gunzipSync(res.body).toString('utf8');
+      expect(html).toContain('noindex, nofollow');
+    }
+
+    expect(getHttpCacheStats().ssrHtmlSize).toBe(sizeAfterFirst404);
+  });
+
+  it('invalidates cached SSR HTML when index.html or ssr-bodies.json mtimeMs changes', async () => {
+    const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacyx-ssr-mtime-'));
+    const indexPath = path.join(isolatedDir, 'index.html');
+    const ssrBodiesPath = path.join(isolatedDir, 'ssr-bodies.json');
+
+    const makeHtml = (version: string) => `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="x-template-version" content="${version}" />
+    <title>Default Title</title>
+    <meta name="description" content="Default desc" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.legacyxgo.com/" />
+    <!-- hreflang-start --><!-- hreflang-end -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Default OG" />
+    <meta property="og:description" content="Default OG desc" />
+    <meta property="og:url" content="https://www.legacyxgo.com/" />
+    <meta property="og:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
+    <meta property="og:locale" content="es_ES" />
+    <meta name="twitter:title" content="Default TW" />
+    <meta name="twitter:description" content="Default TW desc" />
+    <meta name="twitter:image" content="https://www.legacyxgo.com/og-legacyxgo.png" />
+    <script type="application/ld+json" id="ld-json-primary">{}</script>
+  </head>
+  <body>
+    <!-- ssr-body-start --><h1>LegacyX-GO</h1><!-- ssr-body-end -->
+    ${'<!-- pad -->'.repeat(40)}
+  </body>
+</html>`;
+
+    fs.writeFileSync(indexPath, makeHtml('v1'), 'utf8');
+    fs.writeFileSync(
+      ssrBodiesPath,
+      JSON.stringify({ '/acerca-de': '<div class="ssr-shell"><h1>Acerca v1</h1></div>' }),
+      'utf8'
+    );
+
+    const isolatedServer = createHttpServer(isolatedDir);
+    let isolatedPort = 0;
+    await new Promise<void>((resolve) => {
+      isolatedServer.listen(0, '127.0.0.1', () => {
+        const addr = isolatedServer.address();
+        isolatedPort = typeof addr === 'object' && addr ? addr.port : 0;
+        resolve();
+      });
+    });
+
+    try {
+      const res1 = await requestRaw(isolatedPort, '/acerca-de', { 'Accept-Encoding': 'br' });
+      expect(res1.status).toBe(200);
+      const html1 = zlib.brotliDecompressSync(res1.body).toString('utf8');
+      expect(html1).toContain('content="v1"');
+      expect(html1).toContain('Acerca v1');
+
+      // Update index.html and bump mtime
+      fs.writeFileSync(indexPath, makeHtml('v2'), 'utf8');
+      const nextIndexTime = new Date(Date.now() + 5_000);
+      fs.utimesSync(indexPath, nextIndexTime, nextIndexTime);
+
+      const res2 = await requestRaw(isolatedPort, '/acerca-de', { 'Accept-Encoding': 'br' });
+      expect(res2.status).toBe(200);
+      const html2 = zlib.brotliDecompressSync(res2.body).toString('utf8');
+      expect(html2).toContain('content="v2"');
+      expect(html2).toContain('Acerca v1');
+
+      // Update ssr-bodies.json and bump mtime
+      fs.writeFileSync(
+        ssrBodiesPath,
+        JSON.stringify({ '/acerca-de': '<div class="ssr-shell"><h1>Acerca v2</h1></div>' }),
+        'utf8'
+      );
+      const nextBodiesTime = new Date(Date.now() + 10_000);
+      fs.utimesSync(ssrBodiesPath, nextBodiesTime, nextBodiesTime);
+
+      const res3 = await requestRaw(isolatedPort, '/acerca-de', { 'Accept-Encoding': 'gzip' });
+      expect(res3.status).toBe(200);
+      const html3 = zlib.gunzipSync(res3.body).toString('utf8');
+      expect(html3).toContain('content="v2"');
+      expect(html3).toContain('Acerca v2');
+    } finally {
+      await new Promise<void>((resolve) => isolatedServer.close(() => resolve()));
+      fs.rmSync(isolatedDir, { recursive: true, force: true });
+    }
+  });
+
+  it('evicts only the least recently used entry on LruCache overflow and refreshes order on hit', () => {
+    const cache = new LruCache<string, number>(3);
+    cache.set('a', 1);
+    cache.set('b', 2);
+    cache.set('c', 3);
+
+    // Hit 'a' so 'b' becomes the oldest entry
+    expect(cache.get('a')).toBe(1);
+
+    // Insert 'd' -> only 'b' should be evicted
+    cache.set('d', 4);
+    expect(cache.size).toBe(3);
+    expect(cache.has('b')).toBe(false);
+    expect(cache.get('a')).toBe(1);
+    expect(cache.get('c')).toBe(3);
+    expect(cache.get('d')).toBe(4);
+
+    // Update existing 'c' -> should not evict anything
+    cache.set('c', 30);
+    expect(cache.size).toBe(3);
+    expect(cache.get('c')).toBe(30);
+
+    // Now order is a (oldest), d, c -> inserting 'e' evicts only 'a'
+    cache.set('e', 5);
+    expect(cache.size).toBe(3);
+    expect(cache.has('a')).toBe(false);
+    expect(cache.get('d')).toBe(4);
+    expect(cache.get('c')).toBe(30);
+    expect(cache.get('e')).toBe(5);
   });
 });

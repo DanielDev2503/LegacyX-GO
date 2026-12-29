@@ -1357,6 +1357,7 @@ class GameUIStore {
   public realPing = $state<number | null>(null);
   public onlineUsersCount = $state<number>(1);
   public signaling: SignalingClient | null = null;
+  private boundSignalingClient: SignalingClient | null = null;
   public createRoomTeamsLocked = $state<boolean>(false);
   public isPracticeMode = $state<boolean>(false);
   public isTutorialMode = $state<boolean>(false);
@@ -2444,55 +2445,69 @@ class GameUIStore {
     }
   }
 
+  private readonly handleSignalingRoomPingResult = (roomId: string, pingMs: number): void => {
+    if (pingMs > 0) {
+      this.updateRoomHoverPing(roomId, pingMs);
+    }
+  };
+
+  private readonly handleSignalingTelemetry = (data: { pingMs: number | null; onlineCount: number }): void => {
+    this.realPing = data.pingMs;
+    if (typeof data.onlineCount === 'number') {
+      this.onlineUsersCount = data.onlineCount;
+    }
+  };
+
+  private readonly handleSignalingRoomList = (data: { rooms?: Array<any>; onlineCount?: number }): void => {
+    if (typeof data.onlineCount === 'number') {
+      this.onlineUsersCount = data.onlineCount;
+    }
+    if (Array.isArray(data.rooms)) {
+      const previousPings = new Map(this.rooms.map((rm) => [rm.id, rm.ping]));
+      this.rooms = data.rooms.map((r: any) => {
+        const id = r.id || `R-${Math.random().toString(36).substring(2, 6)}`;
+        const prevPing = previousPings.get(id) ?? 0;
+        const livePing = typeof r.ping === 'number' && r.ping > 0 ? Math.round(r.ping) : prevPing;
+        return {
+          id,
+          name: r.name || 'Sala Pública',
+          playersCount: r.playerCount ?? r.playersCount ?? 1,
+          maxPlayers: Math.min(30, Math.max(2, r.maxPlayers ?? 12)),
+          ping: livePing,
+          hostPingMs: typeof r.hostPingMs === 'number' ? r.hostPingMs : undefined,
+          countryCode: r.countryCode || 'UN',
+          roomType: r.roomType === 'ranked' ? 'ranked' : 'casual',
+          isPrivate: Boolean(r.isPrivate ?? r.hasPassword),
+          stadium: r.stadiumId || r.stadium || 'AF 3v3',
+          timeLimit: r.timeLimit,
+          scoreLimit: r.scoreLimit
+        };
+      });
+    }
+  };
+
   public initSignaling(client: SignalingClient = sharedSignaling): void {
     if (typeof window === 'undefined') return;
     this.signaling = client;
 
-    client.onRoomPingResult = (roomId: string, pingMs: number) => {
-      if (pingMs > 0) {
-        this.updateRoomHoverPing(roomId, pingMs);
+    if (this.boundSignalingClient !== client) {
+      if (this.boundSignalingClient) {
+        this.boundSignalingClient.off('telemetry', this.handleSignalingTelemetry);
+        this.boundSignalingClient.off('room_list', this.handleSignalingRoomList);
+        this.boundSignalingClient.off('ROOM_LIST', this.handleSignalingRoomList);
+        if (this.boundSignalingClient.onRoomPingResult === this.handleSignalingRoomPingResult) {
+          this.boundSignalingClient.onRoomPingResult = null;
+        }
       }
-    };
 
-    client.on('telemetry', (data: { pingMs: number | null; onlineCount: number }) => {
-      this.realPing = data.pingMs;
-      if (typeof data.onlineCount === 'number') {
-        this.onlineUsersCount = data.onlineCount;
-      }
-    });
+      client.onRoomPingResult = this.handleSignalingRoomPingResult;
+      client.on('telemetry', this.handleSignalingTelemetry);
+      client.on('room_list', this.handleSignalingRoomList);
+      client.on('ROOM_LIST', this.handleSignalingRoomList);
+      this.boundSignalingClient = client;
+    }
 
-    const onRoomList = (data: { rooms?: Array<any>; onlineCount?: number }) => {
-      if (typeof data.onlineCount === 'number') {
-        this.onlineUsersCount = data.onlineCount;
-      }
-      if (Array.isArray(data.rooms)) {
-        const previousPings = new Map(this.rooms.map((rm) => [rm.id, rm.ping]));
-        this.rooms = data.rooms.map((r: any) => {
-          const id = r.id || `R-${Math.random().toString(36).substring(2, 6)}`;
-          const prevPing = previousPings.get(id) ?? 0;
-          const livePing = typeof r.ping === 'number' && r.ping > 0 ? Math.round(r.ping) : prevPing;
-          return {
-            id,
-            name: r.name || 'Sala Pública',
-            playersCount: r.playerCount ?? r.playersCount ?? 1,
-            maxPlayers: Math.min(30, Math.max(2, r.maxPlayers ?? 12)),
-            ping: livePing,
-            hostPingMs: typeof r.hostPingMs === 'number' ? r.hostPingMs : undefined,
-            countryCode: r.countryCode || 'UN',
-            roomType: r.roomType === 'ranked' ? 'ranked' : 'casual',
-            isPrivate: Boolean(r.isPrivate ?? r.hasPassword),
-            stadium: r.stadiumId || r.stadium || 'AF 3v3',
-            timeLimit: r.timeLimit,
-            scoreLimit: r.scoreLimit
-          };
-        });
-      }
-    };
-
-    client.on('room_list', onRoomList);
-    client.on('ROOM_LIST', onRoomList);
-
-    if (!client.isConnected) {
+    if (!client.isConnected || !client.isOpen()) {
       client.ensureConnected().catch(() => {
         // Fallback silently if offline
       });
@@ -2501,15 +2516,14 @@ class GameUIStore {
 
   public updateRoomHoverPing(roomId: string, ping: number): void {
     const cleanPing = Math.max(1, Math.round(ping));
-    const idx = this.rooms.findIndex((r) => r.id === roomId);
-    if (idx !== -1) {
-      this.rooms[idx] = { ...this.rooms[idx]!, ping: cleanPing };
-    }
+    const room = this.rooms.find((r) => r.id === roomId);
+    if (!room || room.ping === cleanPing) return;
+    room.ping = cleanPing;
   }
 
   public refreshRooms(): void {
     if (!this.signaling || !this.signaling.isOpen()) {
-      this.initSignaling();
+      this.initSignaling(this.signaling ?? sharedSignaling);
     } else {
       this.signaling.requestRooms();
       this.signaling.measurePing();
@@ -4585,15 +4599,22 @@ class GameUIStore {
     this.navigateTo('IN_GAME');
   }
 
-  public get filteredRooms(): RoomInfo[] {
+  private _filteredRooms = $derived.by<RoomInfo[]>(() => {
+    const lockedOnly = this.filterLockedOnly;
+    const rawQuery = this.roomFilterQuery;
+    const hasQuery = rawQuery.trim().length > 0;
+    const q = hasQuery ? rawQuery.toLowerCase() : '';
     return this.rooms.filter((room) => {
-      if (this.filterLockedOnly && !room.isPrivate) return false;
-      if (this.roomFilterQuery.trim().length > 0) {
-        const q = this.roomFilterQuery.toLowerCase();
+      if (lockedOnly && !room.isPrivate) return false;
+      if (hasQuery) {
         return room.name.toLowerCase().includes(q) || room.id.toLowerCase().includes(q);
       }
       return true;
     });
+  });
+
+  public get filteredRooms(): RoomInfo[] {
+    return this._filteredRooms;
   }
 }
 

@@ -40,6 +40,10 @@ export class PhysicsWorld {
     possessingTeam: null,
     centerRadius: 80
   };
+  private readonly dynamicDiscs: Disc[] = [];
+  private readonly staticDiscs: Disc[] = [];
+  private readonly dynamicDampingFactors: number[] = [];
+  private readonly dampingCacheBySubsteps: Map<number, Map<number, number>> = new Map();
 
   constructor(config: PhysicsWorldConfig = {}) {
     this.fixedDt = 1 / 60; // Invariable
@@ -62,6 +66,7 @@ export class PhysicsWorld {
   }
 
   public addSegment(segment: Segment): void {
+    segment.updateBounds();
     if (!this.segments.includes(segment)) {
       this.segments.push(segment);
     }
@@ -167,10 +172,14 @@ export class PhysicsWorld {
     const discCount = this.discs.length;
     const segCount = this.segments.length;
 
-    // 1. Detección de velocidad máxima y cálculo de substepping CCD
+    // 1. Detección de velocidad máxima, particionado dinámico/estático y cálculo de substepping CCD
     let maxSpeedSq = 0;
     let minRadius = 10;
     let ball: Disc | undefined;
+    const dynamicDiscs = this.dynamicDiscs;
+    const staticDiscs = this.staticDiscs;
+    let dynamicCount = 0;
+    let staticCount = 0;
 
     for (let i = 0; i < discCount; i++) {
       const d = this.discs[i];
@@ -178,6 +187,7 @@ export class PhysicsWorld {
         ball = d;
       }
       if (d.invMass > 0) {
+        dynamicDiscs[dynamicCount++] = d;
         const speedSq = d.vel.lenSq();
         if (speedSq > maxSpeedSq) {
           maxSpeedSq = speedSq;
@@ -185,8 +195,12 @@ export class PhysicsWorld {
         if (d.radius < minRadius) {
           minRadius = d.radius;
         }
+      } else {
+        staticDiscs[staticCount++] = d;
       }
     }
+    dynamicDiscs.length = dynamicCount;
+    staticDiscs.length = staticCount;
 
     const maxSpeed = Math.sqrt(maxSpeedSq);
     const maxDisplacement = maxSpeed * actualDt;
@@ -198,16 +212,36 @@ export class PhysicsWorld {
     const substeps = clamp(neededSubsteps, minSubsteps, Math.max(this.maxSubsteps, minSubsteps));
     const subDt = actualDt / substeps;
 
+    // Cachear factores de amortiguamiento por substep antes del loop (0 llamadas a Math.pow en caliente)
+    let subDampingCache = this.dampingCacheBySubsteps.get(substeps);
+    if (!subDampingCache) {
+      subDampingCache = new Map<number, number>();
+      this.dampingCacheBySubsteps.set(substeps, subDampingCache);
+    }
+    const dynamicDampingFactors = this.dynamicDampingFactors;
+    const invSubsteps = 1 / substeps;
+    for (let i = 0; i < dynamicCount; i++) {
+      const damping = dynamicDiscs[i].damping;
+      let factor = subDampingCache.get(damping);
+      if (factor === undefined) {
+        factor = Math.pow(damping, invSubsteps);
+        subDampingCache.set(damping, factor);
+      }
+      dynamicDampingFactors[i] = factor;
+    }
+    dynamicDampingFactors.length = dynamicCount;
+
+    const segments = this.segments;
+    const kickoffContext = this.kickoffContext;
+
     // 2. Substepping de integración y resolución de colisiones
     for (let s = 0; s < substeps; s++) {
-      // Guardar posición previa y avanzar posiciones
-      for (let i = 0; i < discCount; i++) {
-        const d = this.discs[i];
-        if (d.invMass > 0) {
-          d.prevPos.copy(d.pos);
-          d.pos.x += d.vel.x * subDt;
-          d.pos.y += d.vel.y * subDt;
-        }
+      // Guardar posición previa y avanzar posiciones (solo discos dinámicos)
+      for (let i = 0; i < dynamicCount; i++) {
+        const d = dynamicDiscs[i];
+        d.prevPos.copy(d.pos);
+        d.pos.x += d.vel.x * subDt;
+        d.pos.y += d.vel.y * subDt;
       }
 
       this.onSubstep?.(subDt);
@@ -218,31 +252,77 @@ export class PhysicsWorld {
       for (let pass = 0; pass < PhysicsWorld.SOLVER_ITERATIONS; pass++) {
         const onCollision = pass === 0 ? this.onCollision : undefined;
 
-        for (let i = 0; i < discCount; i++) {
-          const d1 = this.discs[i];
-          for (let j = i + 1; j < discCount; j++) {
-            resolveDiscDiscCollision(d1, this.discs[j], onCollision);
+        // Dinámico vs Dinámico (orden determinista de inserción, j > i) con poda AABB escalar
+        for (let i = 0; i < dynamicCount; i++) {
+          const d1 = dynamicDiscs[i];
+          let d1x = d1.pos.x;
+          let d1y = d1.pos.y;
+          const d1r = d1.radius;
+          for (let j = i + 1; j < dynamicCount; j++) {
+            const d2 = dynamicDiscs[j];
+            const rSum = d1r + d2.radius;
+            const dx = d1x - d2.pos.x;
+            if (dx >= rSum || dx <= -rSum) continue;
+            const dy = d1y - d2.pos.y;
+            if (dy >= rSum || dy <= -rSum) continue;
+            if (resolveDiscDiscCollision(d1, d2, onCollision)) {
+              d1x = d1.pos.x;
+              d1y = d1.pos.y;
+            }
           }
         }
 
-        for (let i = 0; i < discCount; i++) {
-          const d = this.discs[i];
-          if (d.invMass > 0) {
-            for (let k = 0; k < segCount; k++) {
-              resolveDiscSegmentCollision(d, this.segments[k], onCollision, this.kickoffContext);
+        // Dinámico vs Estático (postes; se omiten todos los pares estático-estático) con poda AABB escalar
+        if (staticCount > 0) {
+          for (let i = 0; i < dynamicCount; i++) {
+            const d1 = dynamicDiscs[i];
+            let d1x = d1.pos.x;
+            let d1y = d1.pos.y;
+            const d1r = d1.radius;
+            for (let j = 0; j < staticCount; j++) {
+              const d2 = staticDiscs[j];
+              const rSum = d1r + d2.radius;
+              const dx = d1x - d2.pos.x;
+              if (dx >= rSum || dx <= -rSum) continue;
+              const dy = d1y - d2.pos.y;
+              if (dy >= rSum || dy <= -rSum) continue;
+              if (resolveDiscDiscCollision(d1, d2, onCollision)) {
+                d1x = d1.pos.x;
+                d1y = d1.pos.y;
+              }
+            }
+          }
+        }
+
+        // Dinámico vs Segmentos con poda AABB escalar
+        for (let i = 0; i < dynamicCount; i++) {
+          const d = dynamicDiscs[i];
+          const dr = d.radius;
+          let dMinX = d.pos.x - dr;
+          let dMaxX = d.pos.x + dr;
+          let dMinY = d.pos.y - dr;
+          let dMaxY = d.pos.y + dr;
+          for (let k = 0; k < segCount; k++) {
+            const seg = segments[k];
+            if (dMaxX <= seg.minX || dMinX >= seg.maxX || dMaxY <= seg.minY || dMinY >= seg.maxY) {
+              continue;
+            }
+            if (resolveDiscSegmentCollision(d, seg, onCollision, kickoffContext)) {
+              dMinX = d.pos.x - dr;
+              dMaxX = d.pos.x + dr;
+              dMinY = d.pos.y - dr;
+              dMaxY = d.pos.y + dr;
             }
           }
         }
       }
 
-      // Amortiguamiento lineal (fricción proporcional por substep)
-      for (let i = 0; i < discCount; i++) {
-        const d = this.discs[i];
-        if (d.invMass > 0) {
-          const subDamping = Math.pow(d.damping, 1 / substeps);
-          d.vel.x *= subDamping;
-          d.vel.y *= subDamping;
-        }
+      // Amortiguamiento lineal (fricción proporcional por substep cacheada)
+      for (let i = 0; i < dynamicCount; i++) {
+        const d = dynamicDiscs[i];
+        const subDamping = dynamicDampingFactors[i];
+        d.vel.x *= subDamping;
+        d.vel.y *= subDamping;
       }
     }
 

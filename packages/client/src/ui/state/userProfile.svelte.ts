@@ -318,6 +318,12 @@ class UserProfileStore {
     assists: 0,
     saves: 0
   };
+  private seasonLeaderboardFetchedAt: Record<LeaderboardCategory, number> = {
+    elo: 0,
+    goals: 0,
+    assists: 0,
+    saves: 0
+  };
   private seasonLeaderboardInFlight: Partial<Record<LeaderboardCategory, Promise<void>>> = {};
   private leaderboardInFlight: Partial<Record<LeaderboardCategory, Promise<void>>> = {};
   private personalRankInFlightByCategory: Partial<
@@ -1479,11 +1485,16 @@ class UserProfileStore {
     this.leaderboard = this.leaderboardByCategory[category];
     this.personalRank = this.personalRankByCategory[category];
     const loaded = this.leaderboardLoadedByCategory[category];
-    this.isLeaderboardLoading = !loaded;
+    const seasonLoaded = this.seasonLeaderboardLoadedByCategory[category];
+    this.isLeaderboardLoading = !loaded && !seasonLoaded;
     const isStale =
       Date.now() - this.leaderboardFetchedAt[category] > UserProfileStore.LEADERBOARD_TTL_MS;
+    const isSeasonStale =
+      Date.now() - this.seasonLeaderboardFetchedAt[category] > UserProfileStore.LEADERBOARD_TTL_MS;
     if (!loaded || isStale) {
       void this.fetchLeaderboard(category, { silent: loaded, activate: false });
+    } else if (!seasonLoaded || isSeasonStale) {
+      void this.fetchSeasonLeaderboardSlice(category, false);
     }
   }
 
@@ -1532,7 +1543,7 @@ class UserProfileStore {
         void this.fetchSeasonLeaderboardSlice(category, force);
         if (this.serverLeaderboardApiAvailable !== false) {
           const apiRes = await this.tryServerApi(
-            `/api/leaderboard?category=${encodeURIComponent(category)}&limit=50${
+            `/api/leaderboard?category=${encodeURIComponent(category)}&scope=all_time&limit=50${
               this.id ? `&playerId=${encodeURIComponent(this.id)}` : ''
             }`
           );
@@ -1762,6 +1773,12 @@ class UserProfileStore {
     force: boolean = false
   ): Promise<void> {
     if (typeof fetch !== 'function') return;
+    const isFresh =
+      this.seasonLeaderboardLoadedByCategory[category] &&
+      Date.now() - this.seasonLeaderboardFetchedAt[category] < UserProfileStore.LEADERBOARD_TTL_MS;
+    if (!force && isFresh) {
+      return;
+    }
     if (this.seasonLeaderboardInFlight[category] && !force) {
       return this.seasonLeaderboardInFlight[category];
     }
@@ -1804,6 +1821,7 @@ class UserProfileStore {
             const mapped = mapRows(rawRows);
             this.seasonLeaderboardByCategory[category] = mapped;
             this.seasonLeaderboardLoadedByCategory[category] = true;
+            this.seasonLeaderboardFetchedAt[category] = Date.now();
             const pr = apiRes.data?.personalRank;
             if (pr) {
               this.personalSeasonRankByCategory[category] = {
@@ -1856,6 +1874,7 @@ class UserProfileStore {
           }
           this.seasonLeaderboardByCategory[category] = mapped;
           this.seasonLeaderboardLoadedByCategory[category] = true;
+          this.seasonLeaderboardFetchedAt[category] = Date.now();
         }
         const prRow = Array.isArray(prData) ? prData[0] : prData;
         if (prRow && Number(prRow?.rank_position ?? prRow?.position ?? 0) > 0) {

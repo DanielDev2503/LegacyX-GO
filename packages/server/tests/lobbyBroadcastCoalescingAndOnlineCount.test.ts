@@ -392,7 +392,9 @@ describe('Coalesced lobby room list broadcasts & O(1) tracked online count', () 
     const room = registry.getRoomById(roomId)!;
 
     // Prevent loopback ws.pong from overwriting synthetic rttMs during this deterministic test
-    vi.spyOn(hostServerSocket, 'ping').mockImplementation(() => {});
+    vi.spyOn(hostServerSocket, 'ping').mockImplementation(() => {
+      hostServerSocket.isAlive = true;
+    });
 
     // Set initial hostPingMs = 30 and simulate minor 2ms jitter (below 5ms threshold)
     room.hostPingMs = 30;
