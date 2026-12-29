@@ -759,6 +759,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     }
   }, heartbeatIntervalMs);
 
+  wss.on('error', (err) => {
+    console.error('[LegacyX-GO Signaling] WebSocketServer error:', err);
+  });
+
   wss.on('close', () => {
     clearInterval(heartbeatInterval);
     activeClubChatEvictors.delete(evictClubChatMemberLocal);

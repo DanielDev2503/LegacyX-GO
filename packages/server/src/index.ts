@@ -172,7 +172,13 @@ function resolveMediaDir(distPath: string, folder: 'video intro' | 'musica'): st
     path.resolve(__dirname, `../../${folder}`),
     path.join(path.resolve(distPath), 'media', distSubfolder)
   ];
-  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory()) || null;
+  return candidates.find((p) => {
+    try {
+      return fs.statSync(p).isDirectory();
+    } catch {
+      return false;
+    }
+  }) || null;
 }
 
 function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefix: string) {
@@ -195,6 +201,28 @@ function listMediaEntries(dir: string | null, allowedExts: Set<string>, urlPrefi
   }
 }
 
+function pipeMediaStream(stream: fs.ReadStream, res: http.ServerResponse): void {
+  stream.on('error', (err) => {
+    console.error('[LegacyX-GO Server] Media stream error:', err);
+    if (!res.headersSent) {
+      if (!res.writableEnded && !res.destroyed) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Internal Server Error');
+      }
+    } else if (!res.destroyed) {
+      res.destroy();
+    }
+  });
+
+  res.on('close', () => {
+    if (!stream.destroyed) {
+      stream.destroy();
+    }
+  });
+
+  stream.pipe(res);
+}
+
 function serveMediaWithRange(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -215,15 +243,22 @@ function serveMediaWithRange(
   const resolvedFile = path.resolve(normalizedBase, decodedName);
   if (
     resolvedFile === normalizedBase ||
-    !resolvedFile.startsWith(normalizedBase + path.sep) ||
-    !fs.existsSync(resolvedFile)
+    !resolvedFile.startsWith(normalizedBase + path.sep)
   ) {
     res.writeHead(404);
     res.end('Media not found');
     return true;
   }
 
-  const stat = fs.statSync(resolvedFile);
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(resolvedFile);
+  } catch {
+    res.writeHead(404);
+    res.end('Media not found');
+    return true;
+  }
+
   if (!stat.isFile()) {
     res.writeHead(404);
     res.end('Media not found');
@@ -257,7 +292,7 @@ function serveMediaWithRange(
       'Content-Type': contentType,
       'Cache-Control': 'public, max-age=3600'
     });
-    fs.createReadStream(resolvedFile, { start, end }).pipe(res);
+    pipeMediaStream(fs.createReadStream(resolvedFile, { start, end }), res);
     return true;
   }
 
@@ -267,7 +302,7 @@ function serveMediaWithRange(
     'Content-Type': contentType,
     'Cache-Control': 'public, max-age=3600'
   });
-  fs.createReadStream(resolvedFile).pipe(res);
+  pipeMediaStream(fs.createReadStream(resolvedFile), res);
   return true;
 }
 
@@ -389,37 +424,56 @@ function sendJson(
   res.end(JSON.stringify(body), onFinish);
 }
 
+function handleUnhandledRequestError(res: http.ServerResponse, err: unknown): void {
+  console.error('[LegacyX-GO Server] Unhandled HTTP request error:', err);
+  if (!res.headersSent) {
+    if (!res.writableEnded && !res.destroyed) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Internal Server Error');
+    }
+  } else if (!res.destroyed) {
+    res.destroy();
+  }
+}
+
 export function createHttpServer(distPath: string = clientDistPath): http.Server {
   return http.createServer(async (req, res) => {
-    if (!req.url) {
-      res.writeHead(400);
-      return res.end('Bad Request');
-    }
+    try {
+      if (!req.url) {
+        res.writeHead(400);
+        return res.end('Bad Request');
+      }
 
-    // Canonical 301 redirect: legacyxgo.com (apex) -> https://www.legacyxgo.com
-    const rawHost = String(req.headers.host || '').split(':')[0].toLowerCase();
-    if (rawHost === 'legacyxgo.com') {
-      res.writeHead(301, {
-        Location: `${CANONICAL_ORIGIN}${req.url}`,
-        'Cache-Control': 'public, max-age=3600'
-      });
-      return res.end();
-    }
+      // Canonical 301 redirect: legacyxgo.com (apex) -> https://www.legacyxgo.com
+      const rawHost = String(req.headers.host || '').split(':')[0].toLowerCase();
+      if (rawHost === 'legacyxgo.com') {
+        res.writeHead(301, {
+          Location: `${CANONICAL_ORIGIN}${req.url}`,
+          'Cache-Control': 'public, max-age=3600'
+        });
+        return res.end();
+      }
 
-    if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-      });
-      return res.end();
-    }
+      if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+        });
+        return res.end();
+      }
 
-    if (req.url === '/healthz' || req.url === '/api/health') {
-      return sendJson(res, 200, { status: 'ok', time: Date.now() });
-    }
+      if (req.url === '/healthz' || req.url === '/api/health') {
+        return sendJson(res, 200, { status: 'ok', time: Date.now() });
+      }
 
-    const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Bad Request');
+      }
 
     // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
     if (parsedUrl.pathname.startsWith('/api/')) {
@@ -824,102 +878,121 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
       return res.end('Forbidden');
     }
 
-    if (fs.existsSync(normalizedFilePath) && fs.statSync(normalizedFilePath).isDirectory()) {
-      normalizedFilePath = path.join(normalizedFilePath, 'index.html');
+    let fileExists = false;
+    try {
+      const stat = fs.statSync(normalizedFilePath);
+      if (stat.isDirectory()) {
+        normalizedFilePath = path.join(normalizedFilePath, 'index.html');
+        fileExists = fs.statSync(normalizedFilePath).isFile();
+      } else {
+        fileExists = stat.isFile();
+      }
+    } catch {
+      fileExists = false;
     }
 
     let isUnknownRoute = false;
-    if (!fs.existsSync(normalizedFilePath)) {
+    if (!fileExists) {
       isUnknownRoute = !isKnownServerRoute(parsedUrl.pathname);
       normalizedFilePath = path.join(normalizedDistPath, 'index.html');
     }
 
     fs.readFile(normalizedFilePath, (err, data) => {
-      if (err) {
-        res.writeHead(404, { 'Content-Type': 'text/plain' });
-        return res.end('404 Not Found - Build client not found');
-      }
-
-      const ext = path.extname(normalizedFilePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-      const headers: Record<string, string> = {
-        'Content-Type': contentType
-      };
-      applySecurityHeaders(req, headers);
-
-      if (ext === '.html') {
-        headers['Cache-Control'] = 'no-cache, must-revalidate';
-        const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
-          const r = registry.getRoomById(roomId);
-          if (!r) return undefined;
-          return {
-            id: r.id,
-            name: r.name,
-            stadiumId: r.stadiumId,
-            currentPlayers: r.currentPlayers,
-            maxPlayers: r.maxPlayers,
-            roomType: r.roomType
-          };
-        });
-        const injectedHead = injectRouteMetadata(data.toString('utf8'), routeMeta);
-        const ssrBodies = loadSsrBodies(normalizedDistPath);
-        const routeKey = normalizePathname(parsedUrl.pathname).toLowerCase();
-        const injectedHtml = injectRouteBody(injectedHead, ssrBodies[routeKey]);
-        return sendCompressed(
-          req,
-          res,
-          isUnknownRoute ? 404 : 200,
-          headers,
-          Buffer.from(injectedHtml, 'utf8'),
-          ext
-        );
-      }
-
-      let statMtimeMs = 0;
       try {
-        const st = fs.statSync(normalizedFilePath);
-        statMtimeMs = Math.floor(st.mtimeMs);
-        const etag = `W/"${st.size}-${statMtimeMs}"`;
-        headers['ETag'] = etag;
-        if (req.headers['if-none-match'] === etag) {
-          res.writeHead(304, headers);
-          return res.end();
+        if (err) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          return res.end('404 Not Found - Build client not found');
         }
-      } catch {
-        // Ignore stat error
-      }
 
-      if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
-        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
-      } else if (
-        normalizedFilePath.includes('/.well-known/') ||
-        normalizedFilePath.includes('\\.well-known\\')
-      ) {
-        headers['Cache-Control'] = 'public, max-age=3600';
-      } else if (
-        ext === '.webp' ||
-        ext === '.png' ||
-        ext === '.jpg' ||
-        ext === '.jpeg' ||
-        ext === '.svg' ||
-        ext === '.ico' ||
-        ext === '.webmanifest' ||
-        ext === '.txt' ||
-        ext === '.xml' ||
-        ext === '.woff2'
-      ) {
-        headers['Cache-Control'] = 'public, max-age=604800';
-      }
+        const ext = path.extname(normalizedFilePath).toLowerCase();
+        const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-      const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
-      sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
+        const headers: Record<string, string> = {
+          'Content-Type': contentType
+        };
+        applySecurityHeaders(req, headers);
+
+        if (ext === '.html') {
+          headers['Cache-Control'] = 'no-cache, must-revalidate';
+          const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
+            const r = registry.getRoomById(roomId);
+            if (!r) return undefined;
+            return {
+              id: r.id,
+              name: r.name,
+              stadiumId: r.stadiumId,
+              currentPlayers: r.currentPlayers,
+              maxPlayers: r.maxPlayers,
+              roomType: r.roomType
+            };
+          });
+          const injectedHead = injectRouteMetadata(data.toString('utf8'), routeMeta);
+          const ssrBodies = loadSsrBodies(normalizedDistPath);
+          const routeKey = normalizePathname(parsedUrl.pathname).toLowerCase();
+          const injectedHtml = injectRouteBody(injectedHead, ssrBodies[routeKey]);
+          return sendCompressed(
+            req,
+            res,
+            isUnknownRoute ? 404 : 200,
+            headers,
+            Buffer.from(injectedHtml, 'utf8'),
+            ext
+          );
+        }
+
+        let statMtimeMs = 0;
+        try {
+          const st = fs.statSync(normalizedFilePath);
+          statMtimeMs = Math.floor(st.mtimeMs);
+          const etag = `W/"${st.size}-${statMtimeMs}"`;
+          headers['ETag'] = etag;
+          if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, headers);
+            return res.end();
+          }
+        } catch {
+          // Ignore stat error
+        }
+
+        if (normalizedFilePath.includes('/assets/') || normalizedFilePath.includes('\\assets\\')) {
+          headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+        } else if (
+          normalizedFilePath.includes('/.well-known/') ||
+          normalizedFilePath.includes('\\.well-known\\')
+        ) {
+          headers['Cache-Control'] = 'public, max-age=3600';
+        } else if (
+          ext === '.webp' ||
+          ext === '.png' ||
+          ext === '.jpg' ||
+          ext === '.jpeg' ||
+          ext === '.svg' ||
+          ext === '.ico' ||
+          ext === '.webmanifest' ||
+          ext === '.txt' ||
+          ext === '.xml' ||
+          ext === '.woff2'
+        ) {
+          headers['Cache-Control'] = 'public, max-age=604800';
+        }
+
+        const cacheKey = statMtimeMs ? `${normalizedFilePath}:${statMtimeMs}` : undefined;
+        sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
+      } catch (readCbErr) {
+        handleUnhandledRequestError(res, readCbErr);
+      }
     });
+    } catch (err) {
+      handleUnhandledRequestError(res, err);
+    }
   });
 }
 
 export function startSignalingServer(port: number = PORT, customHttpServer?: http.Server): WebSocketServer {
   const server = customHttpServer || createHttpServer();
+  server.on('error', (err) => {
+    console.error('[LegacyX-GO Server] HTTP server error:', err);
+  });
   const wss = new WebSocketServer({ server });
 
   if (!server.listening) {
@@ -1015,5 +1088,11 @@ const isDirectExecution = process.argv[1] && (
 );
 
 if (isDirectExecution) {
+  process.on('unhandledRejection', (reason) => {
+    console.error('[LegacyX-GO Server] Unhandled promise rejection:', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[LegacyX-GO Server] Uncaught exception:', err);
+  });
   startSignalingServer();
 }
