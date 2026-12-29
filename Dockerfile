@@ -9,7 +9,7 @@ WORKDIR /app
 ENV NODE_ENV=development
 
 # Copiar manifiestos de workspaces y dependencias
-COPY package.json package-lock.json* tsconfig.base.json ./
+COPY package.json package-lock.json* tsconfig.base.json vitest.shared.ts svelte.config.js ./
 COPY packages/core/package.json ./packages/core/
 COPY packages/server/package.json ./packages/server/
 COPY packages/client/package.json ./packages/client/
@@ -17,16 +17,21 @@ COPY packages/client/package.json ./packages/client/
 # Instalar todas las dependencias en la raíz del workspace
 RUN npm ci
 
-# Copiar código fuente completo
+# Copiar código fuente completo y migraciones necesarias para tests
 COPY packages/core ./packages/core
 COPY packages/server ./packages/server
 COPY packages/client ./packages/client
+COPY supabase ./supabase
 COPY ["video intro", "./video intro"]
 COPY ["musica", "./musica"]
 
 # Build-time public client env vars injected by Railway
+ARG VITE_API_URL
+ARG VITE_SIGNALING_URL
+ARG VITE_ICE_STUN_URLS
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
 ARG VITE_RECAPTCHA_SITE_KEY
-ARG VITE_STUN_URLS
 ARG VITE_GA4_MEASUREMENT_ID
 ARG VITE_AD_TEST_MODE
 ARG VITE_ADSENSE_CLIENT_ID
@@ -35,9 +40,11 @@ ARG VITE_ADMOB_TEST_MODE
 ARG VITE_ADMOB_ANDROID_INTERSTITIAL_ID
 ARG VITE_ADMOB_ANDROID_REWARDED_ID
 
-# Compilar core primero y luego server (y cliente si aplica)
+# Compilar core primero, ejecutar typecheck y tests pre-despliegue, y luego compilar server y client
 RUN npm run build -w @legacyx/core
 RUN node -e "import('/app/packages/core/dist/index.js').then(() => console.log('CORE_ESM_OK'))"
+RUN npm run check -w @legacyx/core && npm run check -w @legacyx/server && npm run check -w @legacyx/client
+RUN npm run test -w @legacyx/core && npm run test -w @legacyx/server && npm run test -w @legacyx/client
 RUN npm run build -w @legacyx/server
 RUN npm run build -w @legacyx/client
 

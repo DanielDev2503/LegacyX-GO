@@ -1,0 +1,16 @@
+node_modules
+dist
+build
+builds
+coverage
+.svelte-kit
+package-lock.json
+packages/client/android
+packages/client/ios
+packages/core/src/supabase/database.types.ts
+_raw_export
+assets-store
+musica
+video intro
+*.min.js
+*.tsbuildinfo
