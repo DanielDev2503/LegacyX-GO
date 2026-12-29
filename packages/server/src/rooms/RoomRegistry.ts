@@ -27,8 +27,11 @@ export interface Room {
   countryCode: string;
   hostPingMs: number;
   activeMatchToken?: string | null;
+  activeMatchParticipantUserIds: Set<string>;
   createdAt: number;
   guests: Set<string>;
+  guestUserIds: Map<string, string>;
+  verifiedUserIds: Set<string>;
   bannedPeerIds: Set<string>;
   bannedUserIds: Set<string>;
 }
@@ -122,8 +125,11 @@ export class RoomRegistry {
       countryCode: /^[A-Z]{2}$/.test(cleanCountry) ? cleanCountry : 'UN',
       hostPingMs: Math.max(1, Math.round(opts.hostPingMs ?? 28)),
       activeMatchToken: null,
+      activeMatchParticipantUserIds: new Set(),
       createdAt: Date.now(),
       guests: new Set(),
+      guestUserIds: new Map(),
+      verifiedUserIds: new Set(opts.hostUserId ? [opts.hostUserId] : []),
       bannedPeerIds: new Set(),
       bannedUserIds: new Set()
     };
@@ -174,6 +180,16 @@ export class RoomRegistry {
     const existingRoomId = this.peerToRoom.get(peerId);
     if (existingRoomId) {
       if (existingRoomId === roomId) {
+        if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+          const cleanUid = joinerAuth.userId.trim();
+          if (peerId !== room.hostPeerId) {
+            room.guestUserIds.set(peerId, cleanUid);
+          }
+          room.verifiedUserIds.add(cleanUid);
+          if (room.roomType === 'ranked' && room.activeMatchToken) {
+            room.activeMatchParticipantUserIds.add(cleanUid);
+          }
+        }
         return { ok: true, room };
       }
       this.leaveRoom(peerId);
@@ -184,6 +200,14 @@ export class RoomRegistry {
       return { ok: false, code: 'INVALID_PASSWORD' };
     }
     room.guests.add(peerId);
+    if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+      const cleanUid = joinerAuth.userId.trim();
+      room.guestUserIds.set(peerId, cleanUid);
+      room.verifiedUserIds.add(cleanUid);
+      if (room.roomType === 'ranked' && room.activeMatchToken) {
+        room.activeMatchParticipantUserIds.add(cleanUid);
+      }
+    }
     if (!room.isDedicated) {
       room.currentPlayers = room.guests.size + 1;
     }
@@ -209,6 +233,7 @@ export class RoomRegistry {
     }
 
     room.guests.delete(peerId);
+    room.guestUserIds.delete(peerId);
     if (!room.isDedicated) {
       room.currentPlayers = room.guests.size + 1;
     }
@@ -286,6 +311,7 @@ export class RoomRegistry {
       this.peerToRoom.delete(room.hostPeerId);
     }
     room.guests.delete(newHostPeerId);
+    room.guestUserIds.delete(newHostPeerId);
     room.hostPeerId = newHostPeerId;
     room.hostDisconnectedAt = null;
     room.hostGraceExpiresAt = null;
@@ -403,6 +429,7 @@ export class RoomRegistry {
       for (const guestId of [...room.guests]) {
         if (!activePeerIds.has(guestId)) {
           room.guests.delete(guestId);
+          room.guestUserIds.delete(guestId);
           this.peerToRoom.delete(guestId);
           removedGuest = true;
         }

@@ -242,6 +242,7 @@ export class SignalingClient {
   public iceConfigReady!: Promise<RTCIceServer[]>;
   private resolveIceConfig!: (servers: RTCIceServer[]) => void;
   public isIceReady: boolean = false;
+  private hasAdoptedServerPeerId: boolean = false;
 
   constructor(url?: string, autoConnect: boolean = true) {
     this.url = url || getDefaultSignalingUrl();
@@ -736,6 +737,7 @@ export class SignalingClient {
           if (this.ws !== socket) return;
           this.isConnected = true;
           this.sessionReplaced = false;
+          this.hasAdoptedServerPeerId = false;
           this.reconnectAttempt = 0;
           this.clearReconnectTimer();
           this.startPingLoop();
@@ -774,6 +776,14 @@ export class SignalingClient {
                 this.setActiveHostedRoom(msg.roomId, msg.reclaimToken);
               }
             } else if (msg.type === 'ROOM_RECLAIMED' && typeof msg.roomId === 'string') {
+              if (
+                !this.hasAdoptedServerPeerId &&
+                typeof msg.hostPeerId === 'string' &&
+                msg.hostPeerId.trim()
+              ) {
+                this.peerId = msg.hostPeerId.trim();
+                this.hasAdoptedServerPeerId = true;
+              }
               this.setActiveHostedRoom(msg.roomId, typeof msg.reclaimToken === 'string' ? msg.reclaimToken : undefined);
             }
             if (typeof msg.onlineCount === 'number') {
@@ -877,8 +887,14 @@ export class SignalingClient {
                 this.onRoomPingResult?.(roomId, resolvedMs);
               }
             }
-            if (msg.type === 'WELCOME' && typeof msg.recaptchaSiteKey === 'string') {
-              this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
+            if (msg.type === 'WELCOME') {
+              if (!this.hasAdoptedServerPeerId && typeof msg.peerId === 'string' && msg.peerId.trim()) {
+                this.peerId = msg.peerId.trim();
+                this.hasAdoptedServerPeerId = true;
+              }
+              if (typeof msg.recaptchaSiteKey === 'string') {
+                this.recaptchaSiteKey = msg.recaptchaSiteKey.trim();
+              }
             }
             if ((msg.type === 'ice_config' || msg.type === 'WELCOME') && Array.isArray(msg.iceServers)) {
               console.log('[WebRTC] Servidores ICE recibidos de señalización:', msg.iceServers);

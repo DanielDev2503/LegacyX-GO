@@ -4,7 +4,7 @@
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { getLocalizedPath, type SupportedLocale } from '../../routing/appRoutes.js';
-  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
+  import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
   import HeroPitchPreview from '../components/HeroPitchPreview.svelte';
 
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
@@ -12,12 +12,11 @@
   const discordUrl = SOCIAL_LINKS.find((s) => s.id === 'discord')?.url ?? LEGAL_OPERATOR.discordInvite;
 
   onMount(() => {
-    initAnalytics();
-    trackAnalyticsEvent('landing_view', { locale: i18nState.locale });
+    trackEvent('landing_view', { locale: i18nState.locale, platform: resolveAnalyticsPlatform() });
   });
 
   function trackPlayClick(source: string): void {
-    trackAnalyticsEvent('play_click', { source, locale: i18nState.locale });
+    trackEvent('play_click', { source, locale: i18nState.locale, platform: resolveAnalyticsPlatform() });
   }
 
   function scrollToAbout(event: MouseEvent): void {

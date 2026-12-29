@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { initAnalytics, trackAnalyticsEvent } from '../analytics/ga4.js';
+  import { resolveAnalyticsPlatform, trackEvent } from '../analytics/analytics.js';
   import {
     EngineInstance,
     MatchPhase,
@@ -418,8 +418,9 @@
         } catch {
           // Ignore sessionStorage restrictions
         }
-        initAnalytics();
-        trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'google' });
+        const platform = resolveAnalyticsPlatform();
+        trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
+        trackEvent('signup_completed', { auth_mode: 'google', platform });
         const invite = gameUI.extractRoomIdFromLocation();
         if (invite && !gameUI.pendingInviteRoomId) {
           gameUI.pendingInviteRoomId = invite;
@@ -430,8 +431,9 @@
       try {
         if (typeof window !== 'undefined' && window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google') {
           window.sessionStorage.removeItem('legacyx_ga_auth_mode');
-          initAnalytics();
-          trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'google' });
+          const platform = resolveAnalyticsPlatform();
+          trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
+          trackEvent('signup_completed', { auth_mode: 'google', platform });
         }
       } catch {
         // Ignore sessionStorage restrictions
@@ -495,8 +497,9 @@
             void enterImmersiveMode();
             void userProfile.handleOAuthCallbackUrl(clean).then((ok) => {
               if (ok) {
-                initAnalytics();
-                trackAnalyticsEvent('gatekeeper_pass', { auth_mode: 'google' });
+                const platform = resolveAnalyticsPlatform();
+                trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
+                trackEvent('signup_completed', { auth_mode: 'google', platform });
                 gameUI.setPlayerNickname(userProfile.username);
                 gameUI.navigateTo('LOBBY');
               }

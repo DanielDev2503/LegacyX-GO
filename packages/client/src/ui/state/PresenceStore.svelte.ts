@@ -129,8 +129,10 @@ class PresenceStore {
   }
 
   public requestPresenceSnapshot(): void {
-    void sharedSignaling.ensureConnected().then(() => {
-      sharedSignaling.send({ type: 'PRESENCE_REQ' });
+    if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.jwt) return;
+    void Promise.all([this.getToken(), sharedSignaling.ensureConnected()]).then(([token]) => {
+      if (!token) return;
+      sharedSignaling.send({ type: 'PRESENCE_REQ', accessToken: token });
     });
   }
 
