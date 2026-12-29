@@ -2604,31 +2604,31 @@ export class AuthService {
 
   public async fetchDirectMessages(accessToken: string | null | undefined, peerUserId: string): Promise<any[]> {
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRe.test(String(peerUserId || '').trim())) return [];
-    const profile = await this.verifySession(accessToken);
+    const cleanPeerId = String(peerUserId || '').trim();
+    const cleanToken = this.normalizeBearer(accessToken);
+    if (!cleanToken || !uuidRe.test(cleanPeerId)) return [];
+    const profile = await this.verifySession(cleanToken);
     if (!profile || !uuidRe.test(String(profile.id || '').trim())) return [];
     try {
-      const a = encodeURIComponent(profile.id);
-      const b = encodeURIComponent(peerUserId.trim());
-      const [msgRes, peerRes] = await Promise.all([
-        fetchWithTimeout(
-          `${this.supabaseUrl}/rest/v1/direct_messages?or=(and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a}))&order=created_at.desc&limit=80`,
-          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) },
-          getUpstreamHttpTimeoutMs()
+      const b = encodeURIComponent(cleanPeerId);
+      const [rpcRows, peerRes] = await Promise.all([
+        this.callRpc<any[]>(
+          'get_direct_messages',
+          { p_peer_user_id: cleanPeerId, p_limit: 80 },
+          cleanToken,
+          false
         ),
         fetchWithTimeout(
           `${this.supabaseUrl}/rest/v1/profiles?id=eq.${b}&select=id,username&limit=1`,
-          { headers: this.buildHeaders(accessToken ?? undefined, Boolean(this.serviceRoleKey)) },
+          { headers: this.buildHeaders(cleanToken, Boolean(this.serviceRoleKey)) },
           getUpstreamHttpTimeoutMs()
         )
       ]);
-      if (!msgRes.ok) return [];
+      if (!Array.isArray(rpcRows)) return [];
       const parsedPeer = peerRes.ok ? await safeParseJson<any[]>(peerRes) : null;
       const peerRows = parsedPeer?.ok && Array.isArray(parsedPeer.data) ? parsedPeer.data : [];
       const peerUsername = String(peerRows[0]?.username || 'Jugador');
-      const parsedMsgs = await safeParseJson<any[]>(msgRes);
-      if (!parsedMsgs.ok || !Array.isArray(parsedMsgs.data)) return [];
-      const rows = parsedMsgs.data.reverse();
+      const rows = [...rpcRows].reverse();
       return rows.map((r) => ({
         ...r,
         senderUsername: String(r.sender_id) === profile.id ? profile.username : peerUsername
