@@ -57,6 +57,7 @@
   } from '../controllers/MobileRuntime.js';
   import { mobileTouchController } from '../controllers/MobileTouchController.js';
   import { mobileHaptics } from '../controllers/MobileHaptics.js';
+  import { createGuardedRenderLoop } from '../controllers/utils/renderLoopGuard.js';
 
   import Gatekeeper from './screens/Gatekeeper.svelte';
   import Lobby from './screens/Lobby.svelte';
@@ -2069,7 +2070,6 @@
     window.addEventListener('focusin', onFocusIn);
 
     // 4. Bucle desacoplado: Simulación fija a 60 Hz sincronizada con rAF en primer plano + Render suave
-    let animFrameId: number;
 
     let clientTick = 0;
     let lastSentInputMask = -1;
@@ -2377,7 +2377,6 @@
       if (cap > 0) {
         const minIntervalMs = 1000 / cap;
         if (lastRenderedFrameTimeMs > 0 && now - lastRenderedFrameTimeMs < minIntervalMs - 0.5) {
-          animFrameId = requestAnimationFrame(renderLoop);
           return;
         }
       }
@@ -2815,11 +2814,10 @@
           gameUI.enforceStopMenu();
         }
       }
-
-      animFrameId = requestAnimationFrame(renderLoop);
     }
 
-    animFrameId = requestAnimationFrame(renderLoop);
+    const renderLoopController = createGuardedRenderLoop(renderLoop);
+    renderLoopController.start();
 
     return () => {
       if (matchRecorder.isRecording) {
@@ -2858,7 +2856,7 @@
       mobileTouchController.resetAll();
       chatResizeObserver?.disconnect();
       chatResizeObserver = null;
-      cancelAnimationFrame(animFrameId);
+      renderLoopController.stop();
       canvasEl.removeEventListener('contextmenu', onCanvasContextMenu);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('pointerdown', onPointerDown);

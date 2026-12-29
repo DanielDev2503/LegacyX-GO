@@ -229,6 +229,20 @@ export class SharedSimSync {
    * Descarta paquetes viejos/desordenados y absorbe discrepancias en `visualOffset`.
    */
   public onSnapshot(snapshot: GameStateSnapshot, nowMs: number = performance.now()): boolean {
+    const incomingDiscs = snapshot.discs;
+    for (let i = 0; i < incomingDiscs.length; i++) {
+      const d = incomingDiscs[i];
+      if (
+        !d ||
+        !Number.isFinite(d.x) ||
+        !Number.isFinite(d.y) ||
+        !Number.isFinite(d.vx) ||
+        !Number.isFinite(d.vy)
+      ) {
+        return false;
+      }
+    }
+
     const isTickReset =
       this.hasAppliedSnapshot &&
       this.lastAppliedServerTick > 120 &&
@@ -307,20 +321,26 @@ export class SharedSimSync {
         const dx = predVisX - d.x;
         const dy = predVisY - d.y;
         const dist = Math.hypot(dx, dy);
-        this.pushCorrectionSample(dist);
 
-        if (isHardSnapPhase || dist > SharedSimSync.HARD_SNAP_DIST_PX) {
-          slot.offsetX = 0;
-          slot.offsetY = 0;
-          if (dist > SharedSimSync.HARD_SNAP_DIST_PX) {
-            this.hardSnaps++;
-          }
-        } else if (dist < SharedSimSync.DEADZONE_DIST_PX) {
+        if (!Number.isFinite(dist)) {
           slot.offsetX = 0;
           slot.offsetY = 0;
         } else {
-          slot.offsetX = dx;
-          slot.offsetY = dy;
+          this.pushCorrectionSample(dist);
+
+          if (isHardSnapPhase || dist > SharedSimSync.HARD_SNAP_DIST_PX) {
+            slot.offsetX = 0;
+            slot.offsetY = 0;
+            if (dist > SharedSimSync.HARD_SNAP_DIST_PX) {
+              this.hardSnaps++;
+            }
+          } else if (dist < SharedSimSync.DEADZONE_DIST_PX) {
+            slot.offsetX = 0;
+            slot.offsetY = 0;
+          } else {
+            slot.offsetX = dx;
+            slot.offsetY = dy;
+          }
         }
       } else {
         slot.offsetX = 0;

@@ -311,4 +311,98 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
     expect(gameUI.liveNetDebug.syncCorrectionAvgPx).toBe(1.42);
     expect(gameUI.liveNetDebug.frameTimeP99).toBe(16.9);
   });
+
+  it('Test 7 (Malformed Snapshot Guard): rejects non-finite disc coordinates without poisoning state and resets non-finite visual offsets', () => {
+    const sync = new SharedSimSync('mediano');
+    const validSnap1: GameStateSnapshot = {
+      tick: 10,
+      phase: MatchPhase.PLAYING,
+      matchTimer: 120,
+      redScore: 0,
+      blueScore: 0,
+      soundMask: 0,
+      discs: [
+        { id: 0, team: 0, x: 25, y: -10, vx: 100, vy: 0, flags: 0 },
+        { id: 2, team: 1, x: -120, y: 15, vx: 50, vy: -20, flags: 0, stamina: 100 }
+      ]
+    };
+    expect(sync.onSnapshot(validSnap1, 1000)).toBe(true);
+
+    const badVariants: Array<Partial<GameStateSnapshot['discs'][number]>> = [
+      { x: Number.NaN },
+      { y: Number.POSITIVE_INFINITY },
+      { vx: Number.NEGATIVE_INFINITY },
+      { vy: Number.NaN }
+    ];
+
+    for (let i = 0; i < badVariants.length; i++) {
+      const malformed: GameStateSnapshot = {
+        tick: 11 + i,
+        phase: MatchPhase.PLAYING,
+        matchTimer: 120,
+        redScore: 0,
+        blueScore: 0,
+        soundMask: 0,
+        discs: [
+          { id: 0, team: 0, x: 30, y: -10, vx: 100, vy: 0, flags: 0 },
+          { id: 2, team: 1, x: -115, y: 15, vx: 50, vy: -20, flags: 0, stamina: 100, ...badVariants[i] }
+        ]
+      };
+      expect(sync.onSnapshot(malformed, 1016 + i * 16)).toBe(false);
+    }
+
+    // Authoritative state and render snapshot remain finite and unchanged
+    expect(sync.simWorld.ball.pos.x).toBeCloseTo(25, 4);
+    sync.update(1 / 60, 1080);
+    const renderAfterReject = sync.buildRenderSnapshot(0, 1080)!;
+    for (const disc of renderAfterReject.discs) {
+      expect(Number.isFinite(disc.x)).toBe(true);
+      expect(Number.isFinite(disc.y)).toBe(true);
+      expect(Number.isFinite(disc.vx)).toBe(true);
+      expect(Number.isFinite(disc.vy)).toBe(true);
+    }
+
+    // Next valid snapshot recovers cleanly
+    const validSnap2: GameStateSnapshot = {
+      tick: 15,
+      phase: MatchPhase.PLAYING,
+      matchTimer: 119,
+      redScore: 0,
+      blueScore: 0,
+      soundMask: 0,
+      discs: [
+        { id: 0, team: 0, x: 40, y: -10, vx: 100, vy: 0, flags: 0 },
+        { id: 2, team: 1, x: -100, y: 15, vx: 50, vy: -20, flags: 0, stamina: 100 }
+      ]
+    };
+    expect(sync.onSnapshot(validSnap2, 1100)).toBe(true);
+    expect(sync.simWorld.ball.pos.x).toBeCloseTo(40, 4);
+
+    // Defensive check: if a slot ever had a non-finite offset, onSnapshot resets it to 0 instead of propagating NaN
+    const ballSlot = (sync as unknown as { entitySlots: Map<number, { offsetX: number; offsetY: number }> }).entitySlots.get(0)!;
+    ballSlot.offsetX = Number.NaN;
+    ballSlot.offsetY = Number.POSITIVE_INFINITY;
+    expect(
+      sync.onSnapshot(
+        {
+          ...validSnap2,
+          tick: 16,
+          discs: [
+            { id: 0, team: 0, x: 45, y: -10, vx: 100, vy: 0, flags: 0 },
+            { id: 2, team: 1, x: -95, y: 15, vx: 50, vy: -20, flags: 0, stamina: 100 }
+          ]
+        },
+        1116
+      )
+    ).toBe(true);
+    expect(ballSlot.offsetX).toBe(0);
+    expect(ballSlot.offsetY).toBe(0);
+
+    sync.update(1 / 60, 1132);
+    const renderAfterRecovery = sync.buildRenderSnapshot(0, 1132)!;
+    for (const disc of renderAfterRecovery.discs) {
+      expect(Number.isFinite(disc.x)).toBe(true);
+      expect(Number.isFinite(disc.y)).toBe(true);
+    }
+  });
 });

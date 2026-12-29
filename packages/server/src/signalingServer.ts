@@ -1,7 +1,12 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { RoomRegistry, MAX_ROOM_PLAYERS, DEFAULT_HOST_GRACE_MS } from './rooms/RoomRegistry.js';
+import {
+  RoomRegistry,
+  MAX_ROOM_PLAYERS,
+  DEFAULT_HOST_GRACE_MS,
+  hashPasswordAsync
+} from './rooms/RoomRegistry.js';
 import {
   authService,
   canCreateRankedRoom,
@@ -20,6 +25,7 @@ import {
 } from './chat/GlobalChatService.js';
 import { PresenceAndSocialService, type UserPresenceRecord } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
+import { fetchWithTimeout, getIceHttpTimeoutMs, safeParseJson } from './upstreamHttp.js';
 import type { RoomCategory } from '@legacyx/core';
 
 export interface RoomConfig {
@@ -47,19 +53,50 @@ export interface Room {
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const DEFAULT_ICE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const DEFAULT_ICE_FAILURE_BACKOFF_MS = 30_000;
 const ICE_CREDENTIAL_SAFETY_MARGIN_MS = 5 * 60 * 1000;
 const ICE_PROACTIVE_REFRESH_FRACTION = 0.1;
+const DEFAULT_RANKED_ABORT_MAX_RETRIES = 3;
+const DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS = 250;
+const DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS = 2_000;
+const DEFAULT_PASSWORD_RATE_LIMIT_MAX = 5;
+const DEFAULT_PASSWORD_RATE_LIMIT_WINDOW_MS = 10_000;
+const DEFAULT_MAX_CONCURRENT_PASSWORD_OPS = 4;
+const DEFAULT_MAX_PENDING_PASSWORD_OPS = 32;
+const DEFAULT_MAX_PENDING_PROBES_PER_SOCKET = 16;
+const DEFAULT_MAX_PENDING_PROBES_GLOBAL = 512;
+const DEFAULT_SOFT_BUFFERED_AMOUNT_BYTES = 256 * 1024;
+const DEFAULT_HARD_BUFFERED_AMOUNT_BYTES = 1024 * 1024;
+const DEFAULT_MAX_SOFT_BACKPRESSURE_MS = 15_000;
+
+function createPublicStunFallback(): RTCIceServer[] {
+  return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+}
+
+function getIceFailureBackoffMs(): number {
+  const configured = Number(process.env.METERED_ICE_FAILURE_BACKOFF_MS);
+  return Number.isFinite(configured) && configured > 0
+    ? Math.floor(configured)
+    : DEFAULT_ICE_FAILURE_BACKOFF_MS;
+}
+
+class PasswordConcurrencyBusyError extends Error {
+  constructor() {
+    super('El servidor está procesando demasiadas operaciones de contraseña. Intenta de nuevo en unos segundos.');
+    this.name = 'PasswordConcurrencyBusyError';
+  }
+}
 
 interface AliveWebSocket extends WebSocket {
   isAlive: boolean;
   peerId?: string | undefined;
-  peerIds?: Set<string>;
   lastPingSentAt?: number;
   rttMs?: number;
   detectedCountry?: string;
   globalRegion?: GlobalChatRegion;
   cachedProfile?: UserProfileRecord | null;
   accessToken?: string;
+  softBackpressureSince?: number;
 }
 
 export interface RTCIceServer {
@@ -165,6 +202,7 @@ export function resolveCountryCode(opts: {
 let cachedIceServers: RTCIceServer[] | null = null;
 let cacheExpiry = 0;
 let cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
+let iceNegativeCacheExpiry = 0;
 let inFlightIceFetch: Promise<RTCIceServer[]> | null = null;
 
 function computeIceCacheExpiry(servers: RTCIceServer[], now: number): { expiry: number; ttlMs: number } {
@@ -198,33 +236,37 @@ async function fetchFreshMeteredIceServers(cleanDomain: string, apiKey: string):
   const task = (async () => {
     const now = Date.now();
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-
       const url = `https://${cleanDomain}/api/v1/turn/credentials?apiKey=${apiKey}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
+      const res = await fetchWithTimeout(url, {}, getIceHttpTimeoutMs());
 
       if (!res.ok) {
-        throw new Error(`Metered API status ${res.status}: ${await res.text()}`);
+        const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+        throw new Error(`Metered API status ${res.status}: ${errBody}`);
       }
 
-      const servers = (await res.json()) as RTCIceServer[];
+      const parsed = await safeParseJson<RTCIceServer[]>(res);
+      if (!parsed.ok) {
+        throw new Error(`Respuesta no JSON de Metered: ${parsed.error.message}`);
+      }
+      const servers = parsed.data;
       if (Array.isArray(servers) && servers.length > 0) {
         cachedIceServers = servers;
         const computed = computeIceCacheExpiry(servers, now);
         cacheExpiry = computed.expiry;
         cacheTtlMs = computed.ttlMs;
+        iceNegativeCacheExpiry = 0;
         console.log(`[SignalingServer] ${servers.length} servidores ICE cacheados exitosamente.`);
         return cachedIceServers;
       }
       throw new Error('Respuesta inválida de Metered');
     } catch (err) {
       console.error('[SignalingServer] Error consultando Metered.ca:', err);
-      if (cachedIceServers && Date.now() < cacheExpiry) {
+      const failureNow = Date.now();
+      iceNegativeCacheExpiry = failureNow + getIceFailureBackoffMs();
+      if (cachedIceServers && failureNow < cacheExpiry) {
         return cachedIceServers;
       }
-      return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+      return createPublicStunFallback();
     } finally {
       inFlightIceFetch = null;
     }
@@ -243,15 +285,25 @@ export async function getMeteredIceServers(): Promise<RTCIceServer[]> {
   if (cachedIceServers && now < cacheExpiry) {
     // Renovación proactiva en segundo plano cuando queda menos del 10% del TTL
     const remainingMs = cacheExpiry - now;
-    if (cleanDomain && apiKey && !inFlightIceFetch && remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION) {
+    if (
+      cleanDomain &&
+      apiKey &&
+      !inFlightIceFetch &&
+      now >= iceNegativeCacheExpiry &&
+      remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION
+    ) {
       void fetchFreshMeteredIceServers(cleanDomain, apiKey);
     }
     return cachedIceServers;
   }
 
+  if (now < iceNegativeCacheExpiry) {
+    return createPublicStunFallback();
+  }
+
   if (!cleanDomain || !apiKey) {
     console.warn('[SignalingServer] METERED_DOMAIN o METERED_API_KEY no configurados. Usando STUN público.');
-    return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+    return createPublicStunFallback();
   }
 
   return fetchFreshMeteredIceServers(cleanDomain, apiKey);
@@ -261,6 +313,7 @@ export function resetCachedIceServers(): void {
   cachedIceServers = null;
   cacheExpiry = 0;
   cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
+  iceNegativeCacheExpiry = 0;
   inFlightIceFetch = null;
 }
 
@@ -286,6 +339,14 @@ export function notifyUserSocket(userId: string, payload: Record<string, unknown
   if (!userId || !activeSocketMapRef) return false;
   const sock = activeSocketMapRef.get(userId);
   if (sock && sock.readyState === WebSocket.OPEN) {
+    if ((sock.bufferedAmount ?? 0) >= DEFAULT_HARD_BUFFERED_AMOUNT_BYTES) {
+      try {
+        sock.terminate();
+      } catch {
+        // Ignore terminate errors
+      }
+      return false;
+    }
     try {
       sock.send(JSON.stringify(payload));
       return true;
@@ -301,6 +362,18 @@ export interface SignalingServerOptions {
   hostGraceMs?: number;
   heartbeatIntervalMs?: number;
   globalChatService?: GlobalChatService;
+  passwordRateLimitMax?: number;
+  passwordRateLimitWindowMs?: number;
+  maxConcurrentPasswordOps?: number;
+  maxPendingPasswordOps?: number;
+  maxPendingProbesPerSocket?: number;
+  maxPendingProbesGlobal?: number;
+  softBufferedAmountBytes?: number;
+  hardBufferedAmountBytes?: number;
+  maxSoftBackpressureMs?: number;
+  rankedAbortMaxRetries?: number;
+  rankedAbortRetryBaseDelayMs?: number;
+  rankedAbortRetryMaxDelayMs?: number;
 }
 
 export function setupSignalingServer(wss: WebSocketServer, options?: SignalingServerOptions) {
@@ -346,10 +419,118 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       isDedicated: boolean;
     }
   >();
+  const pendingProbeCountByPeer = new Map<string, number>();
   const pingProbeTimeoutMs = Math.max(20, options?.pingProbeTimeoutMs ?? 2500);
   const hostGraceMs = Math.max(50, options?.hostGraceMs ?? DEFAULT_HOST_GRACE_MS);
   const heartbeatIntervalMs = Math.max(50, options?.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
+  const passwordRateLimitMax = Math.max(1, Math.floor(options?.passwordRateLimitMax ?? DEFAULT_PASSWORD_RATE_LIMIT_MAX));
+  const passwordRateLimitWindowMs = Math.max(
+    100,
+    Math.floor(options?.passwordRateLimitWindowMs ?? DEFAULT_PASSWORD_RATE_LIMIT_WINDOW_MS)
+  );
+  const maxConcurrentPasswordOps = Math.max(
+    1,
+    Math.floor(options?.maxConcurrentPasswordOps ?? DEFAULT_MAX_CONCURRENT_PASSWORD_OPS)
+  );
+  const maxPendingPasswordOps = Math.max(
+    0,
+    Math.floor(options?.maxPendingPasswordOps ?? DEFAULT_MAX_PENDING_PASSWORD_OPS)
+  );
+  const maxPendingProbesPerSocket = Math.max(
+    1,
+    Math.floor(options?.maxPendingProbesPerSocket ?? DEFAULT_MAX_PENDING_PROBES_PER_SOCKET)
+  );
+  const maxPendingProbesGlobal = Math.max(
+    maxPendingProbesPerSocket,
+    Math.floor(options?.maxPendingProbesGlobal ?? DEFAULT_MAX_PENDING_PROBES_GLOBAL)
+  );
+  const softBufferedAmountBytes = Math.max(
+    1,
+    Math.floor(options?.softBufferedAmountBytes ?? DEFAULT_SOFT_BUFFERED_AMOUNT_BYTES)
+  );
+  const hardBufferedAmountBytes = Math.max(
+    softBufferedAmountBytes,
+    Math.floor(options?.hardBufferedAmountBytes ?? DEFAULT_HARD_BUFFERED_AMOUNT_BYTES)
+  );
+  const maxSoftBackpressureMs = Math.max(
+    100,
+    Math.floor(options?.maxSoftBackpressureMs ?? DEFAULT_MAX_SOFT_BACKPRESSURE_MS)
+  );
+  const passwordOpTimestamps = new WeakMap<WebSocket, number[]>();
+  let activePasswordOps = 0;
+  const passwordOpQueue: Array<() => void> = [];
+  const rankedAbortMaxRetries = Math.max(
+    0,
+    Math.floor(options?.rankedAbortMaxRetries ?? DEFAULT_RANKED_ABORT_MAX_RETRIES)
+  );
+  const rankedAbortRetryBaseDelayMs = Math.max(
+    1,
+    Math.floor(options?.rankedAbortRetryBaseDelayMs ?? DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS)
+  );
+  const rankedAbortRetryMaxDelayMs = Math.max(
+    rankedAbortRetryBaseDelayMs,
+    Math.floor(options?.rankedAbortRetryMaxDelayMs ?? DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS)
+  );
   const hostGraceTimers = new Map<string, NodeJS.Timeout>();
+  const activeRankedAborts = new Set<Promise<unknown>>();
+  const rankedAbortRetryTimers = new Set<{ timer: NodeJS.Timeout; cancel: () => void }>();
+  let isShuttingDown = false;
+  let serverClosed = false;
+
+  function cancelPendingAbortRetryWaits(): void {
+    for (const entry of [...rankedAbortRetryTimers]) {
+      clearTimeout(entry.timer);
+      rankedAbortRetryTimers.delete(entry);
+      entry.cancel();
+    }
+  }
+
+  function checkPasswordRateLimit(sock: WebSocket, now: number = Date.now()): { ok: true } | { ok: false; retryAfterMs: number } {
+    const timestamps = passwordOpTimestamps.get(sock) ?? [];
+    const cutoff = now - passwordRateLimitWindowMs;
+    const recent = timestamps.filter((ts) => ts > cutoff);
+    if (recent.length >= passwordRateLimitMax) {
+      passwordOpTimestamps.set(sock, recent);
+      const oldest = recent[0] ?? now;
+      return { ok: false, retryAfterMs: Math.max(1, oldest + passwordRateLimitWindowMs - now) };
+    }
+    recent.push(now);
+    passwordOpTimestamps.set(sock, recent);
+    return { ok: true };
+  }
+
+  async function runPasswordOp<T>(task: () => Promise<T>): Promise<T> {
+    if (activePasswordOps >= maxConcurrentPasswordOps) {
+      if (passwordOpQueue.length >= maxPendingPasswordOps) {
+        throw new PasswordConcurrencyBusyError();
+      }
+      await new Promise<void>((resolve) => {
+        passwordOpQueue.push(resolve);
+      });
+    }
+    activePasswordOps += 1;
+    try {
+      return await task();
+    } finally {
+      activePasswordOps -= 1;
+      const next = passwordOpQueue.shift();
+      if (next) next();
+    }
+  }
+
+  function deletePendingProbe(probeKey: string) {
+    const entry = pendingPingProbes.get(probeKey);
+    if (!entry) return undefined;
+    clearTimeout(entry.timer);
+    pendingPingProbes.delete(probeKey);
+    const prevCount = pendingProbeCountByPeer.get(entry.requesterId) ?? 0;
+    if (prevCount <= 1) {
+      pendingProbeCountByPeer.delete(entry.requesterId);
+    } else {
+      pendingProbeCountByPeer.set(entry.requesterId, prevCount - 1);
+    }
+    return entry;
+  }
 
   function clearHostGraceTimer(roomId: string): void {
     const t = hostGraceTimers.get(roomId);
@@ -394,14 +575,48 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     }
   }
 
-  function send(ws: WebSocket, data: object): void {
-    if (ws && ws.readyState === WebSocket.OPEN) {
+  function sendRaw(ws: WebSocket, payload: string, opts?: { droppable?: boolean }): boolean {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    const aliveWs = ws as AliveWebSocket;
+    const buffered = ws.bufferedAmount ?? 0;
+    if (buffered >= hardBufferedAmountBytes) {
       try {
-        ws.send(JSON.stringify(data));
-      } catch (err) {
-        console.warn('[SignalingServer] Error sending payload:', err);
+        ws.terminate();
+      } catch {
+        // Ignore terminate errors
       }
+      return false;
     }
+    if (buffered >= softBufferedAmountBytes) {
+      const now = Date.now();
+      if (aliveWs.softBackpressureSince === undefined) {
+        aliveWs.softBackpressureSince = now;
+      } else if (now - aliveWs.softBackpressureSince >= maxSoftBackpressureMs) {
+        try {
+          ws.terminate();
+        } catch {
+          // Ignore terminate errors
+        }
+        return false;
+      }
+      if (opts?.droppable) {
+        return false;
+      }
+    } else if (aliveWs.softBackpressureSince !== undefined) {
+      aliveWs.softBackpressureSince = undefined;
+    }
+    try {
+      ws.send(payload);
+      return true;
+    } catch (err) {
+      console.warn('[SignalingServer] Error sending payload:', err);
+      return false;
+    }
+  }
+
+  function send(ws: WebSocket, data: object, opts?: { droppable?: boolean }): boolean {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    return sendRaw(ws, JSON.stringify(data), opts);
   }
 
   function enforceSingleSessionForUser(socket: WebSocket, userId?: string): void {
@@ -412,11 +627,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     if (prevSocket && prevSocket !== socket) {
       const prevWs = prevSocket as AliveWebSocket;
       const prevPeerId = socketToPeerId.get(prevSocket) ?? prevWs.peerId;
-      const prevPeerIds = prevWs.peerIds
-        ? Array.from(prevWs.peerIds)
-        : prevPeerId
-          ? [prevPeerId]
-          : [];
+      const prevPeerIds = prevPeerId ? [prevPeerId] : [];
       if (prevPeerIds.length > 0) {
         const leftAny = handlePeerLeave(prevPeerIds);
         if (leftAny) {
@@ -563,7 +774,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       if (!socialService.canViewPresence(viewerUserId, rec.userId)) continue;
       const allowLockedRoom = isViewerAuthorizedForLockedRoom(viewerUserId, viewerWs, rec);
       const presence = socialService.sanitizePresenceForViewer(rec, allowLockedRoom);
-      send(client, { type: 'PRESENCE_DELTA', presence });
+      send(client, { type: 'PRESENCE_DELTA', presence }, { droppable: true });
     }
   }
 
@@ -574,16 +785,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       const viewerWs = client as AliveWebSocket;
       if (getVerifiedSocketUserId(client) !== viewerUserId || viewerWs.cachedProfile?.id !== viewerUserId) continue;
       if (!socialService.canViewPresence(viewerUserId, offlineUserId)) continue;
-      send(client, { type: 'PRESENCE_OFFLINE', userId: offlineUserId });
+      send(client, { type: 'PRESENCE_OFFLINE', userId: offlineUserId }, { droppable: true });
     }
   }
 
   function clearPendingProbesForPeers(peerIds: Iterable<string>): void {
     const peerSet = new Set(peerIds);
-    for (const [key, entry] of pendingPingProbes.entries()) {
+    for (const [key, entry] of [...pendingPingProbes.entries()]) {
       if (peerSet.has(entry.requesterId) || peerSet.has(entry.hostPeerId)) {
-        clearTimeout(entry.timer);
-        pendingPingProbes.delete(key);
+        deletePendingProbe(key);
       }
     }
   }
@@ -616,11 +826,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
-        try {
-          client.send(payload);
-        } catch {
-          // Ignorar sockets en proceso de cierre
-        }
+        sendRaw(client, payload, { droppable: true });
       }
     }
   }
@@ -632,18 +838,84 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     hostUserId?: string;
     hostAccessToken?: string;
     stadiumId: string;
-  }): void {
+  }): Promise<unknown> | null {
     if (room.roomType === 'ranked' && room.activeMatchToken && room.hostUserId) {
       const tokenToAbort = room.activeMatchToken;
+      const hostUserId = room.hostUserId;
+      const stadiumId = room.stadiumId;
+      const accessToken = room.hostAccessToken;
       room.activeMatchToken = null;
       room.activeMatchParticipantUserIds?.clear();
-      void authService.abortRankedMatch({
-        matchToken: tokenToAbort,
-        hostUserId: room.hostUserId,
-        stadiumId: room.stadiumId,
-        accessToken: room.hostAccessToken
-      });
+
+      const executeAbortWithRetry = async (): Promise<void> => {
+        const totalAttempts = 1 + rankedAbortMaxRetries;
+        for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+          let lastError = 'Unknown error';
+          try {
+            const res = await authService.abortRankedMatch({
+              matchToken: tokenToAbort,
+              hostUserId,
+              stadiumId,
+              accessToken
+            });
+            if (res?.success) {
+              return;
+            }
+            lastError = res?.error || 'abortRankedMatch returned unsuccessful result';
+          } catch (err: any) {
+            lastError = err?.message || String(err);
+          }
+
+          const isFinalAttempt = attempt >= totalAttempts || serverClosed || isShuttingDown;
+          console.error('[SignalingServer] Failed to abort ranked match:', {
+            hostUserId,
+            stadiumId,
+            attempt,
+            maxAttempts: totalAttempts,
+            finalFailure: isFinalAttempt,
+            error: lastError
+          });
+
+          if (isFinalAttempt) {
+            return;
+          }
+
+          const delayMs = Math.min(
+            rankedAbortRetryMaxDelayMs,
+            rankedAbortRetryBaseDelayMs * Math.pow(2, attempt - 1)
+          );
+          const shouldContinue = await new Promise<boolean>((resolve) => {
+            if (serverClosed || isShuttingDown) {
+              resolve(false);
+              return;
+            }
+            const waitEntry = {
+              timer: undefined as unknown as NodeJS.Timeout,
+              cancel: () => resolve(false)
+            };
+            waitEntry.timer = setTimeout(() => {
+              rankedAbortRetryTimers.delete(waitEntry);
+              resolve(!serverClosed && !isShuttingDown);
+            }, delayMs);
+            rankedAbortRetryTimers.add(waitEntry);
+          });
+          if (!shouldContinue) {
+            return;
+          }
+        }
+      };
+
+      const abortPromise = executeAbortWithRetry()
+        .catch((err) => {
+          console.warn('[SignalingServer] Error aborting ranked match:', err);
+        })
+        .finally(() => {
+          activeRankedAborts.delete(abortPromise);
+        });
+      activeRankedAborts.add(abortPromise);
+      return abortPromise;
     }
+    return null;
   }
 
   function handlePeerLeave(
@@ -735,7 +1007,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
     for (const client of wss.clients) {
       const ws = client as AliveWebSocket;
-      if (!ws.isAlive) {
+      if (!ws.isAlive || (ws.bufferedAmount ?? 0) >= hardBufferedAmountBytes) {
         ws.terminate();
         continue;
       }
@@ -764,6 +1036,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   });
 
   wss.on('close', () => {
+    serverClosed = true;
     clearInterval(heartbeatInterval);
     activeClubChatEvictors.delete(evictClubChatMemberLocal);
     socketClubBinding.clear();
@@ -771,13 +1044,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       clearTimeout(timer);
     }
     hostGraceTimers.clear();
+    cancelPendingAbortRetryWaits();
     for (const entry of pendingPingProbes.values()) {
       clearTimeout(entry.timer);
     }
     pendingPingProbes.clear();
+    pendingProbeCountByPeer.clear();
   });
 
-  wss.on('connection', async (socket: WebSocket, req?: IncomingMessage) => {
+  wss.on('connection', (socket: WebSocket, req?: IncomingMessage) => {
     const ws = socket as AliveWebSocket;
     ws.isAlive = true;
     ws.rttMs = undefined;
@@ -786,41 +1061,12 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     ws.cachedProfile = null;
     const initialPeerId = randomUUID().slice(0, 8);
     ws.peerId = initialPeerId;
-    ws.peerIds = new Set<string>([initialPeerId]);
 
     peerSockets.set(initialPeerId, socket);
     socketToPeerId.set(socket, initialPeerId);
 
     ws.on('error', () => {
       socketIdentity.delete(socket);
-    });
-
-    const iceServers = await getMeteredIceServers();
-    if (socket.readyState === WebSocket.OPEN) {
-      send(socket, {
-        type: 'ice_config',
-        iceServers,
-        onlineCount: getRealOnlineCount()
-      });
-      send(socket, {
-        type: 'WELCOME',
-        peerId: initialPeerId,
-        iceServers,
-        detectedCountry: ws.detectedCountry,
-        recaptchaSiteKey: getPublicRecaptchaSiteKey()
-      });
-      ws.lastPingSentAt = Date.now();
-      try {
-        ws.ping();
-      } catch {
-        // Ignore
-      }
-    }
-
-    send(socket, {
-      type: 'room_list',
-      rooms: registry.getPublicRooms(new Set(peerSockets.keys())),
-      onlineCount: getRealOnlineCount()
     });
 
     ws.on('pong', () => {
@@ -877,7 +1123,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'ROOM_PING_PROBE': {
             const roomId = String(msg.roomId || '');
             const clientSentAt = msg.clientSentAt;
-            const probeId = typeof msg.probeId === 'string' ? msg.probeId : undefined;
+            const probeId = typeof msg.probeId === 'string' ? msg.probeId.slice(0, 128) : undefined;
             const targetRoom = registry.getRoomById(roomId);
             const hostWs = targetRoom ? peerSockets.get(targetRoom.hostPeerId) : undefined;
 
@@ -922,16 +1168,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
 
             const probeKey = `${roomId}:${effectivePeerId}:${probeId ?? ''}`;
-            const prevPending = pendingPingProbes.get(probeKey);
-            if (prevPending) {
-              clearTimeout(prevPending.timer);
-              pendingPingProbes.delete(probeKey);
+            if (pendingPingProbes.has(probeKey)) {
+              deletePendingProbe(probeKey);
+            }
+
+            const activeSocketProbes = pendingProbeCountByPeer.get(effectivePeerId) ?? 0;
+            if (activeSocketProbes >= maxPendingProbesPerSocket || pendingPingProbes.size >= maxPendingProbesGlobal) {
+              send(
+                ws,
+                {
+                  type: 'ERROR',
+                  code: 'PROBE_LIMIT_EXCEEDED',
+                  message: 'Límite de sondas de ping activas alcanzado.'
+                },
+                { droppable: true }
+              );
+              break;
             }
 
             const serverForwardedAt = Date.now();
             const timer = setTimeout(() => {
-              const entry = pendingPingProbes.get(probeKey);
-              pendingPingProbes.delete(probeKey);
+              const entry = deletePendingProbe(probeKey);
               const requesterWs = peerSockets.get(effectivePeerId) as AliveWebSocket | undefined;
               if (!requesterWs || requesterWs.readyState !== WebSocket.OPEN) return;
               const elapsedRelayMs = Math.max(0, Date.now() - (entry?.serverForwardedAt ?? serverForwardedAt));
@@ -946,6 +1203,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               clientSentAt,
               isDedicated: Boolean(targetRoom.isDedicated)
             });
+            pendingProbeCountByPeer.set(effectivePeerId, activeSocketProbes + 1);
 
             send(hostWs, {
               type: 'PING_PROBE',
@@ -960,18 +1218,14 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
           case 'PONG_PROBE': {
             const roomId = String(msg.roomId || '');
             const requesterId = String(msg.requesterId || '');
-            const probeId = typeof msg.probeId === 'string' ? msg.probeId : undefined;
+            const probeId = typeof msg.probeId === 'string' ? msg.probeId.slice(0, 128) : undefined;
             const targetRoom = registry.getRoomById(roomId);
             if (!targetRoom || !isActiveRoomHost(targetRoom)) {
               break;
             }
 
             const probeKey = `${roomId}:${requesterId}:${probeId ?? ''}`;
-            const pending = pendingPingProbes.get(probeKey);
-            if (pending) {
-              clearTimeout(pending.timer);
-              pendingPingProbes.delete(probeKey);
-            }
+            const pending = deletePendingProbe(probeKey);
 
             const requesterWs = peerSockets.get(requesterId) as AliveWebSocket | undefined;
             if (!requesterWs || requesterWs.readyState !== WebSocket.OPEN) {
@@ -1093,15 +1347,43 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               headers: req?.headers
             });
 
-            if (ws.peerIds) {
-              handlePeerLeave(ws.peerIds);
+            let passwordHash: string | null = null;
+            if (password) {
+              const rateCheck = checkPasswordRateLimit(socket);
+              if (!rateCheck.ok) {
+                send(socket, {
+                  type: 'ERROR',
+                  code: 'RATE_LIMITED',
+                  retryAfterMs: rateCheck.retryAfterMs,
+                  message: 'Demasiados intentos de contraseña. Intenta de nuevo en unos segundos.'
+                });
+                return;
+              }
+              try {
+                passwordHash = await runPasswordOp(() => hashPasswordAsync(password));
+              } catch (err) {
+                if (err instanceof PasswordConcurrencyBusyError) {
+                  send(socket, {
+                    type: 'ERROR',
+                    code: 'SERVER_BUSY',
+                    message: err.message
+                  });
+                  return;
+                }
+                throw err;
+              }
+              if (socket.readyState !== WebSocket.OPEN || peerSockets.get(effectivePeerId) !== socket) {
+                return;
+              }
             }
+
+            handlePeerLeave([effectivePeerId]);
 
             const room = registry.createRoom(effectivePeerId, {
               name: cleanName,
               stadiumId: stadium,
               maxPlayers,
-              password: password || undefined,
+              passwordHash,
               isPublic,
               isDedicated: trustedDedicatedWorker,
               roomType: requestedRoomType,
@@ -1197,12 +1479,46 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const room = (msg.roomId ? registry.getRoomById(String(msg.roomId)) : undefined) ?? registry.getRoomOfPeer(effectivePeerId);
             if (room && isActiveRoomHost(room)) {
               const cfg = msg.config || msg.roomConfig || msg;
+              const rawPassword = cfg.password;
+              const wantsNewPassword = cfg.isPrivate !== false && typeof rawPassword === 'string' && rawPassword.length > 0;
+              let passwordHash: string | null | undefined;
+              if (wantsNewPassword) {
+                const rateCheck = checkPasswordRateLimit(socket);
+                if (!rateCheck.ok) {
+                  send(socket, {
+                    type: 'ERROR',
+                    code: 'RATE_LIMITED',
+                    retryAfterMs: rateCheck.retryAfterMs,
+                    message: 'Demasiados intentos de contraseña. Intenta de nuevo en unos segundos.'
+                  });
+                  break;
+                }
+                try {
+                  passwordHash = await runPasswordOp(() => hashPasswordAsync(rawPassword));
+                } catch (err) {
+                  if (err instanceof PasswordConcurrencyBusyError) {
+                    send(socket, {
+                      type: 'ERROR',
+                      code: 'SERVER_BUSY',
+                      message: err.message
+                    });
+                    break;
+                  }
+                  throw err;
+                }
+                const refreshedRoom = registry.getRoomById(room.id);
+                if (socket.readyState !== WebSocket.OPEN || !refreshedRoom || !isActiveRoomHost(refreshedRoom)) {
+                  break;
+                }
+              } else if (rawPassword === '' || rawPassword === null) {
+                passwordHash = null;
+              }
               registry.updateRoom(room.id, {
                 name: cfg.name,
                 stadiumId: cfg.stadiumId ?? cfg.stadium,
                 maxPlayers: cfg.maxPlayers,
                 currentPlayers: msg.playerCount ?? cfg.playerCount ?? cfg.currentPlayers,
-                password: cfg.password,
+                passwordHash,
                 isPrivate: cfg.isPrivate,
                 hostPingMs: typeof msg.hostPingMs === 'number' ? msg.hostPingMs : ws.rttMs
               });
@@ -1432,11 +1748,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             for (const client of wss.clients) {
               const cWs = client as AliveWebSocket;
               if (cWs.readyState === WebSocket.OPEN && (cWs.globalRegion ?? 'canal_1') === region) {
-                send(cWs, {
-                  type: 'GLOBAL_CHAT_MSG',
-                  region,
-                  message: publishRes.message
-                });
+                send(
+                  cWs,
+                  {
+                    type: 'GLOBAL_CHAT_MSG',
+                    region,
+                    message: publishRes.message
+                  },
+                  { droppable: true }
+                );
               }
             }
             break;
@@ -1622,13 +1942,49 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             }
 
             const effectiveJoinerUserId = joinerUserId ?? getVerifiedSocketUserId(socket);
-
-            const result = registry.joinRoom(effectivePeerId, roomId, password, {
+            const joinerAuth = {
               isGuest: joinerIsGuest,
               isVerified: joinerIsVerified,
               nickname: effectiveNickname,
               userId: effectiveJoinerUserId
-            });
+            };
+            const alreadyInTargetRoom = registry.getRoomOfPeer(effectivePeerId)?.id === roomId;
+            let result;
+            if (targetRoom.passwordHash && !alreadyInTargetRoom) {
+              const rateCheck = checkPasswordRateLimit(socket);
+              if (!rateCheck.ok) {
+                send(socket, {
+                  type: 'ERROR',
+                  code: 'RATE_LIMITED',
+                  retryAfterMs: rateCheck.retryAfterMs,
+                  message: 'Demasiados intentos de contraseña. Intenta de nuevo en unos segundos.'
+                });
+                return;
+              }
+              try {
+                result = await runPasswordOp(() =>
+                  registry.joinRoomAsync(effectivePeerId, roomId, password, joinerAuth)
+                );
+              } catch (err) {
+                if (err instanceof PasswordConcurrencyBusyError) {
+                  send(socket, {
+                    type: 'ERROR',
+                    code: 'SERVER_BUSY',
+                    message: err.message
+                  });
+                  return;
+                }
+                throw err;
+              }
+              if (socket.readyState !== WebSocket.OPEN || peerSockets.get(effectivePeerId) !== socket) {
+                if (result.ok) {
+                  registry.leaveRoom(effectivePeerId);
+                }
+                return;
+              }
+            } else {
+              result = registry.joinRoom(effectivePeerId, roomId, undefined, joinerAuth);
+            }
 
             if (!result.ok) {
               send(socket, {
@@ -2405,9 +2761,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                 continue;
               }
               if (client.readyState === WebSocket.OPEN) {
-                try {
-                  client.send(pkt);
-                } catch {}
+                sendRaw(client, pkt, { droppable: true });
               }
             }
             break;
@@ -2542,19 +2896,104 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
 
-      handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
-      registry.purgeInactiveRooms(new Set(peerSockets.keys()));
-      broadcastRoomList();
+      if (!isShuttingDown) {
+        handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
+        registry.purgeInactiveRooms(new Set(peerSockets.keys()));
+        broadcastRoomList();
+      }
     });
+
+    void getMeteredIceServers()
+      .catch(() => createPublicStunFallback())
+      .then((iceServers) => {
+        if (socket.readyState !== WebSocket.OPEN) {
+          return;
+        }
+        send(socket, {
+          type: 'ice_config',
+          iceServers,
+          onlineCount: getRealOnlineCount()
+        });
+        send(socket, {
+          type: 'WELCOME',
+          peerId: initialPeerId,
+          iceServers,
+          detectedCountry: ws.detectedCountry,
+          recaptchaSiteKey: getPublicRecaptchaSiteKey()
+        });
+        ws.lastPingSentAt = Date.now();
+        try {
+          ws.ping();
+        } catch {
+          // Ignore
+        }
+        send(socket, {
+          type: 'room_list',
+          rooms: registry.getPublicRooms(new Set(peerSockets.keys())),
+          onlineCount: getRealOnlineCount()
+        });
+      });
   });
+
+  async function drainForShutdown(): Promise<void> {
+    isShuttingDown = true;
+    cancelPendingAbortRetryWaits();
+
+    for (const timer of hostGraceTimers.values()) {
+      clearTimeout(timer);
+    }
+    hostGraceTimers.clear();
+
+    for (const entry of pendingPingProbes.values()) {
+      clearTimeout(entry.timer);
+    }
+    pendingPingProbes.clear();
+    pendingProbeCountByPeer.clear();
+
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        send(client, {
+          type: 'SERVER_SHUTDOWN',
+          code: 'SERVER_SHUTDOWN',
+          reason: 'server_shutdown',
+          message: 'El servidor se está reiniciando. Por favor reconecta en unos segundos.'
+        });
+      }
+    }
+
+    const rooms = registry.getAllRooms();
+    for (const room of rooms) {
+      maybeAbortRankedRoomMatch(room);
+      registry.deleteRoom(room.id);
+    }
+
+    if (activeRankedAborts.size > 0) {
+      await Promise.allSettled([...activeRankedAborts]);
+    }
+
+    for (const client of wss.clients) {
+      try {
+        if (client.readyState === WebSocket.OPEN || client.readyState === WebSocket.CONNECTING) {
+          client.close(1001, 'Server shutting down');
+        }
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }
 
   return {
     registry,
     peerSockets,
+    socketToPeerId,
+    socketIdentity,
+    pendingPingProbes,
+    broadcastRoomList,
     getRealOnlineCount,
     globalChat,
     socialService,
-    evictClubChatMember: evictClubChatMemberLocal
+    evictClubChatMember: evictClubChatMemberLocal,
+    drainForShutdown
   };
 }
 
