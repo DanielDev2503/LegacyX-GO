@@ -1,7 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { setupSignalingServer } from '../src/index.js';
+import { authService, setupSignalingServer } from '../src/index.js';
 
 async function createEphemeralSignaling() {
   const httpServer = http.createServer();
@@ -72,12 +72,27 @@ describe('Wave-4 Server Moderation: Kick, Ban, Banned-Rejoin & Room Closed Notic
   const cleanups: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     while (cleanups.length > 0) {
       await cleanups.pop()!();
     }
   });
 
   it('delivers ROOM_MODERATION_NOTICE for kick/ban, blocks banned rejoin with ROOM_BANNED, and sends ROOM_CLOSED_NOTICE when host leaves', async () => {
+    vi.spyOn(authService, 'verifySession').mockImplementation(async (token?: string) => {
+      if (token === 'valid-tok-guest-a') {
+        return {
+          id: 'guest-a-uid',
+          username: 'GuestA',
+          email: 'guesta@example.com',
+          role: 'jugador',
+          isVerified: true,
+          nameChanged: false
+        };
+      }
+      return null;
+    });
+
     const srv = await createEphemeralSignaling();
     cleanups.push(() => srv.close());
 
@@ -148,7 +163,7 @@ describe('Wave-4 Server Moderation: Kick, Ban, Banned-Rejoin & Room Closed Notic
       JSON.stringify({
         type: 'join_room',
         roomId,
-        userId: 'guest-a-uid'
+        accessToken: 'valid-tok-guest-a'
       })
     );
     const banReject = await guestAReconnect.waitFor((m) => m.type === 'ERROR' || m.type === 'error');

@@ -4,6 +4,7 @@
   import LandingPage from './ui/screens/LandingPage.svelte';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import { i18nState } from './i18n/locale.svelte.js';
+  import { initAnalytics, trackPageView } from './analytics/analytics.js';
   import {
     resolveAppRoute,
     resolveSeoGuideFromPath,
@@ -72,6 +73,8 @@
     }
   }
 
+  let lastTrackedPagePath = '';
+
   function syncRoute(allowAutoDetectLocale = false): void {
     if (typeof window === 'undefined') return;
     const r = resolveAppRoute(
@@ -87,6 +90,10 @@
     i18nState.syncFromPathname(currentPath, allowAutoDetectLocale);
     appView = r.view;
     ensureViewLoaded(r.view);
+    if (currentPath !== lastTrackedPagePath) {
+      lastTrackedPagePath = currentPath;
+      trackPageView(currentPath, typeof document !== 'undefined' ? document.title : '');
+    }
   }
 
   function navigateTo(href: string): void {
@@ -102,6 +109,7 @@
 
   onMount(() => {
     i18nState.syncFromPathname(window.location.pathname || '/', true);
+    void initAnalytics();
 
     const onPopState = () => syncRoute(false);
     window.addEventListener('popstate', onPopState);

@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember } from './signalingServer.js';
-import { authService, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
+import { authService, isValidUserRole, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 import {
   CANONICAL_ORIGIN,
@@ -272,35 +272,121 @@ function serveMediaWithRange(
 }
 
 const PORT = Number(process.env.PORT) || 8080;
+const MAX_JSON_BODY_BYTES = 256_000;
+
+class PayloadTooLargeError extends Error {
+  readonly statusCode = 413;
+
+  constructor(message: string = 'Payload demasiado grande') {
+    super(message);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+class InvalidJsonError extends Error {
+  readonly statusCode = 400;
+
+  constructor(message: string = 'JSON inválido') {
+    super(message);
+    this.name = 'InvalidJsonError';
+  }
+}
+
+class RequestAbortedError extends Error {
+  constructor(message: string = 'Solicitud abortada') {
+    super(message);
+    this.name = 'RequestAbortedError';
+  }
+}
 
 function readJsonBody(req: http.IncomingMessage): Promise<any> {
+  const contentLengthHeader = req.headers['content-length'];
+  if (contentLengthHeader !== undefined) {
+    const declaredLength = Number(Array.isArray(contentLengthHeader) ? contentLengthHeader[0] : contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BODY_BYTES) {
+      req.pause();
+      return Promise.reject(new PayloadTooLargeError());
+    }
+  }
+
   return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (chunk) => {
-      raw += chunk.toString();
-      if (raw.length > 256_000) {
-        reject(new Error('Payload demasiado grande'));
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const cleanup = () => {
+      req.off('data', onData);
+      req.off('end', onEnd);
+      req.off('error', onError);
+      req.off('aborted', onAborted);
+    };
+
+    const onData = (chunk: Buffer | string) => {
+      if (settled) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > MAX_JSON_BODY_BYTES) {
+        settled = true;
+        chunks.length = 0;
+        cleanup();
+        req.pause();
+        reject(new PayloadTooLargeError());
+        return;
       }
-    });
-    req.on('end', () => {
+      chunks.push(buf);
+    };
+
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       try {
+        const raw = chunks.length > 0 ? Buffer.concat(chunks).toString('utf8') : '';
+        chunks.length = 0;
         resolve(raw ? JSON.parse(raw) : {});
       } catch {
-        reject(new Error('JSON inválido'));
+        reject(new InvalidJsonError());
       }
-    });
-    req.on('error', reject);
+    };
+
+    const onError = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      chunks.length = 0;
+      cleanup();
+      reject(err);
+    };
+
+    const onAborted = () => {
+      if (settled) return;
+      settled = true;
+      chunks.length = 0;
+      cleanup();
+      reject(new RequestAbortedError());
+    };
+
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('error', onError);
+    req.on('aborted', onAborted);
   });
 }
 
-function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
+function sendJson(
+  res: http.ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders?: Record<string, string>,
+  onFinish?: () => void
+): void {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    ...extraHeaders
   });
-  res.end(JSON.stringify(body));
+  res.end(JSON.stringify(body), onFinish);
 }
 
 export function createHttpServer(distPath: string = clientDistPath): http.Server {
@@ -384,13 +470,39 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
         }
 
         if (parsedUrl.pathname === '/api/auth/role' && req.method === 'POST') {
-          const authHeader = req.headers.authorization || '';
-          const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+          const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+          const token = /^Bearer\s+/i.test(authHeader) ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+          if (!token) {
+            return sendJson(res, 401, { success: false, error: 'Token de sesión requerido.' });
+          }
+
+          const profile = await authService.verifySession(token);
+          if (!profile) {
+            return sendJson(res, 401, { success: false, error: 'Sesión expirada o no válida.' });
+          }
+          if (profile.role !== 'superadmin') {
+            return sendJson(res, 403, { success: false, error: 'Permisos insuficientes. Se requiere rol superadmin.' });
+          }
+
           const body = await readJsonBody(req);
+          const targetUsername =
+            body && typeof body === 'object' && typeof body.username === 'string'
+              ? body.username.trim()
+              : '';
+          if (!targetUsername) {
+            return sendJson(res, 400, { success: false, error: 'Nombre de usuario objetivo requerido.' });
+          }
+          if (!body || typeof body !== 'object' || !isValidUserRole(body.role)) {
+            return sendJson(res, 400, {
+              success: false,
+              error: 'Rol inválido. Valores permitidos: superadmin, representante, jugador.'
+            });
+          }
+
           const result = await authService.setUserRole({
             accessToken: token,
-            targetUsername: body.username,
-            newRole: body.role as UserRole
+            targetUsername,
+            newRole: body.role
           });
           return sendJson(res, result.success ? 200 : 403, result);
         }
@@ -605,8 +717,12 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
           if (result?.success) {
             let removedUserId = targetUserId;
             if (!removedUserId && bearer) {
-              const callerProfile = await authService.verifySession(bearer);
-              removedUserId = callerProfile?.id ? String(callerProfile.id) : null;
+              try {
+                const callerProfile = await authService.verifySession(bearer);
+                removedUserId = callerProfile?.id ? String(callerProfile.id) : null;
+              } catch {
+                removedUserId = null;
+              }
             }
             if (removedUserId) {
               evictClubChatMember(removedUserId);
@@ -641,7 +757,43 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
 
         return sendJson(res, 404, { success: false, error: 'Endpoint API no encontrado.' });
       } catch (err: any) {
-        return sendJson(res, 500, { success: false, error: err?.message || 'Error interno del servidor.' });
+        if (err instanceof PayloadTooLargeError) {
+          req.on('error', () => {});
+          const destroyStream = () => {
+            if (!req.destroyed) {
+              req.destroy();
+            }
+            if (req.socket && !req.socket.destroyed) {
+              req.socket.destroy();
+            }
+          };
+          if (!res.writableEnded && !res.destroyed) {
+            return sendJson(
+              res,
+              err.statusCode,
+              { success: false, error: err.message },
+              { Connection: 'close' },
+              () => {
+                setImmediate(destroyStream);
+              }
+            );
+          }
+          setImmediate(destroyStream);
+          return;
+        }
+        if (err instanceof RequestAbortedError) {
+          return;
+        }
+        if (err instanceof InvalidJsonError) {
+          if (!res.writableEnded && !res.destroyed) {
+            return sendJson(res, err.statusCode, { success: false, error: err.message });
+          }
+          return;
+        }
+        if (!res.writableEnded && !res.destroyed) {
+          return sendJson(res, 500, { success: false, error: err?.message || 'Error interno del servidor.' });
+        }
+        return;
       }
     }
 

@@ -4,7 +4,7 @@
   import { getLocalizedPath, type SupportedLocale } from '../../routing/appRoutes.js';
   import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
-  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
+  import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
   let {
     kind = 'about',
@@ -16,12 +16,14 @@
 
   const page = $derived(getTrustPage(kind, locale));
 
-  onMount(() => {
-    initAnalytics();
-  });
+  onMount(() => {});
 
   function trackTrustPlay(): void {
-    trackAnalyticsEvent('play_click', { source: `trust_${kind}`, locale });
+    trackEvent('play_click', {
+      source: `trust_${kind}`,
+      locale,
+      platform: resolveAnalyticsPlatform()
+    });
   }
 </script>
 
