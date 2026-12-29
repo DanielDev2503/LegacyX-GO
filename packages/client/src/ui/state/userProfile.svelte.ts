@@ -6,13 +6,21 @@
 
 import { gameUI, type BallSkinType, type TeamKitConfig } from './gameUI.svelte.js';
 import {
+  AVATAR_MAX_BYTES,
+  CANONICAL_COSMETIC_CATALOG,
   callTypedRpc,
-  selectFromTable,
-  insertIntoTable,
-  updateTable,
+  canUploadCustomAvatar,
+  computeLevelProgress,
   deleteFromTable,
+  evaluateNewUnlocks,
   fetchProfileRowWithFallback,
+  getDailyMissionsForDate,
+  insertIntoTable,
+  selectFromTable,
+  updateTable,
+  type DailyMissionTemplate,
   type Json,
+  type LevelProgressInfo,
   type PostgrestRequestConfig,
   type ProfileSelectedRow,
   type TableRow
@@ -23,20 +31,6 @@ import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 import type { LxrReplayFile } from '../../recorder/MatchRecorder.svelte.js';
-import {
-  AVATAR_MAX_BYTES,
-  canUploadCustomAvatar,
-  computeLevelProgress,
-  evaluateNewUnlocks,
-  type LevelProgressInfo
-} from '../utils/progression.js';
-import {
-  ALL_COSMETIC_CATALOG,
-  FRAME_CATALOG,
-  TAG_CATALOG,
-  getDailyMissionsForDate,
-  type DailyMissionTemplate
-} from '../config/cosmeticsCatalog.js';
 
 export type UserRole = 'superadmin' | 'representante' | 'jugador';
 export type LeaderboardCategory = 'elo' | 'goals' | 'assists' | 'saves';
@@ -307,7 +301,7 @@ class UserProfileStore {
 
   public readonly unlockedCosmeticSet = $derived.by(() => {
     const set = new Set<string>(this.inventoryIds);
-    for (const item of ALL_COSMETIC_CATALOG) {
+    for (const item of CANONICAL_COSMETIC_CATALOG) {
       if (item.unlockSource === 'free') set.add(item.id);
     }
     if (this.isAuthenticated && !this.isGuest && this.isVerified) {
@@ -2420,7 +2414,7 @@ class UserProfileStore {
     if (this.unlockedCosmeticSet.has(cleanId)) {
       return { ok: false, error: 'Ya posees este cosmético.' };
     }
-    const item = ALL_COSMETIC_CATALOG.find((c) => c.id === cleanId);
+    const item = CANONICAL_COSMETIC_CATALOG.find((c) => c.id === cleanId);
     if (!item || item.unlockSource !== 'shop') {
       return { ok: false, error: 'Este artículo no está disponible en Tienda.' };
     }

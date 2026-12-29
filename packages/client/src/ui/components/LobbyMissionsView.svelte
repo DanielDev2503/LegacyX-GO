@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ACHIEVEMENT_THRESHOLDS, PROGRESSION_UNLOCK_RULES } from '@legacyx/core';
   import { userProfile } from '../state/userProfile.svelte.js';
   import LobbyDailyMissionsTile from './LobbyDailyMissionsTile.svelte';
 
@@ -10,53 +11,67 @@
 
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
 
+  const achTarget = (id: string, fallback: number): number =>
+    ACHIEVEMENT_THRESHOLDS.find((r) => r.id === id)?.threshold ?? fallback;
+  const levelTarget = (cosmeticId: string, fallback: number): number => {
+    const rule = PROGRESSION_UNLOCK_RULES.find((r) => r.cosmeticId === cosmeticId);
+    return rule && rule.kind === 'level' ? rule.level : fallback;
+  };
+
+  const goalsTarget = achTarget('ach_goals_25', 25);
+  const assistsTarget = achTarget('ach_assists_15', 15);
+  const savesTarget = achTarget('ach_saves_50', 50);
+  const winsTarget = achTarget('ach_wins_20', 20);
+  const veteranLevel = levelTarget('tag_veterano', 20);
+  const eliteLevel = levelTarget('tag_elite', 50);
+
   const milestones = $derived([
     {
       id: 'goals_25',
       title: 'Artillero Letal',
-      targetLabel: '25 goles oficiales',
+      targetLabel: `${goalsTarget} goles oficiales`,
       current: userProfile.stats.goals,
-      target: 25,
+      target: goalsTarget,
       reward: 'Marco + Título «Francotirador»'
     },
     {
       id: 'assists_15',
       title: 'Arquitecto Magnus',
-      targetLabel: '15 asistencias oficiales',
+      targetLabel: `${assistsTarget} asistencias oficiales`,
       current: userProfile.stats.assists,
-      target: 15,
+      target: assistsTarget,
       reward: 'Marco + Título «Mago de la Curva»'
     },
     {
       id: 'saves_50',
       title: 'Muralla de Hierro',
-      targetLabel: '50 atajadas oficiales',
+      targetLabel: `${savesTarget} atajadas oficiales`,
       current: userProfile.stats.saves,
-      target: 50,
+      target: savesTarget,
       reward: 'Marco + Título «Guante de Oro»'
     },
     {
       id: 'wins_20',
       title: 'Imparable',
-      targetLabel: '20 victorias oficiales',
+      targetLabel: `${winsTarget} victorias oficiales`,
       current: userProfile.stats.wins,
-      target: 20,
+      target: winsTarget,
       reward: 'Título «Imparable»'
     },
     {
       id: 'level_20',
       title: 'Veterano del Circuito',
-      targetLabel: 'Alcanzar Nivel 20',
-      current: userProfile.prestige > 0 ? 20 : userProfile.level,
-      target: 20,
+      targetLabel: `Alcanzar Nivel ${veteranLevel}`,
+      current: userProfile.prestige > 0 ? veteranLevel : userProfile.level,
+      target: veteranLevel,
       reward: 'Marcos Nv. 5/15 + Título «Veterano»'
     },
     {
       id: 'level_50',
       title: 'Élite Legacy',
-      targetLabel: 'Alcanzar Nivel 50',
-      current: userProfile.prestige > 0 ? 50 : userProfile.level,
-      target: 50,
+      targetLabel: `Alcanzar Nivel ${eliteLevel}`,
+      current: userProfile.prestige > 0 ? eliteLevel : userProfile.level,
+      target: eliteLevel,
       reward: 'Corona Dorada + Título «Élite»'
     }
   ]);

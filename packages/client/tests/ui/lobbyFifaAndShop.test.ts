@@ -88,9 +88,11 @@ describe('Phase 2 FIFA Lobby Tabs, Reactive Shop & Clubs Integration', () => {
     expect(TURBO_CATALOG).toHaveLength(6);
     expect(MAGNUS_CATALOG).toHaveLength(6);
     expect(EXPLOSION_CATALOG).toHaveLength(6);
-    expect(BALL_SHOP_CATALOG).toHaveLength(16);
-    expect(BALL_SHOP_CATALOG.filter((b) => b.unlockSource === 'free')).toHaveLength(12);
+    expect(BALL_SHOP_CATALOG).toHaveLength(17);
+    expect(BALL_SHOP_CATALOG.filter((b) => b.unlockSource === 'free')).toHaveLength(13);
     expect(BALL_SHOP_CATALOG.filter((b) => b.unlockSource === 'shop')).toHaveLength(4);
+    expect(BALL_SHOP_CATALOG.some((b) => b.id === 'ball_solid')).toBe(true);
+    expect(BALL_SHOP_CATALOG.find((b) => b.id === 'ball_champions')?.name).toBe('Champions Starball');
 
     // 12 free balls + 4 Shop balls = 16 valid texture skins total
     expect(SHOP_BALL_SKINS).toHaveLength(4);

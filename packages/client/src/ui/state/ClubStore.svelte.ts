@@ -1,3 +1,4 @@
+import { CLUB_CREATION_COST_COINS, CLUB_CREATION_MIN_LEVEL } from '@legacyx/core';
 import { userProfile } from './userProfile.svelte.js';
 import { gameUI } from './gameUI.svelte.js';
 import { resolveApiUrl } from '../../net/apiBase.js';
@@ -79,8 +80,7 @@ export interface ClubLeaderboardEntry {
   member_count: number;
 }
 
-export const CLUB_CREATION_COST_COINS = 500;
-export const CLUB_CREATION_MIN_LEVEL = 5;
+export { CLUB_CREATION_COST_COINS, CLUB_CREATION_MIN_LEVEL };
 
 class ClubStore {
   public myClub = $state<ClubRecord | null>(null);

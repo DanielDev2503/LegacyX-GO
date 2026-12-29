@@ -11,6 +11,8 @@
     "build": "npm run build -w @legacyx/core && npm run build -w @legacyx/server && npm run build -w @legacyx/client --if-present",
     "android:builds": "node scripts/build-android-packages.mjs",
     "db:types": "node scripts/generate-supabase-types.mjs",
+    "db:sync-economy": "npm run build -w @legacyx/core && node scripts/sync-economy-sql.mjs",
+    "db:check-economy": "npm run build -w @legacyx/core && node scripts/sync-economy-sql.mjs --check",
     "check": "npm run check --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },
