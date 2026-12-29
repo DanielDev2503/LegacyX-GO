@@ -156,7 +156,11 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     const engine = new GameEngine();
     engine.fsm.currentState = GameEngineMatchPhase.PLAYING;
     engine.ball.pos.set(1000, 1000);
-    engine.setGameplayConfig({ turboStaminaDrain: 60, dashStaminaCost: 20, staminaRegenMoving: false });
+    engine.setGameplayConfig({
+      turboStaminaDrain: 60,
+      dashStaminaCost: 20,
+      staminaRegenMoving: false
+    });
     const p = new Player({ id: 'p1', name: 'Runner', team: 'red' });
     engine.addPlayer(p);
     const inputs = new Map<string, number>([['p1', INPUT_RIGHT | INPUT_TURBO]]);
@@ -231,7 +235,10 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
           connected: true,
           id: 'Pad',
           axes: [0.05, 0.05, 0, 0],
-          buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 14 || idx === 4, value: 1 }))
+          buttons: Array.from({ length: 16 }, (_, idx) => ({
+            pressed: idx === 14 || idx === 4,
+            value: 1
+          }))
         } as unknown as Gamepad
       ]
     });
@@ -264,9 +271,44 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
       roomType: 'casual'
     };
     gameUI.rosterPlayers = [
-      { id: 1, peerId: 'p1', name: 'CapRed', nickname: 'CapRed', team: 'red', avatar: 'CR', position: 'GK', teamOrder: 1, isAdmin: true, isHost: true, ping: 0 },
-      { id: 2, peerId: 'p2', name: 'SubRed', nickname: 'SubRed', team: 'red', avatar: 'SR', position: 'ST', teamOrder: 2, isAdmin: false, isHost: false, ping: 15 },
-      { id: 3, peerId: 'p3', name: 'Bench1', nickname: 'Bench1', team: 'spectator', avatar: 'B1', teamOrder: 3, isAdmin: false, isHost: false, ping: 20 }
+      {
+        id: 1,
+        peerId: 'p1',
+        name: 'CapRed',
+        nickname: 'CapRed',
+        team: 'red',
+        avatar: 'CR',
+        position: 'GK',
+        teamOrder: 1,
+        isAdmin: true,
+        isHost: true,
+        ping: 0
+      },
+      {
+        id: 2,
+        peerId: 'p2',
+        name: 'SubRed',
+        nickname: 'SubRed',
+        team: 'red',
+        avatar: 'SR',
+        position: 'ST',
+        teamOrder: 2,
+        isAdmin: false,
+        isHost: false,
+        ping: 15
+      },
+      {
+        id: 3,
+        peerId: 'p3',
+        name: 'Bench1',
+        nickname: 'Bench1',
+        team: 'spectator',
+        avatar: 'B1',
+        teamOrder: 3,
+        isAdmin: false,
+        isHost: false,
+        ping: 20
+      }
     ];
 
     // Admin view contains both Player List (with Goals/Minutes mini-card, 4 zones, bench chairs) and Settings slide
@@ -321,7 +363,20 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     discRenderer.showPositionTags = true;
     discRenderer.draw(
       ctx,
-      [{ id: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 15, team: 1, avatar: '1', kicking: false, stamina: 100 }],
+      [
+        {
+          id: 1,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          team: 1,
+          avatar: '1',
+          kicking: false,
+          stamina: 100
+        }
+      ],
       1
     );
     expect(fillTextCalls).toContain('GK');
@@ -330,7 +385,20 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     discRenderer.showPositionTags = false;
     discRenderer.draw(
       ctxOff,
-      [{ id: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 15, team: 1, avatar: '1', kicking: false, stamina: 100 }],
+      [
+        {
+          id: 1,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: 15,
+          team: 1,
+          avatar: '1',
+          kicking: false,
+          stamina: 100
+        }
+      ],
       1
     );
     expect(callsOff).not.toContain('GK');
@@ -420,9 +488,45 @@ describe('Mega Overhaul Verification Suite (18 Features & UI Fixes)', () => {
     gameUI.isAdmin = false;
     gameUI.localPlayerId = 3;
     gameUI.rosterPlayers = [
-      { id: 1, peerId: 'p1', name: 'HostRed', nickname: 'HostRed', team: 'red', avatar: 'HR', position: 'GK', teamOrder: 1, isAdmin: true, isHost: true, ping: 0 },
-      { id: 3, peerId: 'p3', name: 'BlueCap', nickname: 'BlueCap', team: 'blue', avatar: 'BC', position: 'GK', teamOrder: 2, isAdmin: false, isHost: false, ping: 10 },
-      { id: 4, peerId: 'p4', name: 'BlueSub', nickname: 'BlueSub', team: 'blue', avatar: 'BS', position: 'DFC', teamOrder: 3, isAdmin: false, isHost: false, ping: 12 }
+      {
+        id: 1,
+        peerId: 'p1',
+        name: 'HostRed',
+        nickname: 'HostRed',
+        team: 'red',
+        avatar: 'HR',
+        position: 'GK',
+        teamOrder: 1,
+        isAdmin: true,
+        isHost: true,
+        ping: 0
+      },
+      {
+        id: 3,
+        peerId: 'p3',
+        name: 'BlueCap',
+        nickname: 'BlueCap',
+        team: 'blue',
+        avatar: 'BC',
+        position: 'GK',
+        teamOrder: 2,
+        isAdmin: false,
+        isHost: false,
+        ping: 10
+      },
+      {
+        id: 4,
+        peerId: 'p4',
+        name: 'BlueSub',
+        nickname: 'BlueSub',
+        team: 'blue',
+        avatar: 'BS',
+        position: 'DFC',
+        teamOrder: 3,
+        isAdmin: false,
+        isHost: false,
+        ping: 12
+      }
     ];
     expect(gameUI.getTeamCaptain('blue')?.id).toBe(3);
     expect(gameUI.canManageTeamPositions('blue')).toBe(true);

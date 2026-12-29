@@ -13,8 +13,8 @@ describe('TeamSelectModal Lifecycle and Match State Synchronization', () => {
 
     ingameMenuEl = {
       classList: {
-        add: vi.fn((...cls: string[]) => cls.forEach(c => classSet.add(c))),
-        remove: vi.fn((...cls: string[]) => cls.forEach(c => classSet.delete(c))),
+        add: vi.fn((...cls: string[]) => cls.forEach((c) => classSet.add(c))),
+        remove: vi.fn((...cls: string[]) => cls.forEach((c) => classSet.delete(c))),
         contains: vi.fn((cls: string) => classSet.has(cls))
       },
       style: {
@@ -57,7 +57,12 @@ describe('TeamSelectModal Lifecycle and Match State Synchronization', () => {
       },
       querySelectorAll: () => [],
       querySelector: () => null,
-      createElement: () => ({ className: '', appendChild: vi.fn(), setAttribute: vi.fn(), addEventListener: vi.fn() })
+      createElement: () => ({
+        className: '',
+        appendChild: vi.fn(),
+        setAttribute: vi.fn(),
+        addEventListener: vi.fn()
+      })
     };
   });
 
@@ -66,7 +71,11 @@ describe('TeamSelectModal Lifecycle and Match State Synchronization', () => {
 
     modal.updateMatchState('STOPPED');
 
-    expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith('hidden', 'u-hidden', 'ui-screen-hidden');
+    expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith(
+      'hidden',
+      'u-hidden',
+      'ui-screen-hidden'
+    );
     expect(ingameMenuEl.classList.add).toHaveBeenCalledWith('is-forced-open');
     expect(ingameMenuEl.style.display).toBe('flex');
 

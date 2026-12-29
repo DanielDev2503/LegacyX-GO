@@ -9,7 +9,13 @@ import {
 } from '../src/index';
 import { MatchPhase as LegacyMatchPhase } from '../src/game/GameFSM';
 
-function makeBinarySnap(tick: number, x: number, vx: number, y: number = 0, vy: number = 0): GameStateSnapshot {
+function makeBinarySnap(
+  tick: number,
+  x: number,
+  vx: number,
+  y: number = 0,
+  vy: number = 0
+): GameStateSnapshot {
   return {
     tick,
     phase: MatchPhase.PLAYING,
@@ -17,13 +23,17 @@ function makeBinarySnap(tick: number, x: number, vx: number, y: number = 0, vy: 
     redScore: 0,
     blueScore: 0,
     soundMask: 0,
-    discs: [
-      { id: 0, team: 0, x, y, vx, vy, flags: 0, spin: 0 }
-    ]
+    discs: [{ id: 0, team: 0, x, y, vx, vy, flags: 0, spin: 0 }]
   };
 }
 
-function makeFullSnap(tick: number, x: number, vx: number, y: number = 0, vy: number = 0): GameSnapshot {
+function makeFullSnap(
+  tick: number,
+  x: number,
+  vx: number,
+  y: number = 0,
+  vy: number = 0
+): GameSnapshot {
   return {
     tick,
     matchPhase: LegacyMatchPhase.PLAYING,

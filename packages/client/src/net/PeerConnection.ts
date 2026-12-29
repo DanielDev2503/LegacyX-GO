@@ -1,11 +1,9 @@
 import { BinaryProtocol } from '@legacyx/core';
 
-export type IceLinkState = 'new' | 'checking' | 'connected' | 'Completed' | 'disconnected' | 'failed' | 'closed';
+export type IceLinkState =
+  'new' | 'checking' | 'connected' | 'Completed' | 'disconnected' | 'failed' | 'closed';
 export type IceRouteLabel =
-  | 'Direct P2P (LAN/host)'
-  | 'Direct P2P (STUN/srflx)'
-  | 'Relay (TURN)'
-  | 'Unknown';
+  'Direct P2P (LAN/host)' | 'Direct P2P (STUN/srflx)' | 'Relay (TURN)' | 'Unknown';
 
 export interface WebRtcStatsSnapshot {
   rttMs: number;
@@ -73,7 +71,8 @@ export function parseIceUrls(rawValue: string | undefined, fallback: string[]): 
 }
 
 export function readEnvTurnServers(env?: Record<string, string | undefined>): RTCIceServer[] {
-  const e = env ?? ((import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {});
+  const e =
+    env ?? (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
   const stunUrls = parseIceUrls(e.VITE_ICE_STUN_URLS, DEFAULT_STUN_SERVERS);
   return [{ urls: stunUrls }];
 }
@@ -149,8 +148,12 @@ export class PeerConnection {
       this.remotePeerId = peerIdOrOptions.peerId;
       this.isInitiator = Boolean(peerIdOrOptions.isInitiator);
       this.signalingClient = peerIdOrOptions.signalingClient;
-      this.disconnectedGraceMs = Math.max(500, peerIdOrOptions.disconnectedGraceMs ?? DISCONNECTED_GRACE_MS);
-      if (peerIdOrOptions.onUnreliableOpen) this.onUnreliableOpen = peerIdOrOptions.onUnreliableOpen;
+      this.disconnectedGraceMs = Math.max(
+        500,
+        peerIdOrOptions.disconnectedGraceMs ?? DISCONNECTED_GRACE_MS
+      );
+      if (peerIdOrOptions.onUnreliableOpen)
+        this.onUnreliableOpen = peerIdOrOptions.onUnreliableOpen;
       if (peerIdOrOptions.onConnected) this.onConnected = peerIdOrOptions.onConnected;
       if (peerIdOrOptions.onDisconnected) this.onDisconnected = peerIdOrOptions.onDisconnected;
       if (peerIdOrOptions.onSignal) {
@@ -158,12 +161,16 @@ export class PeerConnection {
       }
     }
 
-    const explicitIce = typeof peerIdOrOptions === 'string' ? config.iceServers : peerIdOrOptions.iceServers;
+    const explicitIce =
+      typeof peerIdOrOptions === 'string' ? config.iceServers : peerIdOrOptions.iceServers;
     const iceServers = explicitIce ?? getIceServers();
 
     const hasMeteredTurn = iceServers.some((s) => {
       const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
-      return urls.some((u) => typeof u === 'string' && (u.includes('relay.metered.ca') || u.includes('.metered.live')));
+      return urls.some(
+        (u) =>
+          typeof u === 'string' && (u.includes('relay.metered.ca') || u.includes('.metered.live'))
+      );
     });
 
     if (hasMeteredTurn) {
@@ -178,7 +185,9 @@ export class PeerConnection {
     try {
       this.pc = new RTCPeerConnection(pcConfig);
     } catch {
-      this.pc = (RTCPeerConnection as unknown as (cfg: RTCConfiguration) => RTCPeerConnection)(pcConfig);
+      this.pc = (RTCPeerConnection as unknown as (cfg: RTCConfiguration) => RTCPeerConnection)(
+        pcConfig
+      );
     }
 
     this.setupPeerEvents();
@@ -209,7 +218,10 @@ export class PeerConnection {
   private setupPeerEvents(): void {
     this.pc.onicecandidate = (event) => {
       if (event.candidate) {
-        const init = typeof event.candidate.toJSON === 'function' ? event.candidate.toJSON() : (event.candidate as RTCIceCandidateInit);
+        const init =
+          typeof event.candidate.toJSON === 'function'
+            ? event.candidate.toJSON()
+            : (event.candidate as RTCIceCandidateInit);
         if (this.onLocalCandidate) {
           this.onLocalCandidate(init);
         }
@@ -231,12 +243,18 @@ export class PeerConnection {
         }
       } else if (state === 'disconnected') {
         this.linkState = 'disconnected';
-        if (!this.isClosingIntentionally && this.hasEverConnected && !this.isRecovering && !this.disconnectedGraceTimer) {
+        if (
+          !this.isClosingIntentionally &&
+          this.hasEverConnected &&
+          !this.isRecovering &&
+          !this.disconnectedGraceTimer
+        ) {
           this.disconnectedGraceTimer = setTimeout(() => {
             this.disconnectedGraceTimer = null;
             if (
               !this.isClosingIntentionally &&
-              (this.pc.iceConnectionState === 'disconnected' || this.pc.iceConnectionState === 'failed')
+              (this.pc.iceConnectionState === 'disconnected' ||
+                this.pc.iceConnectionState === 'failed')
             ) {
               this.scheduleRecovery();
             }
@@ -332,7 +350,11 @@ export class PeerConnection {
         return;
       }
       const target = this.unreliableChannel || this.dataChannel;
-      if (target && target.readyState === 'open' && (target.bufferedAmount ?? 0) <= SCTP_BACKPRESSURE_LIMIT_BYTES) {
+      if (
+        target &&
+        target.readyState === 'open' &&
+        (target.bufferedAmount ?? 0) <= SCTP_BACKPRESSURE_LIMIT_BYTES
+      ) {
         try {
           target.send(NAT_KEEPALIVE_PACKET);
         } catch {
@@ -504,7 +526,10 @@ export class PeerConnection {
       stats.forEach((report: any) => {
         if (report.type === 'candidate-pair' && report.state === 'succeeded') {
           if (report.nominated || report.selected) {
-            if (typeof report.currentRoundTripTime === 'number' && Number.isFinite(report.currentRoundTripTime)) {
+            if (
+              typeof report.currentRoundTripTime === 'number' &&
+              Number.isFinite(report.currentRoundTripTime)
+            ) {
               this.rttMs = Math.max(1, Math.round(report.currentRoundTripTime * 1000));
             }
             if (typeof report.bytesSent === 'number') this.bytesSent = report.bytesSent;
@@ -525,9 +550,17 @@ export class PeerConnection {
 
       if (resolvedLocalId || resolvedRemoteId) {
         stats.forEach((report: any) => {
-          if (resolvedLocalId && report.id === resolvedLocalId && report.type === 'local-candidate') {
+          if (
+            resolvedLocalId &&
+            report.id === resolvedLocalId &&
+            report.type === 'local-candidate'
+          ) {
             localType = report.candidateType || 'unknown';
-          } else if (resolvedRemoteId && report.id === resolvedRemoteId && report.type === 'remote-candidate') {
+          } else if (
+            resolvedRemoteId &&
+            report.id === resolvedRemoteId &&
+            report.type === 'remote-candidate'
+          ) {
             remoteType = report.candidateType || 'unknown';
           }
         });
@@ -656,7 +689,10 @@ export class PeerConnection {
         }
       } else if (event.data instanceof ArrayBuffer) {
         // Ignorar ping NAT Keep-Alive binario mínimo (1 byte 0xff) sin alocaciones
-        if (event.data.byteLength === 1 && BinaryProtocol.peekPacketType(event.data) === OP_KEEPALIVE) {
+        if (
+          event.data.byteLength === 1 &&
+          BinaryProtocol.peekPacketType(event.data) === OP_KEEPALIVE
+        ) {
           return;
         }
         if (this.onUnreliableMessage) this.onUnreliableMessage(event.data);
@@ -664,7 +700,10 @@ export class PeerConnection {
           const type = BinaryProtocol.peekPacketType(event.data);
           if (type === BinaryProtocol.PKT_SNAPSHOT) {
             this.options.onUnreliableSnapshot?.(event.data);
-          } else if (type === BinaryProtocol.PKT_INPUT || type === BinaryProtocol.PKT_INPUT_BUNDLE) {
+          } else if (
+            type === BinaryProtocol.PKT_INPUT ||
+            type === BinaryProtocol.PKT_INPUT_BUNDLE
+          ) {
             this.options.onUnreliableInput?.(event.data);
           } else if (event.data.byteLength >= 17) {
             this.options.onUnreliableSnapshot?.(event.data);
@@ -697,7 +736,11 @@ export class PeerConnection {
     try {
       return new RTCSessionDescription(desc);
     } catch {
-      return (RTCSessionDescription as unknown as (d: RTCSessionDescriptionInit) => RTCSessionDescriptionInit)(desc);
+      return (
+        RTCSessionDescription as unknown as (
+          d: RTCSessionDescriptionInit
+        ) => RTCSessionDescriptionInit
+      )(desc);
     }
   }
 
@@ -713,7 +756,8 @@ export class PeerConnection {
   public async handleOffer(offer: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
     const isPolite = !this.isInitiator;
     const offerCollision =
-      this.makingOffer || (this.pc.signalingState !== undefined && this.pc.signalingState !== 'stable');
+      this.makingOffer ||
+      (this.pc.signalingState !== undefined && this.pc.signalingState !== 'stable');
     if (offerCollision) {
       if (!isPolite) {
         // Host impolite: descarta oferta concurrente (glare) y mantiene su propia oferta
@@ -757,7 +801,11 @@ export class PeerConnection {
   }
 
   public async handleRemoteCandidate(candidate: RTCIceCandidateInit): Promise<void> {
-    if (!this.pc.remoteDescription || !this.pc.remoteDescription.type || this.isSettingRemoteDescription) {
+    if (
+      !this.pc.remoteDescription ||
+      !this.pc.remoteDescription.type ||
+      this.isSettingRemoteDescription
+    ) {
       this.pendingCandidates.push(candidate);
       return;
     }
@@ -830,7 +878,11 @@ export class PeerConnection {
       } catch {
         // Fall through to bounded queue on transient send failure
       }
-    } else if (this.options?.unreliableOnly && this.dataChannel && this.dataChannel.readyState === 'open') {
+    } else if (
+      this.options?.unreliableOnly &&
+      this.dataChannel &&
+      this.dataChannel.readyState === 'open'
+    ) {
       try {
         this.dataChannel.send(payload);
         return;

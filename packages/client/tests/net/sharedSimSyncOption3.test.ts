@@ -44,7 +44,13 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
     expect(out.get(2)!.inputMask).toBe(INPUT_FLAG_RIGHT);
 
     // Client rapidly presses & releases Kick + Dash between two 60 Hz ticks (seqs 2 and 3)
-    host.recordLatestRemoteInput(2, INPUT_FLAG_RIGHT | INPUT_FLAG_KICK | INPUT_FLAG_DASH, 2, null, 0);
+    host.recordLatestRemoteInput(
+      2,
+      INPUT_FLAG_RIGHT | INPUT_FLAG_KICK | INPUT_FLAG_DASH,
+      2,
+      null,
+      0
+    );
     host.recordLatestRemoteInput(2, INPUT_FLAG_RIGHT, 3, null, 0);
 
     out.clear();
@@ -97,15 +103,21 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
       });
 
       const TICK_MS = 1000 / 60;
-      const inputs = new Map<number, PlayerInput>([[2, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO }]]);
+      const inputs = new Map<number, PlayerInput>([
+        [2, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO }]
+      ]);
 
       for (let tick = 1; tick <= 240; tick++) {
         const tickStartMs = tick * TICK_MS;
         host.step(inputs);
-        downSim.send(BinaryProtocol.encodeSnapshot(host.getState()), tickStartMs, (buf, arrivedAt) => {
-          const decoded = BinaryProtocol.decodeSnapshot(buf);
-          if (decoded) sync.onSnapshot(decoded, arrivedAt);
-        });
+        downSim.send(
+          BinaryProtocol.encodeSnapshot(host.getState()),
+          tickStartMs,
+          (buf, arrivedAt) => {
+            const decoded = BinaryProtocol.decodeSnapshot(buf);
+            if (decoded) sync.onSnapshot(decoded, arrivedAt);
+          }
+        );
 
         // Step client at 120 Hz (2 frames per 60 Hz host tick)
         for (let sub = 0; sub < 2; sub++) {
@@ -128,7 +140,9 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
       for (let k = 1; k <= 30; k++) {
         sync.update(1 / 60, capStart + k * TICK_MS);
       }
-      expect(sync.getTelemetry(undefined, capStart + 500).localStepsSinceSnap).toBeLessThanOrEqual(15);
+      expect(sync.getTelemetry(undefined, capStart + 500).localStepsSinceSnap).toBeLessThanOrEqual(
+        15
+      );
 
       // Kickoff/goal hard snap (> 90 px) recovers cleanly to offset = 0
       sync.onSnapshot(
@@ -275,7 +289,11 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
 
     // Sub-pixel noise (< 0.25 px) is suppressed cleanly without creating visualOffset
     sync60.onSnapshot(
-      { ...baseB, tick: 12, discs: [{ id: 0, team: 0, x: rem60 + 0.1, y: 0, vx: 0, vy: 0, flags: 0 }] },
+      {
+        ...baseB,
+        tick: 12,
+        discs: [{ id: 0, team: 0, x: rem60 + 0.1, y: 0, vx: 0, vy: 0, flags: 0 }]
+      },
       1116
     );
     expect(sync60.buildRenderSnapshot(0, 1116)!.discs[0]!.x).toBeCloseTo(rem60 + 0.1, 4);
@@ -345,7 +363,17 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
         soundMask: 0,
         discs: [
           { id: 0, team: 0, x: 30, y: -10, vx: 100, vy: 0, flags: 0 },
-          { id: 2, team: 1, x: -115, y: 15, vx: 50, vy: -20, flags: 0, stamina: 100, ...badVariants[i] }
+          {
+            id: 2,
+            team: 1,
+            x: -115,
+            y: 15,
+            vx: 50,
+            vy: -20,
+            flags: 0,
+            stamina: 100,
+            ...badVariants[i]
+          }
         ]
       };
       expect(sync.onSnapshot(malformed, 1016 + i * 16)).toBe(false);
@@ -379,7 +407,9 @@ describe('Option 3 — SharedSimSync & Host Zero-Queue End-to-End Verification',
     expect(sync.simWorld.ball.pos.x).toBeCloseTo(40, 4);
 
     // Defensive check: if a slot ever had a non-finite offset, onSnapshot resets it to 0 instead of propagating NaN
-    const ballSlot = (sync as unknown as { entitySlots: Map<number, { offsetX: number; offsetY: number }> }).entitySlots.get(0)!;
+    const ballSlot = (
+      sync as unknown as { entitySlots: Map<number, { offsetX: number; offsetY: number }> }
+    ).entitySlots.get(0)!;
     ballSlot.offsetX = Number.NaN;
     ballSlot.offsetY = Number.POSITIVE_INFINITY;
     expect(

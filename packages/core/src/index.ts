@@ -1,5 +1,12 @@
 import { Vec2 } from './math/Vec2.js';
-import { clamp, lerp, closestPointOnSegment, quantizeCoord, dequantizeCoord, normalizeAngle } from './math/MathUtils.js';
+import {
+  clamp,
+  lerp,
+  closestPointOnSegment,
+  quantizeCoord,
+  dequantizeCoord,
+  normalizeAngle
+} from './math/MathUtils.js';
 import {
   Disc,
   DiscOptions,
@@ -15,10 +22,7 @@ import {
 } from './entities/Disc.js';
 import { Segment, SegmentOptions } from './entities/Segment.js';
 import { Plane, PlaneOptions } from './entities/Plane.js';
-import {
-  PhysicsWorld,
-  PhysicsWorldConfig
-} from './physics/PhysicsWorld.js';
+import { PhysicsWorld, PhysicsWorldConfig } from './physics/PhysicsWorld.js';
 import {
   resolveDiscDiscCollision,
   resolveDiscSegmentCollision,
@@ -48,7 +52,13 @@ import {
 } from './game/BotAI.js';
 import { PhysicsTicker } from './physics/PhysicsTicker.js';
 import { GoalNet, GoalNetOptions, NetBall } from './physics/GoalNet.js';
-import { Stadium, StadiumOptions, GoalDefinition, StadiumBallPhysics, StadiumPlayerPhysics } from './stadiums/Stadium.js';
+import {
+  Stadium,
+  StadiumOptions,
+  GoalDefinition,
+  StadiumBallPhysics,
+  StadiumPlayerPhysics
+} from './stadiums/Stadium.js';
 import {
   StadiumId,
   StadiumPreset,
@@ -186,9 +196,17 @@ import {
   PLAYER_POSITIONS
 } from './game/GameConfig.js';
 
-export type * from './protocol/Signaling.js';
+export * from './protocol/DomainDtos.js';
+export * from './protocol/Signaling.js';
+export type * from './protocol/HttpApi.js';
 export type * from './protocol/ControlMessages.js';
-export { JitterBuffer, hermite, type BufferedSnapshot, type AnySnapshot, type InterpolationMode } from './protocol/JitterBuffer.js';
+export {
+  JitterBuffer,
+  hermite,
+  type BufferedSnapshot,
+  type AnySnapshot,
+  type InterpolationMode
+} from './protocol/JitterBuffer.js';
 
 export const CORE_TICK_RATE = 60;
 export const CORE_DT = 1 / 60;
@@ -373,8 +391,12 @@ export class EngineInstance {
       y: 0,
       radius: this.modifiers.ballRadius,
       mass: this.modifiers.ballMass,
-      damping: (this.modifiers as any).ballFriction ?? this.modifiers.pitchFriction ?? DEFAULT_GAMEPLAY_CONFIG.ballFriction,
-      bounciness: (this.modifiers as any).ballRestitution ?? DEFAULT_GAMEPLAY_CONFIG.ballRestitution,
+      damping:
+        (this.modifiers as any).ballFriction ??
+        this.modifiers.pitchFriction ??
+        DEFAULT_GAMEPLAY_CONFIG.ballFriction,
+      bounciness:
+        (this.modifiers as any).ballRestitution ?? DEFAULT_GAMEPLAY_CONFIG.ballRestitution,
       cGroup: COLLISION_GROUP_BALL,
       cMask: COLLISION_GROUP_ALL,
       isBall: true,
@@ -632,7 +654,10 @@ export class EngineInstance {
     aimThrottle: 0 as number | undefined
   };
   private static readonly SKIP_SUBSTEPS_OPTIONS = { skipSubsteps: true };
-  private static readonly SKIP_SUBSTEPS_EXPLOSION_OPTIONS = { skipSubsteps: true, suppressSpeedClamp: true };
+  private static readonly SKIP_SUBSTEPS_EXPLOSION_OPTIONS = {
+    skipSubsteps: true,
+    suppressSpeedClamp: true
+  };
 
   private enforceEngineKickoffBarriers(): void {
     if (this.fsm.state !== MatchPhase.KICKOFF || this.shouldBypassKickoffBarriers()) {
@@ -749,7 +774,7 @@ export class EngineInstance {
       radius: this.modifiers.playerRadius,
       mass: this.modifiers.playerMass,
       damping: (this.modifiers as any).playerFriction ?? 0.96,
-      bounciness: 0.50,
+      bounciness: 0.5,
       cGroup: isRed ? COLLISION_GROUP_RED : COLLISION_GROUP_BLUE,
       cMask: COLLISION_GROUP_ALL,
       isBall: false,
@@ -891,11 +916,21 @@ export class EngineInstance {
     if (assignedPos) {
       let zonePeers = 0;
       for (const [otherId] of this.players.entries()) {
-        if (otherId !== id && this.playerTeams.get(otherId) === team && this.playerPositions.get(otherId) === assignedPos) {
+        if (
+          otherId !== id &&
+          this.playerTeams.get(otherId) === team &&
+          this.playerPositions.get(otherId) === assignedPos
+        ) {
           zonePeers++;
         }
       }
-      const coords = this.getZoneSpawnCoordinates(team, assignedPos, zonePeers, zonePeers + 1, player.radius);
+      const coords = this.getZoneSpawnCoordinates(
+        team,
+        assignedPos,
+        zonePeers,
+        zonePeers + 1,
+        player.radius
+      );
       player.pos.set(coords.x, coords.y);
       player.prevPos.set(coords.x, coords.y);
       player.vel.set(0, 0);
@@ -913,8 +948,12 @@ export class EngineInstance {
       let goalY = 0;
       const maxOffset = this.stadium.goalHalfHeight ? this.stadium.goalHalfHeight * 0.8 : 40;
       for (const [otherId, otherPlayer] of this.players.entries()) {
-        if (otherId !== id && Math.hypot(otherPlayer.pos.x - goalLineX, otherPlayer.pos.y - goalY) < otherPlayer.radius * 2) {
-          goalY = goalY === 0 ? 25 : (goalY > 0 ? -goalY : Math.min(maxOffset, Math.abs(goalY) + 25));
+        if (
+          otherId !== id &&
+          Math.hypot(otherPlayer.pos.x - goalLineX, otherPlayer.pos.y - goalY) <
+            otherPlayer.radius * 2
+        ) {
+          goalY = goalY === 0 ? 25 : goalY > 0 ? -goalY : Math.min(maxOffset, Math.abs(goalY) + 25);
         }
       }
       player.pos.set(goalLineX, goalY);
@@ -927,8 +966,11 @@ export class EngineInstance {
       let spawnY = 0;
       for (const [otherId, otherPlayer] of this.players.entries()) {
         if (otherId !== id && this.playerTeams.get(otherId) === team) {
-          if (Math.hypot(otherPlayer.pos.x - spawnX, otherPlayer.pos.y - spawnY) < otherPlayer.radius * 2) {
-            spawnY = spawnY === 0 ? 30 : (spawnY > 0 ? -spawnY : Math.abs(spawnY) + 30);
+          if (
+            Math.hypot(otherPlayer.pos.x - spawnX, otherPlayer.pos.y - spawnY) <
+            otherPlayer.radius * 2
+          ) {
+            spawnY = spawnY === 0 ? 30 : spawnY > 0 ? -spawnY : Math.abs(spawnY) + 30;
           }
         }
       }
@@ -1122,119 +1164,127 @@ export class EngineInstance {
       }
 
       if (isGameActive) {
-      if (!isReplay && this.botConfigs.size > 0 && !isCelebration) {
-        const botWorldPlayers: BotWorldPlayer[] = [];
-        for (const [pid, pDisc] of this.players.entries()) {
-          const pTeam = this.playerTeams.get(pid) ?? 'spec';
-          botWorldPlayers.push({
-            id: pid,
-            team: pTeam,
-            x: pDisc.pos.x,
-            y: pDisc.pos.y,
-            vx: pDisc.vel.x,
-            vy: pDisc.vel.y,
-            radius: pDisc.radius,
-            position: this.playerPositions.get(pid)
-          });
-        }
-        const botCtx: BotDecisionContext = {
-          ballX: this.ball.pos.x,
-          ballY: this.ball.pos.y,
-          ballVx: this.ball.vel.x,
-          ballVy: this.ball.vel.y,
-          ballRadius: this.ball.radius,
-          halfWidth: this.stadium.halfWidth,
-          halfHeight: this.stadium.halfHeight,
-          goalHalfHeight: this.stadium.goalHalfHeight ?? 85,
-          kickMargin: this.world.kickMargin ?? 4,
-          currentTick: this.currentTick,
-          isKickoff: this.fsm.state === MatchPhase.KICKOFF && !this.shouldBypassKickoffBarriers(),
-          players: botWorldPlayers
-        };
-        for (const [botId, botCfg] of this.botConfigs.entries()) {
-          if (inputs.has(botId)) continue;
-          const bDisc = this.players.get(botId);
-          const bTeam = this.playerTeams.get(botId);
-          if (!bDisc || (bTeam !== 'red' && bTeam !== 'blue')) continue;
-          const bWorld = botWorldPlayers.find((w) => w.id === botId);
-          if (!bWorld) continue;
-          inputs.set(botId, computeBotInput(bWorld, { ...botCfg, team: bTeam }, bDisc.stamina, botCtx));
-        }
-      }
-
-      const baseKickCfg = (this.modifiers as any).kickStrength !== undefined
-        ? ((this.modifiers as any).kickStrength / 4.545) * 450.0
-        : (this.modifiers.baseKickStrength ?? 450.0);
-
-      for (const [id, player] of this.players.entries()) {
-        const rt = this.getRuntime(id);
-        const input = inputs.get(id);
-
-        const mask = input ? (input.inputMask ?? 0) : 0;
-        const aimAngle = input ? input.aimAngle : null;
-        const aimThrottle = input ? input.aimThrottle : 0;
-        rt.activeInputMask = mask & 0xffff;
-        rt.activeAimAngleByte = encodeAimAngleByte(aimAngle, aimThrottle);
-        player.isTyping = Boolean(mask & INPUT_FLAG_TYPING);
-
-        const pState = this.scratchKinematicsState;
-        pState.pos = player.pos;
-        pState.vel = player.vel;
-        pState.radius = player.radius;
-        pState.stamina = player.stamina;
-        pState.staminaIdleTimer = rt.staminaIdleTimer;
-        pState.staminaRegenUnlocked = rt.staminaRegenUnlocked;
-        pState.isDashing = player.isDashing;
-        pState.dashTicksRemaining = rt.ticksRemaining;
-        pState.dashCooldownTimer = rt.cooldownTimer;
-        pState.dashSlowdownTimer = rt.slowdownTimer;
-        pState.dashDirX = rt.dirX;
-        pState.dashDirY = rt.dirY;
-        pState.isTurbo = player.isTurbo;
-        pState.kicking = player.kicking;
-        pState.prevDashState = rt.prevDashDown;
-        pState.triggerDash = false;
-        pState.team = this.playerTeams.get(id) ?? 'spec';
-
-        const kInput = this.scratchKinematicsInput;
-        kInput.inputMask = mask;
-        kInput.aimAngle = aimAngle;
-        kInput.aimThrottle = aimThrottle;
-
-        const kinematicsOpts =
-          isCelebration && this.goalExplosion.active
-            ? EngineInstance.SKIP_SUBSTEPS_EXPLOSION_OPTIONS
-            : EngineInstance.SKIP_SUBSTEPS_OPTIONS;
-
-        stepPlayerKinematics(
-          pState,
-          kInput,
-          this.stadium,
-          null,
-          this.modifiers as any,
-          CORE_DT,
-          kinematicsOpts
-        );
-
-        player.stamina = pState.stamina;
-        rt.staminaIdleTimer = pState.staminaIdleTimer ?? 0;
-        rt.staminaRegenUnlocked = pState.staminaRegenUnlocked ?? false;
-        player.isDashing = pState.isDashing;
-        player.isTurbo = pState.isTurbo;
-        player.kicking = pState.kicking ?? false;
-        rt.ticksRemaining = pState.dashTicksRemaining;
-        rt.cooldownTimer = pState.dashCooldownTimer;
-        rt.slowdownTimer = pState.dashSlowdownTimer ?? 0;
-        rt.dirX = pState.dashDirX;
-        rt.dirY = pState.dashDirY;
-        rt.prevDashDown = pState.prevDashState ?? false;
-
-        const isKickRequested = player.kicking;
-        if (!isKickRequested) {
-          rt.kickConsumed = false;
+        if (!isReplay && this.botConfigs.size > 0 && !isCelebration) {
+          const botWorldPlayers: BotWorldPlayer[] = [];
+          for (const [pid, pDisc] of this.players.entries()) {
+            const pTeam = this.playerTeams.get(pid) ?? 'spec';
+            botWorldPlayers.push({
+              id: pid,
+              team: pTeam,
+              x: pDisc.pos.x,
+              y: pDisc.pos.y,
+              vx: pDisc.vel.x,
+              vy: pDisc.vel.y,
+              radius: pDisc.radius,
+              position: this.playerPositions.get(pid)
+            });
+          }
+          const botCtx: BotDecisionContext = {
+            ballX: this.ball.pos.x,
+            ballY: this.ball.pos.y,
+            ballVx: this.ball.vel.x,
+            ballVy: this.ball.vel.y,
+            ballRadius: this.ball.radius,
+            halfWidth: this.stadium.halfWidth,
+            halfHeight: this.stadium.halfHeight,
+            goalHalfHeight: this.stadium.goalHalfHeight ?? 85,
+            kickMargin: this.world.kickMargin ?? 4,
+            currentTick: this.currentTick,
+            isKickoff: this.fsm.state === MatchPhase.KICKOFF && !this.shouldBypassKickoffBarriers(),
+            players: botWorldPlayers
+          };
+          for (const [botId, botCfg] of this.botConfigs.entries()) {
+            if (inputs.has(botId)) continue;
+            const bDisc = this.players.get(botId);
+            const bTeam = this.playerTeams.get(botId);
+            if (!bDisc || (bTeam !== 'red' && bTeam !== 'blue')) continue;
+            const bWorld = botWorldPlayers.find((w) => w.id === botId);
+            if (!bWorld) continue;
+            inputs.set(
+              botId,
+              computeBotInput(bWorld, { ...botCfg, team: bTeam }, bDisc.stamina, botCtx)
+            );
+          }
         }
 
-        if (isKickRequested && !rt.kickConsumed && this.world.isWithinKickDistance(player, this.ball)) {
+        const baseKickCfg =
+          (this.modifiers as any).kickStrength !== undefined
+            ? ((this.modifiers as any).kickStrength / 4.545) * 450.0
+            : (this.modifiers.baseKickStrength ?? 450.0);
+
+        for (const [id, player] of this.players.entries()) {
+          const rt = this.getRuntime(id);
+          const input = inputs.get(id);
+
+          const mask = input ? (input.inputMask ?? 0) : 0;
+          const aimAngle = input ? input.aimAngle : null;
+          const aimThrottle = input ? input.aimThrottle : 0;
+          rt.activeInputMask = mask & 0xffff;
+          rt.activeAimAngleByte = encodeAimAngleByte(aimAngle, aimThrottle);
+          player.isTyping = Boolean(mask & INPUT_FLAG_TYPING);
+
+          const pState = this.scratchKinematicsState;
+          pState.pos = player.pos;
+          pState.vel = player.vel;
+          pState.radius = player.radius;
+          pState.stamina = player.stamina;
+          pState.staminaIdleTimer = rt.staminaIdleTimer;
+          pState.staminaRegenUnlocked = rt.staminaRegenUnlocked;
+          pState.isDashing = player.isDashing;
+          pState.dashTicksRemaining = rt.ticksRemaining;
+          pState.dashCooldownTimer = rt.cooldownTimer;
+          pState.dashSlowdownTimer = rt.slowdownTimer;
+          pState.dashDirX = rt.dirX;
+          pState.dashDirY = rt.dirY;
+          pState.isTurbo = player.isTurbo;
+          pState.kicking = player.kicking;
+          pState.prevDashState = rt.prevDashDown;
+          pState.triggerDash = false;
+          pState.team = this.playerTeams.get(id) ?? 'spec';
+
+          const kInput = this.scratchKinematicsInput;
+          kInput.inputMask = mask;
+          kInput.aimAngle = aimAngle;
+          kInput.aimThrottle = aimThrottle;
+
+          const kinematicsOpts =
+            isCelebration && this.goalExplosion.active
+              ? EngineInstance.SKIP_SUBSTEPS_EXPLOSION_OPTIONS
+              : EngineInstance.SKIP_SUBSTEPS_OPTIONS;
+
+          stepPlayerKinematics(
+            pState,
+            kInput,
+            this.stadium,
+            null,
+            this.modifiers as any,
+            CORE_DT,
+            kinematicsOpts
+          );
+
+          player.stamina = pState.stamina;
+          rt.staminaIdleTimer = pState.staminaIdleTimer ?? 0;
+          rt.staminaRegenUnlocked = pState.staminaRegenUnlocked ?? false;
+          player.isDashing = pState.isDashing;
+          player.isTurbo = pState.isTurbo;
+          player.kicking = pState.kicking ?? false;
+          rt.ticksRemaining = pState.dashTicksRemaining;
+          rt.cooldownTimer = pState.dashCooldownTimer;
+          rt.slowdownTimer = pState.dashSlowdownTimer ?? 0;
+          rt.dirX = pState.dashDirX;
+          rt.dirY = pState.dashDirY;
+          rt.prevDashDown = pState.prevDashState ?? false;
+
+          const isKickRequested = player.kicking;
+          if (!isKickRequested) {
+            rt.kickConsumed = false;
+          }
+
+          if (
+            isKickRequested &&
+            !rt.kickConsumed &&
+            this.world.isWithinKickDistance(player, this.ball)
+          ) {
             const dx = this.ball.pos.x - player.pos.x;
             const dy = this.ball.pos.y - player.pos.y;
             const dist = Math.hypot(dx, dy) || 1;
@@ -1304,12 +1354,206 @@ export class EngineInstance {
             }
           }
 
+          if (this.fsm.state === MatchPhase.KICKOFF) {
+            const ballVelSq = this.ball.vel.x * this.ball.vel.x + this.ball.vel.y * this.ball.vel.y;
+            const touchDist = this.ball.radius + player.radius;
+            const bdx = this.ball.pos.x - player.pos.x;
+            const bdy = this.ball.pos.y - player.pos.y;
+            if (ballVelSq > 0.0225 || bdx * bdx + bdy * bdy <= touchDist * touchDist + 1.0) {
+              if (isReplay) {
+                this.fsm.currentState = MatchPhase.PLAYING;
+              } else {
+                this.fsm.startPlaying();
+              }
+            }
+          }
+
+          // Restricciones de saque central antes del substepping (reforzadas por substep en world.onSubstep)
+          if (this.fsm.state === MatchPhase.KICKOFF && !this.shouldBypassKickoffBarriers()) {
+            this.enforceKickoffBarrierForPlayer(id, player);
+          }
+        }
+
+        if (this.ball.magnusTimer > 0) {
+          this.ball.magnusTimer -= CORE_DT;
+          if (this.ball.magnusTimer <= 0) {
+            this.ball.magnusTimer = 0;
+            this.ball.isCurvingAllowed = false;
+            this.ball.isCurving = false;
+            this.ball.curvePerp = 0;
+            this.ball.spin = 0;
+            this.ball.magnusControllerId = null;
+          }
+        }
+
+        const canMagnus = (this.modifiers as any).magnusEnabled !== false;
+        const controllerIdNum =
+          this.ball.magnusControllerId !== null ? Number(this.ball.magnusControllerId) : -1;
+        const controllerInput = controllerIdNum !== -1 ? inputs.get(controllerIdNum) : undefined;
+        const bSpeed = Math.hypot(this.ball.vel.x, this.ball.vel.y);
+
+        if (
+          isReplay &&
+          canMagnus &&
+          this.ball.isCurving &&
+          this.ball.magnusTimer > 0 &&
+          bSpeed > 0.05
+        ) {
+          const hasLeft = Boolean(
+            controllerInput?.magnusLeft ||
+            (controllerInput?.inputMask && controllerInput.inputMask & INPUT_FLAG_MAGNUS_LEFT)
+          );
+          const hasRight = Boolean(
+            controllerInput?.magnusRight ||
+            (controllerInput?.inputMask && controllerInput.inputMask & INPUT_FLAG_MAGNUS_RIGHT)
+          );
+          this.ball.magnusTimer = Math.max(0, this.ball.magnusTimer - CORE_DT);
+          if (hasLeft && !hasRight) {
+            const kMagnus =
+              ((this.modifiers as any).magnusCurveStrength ??
+                this.modifiers.magnusCoefficient ??
+                1.2) * 5.0;
+            this.ball.isCurvingAllowed = true;
+            this.ball.applyMagnusCurve(true, false, kMagnus);
+          } else if (hasRight && !hasLeft) {
+            const kMagnus =
+              ((this.modifiers as any).magnusCurveStrength ??
+                this.modifiers.magnusCoefficient ??
+                1.2) * 5.0;
+            this.ball.isCurvingAllowed = true;
+            this.ball.applyMagnusCurve(false, true, kMagnus);
+          } else if (Math.abs(this.ball.spin) > 0.001) {
+            this.ball.isCurvingAllowed = true;
+            this.ball.applyMagnusCurve(
+              this.ball.spin < 0,
+              this.ball.spin > 0,
+              Math.abs(this.ball.spin)
+            );
+          }
+        } else if (
+          canMagnus &&
+          this.ball.isCurvingAllowed &&
+          this.ball.magnusTimer > 0 &&
+          bSpeed > 0.05 &&
+          this.players.has(controllerIdNum)
+        ) {
+          const kMagnus =
+            ((this.modifiers as any).magnusCurveStrength ??
+              this.modifiers.magnusCoefficient ??
+              1.2) * 5.0;
+          const hasLeft = Boolean(
+            controllerInput?.magnusLeft ||
+            (controllerInput?.inputMask && controllerInput.inputMask & INPUT_FLAG_MAGNUS_LEFT)
+          );
+          const hasRight = Boolean(
+            controllerInput?.magnusRight ||
+            (controllerInput?.inputMask && controllerInput.inputMask & INPUT_FLAG_MAGNUS_RIGHT)
+          );
+
+          let desiredDir = 0;
+          if (hasLeft && !hasRight) desiredDir = -1;
+          else if (hasRight && !hasLeft) desiredDir = 1;
+
+          if (desiredDir !== 0) {
+            if (desiredDir !== this.ball.lastCurveDir) {
+              if (this.ball.magnusPressesRemaining > 0 && this.ball.magnusTimer > 0) {
+                this.ball.magnusPressesRemaining--;
+                this.ball.lastCurveDir = desiredDir;
+              } else {
+                desiredDir = 0;
+              }
+            }
+          } else {
+            if (this.ball.lastCurveDir !== 0 && this.ball.magnusPressesRemaining <= 0) {
+              this.ball.isCurvingAllowed = false;
+              this.ball.magnusControllerId = null;
+              this.ball.magnusTimer = 0;
+            }
+            this.ball.lastCurveDir = 0;
+          }
+
+          if (desiredDir === -1 && this.ball.magnusTimer > 0 && this.ball.isCurvingAllowed) {
+            this.ball.applyMagnusCurve(true, false, kMagnus);
+            if (!isReplay) {
+              if (this.lastTouchPlayer && this.lastTouchPlayer.id === controllerIdNum) {
+                this.lastTouchPlayer.wasCurve = true;
+              }
+              const lastEntry =
+                this.touchHistory.length > 0
+                  ? this.touchHistory[this.touchHistory.length - 1]
+                  : null;
+              if (lastEntry && lastEntry.playerId === controllerIdNum) {
+                lastEntry.wasCurve = true;
+              }
+            }
+          } else if (desiredDir === 1 && this.ball.magnusTimer > 0 && this.ball.isCurvingAllowed) {
+            this.ball.applyMagnusCurve(false, true, kMagnus);
+            if (!isReplay) {
+              if (this.lastTouchPlayer && this.lastTouchPlayer.id === controllerIdNum) {
+                this.lastTouchPlayer.wasCurve = true;
+              }
+              const lastEntry =
+                this.touchHistory.length > 0
+                  ? this.touchHistory[this.touchHistory.length - 1]
+                  : null;
+              if (lastEntry && lastEntry.playerId === controllerIdNum) {
+                lastEntry.wasCurve = true;
+              }
+            }
+          } else {
+            this.ball.isCurving = false;
+            this.ball.curvePerp = 0;
+            this.ball.spin = 0;
+          }
+        } else if (isReplay && this.ball.isCurving && this.ball.magnusTimer > 0 && bSpeed > 0.05) {
+          // Predicción / extrapolación No-Host: preservar efecto Magnus activo entre snapshots sin borrar el spin
+          this.ball.magnusTimer = Math.max(0, this.ball.magnusTimer - CORE_DT);
+          if (Math.abs(this.ball.spin) > 0.001) {
+            this.ball.isCurvingAllowed = true;
+            this.ball.applyMagnusCurve(
+              this.ball.spin < 0,
+              this.ball.spin > 0,
+              Math.abs(this.ball.spin)
+            );
+          }
+        } else {
+          if (bSpeed <= 0.05 && this.ball.isCurvingAllowed) {
+            this.ball.resetCurve();
+          } else if (this.ball.isCurving || this.ball.spin !== 0) {
+            this.ball.isCurving = false;
+            this.ball.curvePerp = 0;
+            this.ball.spin = 0;
+          }
+        }
+
+        if (this.ball.isPowerShot && bSpeed < baseKickCfg * 0.65) {
+          this.ball.isPowerShot = false;
+        }
+
+        const preStepSpeed = Math.hypot(this.ball.vel.x, this.ball.vel.y);
+        const preStepIsPower = Boolean(
+          this.ball.isPowerShot || preStepSpeed >= POWER_SHOT_SPEED_THRESHOLD
+        );
+        const preStepIsCurve = Boolean(this.ball.isCurving || Math.abs(this.ball.spin) > 0.001);
+        if (Math.abs(this.ball.pos.x) <= this.stadium.halfWidth || this.preNetCrossingSpeed === 0) {
+          this.preNetCrossingSpeed = preStepSpeed;
+          this.preNetIsPower = preStepIsPower;
+          this.preNetIsCurve = preStepIsCurve;
+        }
+
+        if (isCelebration && this.goalExplosion.active) {
+          stepGoalExplosionImpulse(this.goalExplosion, this.players.values());
+        }
+
+        this.world.step(CORE_DT, isReplay);
+
+        if (this.ball.lastKickerDiscId !== -1) {
+          this.ball.lastKickerDiscId = -1;
+        }
+
         if (this.fsm.state === MatchPhase.KICKOFF) {
           const ballVelSq = this.ball.vel.x * this.ball.vel.x + this.ball.vel.y * this.ball.vel.y;
-          const touchDist = this.ball.radius + player.radius;
-          const bdx = this.ball.pos.x - player.pos.x;
-          const bdy = this.ball.pos.y - player.pos.y;
-          if (ballVelSq > 0.0225 || (bdx * bdx + bdy * bdy <= touchDist * touchDist + 1.0)) {
+          if (ballVelSq > 0.0225 || preStepSpeed > 0.15) {
             if (isReplay) {
               this.fsm.currentState = MatchPhase.PLAYING;
             } else {
@@ -1318,195 +1562,55 @@ export class EngineInstance {
           }
         }
 
-        // Restricciones de saque central antes del substepping (reforzadas por substep en world.onSubstep)
-        if (this.fsm.state === MatchPhase.KICKOFF && !this.shouldBypassKickoffBarriers()) {
-          this.enforceKickoffBarrierForPlayer(id, player);
-        }
-      }
+        if (!isCelebration && !isReplay) {
+          const hw = this.stadium.halfWidth;
+          const gh = this.stadium.goalHalfHeight;
+          const bx = this.ball.pos.x;
+          const by = this.ball.pos.y;
 
-      if (this.ball.magnusTimer > 0) {
-        this.ball.magnusTimer -= CORE_DT;
-        if (this.ball.magnusTimer <= 0) {
-          this.ball.magnusTimer = 0;
-          this.ball.isCurvingAllowed = false;
-          this.ball.isCurving = false;
-          this.ball.curvePerp = 0;
-          this.ball.spin = 0;
-          this.ball.magnusControllerId = null;
-        }
-      }
-
-      const canMagnus = (this.modifiers as any).magnusEnabled !== false;
-      const controllerIdNum = this.ball.magnusControllerId !== null ? Number(this.ball.magnusControllerId) : -1;
-      const controllerInput = controllerIdNum !== -1 ? inputs.get(controllerIdNum) : undefined;
-      const bSpeed = Math.hypot(this.ball.vel.x, this.ball.vel.y);
-
-      if (isReplay && canMagnus && this.ball.isCurving && this.ball.magnusTimer > 0 && bSpeed > 0.05) {
-        const hasLeft = Boolean(controllerInput?.magnusLeft || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_LEFT)));
-        const hasRight = Boolean(controllerInput?.magnusRight || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_RIGHT)));
-        this.ball.magnusTimer = Math.max(0, this.ball.magnusTimer - CORE_DT);
-        if (hasLeft && !hasRight) {
-          const kMagnus = ((this.modifiers as any).magnusCurveStrength ?? this.modifiers.magnusCoefficient ?? 1.2) * 5.0;
-          this.ball.isCurvingAllowed = true;
-          this.ball.applyMagnusCurve(true, false, kMagnus);
-        } else if (hasRight && !hasLeft) {
-          const kMagnus = ((this.modifiers as any).magnusCurveStrength ?? this.modifiers.magnusCoefficient ?? 1.2) * 5.0;
-          this.ball.isCurvingAllowed = true;
-          this.ball.applyMagnusCurve(false, true, kMagnus);
-        } else if (Math.abs(this.ball.spin) > 0.001) {
-          this.ball.isCurvingAllowed = true;
-          this.ball.applyMagnusCurve(this.ball.spin < 0, this.ball.spin > 0, Math.abs(this.ball.spin));
-        }
-      } else if (canMagnus && this.ball.isCurvingAllowed && this.ball.magnusTimer > 0 && bSpeed > 0.05 && this.players.has(controllerIdNum)) {
-        const kMagnus = ((this.modifiers as any).magnusCurveStrength ?? this.modifiers.magnusCoefficient ?? 1.2) * 5.0;
-        const hasLeft = Boolean(controllerInput?.magnusLeft || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_LEFT)));
-        const hasRight = Boolean(controllerInput?.magnusRight || (controllerInput?.inputMask && (controllerInput.inputMask & INPUT_FLAG_MAGNUS_RIGHT)));
-
-        let desiredDir = 0;
-        if (hasLeft && !hasRight) desiredDir = -1;
-        else if (hasRight && !hasLeft) desiredDir = 1;
-
-        if (desiredDir !== 0) {
-          if (desiredDir !== this.ball.lastCurveDir) {
-            if (this.ball.magnusPressesRemaining > 0 && this.ball.magnusTimer > 0) {
-              this.ball.magnusPressesRemaining--;
-              this.ball.lastCurveDir = desiredDir;
-            } else {
-              desiredDir = 0;
+          if (Math.abs(by) <= gh) {
+            if (bx < -hw - this.ball.radius) {
+              this.handleGoalScored('blue');
+            } else if (bx > hw + this.ball.radius) {
+              this.handleGoalScored('red');
             }
           }
-        } else {
-          if (this.ball.lastCurveDir !== 0 && this.ball.magnusPressesRemaining <= 0) {
-            this.ball.isCurvingAllowed = false;
-            this.ball.magnusControllerId = null;
-            this.ball.magnusTimer = 0;
-          }
-          this.ball.lastCurveDir = 0;
-        }
-
-        if (desiredDir === -1 && this.ball.magnusTimer > 0 && this.ball.isCurvingAllowed) {
-          this.ball.applyMagnusCurve(true, false, kMagnus);
-          if (!isReplay) {
-            if (this.lastTouchPlayer && this.lastTouchPlayer.id === controllerIdNum) {
-              this.lastTouchPlayer.wasCurve = true;
-            }
-            const lastEntry = this.touchHistory.length > 0 ? this.touchHistory[this.touchHistory.length - 1] : null;
-            if (lastEntry && lastEntry.playerId === controllerIdNum) {
-              lastEntry.wasCurve = true;
-            }
-          }
-        } else if (desiredDir === 1 && this.ball.magnusTimer > 0 && this.ball.isCurvingAllowed) {
-          this.ball.applyMagnusCurve(false, true, kMagnus);
-          if (!isReplay) {
-            if (this.lastTouchPlayer && this.lastTouchPlayer.id === controllerIdNum) {
-              this.lastTouchPlayer.wasCurve = true;
-            }
-            const lastEntry = this.touchHistory.length > 0 ? this.touchHistory[this.touchHistory.length - 1] : null;
-            if (lastEntry && lastEntry.playerId === controllerIdNum) {
-              lastEntry.wasCurve = true;
-            }
-          }
-        } else {
-          this.ball.isCurving = false;
-          this.ball.curvePerp = 0;
-          this.ball.spin = 0;
-        }
-      } else if (isReplay && this.ball.isCurving && this.ball.magnusTimer > 0 && bSpeed > 0.05) {
-        // Predicción / extrapolación No-Host: preservar efecto Magnus activo entre snapshots sin borrar el spin
-        this.ball.magnusTimer = Math.max(0, this.ball.magnusTimer - CORE_DT);
-        if (Math.abs(this.ball.spin) > 0.001) {
-          this.ball.isCurvingAllowed = true;
-          this.ball.applyMagnusCurve(this.ball.spin < 0, this.ball.spin > 0, Math.abs(this.ball.spin));
-        }
-      } else {
-        if (bSpeed <= 0.05 && this.ball.isCurvingAllowed) {
-          this.ball.resetCurve();
-        } else if (this.ball.isCurving || this.ball.spin !== 0) {
-          this.ball.isCurving = false;
-          this.ball.curvePerp = 0;
-          this.ball.spin = 0;
         }
       }
 
-      if (this.ball.isPowerShot && bSpeed < baseKickCfg * 0.65) {
-        this.ball.isPowerShot = false;
-      }
-
-      const preStepSpeed = Math.hypot(this.ball.vel.x, this.ball.vel.y);
-      const preStepIsPower = Boolean(this.ball.isPowerShot || preStepSpeed >= POWER_SHOT_SPEED_THRESHOLD);
-      const preStepIsCurve = Boolean(this.ball.isCurving || Math.abs(this.ball.spin) > 0.001);
-      if (Math.abs(this.ball.pos.x) <= this.stadium.halfWidth || this.preNetCrossingSpeed === 0) {
-        this.preNetCrossingSpeed = preStepSpeed;
-        this.preNetIsPower = preStepIsPower;
-        this.preNetIsCurve = preStepIsCurve;
-      }
-
-      if (isCelebration && this.goalExplosion.active) {
-        stepGoalExplosionImpulse(this.goalExplosion, this.players.values());
-      }
-
-      this.world.step(CORE_DT, isReplay);
-
-      if (this.ball.lastKickerDiscId !== -1) {
-        this.ball.lastKickerDiscId = -1;
-      }
-
-      if (this.fsm.state === MatchPhase.KICKOFF) {
-        const ballVelSq = this.ball.vel.x * this.ball.vel.x + this.ball.vel.y * this.ball.vel.y;
-        if (ballVelSq > 0.0225 || preStepSpeed > 0.15) {
-          if (isReplay) {
-            this.fsm.currentState = MatchPhase.PLAYING;
-          } else {
-            this.fsm.startPlaying();
-          }
-        }
-      }
-
-      if (!isCelebration && !isReplay) {
-        const hw = this.stadium.halfWidth;
-        const gh = this.stadium.goalHalfHeight;
-        const bx = this.ball.pos.x;
-        const by = this.ball.pos.y;
-
-        if (Math.abs(by) <= gh) {
-          if (bx < -hw - this.ball.radius) {
-            this.handleGoalScored('blue');
-          } else if (bx > hw + this.ball.radius) {
-            this.handleGoalScored('red');
-          }
-        }
-      }
-    }
-
-    if (this.fsm.state === MatchPhase.GOAL_REPLAY && !isReplay && this.goalReplayClip.length > 0) {
-      this.goalReplayCursor++;
-      const frameIdx = Math.min(this.goalReplayCursor, this.goalReplayClip.length - 1);
-      this.applyReplayFrame(this.goalReplayClip[frameIdx]!, true);
       if (
-        this.goalReplayExplosionMeta &&
-        this.goalReplayGoalFrameIndex >= 0 &&
-        this.goalReplayCursor === this.goalReplayGoalFrameIndex
+        this.fsm.state === MatchPhase.GOAL_REPLAY &&
+        !isReplay &&
+        this.goalReplayClip.length > 0
       ) {
-        this.emit('goal_replay_explosion', { ...this.goalReplayExplosionMeta });
-      }
-    }
-
-    if (!isReplay) {
-      this.fsm.updateTick();
-    }
-    this.currentTick++;
-
-    if (!isReplay) {
-      if (this.fsm.state === MatchPhase.KICKOFF || this.fsm.state === MatchPhase.PLAYING) {
-        this.preGoalRingBuffer.push(this.getState());
-        if (this.preGoalRingBuffer.length > 240) {
-          this.preGoalRingBuffer.shift();
+        this.goalReplayCursor++;
+        const frameIdx = Math.min(this.goalReplayCursor, this.goalReplayClip.length - 1);
+        this.applyReplayFrame(this.goalReplayClip[frameIdx]!, true);
+        if (
+          this.goalReplayExplosionMeta &&
+          this.goalReplayGoalFrameIndex >= 0 &&
+          this.goalReplayCursor === this.goalReplayGoalFrameIndex
+        ) {
+          this.emit('goal_replay_explosion', { ...this.goalReplayExplosionMeta });
         }
-      } else if (this.fsm.state === MatchPhase.GOAL && this.goalReplayPostTicksRemaining > 0) {
-        this.goalReplayClip.push(this.getState());
-        this.goalReplayPostTicksRemaining--;
       }
-    }
+
+      if (!isReplay) {
+        this.fsm.updateTick();
+      }
+      this.currentTick++;
+
+      if (!isReplay) {
+        if (this.fsm.state === MatchPhase.KICKOFF || this.fsm.state === MatchPhase.PLAYING) {
+          this.preGoalRingBuffer.push(this.getState());
+          if (this.preGoalRingBuffer.length > 240) {
+            this.preGoalRingBuffer.shift();
+          }
+        } else if (this.fsm.state === MatchPhase.GOAL && this.goalReplayPostTicksRemaining > 0) {
+          this.goalReplayClip.push(this.getState());
+          this.goalReplayPostTicksRemaining--;
+        }
+      }
     } finally {
       this.silentStepActive = prevSilent;
     }
@@ -1576,7 +1680,7 @@ export class EngineInstance {
 
     const canAward = this.canAwardMatchPoints();
     const rt = this.getRuntime(id);
-    const hasTouchCooldownPassed = (this.currentTick - rt.lastTouchTick) >= 15;
+    const hasTouchCooldownPassed = this.currentTick - rt.lastTouchTick >= 15;
     const evalVx = isKick ? this.ball.vel.x : (incomingBallVx ?? this.ball.vel.x);
     const evalVy = isKick ? this.ball.vel.y : (incomingBallVy ?? this.ball.vel.y);
     const ballSpeed = Math.hypot(evalVx, evalVy);
@@ -1593,7 +1697,14 @@ export class EngineInstance {
     const playerName = this.playerNames.get(id) || `Jugador ${id}`;
     if (!this.lastTouchPlayer || this.lastTouchPlayer.id !== id) {
       this.previousTouchPlayer = this.lastTouchPlayer;
-      this.lastTouchPlayer = { id, name: playerName, team, tick: this.currentTick, wasCurve, wasPower };
+      this.lastTouchPlayer = {
+        id,
+        name: playerName,
+        team,
+        tick: this.currentTick,
+        wasCurve,
+        wasPower
+      };
     } else {
       this.lastTouchPlayer.name = playerName;
       this.lastTouchPlayer.team = team;
@@ -1615,21 +1726,27 @@ export class EngineInstance {
     }
 
     if (hasTouchCooldownPassed || isKick) {
-      const lastTouch = this.touchHistory.length > 0 ? this.touchHistory[this.touchHistory.length - 1] : null;
+      const lastTouch =
+        this.touchHistory.length > 0 ? this.touchHistory[this.touchHistory.length - 1] : null;
 
       // Pase completado (+10 pts): >= 140 px, velocidad >= 90 px/s, 180t cooldown y max 2 seguidos por pareja
       if (lastTouch && lastTouch.playerId !== id && lastTouch.team === team && canAward) {
-        const travelDist = Math.hypot(this.ball.pos.x - lastTouch.ballX, this.ball.pos.y - lastTouch.ballY);
+        const travelDist = Math.hypot(
+          this.ball.pos.x - lastTouch.ballX,
+          this.ball.pos.y - lastTouch.ballY
+        );
         const passerRt = this.getRuntime(lastTouch.playerId);
-        const pairKey = lastTouch.playerId < id ? `${lastTouch.playerId}:${id}` : `${id}:${lastTouch.playerId}`;
-        const pairCount = (this.lastPassPair && this.lastPassPair.pairKey === pairKey)
-          ? this.lastPassPair.count + 1
-          : 1;
+        const pairKey =
+          lastTouch.playerId < id ? `${lastTouch.playerId}:${id}` : `${id}:${lastTouch.playerId}`;
+        const pairCount =
+          this.lastPassPair && this.lastPassPair.pairKey === pairKey
+            ? this.lastPassPair.count + 1
+            : 1;
 
         if (
           travelDist >= MIN_PASS_DISTANCE_PX &&
           ballSpeed >= MIN_PASS_SPEED_PX_SEC &&
-          (this.currentTick - passerRt.lastPassTick) >= COMPLETED_PASS_COOLDOWN_TICKS &&
+          this.currentTick - passerRt.lastPassTick >= COMPLETED_PASS_COOLDOWN_TICKS &&
           pairCount <= 2
         ) {
           this.lastPassPair = { pairKey, count: pairCount };
@@ -1657,9 +1774,12 @@ export class EngineInstance {
         if (shot.shooterTeam !== team && canAward) {
           this.lastPassPair = null;
           const inOwnHalf = (team === 'red' && px <= 0) || (team === 'blue' && px >= 0);
-          const saveCooldownPassed = (this.currentTick - rt.lastSaveTick) >= SAVE_COOLDOWN_TICKS;
+          const saveCooldownPassed = this.currentTick - rt.lastSaveTick >= SAVE_COOLDOWN_TICKS;
           const elapsedShotTicks = this.currentTick - shot.tick;
-          const flightDist = Math.hypot(this.ball.pos.x - shot.originX, this.ball.pos.y - shot.originY);
+          const flightDist = Math.hypot(
+            this.ball.pos.x - shot.originX,
+            this.ball.pos.y - shot.originY
+          );
           const onGoalCorridor = isBallOnGoalCorridor(
             this.ball.pos.x,
             this.ball.pos.y,
@@ -1703,7 +1823,7 @@ export class EngineInstance {
 
       if (isShotOnGoal) {
         this.lastPassPair = null;
-        if ((this.currentTick - rt.lastShotTick) >= SHOT_ON_GOAL_COOLDOWN_TICKS) {
+        if (this.currentTick - rt.lastShotTick >= SHOT_ON_GOAL_COOLDOWN_TICKS) {
           rt.lastShotTick = this.currentTick;
           stats.shots++;
           stats.shotsNormal = (stats.shotsNormal || 0) + 1;
@@ -1760,7 +1880,7 @@ export class EngineInstance {
           const entry = this.touchHistory[i]!;
           if (entry.team !== scoringTeam) break;
           if (entry.playerId !== scorerId) {
-            if ((this.currentTick - entry.tick) <= ASSIST_WINDOW_TICKS) {
+            if (this.currentTick - entry.tick <= ASSIST_WINDOW_TICKS) {
               assisterId = entry.playerId;
               assisterName = this.playerNames.get(entry.playerId) || `Jugador ${entry.playerId}`;
               assisterWasCurve = Boolean(entry.wasCurve);
@@ -1777,18 +1897,22 @@ export class EngineInstance {
       }
     }
 
-    const isPowerGoal = !isOwnGoal && Boolean(
-      this.preNetIsPower ||
-      this.ball.isPowerShot ||
-      ballSpeedPxSec >= POWER_SHOT_SPEED_THRESHOLD ||
-      lastTouch?.wasPower
-    );
-    const isCurveGoal = !isOwnGoal && Boolean(
-      this.preNetIsCurve ||
-      this.ball.isCurving ||
-      Math.abs(this.ball.spin) > 0.001 ||
-      lastTouch?.wasCurve
-    );
+    const isPowerGoal =
+      !isOwnGoal &&
+      Boolean(
+        this.preNetIsPower ||
+        this.ball.isPowerShot ||
+        ballSpeedPxSec >= POWER_SHOT_SPEED_THRESHOLD ||
+        lastTouch?.wasPower
+      );
+    const isCurveGoal =
+      !isOwnGoal &&
+      Boolean(
+        this.preNetIsCurve ||
+        this.ball.isCurving ||
+        Math.abs(this.ball.spin) > 0.001 ||
+        lastTouch?.wasCurve
+      );
 
     if (canAward) {
       if (isOwnGoal && scorerId !== null) {
@@ -1863,15 +1987,22 @@ export class EngineInstance {
 
     const goalX = this.ball.pos.x;
     const goalY = this.ball.pos.y;
-    const scorerLoadout = scorerId !== null && !isOwnGoal ? this.playerLoadouts.get(scorerId) : undefined;
-    const goalExplosionId = !isOwnGoal && scorerLoadout?.goalExplosionId ? scorerLoadout.goalExplosionId : 'explosion_cyber_wave';
+    const scorerLoadout =
+      scorerId !== null && !isOwnGoal ? this.playerLoadouts.get(scorerId) : undefined;
+    const goalExplosionId =
+      !isOwnGoal && scorerLoadout?.goalExplosionId
+        ? scorerLoadout.goalExplosionId
+        : 'explosion_cyber_wave';
     const goalExplosionPhysics: GoalExplosionPhysicsType =
-      !isOwnGoal && scorerLoadout?.goalExplosionPhysics ? scorerLoadout.goalExplosionPhysics : 'radial_push';
+      !isOwnGoal && scorerLoadout?.goalExplosionPhysics
+        ? scorerLoadout.goalExplosionPhysics
+        : 'radial_push';
 
     const wasKicked =
       scorerId !== null &&
       this.touchHistory.some(
-        (entry) => entry.playerId === scorerId && entry.isKick && this.currentTick - entry.tick <= 180
+        (entry) =>
+          entry.playerId === scorerId && entry.isKick && this.currentTick - entry.tick <= 180
       );
 
     this.lastGoalScorerId = scorerId;
@@ -1907,7 +2038,14 @@ export class EngineInstance {
         this.fsm.state === MatchPhase.CELEBRATION
           ? this.fsm.victoryCelebrationDurationTicks
           : Math.max(DEFAULT_GOAL_EXPLOSION_DURATION_TICKS, this.fsm.celebrationDurationTicks);
-      this.triggerGoalExplosion(goalX, goalY, goalExplosionPhysics, goalExplosionId, scorerId, durTicks);
+      this.triggerGoalExplosion(
+        goalX,
+        goalY,
+        goalExplosionPhysics,
+        goalExplosionId,
+        scorerId,
+        durTicks
+      );
     }
     if (this.fsm.state === MatchPhase.GOAL) {
       this.goalReplayClip = this.preGoalRingBuffer.slice(-180);
@@ -1995,7 +2133,10 @@ export class EngineInstance {
       target.isPowerShot = ((d.flags ?? 0) & (1 << 3)) !== 0;
       if (hasSpin) {
         target.isCurvingAllowed = true;
-        target.magnusTimer = Math.max(0.08, ((d.dashTimer ?? 0) > 0 ? (d.dashTimer as number) : 6) / 60);
+        target.magnusTimer = Math.max(
+          0.08,
+          ((d.dashTimer ?? 0) > 0 ? (d.dashTimer as number) : 6) / 60
+        );
         if ((d.inputMask ?? 0) > 0) {
           const ownerStr = String(d.inputMask!);
           target.magnusControllerId = ownerStr;
@@ -2082,7 +2223,8 @@ export class EngineInstance {
         this.applyDiscSnapshot(d, this.ball, false);
       } else {
         this.seenPlayerIds.add(d.id);
-        const teamStr: 'red' | 'blue' | 'spec' = d.team === 1 ? 'red' : d.team === 2 ? 'blue' : 'spec';
+        const teamStr: 'red' | 'blue' | 'spec' =
+          d.team === 1 ? 'red' : d.team === 2 ? 'blue' : 'spec';
         let p = this.players.get(d.id);
         if (!p) {
           p = this.addPlayer(d.id, teamStr);
@@ -2133,8 +2275,12 @@ export class EngineInstance {
     }
 
     const rawOwnerNum = Number(this.ball.magnusControllerId ?? this.ball.lastKickerId ?? 0);
-    const packedMagnusOwner = Number.isFinite(rawOwnerNum) && rawOwnerNum > 0 ? (rawOwnerNum & 0xffff) : 0;
-    const packedMagnusTicks = Math.max(0, Math.min(255, Math.ceil(Math.max(0, this.ball.magnusTimer) * 60)));
+    const packedMagnusOwner =
+      Number.isFinite(rawOwnerNum) && rawOwnerNum > 0 ? rawOwnerNum & 0xffff : 0;
+    const packedMagnusTicks = Math.max(
+      0,
+      Math.min(255, Math.ceil(Math.max(0, this.ball.magnusTimer) * 60))
+    );
 
     discStates.push({
       id: this.ball.id,
@@ -2161,14 +2307,14 @@ export class EngineInstance {
 
       discStates.push({
         id: p.id,
-        team: team === 'red' ? 1 : (team === 'blue' ? 2 : 3),
+        team: team === 'red' ? 1 : team === 'blue' ? 2 : 3,
         x: p.pos.x,
         y: p.pos.y,
         vx: p.vel.x,
         vy: p.vel.y,
         flags,
         stamina: p.stamina,
-        dashTimer: rt ? rt.ticksRemaining : (p.isDashing ? 1 : 0),
+        dashTimer: rt ? rt.ticksRemaining : p.isDashing ? 1 : 0,
         dashCooldown: rt ? rt.cooldownTimer : 0,
         lastAckedInputSeq: rt ? rt.lastProcessedInputSeq : 0,
         inputMask: rt ? rt.activeInputMask : 0,
@@ -2176,9 +2322,8 @@ export class EngineInstance {
       });
     }
 
-    const elapsedSeconds = this.fsm.state === MatchPhase.STOP
-      ? 0
-      : Math.floor(this.fsm.matchTicksElapsed / 60);
+    const elapsedSeconds =
+      this.fsm.state === MatchPhase.STOP ? 0 : Math.floor(this.fsm.matchTicksElapsed / 60);
 
     return {
       tick: this.currentTick,
@@ -2206,16 +2351,24 @@ export class EngineInstance {
     if (this.modifiers.ballMass !== undefined) this.ball.setMass(this.modifiers.ballMass);
     const ballDamping = (this.modifiers as any).ballFriction ?? this.modifiers.pitchFriction;
     if (ballDamping !== undefined) this.ball.damping = ballDamping;
-    if ((this.modifiers as any).ballRestitution !== undefined) this.ball.bounciness = (this.modifiers as any).ballRestitution;
-    if ((this.modifiers as any).kickMargin !== undefined) this.world.kickMargin = (this.modifiers as any).kickMargin;
+    if ((this.modifiers as any).ballRestitution !== undefined)
+      this.ball.bounciness = (this.modifiers as any).ballRestitution;
+    if ((this.modifiers as any).kickMargin !== undefined)
+      this.world.kickMargin = (this.modifiers as any).kickMargin;
     if (this.modifiers.goalCelebrationDuration !== undefined) {
       this.fsm.celebrationDurationTicks = Math.round(this.modifiers.goalCelebrationDuration * 60);
     }
     if (this.modifiers.goalLimit !== undefined) {
       this.fsm.scoreLimit = Math.max(0, Math.round(this.modifiers.goalLimit));
     }
-    if (this.modifiers.matchTimeMinutes !== undefined && Number.isFinite(this.modifiers.matchTimeMinutes)) {
-      this.fsm.matchTimeLimitTicks = Math.max(0, Math.round(this.modifiers.matchTimeMinutes * 3600));
+    if (
+      this.modifiers.matchTimeMinutes !== undefined &&
+      Number.isFinite(this.modifiers.matchTimeMinutes)
+    ) {
+      this.fsm.matchTimeLimitTicks = Math.max(
+        0,
+        Math.round(this.modifiers.matchTimeMinutes * 3600)
+      );
     }
     if (this.modifiers.goldenGoalOvertime !== undefined) {
       this.fsm.goldenGoal = this.modifiers.goldenGoalOvertime;
@@ -2548,4 +2701,6 @@ export type {
 
 export * from './supabase/database.types.js';
 export * from './supabase/postgrest.js';
-
+export * from './economy/progression.js';
+export * from './economy/catalog.js';
+export * from './economy/sqlCodegen.js';

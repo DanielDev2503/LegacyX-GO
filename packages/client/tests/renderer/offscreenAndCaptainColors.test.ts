@@ -124,15 +124,39 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       expect(fillStyles).toHaveLength(0);
 
       // Zoom 2.0 partially visible right edge: x = 260 -> sx = 500 + 260*2 = 1020, rScreen = 30 -> 1020 - 30 = 990 <= 1000
-      renderer.draw(ctx, [{ id: 3, team: 1, x: 260, y: 0, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }], null, 0, 0, 500, 300, 1000, 600, 0, {
-        zoom: 2.0
-      });
+      renderer.draw(
+        ctx,
+        [{ id: 3, team: 1, x: 260, y: 0, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
+        null,
+        0,
+        0,
+        500,
+        300,
+        1000,
+        600,
+        0,
+        {
+          zoom: 2.0
+        }
+      );
       expect(fillStyles).toHaveLength(0);
 
       // Zoom 2.0 completely offscreen: x = 270 -> sx = 1040, rScreen = 30 -> 1040 - 30 = 1010 > 1000
-      renderer.draw(ctx, [{ id: 4, team: 1, x: 270, y: 0, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }], null, 0, 0, 500, 300, 1000, 600, 0, {
-        zoom: 2.0
-      });
+      renderer.draw(
+        ctx,
+        [{ id: 4, team: 1, x: 270, y: 0, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
+        null,
+        0,
+        0,
+        500,
+        300,
+        1000,
+        600,
+        0,
+        {
+          zoom: 2.0
+        }
+      );
       expect(fillStyles).toHaveLength(1);
     });
 
@@ -158,7 +182,9 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const [ex, ey] = occluded.translates[0]!;
       expect(ex).toBeGreaterThanOrEqual(OffscreenIndicatorRenderer.MARGIN);
       expect(ex).toBeLessThanOrEqual(1000 - OffscreenIndicatorRenderer.MARGIN);
-      expect(ey).toBeGreaterThanOrEqual(OffscreenIndicatorRenderer.MARGIN + OffscreenIndicatorRenderer.HUD_TOP_MARGIN);
+      expect(ey).toBeGreaterThanOrEqual(
+        OffscreenIndicatorRenderer.MARGIN + OffscreenIndicatorRenderer.HUD_TOP_MARGIN
+      );
       expect(ey).toBeLessThanOrEqual(600 - OffscreenIndicatorRenderer.MARGIN);
       // Projected indicator itself must sit outside the chat box so it stays visible
       expect(ex > 340 || ey < 400).toBe(true);
@@ -240,7 +266,9 @@ describe('Task 3: OffscreenIndicatorRenderer & Captain Kit Colors', () => {
       const clearTopLeft = createRecordedCtx();
       renderer.draw(
         clearTopLeft.ctx,
-        [{ id: 1, team: 1, x: -380, y: -275, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }],
+        [
+          { id: 1, team: 1, x: -380, y: -275, vx: 0, vy: 0, radius: 15, kicking: false, avatar: '' }
+        ],
         null,
         0,
         0,

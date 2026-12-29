@@ -77,7 +77,8 @@ describe('Option 3 Core Protocol (inputMask + aimAngleByte) & Silent Zero-Alloc 
     };
 
     const preallocBuf = new ArrayBuffer(
-      BinaryProtocol.SNAPSHOT_HEADER_SIZE + binarySnap.discs.length * BinaryProtocol.DISC_RECORD_SIZE
+      BinaryProtocol.SNAPSHOT_HEADER_SIZE +
+        binarySnap.discs.length * BinaryProtocol.DISC_RECORD_SIZE
     );
     const encoded = BinaryProtocol.encodeSnapshot(binarySnap, preallocBuf);
     expect(encoded).toBe(preallocBuf);
@@ -170,7 +171,14 @@ describe('Option 3 Core Protocol (inputMask + aimAngleByte) & Silent Zero-Alloc 
     extrap.on('score_event', (e) => scoreEvents.push(e));
 
     const inputs = new Map([
-      [1, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO | INPUT_FLAG_DASH, aimAngle: null, aimThrottle: 0 }],
+      [
+        1,
+        {
+          inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_TURBO | INPUT_FLAG_DASH,
+          aimAngle: null,
+          aimThrottle: 0
+        }
+      ],
       [2, { inputMask: INPUT_FLAG_RIGHT | INPUT_FLAG_MAGNUS_RIGHT, aimAngle: 0.4, aimThrottle: 1 }]
     ]);
 

@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { EngineInstance } from '../src/index';
-import { PlayerInput, INPUT_FLAG_UP, INPUT_FLAG_DOWN, INPUT_FLAG_LEFT, INPUT_FLAG_RIGHT, INPUT_FLAG_KICK, INPUT_FLAG_DASH } from '../src/protocol/BinaryProtocol';
+import {
+  PlayerInput,
+  INPUT_FLAG_UP,
+  INPUT_FLAG_DOWN,
+  INPUT_FLAG_LEFT,
+  INPUT_FLAG_RIGHT,
+  INPUT_FLAG_KICK,
+  INPUT_FLAG_DASH
+} from '../src/protocol/BinaryProtocol';
 
 const parsedTicks = Number.parseInt(process.env.DETERMINISM_TICKS ?? '', 10);
 const DEFAULT_TICKS = Number.isFinite(parsedTicks) && parsedTicks > 0 ? parsedTicks : 600;
@@ -29,9 +37,9 @@ describe('Deterministic 60 Hz Physics Benchmark', () => {
         let mask = 0;
         const r = rng();
         if (r < 0.25) mask |= INPUT_FLAG_LEFT;
-        else if (r < 0.50) mask |= INPUT_FLAG_RIGHT;
-        if (r > 0.40 && r < 0.65) mask |= INPUT_FLAG_UP;
-        else if (r > 0.65 && r < 0.90) mask |= INPUT_FLAG_DOWN;
+        else if (r < 0.5) mask |= INPUT_FLAG_RIGHT;
+        if (r > 0.4 && r < 0.65) mask |= INPUT_FLAG_UP;
+        else if (r > 0.65 && r < 0.9) mask |= INPUT_FLAG_DOWN;
         if (r > 0.85) mask |= INPUT_FLAG_KICK;
         if (r > 0.92) mask |= INPUT_FLAG_DASH;
 

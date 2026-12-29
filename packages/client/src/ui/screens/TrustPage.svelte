@@ -6,7 +6,7 @@
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
-  let {
+  const {
     kind = 'about',
     locale = 'es'
   }: {
@@ -30,20 +30,38 @@
 <div class="trust-root" data-testid="trust-page">
   <header class="trust-header">
     <a href={getLocalizedPath({ kind: 'landing' }, locale)} class="brand">
-      <img src="/icons/logo-72.webp" alt="Logo de LegacyX-GO" width="32" height="32" decoding="async" />
+      <img
+        src="/icons/logo-72.webp"
+        alt="Logo de LegacyX-GO"
+        width="32"
+        height="32"
+        decoding="async"
+      />
       <span>LegacyX-GO</span>
     </a>
     <nav class="trust-nav" aria-label="Navegación principal">
-      <a href={getLocalizedPath({ kind: 'landing' }, locale)}>{locale === 'en' ? 'Home' : 'Inicio'}</a>
-      <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, locale)}>{locale === 'en' ? 'Guides' : 'Guías'}</a>
+      <a href={getLocalizedPath({ kind: 'landing' }, locale)}
+        >{locale === 'en' ? 'Home' : 'Inicio'}</a
+      >
+      <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, locale)}
+        >{locale === 'en' ? 'Guides' : 'Guías'}</a
+      >
       <a href="/novedades">{locale === 'en' ? 'Devlog' : 'Novedades'}</a>
-      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, locale)} class:is-active={kind === 'about'}>
+      <a
+        href={getLocalizedPath({ kind: 'trust', page: 'about' }, locale)}
+        class:is-active={kind === 'about'}
+      >
         {locale === 'en' ? 'About' : 'Acerca de'}
       </a>
-      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, locale)} class:is-active={kind === 'contact'}>
+      <a
+        href={getLocalizedPath({ kind: 'trust', page: 'contact' }, locale)}
+        class:is-active={kind === 'contact'}
+      >
         {locale === 'en' ? 'Contact' : 'Contacto'}
       </a>
-      <a href="/play" class="nav-cta" onclick={trackTrustPlay}>{locale === 'en' ? 'Play' : 'Jugar'}</a>
+      <a href="/play" class="nav-cta" onclick={trackTrustPlay}
+        >{locale === 'en' ? 'Play' : 'Jugar'}</a
+      >
     </nav>
   </header>
 
@@ -58,7 +76,9 @@
           <div class="highlight-card">
             <span class="hl-label">{item.label}</span>
             {#if item.value.startsWith('https://')}
-              <a href={item.value} target="_blank" rel="noopener noreferrer" class="hl-value">{item.value}</a>
+              <a href={item.value} target="_blank" rel="noopener noreferrer" class="hl-value"
+                >{item.value}</a
+              >
             {:else if item.value.includes('@')}
               <a href={`mailto:${item.value}`} class="hl-value">{item.value}</a>
             {:else if item.value.startsWith('/')}
@@ -81,7 +101,9 @@
 
       {#if kind === 'contact'}
         <section class="trust-section">
-          <h2>{locale === 'en' ? 'Verified official channels' : 'Canales oficiales verificados'}</h2>
+          <h2>
+            {locale === 'en' ? 'Verified official channels' : 'Canales oficiales verificados'}
+          </h2>
           <div class="social-row">
             {#each SOCIAL_LINKS as social (social.id)}
               {#if social.url}
@@ -118,9 +140,14 @@
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
     user-select: text;
-    background: radial-gradient(circle at 20% 10%, rgba(0, 229, 255, 0.1), transparent 46%), #050811;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(0, 229, 255, 0.1), transparent 46%), #050811;
     color: #dde2f1;
-    font-family: 'Chivo', system-ui, -apple-system, sans-serif;
+    font-family:
+      'Chivo',
+      system-ui,
+      -apple-system,
+      sans-serif;
     display: flex;
     flex-direction: column;
   }

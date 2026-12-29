@@ -94,7 +94,9 @@ describe('Cosmetic Loadout Synchronization & Zero SnapshotPacket Bloat', () => {
     host.ball.applyMagnusCurve(false, true, 6.25);
 
     const buf = host.getSnapshot();
-    expect(buf.byteLength).toBe(BinaryProtocol.SNAPSHOT_HEADER_SIZE + 3 * BinaryProtocol.DISC_RECORD_SIZE);
+    expect(buf.byteLength).toBe(
+      BinaryProtocol.SNAPSHOT_HEADER_SIZE + 3 * BinaryProtocol.DISC_RECORD_SIZE
+    );
 
     const decoded = BinaryProtocol.decodeSnapshot(new DataView(buf))!;
     const clientSim = new EngineInstance('AF 3v3');

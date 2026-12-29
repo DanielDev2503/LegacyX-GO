@@ -28,9 +28,7 @@ interface TsRpcInvocation {
 }
 
 function stripSqlComments(sql: string): string {
-  return sql
-    .replace(/--[^\n]*/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
+  return sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
 function splitTopLevelCommas(input: string): string[] {
@@ -120,7 +118,8 @@ function parseSqlFunctions(): Map<string, SqlFunctionSignature> {
     .sort();
 
   const functions = new Map<string, SqlFunctionSignature>();
-  const fnRe = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gi;
+  const fnRe =
+    /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gi;
 
   for (const file of files) {
     const raw = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
@@ -418,9 +417,7 @@ describe('Supabase SQL-to-TypeScript RPC & Typed PostgREST Contract', () => {
   it('verifies zero any types remain in AuthService.ts', () => {
     const authServicePath = path.join(repoRoot, 'packages/server/src/auth/AuthService.ts');
     const raw = fs.readFileSync(authServicePath, 'utf8');
-    const withoutComments = raw
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/\/\/[^\n]*/g, '');
+    const withoutComments = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     const withoutStrings = withoutComments
       .replace(/'(?:\\.|[^'\\])*'/g, "''")
       .replace(/"(?:\\.|[^"\\])*"/g, '""')

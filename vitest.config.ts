@@ -1,5 +1,7 @@
 import path from 'node:path';
+import { defaultClientConditions } from 'vite';
 import { defineConfig, mergeConfig } from 'vitest/config';
+import { svelteTesting } from '@testing-library/svelte/vite';
 import sharedConfig from './vitest.shared.ts';
 import clientViteConfig from './packages/client/vite.config.ts';
 
@@ -10,6 +12,7 @@ const CLIENT_ISOLATED_TESTS = [
   'tests/native/playGames.test.ts',
   'tests/ui/mobileRuntimeAndState.test.ts'
 ];
+const clientConditions = ['browser', '@legacyx/source', ...defaultClientConditions];
 
 export default defineConfig({
   test: {
@@ -31,12 +34,24 @@ export default defineConfig({
           isolate: false
         }
       }),
+      mergeConfig(sharedConfig, {
+        root: path.resolve(REPO_ROOT, 'packages/desktop'),
+        test: {
+          name: '@legacyx/desktop',
+          include: ['tests/**/*.test.ts']
+        }
+      }),
       mergeConfig(clientViteConfig, {
         root: path.resolve(REPO_ROOT, 'packages/client'),
+        plugins: [svelteTesting()],
+        resolve: {
+          conditions: clientConditions
+        },
         test: {
           name: '@legacyx/client',
+          environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: [...CLIENT_ISOLATED_TESTS],
+          exclude: ['tests-e2e/**', 'node_modules/**', ...CLIENT_ISOLATED_TESTS],
           setupFiles: ['tests/setup.ts'],
           testTimeout: 30000,
           isolate: false
@@ -44,9 +59,15 @@ export default defineConfig({
       }),
       mergeConfig(clientViteConfig, {
         root: path.resolve(REPO_ROOT, 'packages/client'),
+        plugins: [svelteTesting()],
+        resolve: {
+          conditions: clientConditions
+        },
         test: {
           name: '@legacyx/client:isolated',
+          environment: 'node',
           include: [...CLIENT_ISOLATED_TESTS],
+          exclude: ['tests-e2e/**', 'node_modules/**'],
           testTimeout: 30000,
           isolate: true
         }

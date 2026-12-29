@@ -61,7 +61,10 @@ describe('HTTP URL parsing, media stream, and server error guards', () => {
 
   beforeAll(async () => {
     tempDistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacyx-http-guards-'));
-    fs.writeFileSync(path.join(tempDistDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');
+    fs.writeFileSync(
+      path.join(tempDistDir, 'index.html'),
+      '<!doctype html><html><body>OK</body></html>'
+    );
     mediaIntroDir = path.join(tempDistDir, 'media', 'intro');
     fs.mkdirSync(mediaIntroDir, { recursive: true });
     mediaFilePath = path.join(mediaIntroDir, 'sample.mp4');
@@ -117,7 +120,10 @@ describe('HTTP URL parsing, media stream, and server error guards', () => {
   it('treats fs.statSync errors on media files and static paths as 404/fallback without crashing', async () => {
     const realStatSync = fs.statSync.bind(fs);
     vi.spyOn(fs, 'statSync').mockImplementation((targetPath, options) => {
-      if (String(targetPath).includes('unreadable.mp4') || String(targetPath).includes('broken-static')) {
+      if (
+        String(targetPath).includes('unreadable.mp4') ||
+        String(targetPath).includes('broken-static')
+      ) {
         const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
         throw err;
       }
@@ -258,8 +264,14 @@ describe('HTTP URL parsing, media stream, and server error guards', () => {
         wss.emit('error', wssErr);
       }).not.toThrow();
 
-      expect(consoleErrorSpy).toHaveBeenCalledWith('[LegacyX-GO Server] HTTP server error:', httpErr);
-      expect(consoleErrorSpy).toHaveBeenCalledWith('[LegacyX-GO Signaling] WebSocketServer error:', wssErr);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        '[LegacyX-GO Server] HTTP server error:',
+        httpErr
+      );
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        '[LegacyX-GO Signaling] WebSocketServer error:',
+        wssErr
+      );
     } finally {
       await new Promise<void>((resolve) => wss.close(() => resolve()));
     }

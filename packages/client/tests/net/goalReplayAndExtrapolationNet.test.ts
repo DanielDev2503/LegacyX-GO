@@ -1,9 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  INPUT_FLAG_RIGHT,
-  MatchPhase,
-  type GameStateSnapshot
-} from '@legacyx/core';
+import { INPUT_FLAG_RIGHT, MatchPhase, type GameStateSnapshot } from '@legacyx/core';
 import { SharedSimSync } from '../../src/net/SharedSimSync.js';
 import { NetworkHost } from '../../src/net/NetworkHost.js';
 import { NetworkClient } from '../../src/net/NetworkClient.js';

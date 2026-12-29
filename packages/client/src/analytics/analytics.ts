@@ -148,9 +148,11 @@ function scheduleDeferredScriptLoad(win: AnalyticsWindow, measurementId: string)
   win.addEventListener?.('keydown', trigger, { passive: true, once: true });
 
   const scheduleIdle = () => {
-    const ric = (win as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-    }).requestIdleCallback;
+    const ric = (
+      win as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
     if (typeof ric === 'function') {
       ric(() => setTimeout(trigger, 1500), { timeout: 3000 });
     } else {

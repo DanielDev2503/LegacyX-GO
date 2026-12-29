@@ -61,7 +61,11 @@ export type JoinResult =
 
 export type ReclaimResult =
   | { ok: true; room: Room; guests: string[] }
-  | { ok: false; code: 'ROOM_NOT_FOUND' | 'GRACE_EXPIRED' | 'UNAUTHORIZED_RECLAIM'; message: string };
+  | {
+      ok: false;
+      code: 'ROOM_NOT_FOUND' | 'GRACE_EXPIRED' | 'UNAUTHORIZED_RECLAIM';
+      message: string;
+    };
 
 function safeTokenEquals(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -123,7 +127,9 @@ export class RoomRegistry {
     }
   ): Room {
     if (opts.password && !opts.passwordHash) {
-      throw new Error('Use createRoomAsync() or pass a precomputed passwordHash for password-protected rooms.');
+      throw new Error(
+        'Use createRoomAsync() or pass a precomputed passwordHash for password-protected rooms.'
+      );
     }
     this.leaveRoom(hostPeerId);
     const cleanCountry = String(opts.countryCode || 'UN')
@@ -196,7 +202,12 @@ export class RoomRegistry {
   private validateJoinPreconditions(
     peerId: string,
     roomId: string,
-    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+    joinerAuth?: {
+      isGuest?: boolean;
+      isVerified?: boolean;
+      nickname?: string | null;
+      userId?: string | null;
+    }
   ):
     | { ok: true; room: Room; alreadyInSameRoom: boolean }
     | { ok: false; result: Extract<JoinResult, { ok: false }> } {
@@ -247,7 +258,8 @@ export class RoomRegistry {
       return { ok: true, room, alreadyInSameRoom: true };
     }
     if (room.isLocked) return { ok: false, result: { ok: false, code: 'ROOM_LOCKED' } };
-    if (room.currentPlayers >= room.maxPlayers) return { ok: false, result: { ok: false, code: 'ROOM_FULL' } };
+    if (room.currentPlayers >= room.maxPlayers)
+      return { ok: false, result: { ok: false, code: 'ROOM_FULL' } };
     return { ok: true, room, alreadyInSameRoom: false };
   }
 
@@ -255,10 +267,19 @@ export class RoomRegistry {
     peerId: string,
     room: Room,
     alreadyInSameRoom: boolean,
-    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+    joinerAuth?: {
+      isGuest?: boolean;
+      isVerified?: boolean;
+      nickname?: string | null;
+      userId?: string | null;
+    }
   ): JoinResult {
     if (alreadyInSameRoom) {
-      if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+      if (
+        joinerAuth?.isVerified &&
+        typeof joinerAuth.userId === 'string' &&
+        joinerAuth.userId.trim()
+      ) {
         const cleanUid = joinerAuth.userId.trim();
         if (peerId !== room.hostPeerId) {
           room.guestUserIds.set(peerId, cleanUid);
@@ -277,7 +298,11 @@ export class RoomRegistry {
     }
 
     room.guests.add(peerId);
-    if (joinerAuth?.isVerified && typeof joinerAuth.userId === 'string' && joinerAuth.userId.trim()) {
+    if (
+      joinerAuth?.isVerified &&
+      typeof joinerAuth.userId === 'string' &&
+      joinerAuth.userId.trim()
+    ) {
       const cleanUid = joinerAuth.userId.trim();
       room.guestUserIds.set(peerId, cleanUid);
       room.verifiedUserIds.add(cleanUid);
@@ -296,12 +321,19 @@ export class RoomRegistry {
     peerId: string,
     roomId: string,
     _password?: string,
-    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+    joinerAuth?: {
+      isGuest?: boolean;
+      isVerified?: boolean;
+      nickname?: string | null;
+      userId?: string | null;
+    }
   ): JoinResult {
     const check = this.validateJoinPreconditions(peerId, roomId, joinerAuth);
     if (!check.ok) return check.result;
     if (!check.alreadyInSameRoom && check.room.passwordHash) {
-      throw new Error('Use joinRoomAsync() to verify passwords asynchronously without blocking the event loop.');
+      throw new Error(
+        'Use joinRoomAsync() to verify passwords asynchronously without blocking the event loop.'
+      );
     }
     return this.finalizeJoinRoom(peerId, check.room, check.alreadyInSameRoom, joinerAuth);
   }
@@ -310,7 +342,12 @@ export class RoomRegistry {
     peerId: string,
     roomId: string,
     password?: string,
-    joinerAuth?: { isGuest?: boolean; isVerified?: boolean; nickname?: string | null; userId?: string | null }
+    joinerAuth?: {
+      isGuest?: boolean;
+      isVerified?: boolean;
+      nickname?: string | null;
+      userId?: string | null;
+    }
   ): Promise<JoinResult> {
     const preCheck = this.validateJoinPreconditions(peerId, roomId, joinerAuth);
     if (!preCheck.ok) return preCheck.result;
@@ -406,13 +443,23 @@ export class RoomRegistry {
 
     if (room.hostGraceExpiresAt != null && now > room.hostGraceExpiresAt) {
       this.deleteRoom(roomId);
-      return { ok: false, code: 'GRACE_EXPIRED', message: 'La ventana de recuperación de la sala expiró.' };
+      return {
+        ok: false,
+        code: 'GRACE_EXPIRED',
+        message: 'La ventana de recuperación de la sala expiró.'
+      };
     }
 
-    const tokenMatches = Boolean(auth.reclaimToken && safeTokenEquals(auth.reclaimToken, room.reclaimToken));
-    const userMatches = Boolean(auth.hostUserId && room.hostUserId && auth.hostUserId === room.hostUserId);
+    const tokenMatches = Boolean(
+      auth.reclaimToken && safeTokenEquals(auth.reclaimToken, room.reclaimToken)
+    );
+    const userMatches = Boolean(
+      auth.hostUserId && room.hostUserId && auth.hostUserId === room.hostUserId
+    );
     const sessionMatches = Boolean(
-      auth.hostClientSessionId && room.hostClientSessionId && auth.hostClientSessionId === room.hostClientSessionId
+      auth.hostClientSessionId &&
+      room.hostClientSessionId &&
+      auth.hostClientSessionId === room.hostClientSessionId
     );
     const hostDisconnected = room.hostDisconnectedAt != null;
     const sameActiveHost = room.hostPeerId === newHostPeerId && !hostDisconnected;
@@ -498,7 +545,9 @@ export class RoomRegistry {
     const room = this.rooms.get(roomId);
     if (!room) return undefined;
     if (patch.isPrivate !== false && patch.password && patch.passwordHash === undefined) {
-      throw new Error('Use updateRoomAsync() or pass a precomputed passwordHash when setting a room password.');
+      throw new Error(
+        'Use updateRoomAsync() or pass a precomputed passwordHash when setting a room password.'
+      );
     }
     if (patch.name !== undefined) {
       room.name = String(patch.name).slice(0, 50) || room.name;
@@ -507,13 +556,18 @@ export class RoomRegistry {
       room.stadiumId = String(patch.stadiumId);
     }
     if (patch.maxPlayers !== undefined) {
-      room.maxPlayers = Math.max(2, Math.min(MAX_ROOM_PLAYERS, Math.floor(Number(patch.maxPlayers)) || room.maxPlayers));
+      room.maxPlayers = Math.max(
+        2,
+        Math.min(MAX_ROOM_PLAYERS, Math.floor(Number(patch.maxPlayers)) || room.maxPlayers)
+      );
     }
     if (patch.currentPlayers !== undefined) {
       const requested = Math.max(1, Math.floor(Number(patch.currentPlayers)));
       // Para salas P2P, los invitados conectados (guests.size + host) representan humanos reales;
       // nunca permitir que los bots cuenten hacia el tope de sala.
-      room.currentPlayers = room.isDedicated ? requested : Math.min(requested, Math.max(1, room.guests.size + 1));
+      room.currentPlayers = room.isDedicated
+        ? requested
+        : Math.min(requested, Math.max(1, room.guests.size + 1));
     }
     if (patch.isLocked !== undefined) {
       room.isLocked = Boolean(patch.isLocked);

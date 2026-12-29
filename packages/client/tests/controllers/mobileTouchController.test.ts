@@ -339,7 +339,11 @@ describe('Fase 3 & 5: MobileTouchController (Multitouch Joystick, Hybrid Kick+Ma
       expect(getMobileControlOffset('joystick')).toEqual({ x: 0, y: 0 });
 
       // Write normalized offset using viewport dimensions (844x390)
-      const saved = setMobileControlOffset('joystick', { x: 84.4, y: -39 }, { width: 844, height: 390 });
+      const saved = setMobileControlOffset(
+        'joystick',
+        { x: 84.4, y: -39 },
+        { width: 844, height: 390 }
+      );
       expect(saved.x).toBeCloseTo(0.1, 3);
       expect(saved.y).toBeCloseTo(-0.1, 3);
       expect(gameUI.settings.mobileCustomLayout.joystick).toEqual(saved);

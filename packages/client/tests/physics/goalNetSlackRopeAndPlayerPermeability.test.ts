@@ -17,8 +17,8 @@ describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle'
         id: 'ingame-menu',
         style: { display: 'none', pointerEvents: 'none' },
         classList: {
-          add: vi.fn((...c: string[]) => c.forEach(cls => classes.add(cls))),
-          remove: vi.fn((...c: string[]) => c.forEach(cls => classes.delete(cls))),
+          add: vi.fn((...c: string[]) => c.forEach((cls) => classes.add(cls))),
+          remove: vi.fn((...c: string[]) => c.forEach((cls) => classes.delete(cls))),
           contains: vi.fn((cls: string) => classes.has(cls))
         }
       };
@@ -38,7 +38,11 @@ describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle'
       const opened = fsm.toggleModal('teamSelect', isHost, MatchPhase.PLAYING);
       expect(opened).toBe(true);
       expect(fsm.isModalOpen('teamSelect')).toBe(true);
-      expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith('hidden', 'u-hidden', 'ui-screen-hidden');
+      expect(ingameMenuEl.classList.remove).toHaveBeenCalledWith(
+        'hidden',
+        'u-hidden',
+        'ui-screen-hidden'
+      );
       expect(ingameMenuEl.style.display).toBe('flex');
 
       // Non-host toggles again to close
@@ -99,7 +103,7 @@ describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle'
 
       // Mobile nodes have mass m = 0.40 => invMass = 2.5
       for (let i = 1; i <= 11; i++) {
-        expect(netLeft.invMass[i]).toBeCloseTo(1 / 0.40, 2);
+        expect(netLeft.invMass[i]).toBeCloseTo(1 / 0.4, 2);
       }
 
       // Center back node (i = 6) cuelga con suave concavidad hacia atrás (X <= -636) y Y = 0
@@ -271,10 +275,19 @@ describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle'
 
     beforeEach(() => {
       elements = {
-        'ingame-menu': { classList: { add: vi.fn(), remove: vi.fn(), contains: () => false }, style: {} },
+        'ingame-menu': {
+          classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
+          style: {}
+        },
         'menu-close-btn': { style: {}, addEventListener: vi.fn() },
         'btn-return-game': { style: {}, addEventListener: vi.fn() },
-        'btn-match-toggle': { style: {}, disabled: false, textContent: '', className: '', addEventListener: vi.fn() },
+        'btn-match-toggle': {
+          style: {},
+          disabled: false,
+          textContent: '',
+          className: '',
+          addEventListener: vi.fn()
+        },
         'btn-open-physics-modifiers': { style: {}, disabled: false, addEventListener: vi.fn() },
         'btn-pick-stadium': { style: {}, disabled: false, addEventListener: vi.fn() },
         'select-stadium-size': { disabled: false, addEventListener: vi.fn() },
@@ -282,9 +295,9 @@ describe('Slack Trapezoid Rope Net, Player Permeability & Non-Host Modal Toggle'
         'select-goal-limit': { disabled: false, addEventListener: vi.fn() },
         'btn-lock-teams': { style: {}, disabled: false, addEventListener: vi.fn() },
         'btn-pause-resume': { style: {}, disabled: false, addEventListener: vi.fn() },
-        'joinRedBtn': { disabled: false, addEventListener: vi.fn() },
-        'joinBlueBtn': { disabled: false, addEventListener: vi.fn() },
-        'joinSpecBtn': { disabled: false, addEventListener: vi.fn() },
+        joinRedBtn: { disabled: false, addEventListener: vi.fn() },
+        joinBlueBtn: { disabled: false, addEventListener: vi.fn() },
+        joinSpecBtn: { disabled: false, addEventListener: vi.fn() },
         'btn-copy-link': { addEventListener: vi.fn() },
         'btn-leave-room': { addEventListener: vi.fn() }
       };

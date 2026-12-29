@@ -8,13 +8,19 @@ import {
   type SignalingServerOptions
 } from '../src/signalingServer.js';
 import { AuthService, authService } from '../src/auth/AuthService.js';
-import { verifyRecaptchaToken, setRecaptchaVerifierForTests } from '../src/auth/RecaptchaService.js';
+import {
+  verifyRecaptchaToken,
+  setRecaptchaVerifierForTests
+} from '../src/auth/RecaptchaService.js';
 
 function html502Response(): Response {
-  return new Response('<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>', {
-    status: 502,
-    headers: { 'Content-Type': 'text/html' }
-  });
+  return new Response(
+    '<html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>',
+    {
+      status: 502,
+      headers: { 'Content-Type': 'text/html' }
+    }
+  );
 }
 
 function html200Response(): Response {
@@ -29,13 +35,23 @@ function timeoutAbortFetch() {
     return new Promise<Response>((_resolve, reject) => {
       const signal = init?.signal;
       if (signal?.aborted) {
-        reject(signal.reason ?? Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }));
+        reject(
+          signal.reason ??
+            Object.assign(new Error('The operation was aborted due to timeout'), {
+              name: 'TimeoutError'
+            })
+        );
         return;
       }
       signal?.addEventListener(
         'abort',
         () => {
-          reject(signal.reason ?? Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }));
+          reject(
+            signal.reason ??
+              Object.assign(new Error('The operation was aborted due to timeout'), {
+                name: 'TimeoutError'
+              })
+          );
         },
         { once: true }
       );
@@ -202,7 +218,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       expect(srv.handle.socketIdentity.size).toBe(0);
 
       // Resolving ICE fetch afterward must not throw or re-populate maps
-      resolveIceFetch(new Response(JSON.stringify([{ urls: 'stun:stun.relay.metered.ca:80' }]), { status: 200 }));
+      resolveIceFetch(
+        new Response(JSON.stringify([{ urls: 'stun:stun.relay.metered.ca:80' }]), { status: 200 })
+      );
       await new Promise((r) => setTimeout(r, 30));
 
       expect(srv.handle.peerSockets.size).toBe(0);
@@ -243,7 +261,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       expect(pong.timestamp).toBe(sentAt);
 
       // Now resolve ICE fetch and verify normal handshake messages arrive
-      resolveIceFetch(new Response(JSON.stringify([{ urls: 'stun:stun.relay.metered.ca:80' }]), { status: 200 }));
+      resolveIceFetch(
+        new Response(JSON.stringify([{ urls: 'stun:stun.relay.metered.ca:80' }]), { status: 200 })
+      );
 
       const iceConfig = await waitFor((m) => m.type === 'ice_config', 1000);
       const welcome = await waitFor((m) => m.type === 'WELCOME', 1000);
@@ -283,7 +303,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       // resetCachedIceServers clears negative-cache backoff immediately
       resetCachedIceServers();
       fetchSpy.mockResolvedValueOnce(
-        new Response(JSON.stringify([{ urls: 'turn:recovered.relay.metered.ca:80' }]), { status: 200 })
+        new Response(JSON.stringify([{ urls: 'turn:recovered.relay.metered.ca:80' }]), {
+          status: 200
+        })
       );
       const afterReset = await getMeteredIceServers();
       expect(fetchSpy).toHaveBeenCalledTimes(2);
@@ -299,7 +321,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       // Wait for 120ms negative-cache TTL to expire
       await new Promise((r) => setTimeout(r, 150));
       fetchSpy.mockResolvedValueOnce(
-        new Response(JSON.stringify([{ urls: 'turn:after-ttl.relay.metered.ca:80' }]), { status: 200 })
+        new Response(JSON.stringify([{ urls: 'turn:after-ttl.relay.metered.ca:80' }]), {
+          status: 200
+        })
       );
       const afterTtl = await getMeteredIceServers();
       expect(fetchSpy).toHaveBeenCalledTimes(4);
@@ -333,7 +357,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
           return new Response(JSON.stringify({ id: 'email-1' }), { status: 200 });
         }
         if (url.includes('/rest/v1/rpc/check_account_availability')) {
-          return new Response(JSON.stringify({ username_taken: false, email_taken: false }), { status: 200 });
+          return new Response(JSON.stringify({ username_taken: false, email_taken: false }), {
+            status: 200
+          });
         }
         if (url.includes('/auth/v1/signup')) {
           return new Response(JSON.stringify({ user: { id: 'u-1' } }), { status: 200 });
@@ -351,7 +377,10 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
           return new Response(JSON.stringify({}), { status: 200 });
         }
         if (url.includes('/rest/v1/rpc/resolve_login_identifier')) {
-          return new Response(JSON.stringify({ found: true, id: 'u-1', email: 'u1@example.test', is_verified: true }), { status: 200 });
+          return new Response(
+            JSON.stringify({ found: true, id: 'u-1', email: 'u1@example.test', is_verified: true }),
+            { status: 200 }
+          );
         }
         if (url.includes('/auth/v1/token?grant_type=password')) {
           return new Response(
@@ -363,11 +392,24 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
           return new Response(JSON.stringify({ id: 'u-1' }), { status: 200 });
         }
         if (url.includes('/rest/v1/profiles')) {
-          if (url.includes('avatar_url') && seenCalls.filter((c) => c.url.includes('/rest/v1/profiles')).length === 1) {
+          if (
+            url.includes('avatar_url') &&
+            seenCalls.filter((c) => c.url.includes('/rest/v1/profiles')).length === 1
+          ) {
             return new Response(JSON.stringify({ message: 'column missing' }), { status: 400 });
           }
           return new Response(
-            JSON.stringify([{ id: 'u-1', username: 'alpha', display_name: 'alpha', email: 'u1@example.test', role: 'jugador', is_verified: true, name_changed: false }]),
+            JSON.stringify([
+              {
+                id: 'u-1',
+                username: 'alpha',
+                display_name: 'alpha',
+                email: 'u1@example.test',
+                role: 'jugador',
+                is_verified: true,
+                name_changed: false
+              }
+            ]),
             { status: 200 }
           );
         }
@@ -375,20 +417,28 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
           return new Response(JSON.stringify([{ player_id: 'u-1', elo: 1200 }]), { status: 200 });
         }
         if (url.includes('/rest/v1/rpc/delete_own_account')) {
-          return new Response(JSON.stringify({ success: false, error: 'rpc fallback' }), { status: 200 });
+          return new Response(JSON.stringify({ success: false, error: 'rpc fallback' }), {
+            status: 200
+          });
         }
         if (url.includes('/auth/v1/admin/users/')) {
           return new Response('', { status: 200 });
         }
         if (url.includes('/rest/v1/rpc/report_ranked_match')) {
-          return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), { status: 200 });
+          return new Response(JSON.stringify({ success: true, status: 'COMPLETED' }), {
+            status: 200
+          });
         }
         return new Response(JSON.stringify([]), { status: 200 });
       });
 
       const svc = new AuthService();
 
-      await svc.register({ username: 'alpha_user', email: 'u1@example.test', password: 'Password123!' });
+      await svc.register({
+        username: 'alpha_user',
+        email: 'u1@example.test',
+        password: 'Password123!'
+      });
       await svc.verifyCode({ email: 'u1@example.test', code: '123456' });
       await svc.resendVerificationCode('u1@example.test');
       await svc.login({ identifier: 'alpha_user', password: 'Password123!' });
@@ -442,7 +492,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = String(input);
         if (url.includes('/rest/v1/rpc/check_account_availability')) {
-          return new Response(JSON.stringify({ username_taken: false, email_taken: false }), { status: 200 });
+          return new Response(JSON.stringify({ username_taken: false, email_taken: false }), {
+            status: 200
+          });
         }
         return html502Response();
       });
@@ -460,7 +512,10 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = String(input);
         if (url.includes('/rest/v1/rpc/resolve_login_identifier')) {
-          return new Response(JSON.stringify({ found: true, id: 'u-1', email: 'html@example.test' }), { status: 200 });
+          return new Response(
+            JSON.stringify({ found: true, id: 'u-1', email: 'html@example.test' }),
+            { status: 200 }
+          );
         }
         return html502Response();
       });
@@ -499,7 +554,11 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       const start = Date.now();
       const [loginRes, regRes, profile] = await Promise.all([
         svc.login({ identifier: 'hung_user', password: 'Password123!' }),
-        svc.register({ username: 'hung_user', email: 'hung@example.test', password: 'Password123!' }),
+        svc.register({
+          username: 'hung_user',
+          email: 'hung@example.test',
+          password: 'Password123!'
+        }),
         svc.fetchFullProfile('u-hung')
       ]);
       const elapsed = Date.now() - start;
@@ -598,7 +657,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       // Must stop after succeeding on attempt 3
       expect(abortSpy).toHaveBeenCalledTimes(3);
       // Two failed attempts logged
-      const abortLogs = errorSpy.mock.calls.filter((c) => String(c[0]).includes('Failed to abort ranked match'));
+      const abortLogs = errorSpy.mock.calls.filter((c) =>
+        String(c[0]).includes('Failed to abort ranked match')
+      );
       expect(abortLogs).toHaveLength(2);
     });
 
@@ -662,7 +723,9 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
 
       // 1 initial attempt + 3 retries = 4 total calls
       expect(abortSpy).toHaveBeenCalledTimes(4);
-      const abortLogs = errorSpy.mock.calls.filter((c) => String(c[0]).includes('Failed to abort ranked match'));
+      const abortLogs = errorSpy.mock.calls.filter((c) =>
+        String(c[0]).includes('Failed to abort ranked match')
+      );
       expect(abortLogs).toHaveLength(4);
       expect(abortLogs[3]?.[1]).toMatchObject({
         hostUserId: 'host-user-2',

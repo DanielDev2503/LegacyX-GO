@@ -115,8 +115,16 @@ describe('Phase 5 Audit Suite — WebRTC Resilience, 3x Input Redundancy & Adver
       expect((capturedCfg as RTCConfiguration | null)?.iceTransportPolicy).toBe('all');
 
       // 1. Out-of-order remote ICE candidates arrive BEFORE remoteDescription
-      const c1 = { candidate: 'candidate:1 1 UDP 2122252543 10.0.0.1 50000 typ host', sdpMid: '0', sdpMLineIndex: 0 };
-      const c2 = { candidate: 'candidate:2 1 UDP 1677729535 198.51.100.2 50001 typ srflx', sdpMid: '0', sdpMLineIndex: 0 };
+      const c1 = {
+        candidate: 'candidate:1 1 UDP 2122252543 10.0.0.1 50000 typ host',
+        sdpMid: '0',
+        sdpMLineIndex: 0
+      };
+      const c2 = {
+        candidate: 'candidate:2 1 UDP 1677729535 198.51.100.2 50001 typ srflx',
+        sdpMid: '0',
+        sdpMLineIndex: 0
+      };
       await peer.handleRemoteCandidate(c1);
       await peer.handleRemoteCandidate(c2);
       expect(mockPc.addIceCandidate).not.toHaveBeenCalled();
@@ -316,7 +324,7 @@ describe('Phase 5 Audit Suite — WebRTC Resilience, 3x Input Redundancy & Adver
       const sim = new NetworkImpairmentSimulator<ArrayBuffer>({
         latencyMs: 65,
         jitterMs: 24,
-        packetLossRate: 0.10,
+        packetLossRate: 0.1,
         reorderRate: 0.15,
         seed: 20261125,
         dropPredicate: (idx) => idx % 10 === 4 || idx % 10 === 5 // 20% burst loss (2 consecutive drops every 10 packets!)
@@ -377,7 +385,13 @@ describe('Phase 5 Audit Suite — WebRTC Resilience, 3x Input Redundancy & Adver
           const count = BinaryProtocol.decodeInputBundleInto(arrivedBuf, scratchDecode);
           for (let i = 0; i < count; i++) {
             const d = scratchDecode[i]!;
-            hostNet.onPlayerInput?.(2, d.inputMask ?? 0, d.tick ?? d.sequence ?? 0, d.aimAngle, d.aimThrottle);
+            hostNet.onPlayerInput?.(
+              2,
+              d.inputMask ?? 0,
+              d.tick ?? d.sequence ?? 0,
+              d.aimAngle,
+              d.aimThrottle
+            );
           }
         });
 
@@ -428,14 +442,14 @@ describe('Phase 5 Audit Suite — WebRTC Resilience, 3x Input Redundancy & Adver
         latencyMs: 90,
         jitterMs: 40,
         packetLossRate: 0.05,
-        reorderRate: 0.10,
+        reorderRate: 0.1,
         seed: 777111
       });
       const downLink = new NetworkImpairmentSimulator<ArrayBuffer>({
         latencyMs: 90,
         jitterMs: 40,
         packetLossRate: 0.05,
-        reorderRate: 0.10,
+        reorderRate: 0.1,
         seed: 888222
       });
 
@@ -465,7 +479,13 @@ describe('Phase 5 Audit Suite — WebRTC Resilience, 3x Input Redundancy & Adver
             const n = BinaryProtocol.decodeInputBundleInto(arrived, decodeScratch);
             for (let i = 0; i < n; i++) {
               const d = decodeScratch[i]!;
-              hostNet.onPlayerInput?.(2, d.inputMask ?? 0, d.tick ?? d.sequence ?? 0, d.aimAngle, d.aimThrottle);
+              hostNet.onPlayerInput?.(
+                2,
+                d.inputMask ?? 0,
+                d.tick ?? d.sequence ?? 0,
+                d.aimAngle,
+                d.aimThrottle
+              );
             }
           });
         }

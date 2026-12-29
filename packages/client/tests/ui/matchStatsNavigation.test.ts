@@ -18,8 +18,8 @@ describe('MatchStatsPanel & RoomLobby Navigation Lifecycle', () => {
       children: [] as any[],
       innerHTML: '',
       classList: {
-        add: (...cls: string[]) => cls.forEach(c => classSet.add(c)),
-        remove: (...cls: string[]) => cls.forEach(c => classSet.delete(c)),
+        add: (...cls: string[]) => cls.forEach((c) => classSet.add(c)),
+        remove: (...cls: string[]) => cls.forEach((c) => classSet.delete(c)),
         contains: (c: string) => classSet.has(c)
       },
       appendChild: (child: any) => {
@@ -46,14 +46,25 @@ describe('MatchStatsPanel & RoomLobby Navigation Lifecycle', () => {
           return createdElements['lobby-to-stats-btn'] || createdElements['menu-to-stats-btn'];
         }
         if (sel.includes('modal-content') || sel.includes('room-lobby-modal')) {
-          return el.children.find((c: any) => c.className?.includes('modal-content') || c.className?.includes('room-lobby-modal')) || null;
+          return (
+            el.children.find(
+              (c: any) =>
+                c.className?.includes('modal-content') || c.className?.includes('room-lobby-modal')
+            ) || null
+          );
         }
         if (sel.startsWith('#')) return createdElements[sel.substring(1)] || null;
-        return el.children.find((c: any) => c.id === sel.replace('#', '') || c.className?.includes(sel.replace('.', ''))) || null;
+        return (
+          el.children.find(
+            (c: any) => c.id === sel.replace('#', '') || c.className?.includes(sel.replace('.', ''))
+          ) || null
+        );
       },
       querySelectorAll: (sel: string) => {
         if (sel === '.accordion-toggle-btn') {
-          return el.children.flatMap((c: any) => c.querySelectorAll ? c.querySelectorAll(sel) : []);
+          return el.children.flatMap((c: any) =>
+            c.querySelectorAll ? c.querySelectorAll(sel) : []
+          );
         }
         return [];
       },
@@ -63,7 +74,7 @@ describe('MatchStatsPanel & RoomLobby Navigation Lifecycle', () => {
       },
       dispatchEvent: (event: { type: string; stopPropagation?: Function }) => {
         const cbs = listeners[event.type] || [];
-        cbs.forEach(cb => cb(event));
+        cbs.forEach((cb) => cb(event));
       }
     };
     return el;
@@ -122,7 +133,9 @@ describe('MatchStatsPanel & RoomLobby Navigation Lifecycle', () => {
     panel.show(stats);
     expect(panel.isOpen()).toBe(true);
 
-    const overlay = (globalThis as any).document.getElementById('match-stats-overlay') || (globalThis as any).document.getElementById('matchStatsModal');
+    const overlay =
+      (globalThis as any).document.getElementById('match-stats-overlay') ||
+      (globalThis as any).document.getElementById('matchStatsModal');
     expect(overlay).not.toBeNull();
     expect(overlay.style.pointerEvents).toBe('none');
     expect(overlay.style.backgroundColor).toBe('transparent');
@@ -177,7 +190,8 @@ describe('MatchStatsPanel & RoomLobby Navigation Lifecycle', () => {
     };
 
     // Before stats available, lobbyToStatsBtn is hidden
-    const lobbyToStatsBtn = createdElements['lobby-to-stats-btn'] || createdElements['menu-to-stats-btn'];
+    const lobbyToStatsBtn =
+      createdElements['lobby-to-stats-btn'] || createdElements['menu-to-stats-btn'];
     expect(lobbyToStatsBtn).toBeDefined();
     expect(lobbyToStatsBtn.className).toContain('right-tab');
     expect(lobbyToStatsBtn.style.display).toBe('none');

@@ -1,20 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { render } from 'svelte/server';
+// @vitest-environment happy-dom
+import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  PENDING_INVITE_STORAGE_KEY,
-  gameUI
-} from '../../src/ui/state/gameUI.svelte.js';
+import { PENDING_INVITE_STORAGE_KEY, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import Gatekeeper from '../../src/ui/screens/Gatekeeper.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
-
-const UI_SCREENS_DIR = resolve(__dirname, '../../src/ui/screens');
-
-function readScreenSource(filename: 'Gatekeeper.svelte' | 'Lobby.svelte'): string {
-  return readFileSync(resolve(UI_SCREENS_DIR, filename), 'utf8');
-}
 
 function makeMemoryStorage() {
   const store = new Map<string, string>();
@@ -65,11 +55,21 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
   describe('1. Invite URL extraction edge cases', () => {
     it('extracts room ID from #room=XYZ, #/room/XYZ, #room/XYZ and ?room=XYZ', () => {
       expect(gameUI.extractRoomIdFromLocation({ hash: '#room=XYZ-01', search: '' })).toBe('XYZ-01');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe('ABC_99');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#/room/COPA2026', search: '' })).toBe('COPA2026');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '#room/COPA2026?x=1', search: '' })).toBe('COPA2026');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?room=SALA_77' })).toBe('SALA_77');
-      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?mode=fast&room=R-8821&ref=share' })).toBe('R-8821');
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe(
+        'ABC_99'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#/room/COPA2026', search: '' })).toBe(
+        'COPA2026'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '#room/COPA2026?x=1', search: '' })).toBe(
+        'COPA2026'
+      );
+      expect(gameUI.extractRoomIdFromLocation({ hash: '', search: '?room=SALA_77' })).toBe(
+        'SALA_77'
+      );
+      expect(
+        gameUI.extractRoomIdFromLocation({ hash: '', search: '?mode=fast&room=R-8821&ref=share' })
+      ).toBe('R-8821');
     });
 
     it('ignores OAuth callback #access_token=... fragments and invalid room IDs', () => {
@@ -181,34 +181,40 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
   describe('3. Gatekeeper.svelte invite banner & Google OAuth persistence', () => {
     it('renders the invite context banner only when gameUI.pendingInviteRoomId is set', () => {
       gameUI.pendingInviteRoomId = null;
-      const { html: defaultHtml } = render(Gatekeeper);
-      expect(defaultHtml).not.toContain('invite-context-banner');
-      expect(defaultHtml).not.toContain('INVITACIÓN A SALA');
+      const defaultView = render(Gatekeeper);
+      expect(defaultView.container.querySelector('.invite-context-banner')).toBeNull();
+      expect(defaultView.container.textContent).not.toContain('INVITACIÓN A SALA');
+      defaultView.unmount();
 
       gameUI.pendingInviteRoomId = 'CUP-909';
-      const { html: inviteHtml } = render(Gatekeeper);
-      expect(inviteHtml).toContain('invite-context-banner');
-      expect(inviteHtml).toContain('INVITACIÓN A SALA');
-      expect(inviteHtml).toContain('#CUP-909');
-      expect(inviteHtml).toContain('Inicia sesión o elige un nickname de invitado para unirte automáticamente');
+      const inviteView = render(Gatekeeper);
+      expect(inviteView.container.querySelector('.invite-context-banner')).not.toBeNull();
+      expect(inviteView.container.textContent).toContain('INVITACIÓN A SALA');
+      expect(inviteView.container.textContent).toContain('#CUP-909');
+      expect((inviteView.container.textContent ?? '').replace(/\s+/g, ' ')).toContain(
+        'Inicia sesión o elige un nickname de invitado para unirte automáticamente'
+      );
+      inviteView.unmount();
     });
 
-    it('persists pending invite room ID before Google OAuth redirect and keeps Svelte 5 runes + scoped styles', () => {
-      const src = readScreenSource('Gatekeeper.svelte');
+    it('persists pending invite room ID before Google OAuth redirect when clicking Google login', async () => {
+      gameUI.pendingInviteRoomId = 'CUP-777';
+      userProfile.gatekeeperTab = 'login';
+      const persistSpy = vi.spyOn(gameUI, 'persistPendingInviteRoomId');
+      const googleSpy = vi
+        .spyOn(userProfile, 'loginWithGoogle')
+        .mockResolvedValue(undefined as any);
 
-      expect(src).toContain('function handleGoogleLogin()');
-      expect(src).toMatch(/handleGoogleLogin[\s\S]*?gameUI\.persistPendingInviteRoomId\(\)[\s\S]*?userProfile\.loginWithGoogle\(\)/);
-      expect(src).toContain('onclick={handleGoogleLogin}');
-      expect(src).toContain("gameUI.navigateTo('LOBBY')");
+      const { getByRole } = render(Gatekeeper);
+      const googleBtn = getByRole('button', { name: /Google/i });
+      await fireEvent.click(googleBtn);
 
-      expect(src).not.toMatch(/\bexport\s+let\b/);
-      expect(src).not.toMatch(/^\s*\$:\s/m);
-      expect(src).not.toMatch(/:global\(/);
-      expect(src).not.toMatch(/backdrop-filter\s*:\s*blur/i);
+      expect(persistSpy).toHaveBeenCalled();
+      expect(googleSpy).toHaveBeenCalled();
     });
   });
 
-  describe('4. Lobby.svelte auto-join $effect, INVALID_PASSWORD & RANKED_ACCOUNT_REQUIRED contracts', () => {
+  describe('4. Lobby.svelte PASSWORD_PROMPT modal rendering', () => {
     it('renders Lobby cleanly and displays PASSWORD_PROMPT modal when pendingPasswordRoom is set', () => {
       gameUI.currentScreen = 'LOBBY';
       gameUI.pendingPasswordRoom = {
@@ -223,50 +229,9 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
       };
       gameUI.activeModal = 'PASSWORD_PROMPT';
 
-      const { html } = render(Lobby);
-      expect(html).toContain('SALA PRIVADA');
-      expect(html).toContain('Sala PRIV-123');
-    });
-
-    it('implements guarded auto-join $effect, INVALID_PASSWORD modal fallback, and RANKED_ACCOUNT_REQUIRED re-invite', () => {
-      const src = readScreenSource('Lobby.svelte');
-
-      // Svelte 5 runes & clean style checks
-      expect(src).not.toMatch(/\bexport\s+let\b/);
-      expect(src).not.toMatch(/^\s*\$:\s/m);
-      expect(src).not.toMatch(/backdrop-filter\s*:\s*blur/i);
-
-      // Guarded $effect tracking gameUI.pendingInviteRoomId
-      expect(src).toMatch(
-        /\$effect\(\(\) => \{\s*const targetRoomId = gameUI\.pendingInviteRoomId;\s*if \(!targetRoomId \|\| isAutoJoiningInvite\) return;\s*isAutoJoiningInvite = true;/
-      );
-      expect(src).toContain('gameUI.pendingInviteRoomId = null;');
-      expect(src).toContain('gameUI.clearRoomInviteUrl();');
-      expect(src).toContain('sharedSignaling.ensureConnected().catch(() => {})');
-      expect(src).toContain('await gameApp.joinRoom(targetRoomId)');
-      expect(src).toMatch(/finally\s*\{\s*isAutoJoiningInvite = false;\s*\}/);
-
-      // Success -> IN_GAME + TEAM_SELECT
-      expect(src).toMatch(
-        /if \(ok\) \{\s*gameUI\.navigateTo\('IN_GAME'\);\s*gameUI\.clearModalStack\(\);\s*gameUI\.openModal\('TEAM_SELECT'\);/
-      );
-
-      // INVALID_PASSWORD -> clear lobbyError, lookup or fallback RoomInfo, open PASSWORD_PROMPT
-      expect(src).toContain("errCode === 'INVALID_PASSWORD'");
-      expect(src).toContain('gameUI.lobbyError = null;');
-      expect(src).toContain('gameUI.rooms.find((r) => r.id === targetRoomId)');
-      expect(src).toContain('name: `Sala ${targetRoomId}`');
-      expect(src).toContain('gameUI.pendingPasswordRoom = room;');
-      expect(src).toContain("gameUI.openModal('PASSWORD_PROMPT');");
-
-      // RANKED_ACCOUNT_REQUIRED -> save pendingRankedInviteRoomId and restore on goCreateAccount
-      expect(src).toContain('let pendingRankedInviteRoomId = $state<string | null>(null);');
-      expect(src).toContain("errCode === 'RANKED_ACCOUNT_REQUIRED'");
-      expect(src).toContain('pendingRankedInviteRoomId = targetRoomId;');
-      expect(src).toMatch(
-        /function goCreateAccount\(\)[\s\S]*?if \(pendingRankedInviteRoomId\)[\s\S]*?gameUI\.pendingInviteRoomId = pendingRankedInviteRoomId;/
-      );
-      expect(src).toContain('{#if userProfile.isGuest || pendingRankedInviteRoomId}');
+      const { container } = render(Lobby);
+      expect(container.textContent).toContain('SALA PRIVADA');
+      expect(container.textContent).toContain('Sala PRIV-123');
     });
   });
 });

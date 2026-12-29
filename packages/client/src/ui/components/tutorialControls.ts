@@ -165,10 +165,7 @@ function sameBindings(actual: string[] | undefined, defaults: string[]): boolean
   return true;
 }
 
-function buildEntry(
-  codes: string[] | undefined,
-  defaults: string[]
-): ActionKeyEntry {
+function buildEntry(codes: string[] | undefined, defaults: string[]): ActionKeyEntry {
   const keys = formatActionKeys(codes, defaults);
   return {
     keys,

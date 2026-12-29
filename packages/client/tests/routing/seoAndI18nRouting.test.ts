@@ -27,21 +27,50 @@ describe('Multi-language routing, SEO guides, Landing conversion & 9:16 export c
     expect(resolveAppRoute('/pt/')).toEqual({ view: 'landing', redirectTo: null });
 
     expect(resolveAppRoute('/juegos-como-haxball')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/futbol-online-con-amigos')).toEqual({ view: 'seoPage', redirectTo: null });
+    expect(resolveAppRoute('/futbol-online-con-amigos')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
     expect(resolveAppRoute('/como-jugar')).toEqual({ view: 'seoPage', redirectTo: null });
     expect(resolveAppRoute('/guias/efecto-magnus')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/guias/estrategia-y-posiciones')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/en/games-like-haxball')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/en/soccer-with-friends')).toEqual({ view: 'seoPage', redirectTo: null });
+    expect(resolveAppRoute('/guias/estrategia-y-posiciones')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/en/games-like-haxball')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/en/soccer-with-friends')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
     expect(resolveAppRoute('/en/how-to-play')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/en/guides/magnus-effect')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/en/guides/tactics-and-positions')).toEqual({ view: 'seoPage', redirectTo: null });
-    expect(resolveAppRoute('/pt/jogos-como-haxball')).toEqual({ view: 'seoPage', redirectTo: null });
+    expect(resolveAppRoute('/en/guides/magnus-effect')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/en/guides/tactics-and-positions')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/pt/jogos-como-haxball')).toEqual({
+      view: 'seoPage',
+      redirectTo: null
+    });
 
     expect(resolveAppRoute('/novedades')).toEqual({ view: 'devlog', redirectTo: null });
-    expect(resolveAppRoute('/novedades/motor-fisico-60hz-ccd')).toEqual({ view: 'devlog', redirectTo: null });
-    expect(resolveAppRoute('/novedades/ruta-inexistente')).toEqual({ view: 'notFound', redirectTo: null });
-    expect(resolveDevlogSlugFromPath('/novedades/motor-fisico-60hz-ccd')).toBe('motor-fisico-60hz-ccd');
+    expect(resolveAppRoute('/novedades/motor-fisico-60hz-ccd')).toEqual({
+      view: 'devlog',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/novedades/ruta-inexistente')).toEqual({
+      view: 'notFound',
+      redirectTo: null
+    });
+    expect(resolveDevlogSlugFromPath('/novedades/motor-fisico-60hz-ccd')).toBe(
+      'motor-fisico-60hz-ccd'
+    );
 
     expect(resolveAppRoute('/acerca-de')).toEqual({ view: 'trustPage', redirectTo: null });
     expect(resolveAppRoute('/en/about')).toEqual({ view: 'trustPage', redirectTo: null });
@@ -56,14 +85,26 @@ describe('Multi-language routing, SEO guides, Landing conversion & 9:16 export c
     expect(resolveLocaleFromPath('/novedades')).toBe('es');
     expect(resolveLocaleFromPath('/acerca-de')).toBe('es');
 
-    expect(resolveSeoGuideFromPath('/pt/jogos-como-haxball')).toEqual({ slug: 'haxball', locale: 'pt' });
-    expect(resolveSeoGuideFromPath('/guias/efecto-magnus')).toEqual({ slug: 'magnus', locale: 'es' });
+    expect(resolveSeoGuideFromPath('/pt/jogos-como-haxball')).toEqual({
+      slug: 'haxball',
+      locale: 'pt'
+    });
+    expect(resolveSeoGuideFromPath('/guias/efecto-magnus')).toEqual({
+      slug: 'magnus',
+      locale: 'es'
+    });
     expect(getLocalizedPath({ kind: 'seo', slug: 'haxball' }, 'en')).toBe('/en/games-like-haxball');
-    expect(getLocalizedPath({ kind: 'seo', slug: 'friends' }, 'es')).toBe('/futbol-online-con-amigos');
-    expect(getLocalizedPath({ kind: 'seo', slug: 'magnus' }, 'en')).toBe('/en/guides/magnus-effect');
+    expect(getLocalizedPath({ kind: 'seo', slug: 'friends' }, 'es')).toBe(
+      '/futbol-online-con-amigos'
+    );
+    expect(getLocalizedPath({ kind: 'seo', slug: 'magnus' }, 'en')).toBe(
+      '/en/guides/magnus-effect'
+    );
     expect(getLocalizedPath({ kind: 'trust', page: 'about' }, 'es')).toBe('/acerca-de');
     expect(getLocalizedPath({ kind: 'trust', page: 'contact' }, 'en')).toBe('/en/contact');
-    expect(getLocalizedPath({ kind: 'devlog', slug: 'motor-fisico-60hz-ccd' }, 'es')).toBe('/novedades/motor-fisico-60hz-ccd');
+    expect(getLocalizedPath({ kind: 'devlog', slug: 'motor-fisico-60hz-ccd' }, 'es')).toBe(
+      '/novedades/motor-fisico-60hz-ccd'
+    );
     expect(getLocalizedPath({ kind: 'landing' }, 'pt')).toBe('/pt/');
   });
 

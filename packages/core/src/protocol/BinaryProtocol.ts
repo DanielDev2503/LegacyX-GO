@@ -29,9 +29,9 @@ export enum EventType {
 }
 
 export enum SoundEvent {
-  KICK = 1 << 0,     // 0x01
+  KICK = 1 << 0, // 0x01
   POST_HIT = 1 << 1, // 0x02
-  GOAL = 1 << 2      // 0x04
+  GOAL = 1 << 2 // 0x04
 }
 
 export const SOUND_KICK = 1 << 0;
@@ -169,7 +169,9 @@ export class BinaryProtocol {
     let mask = input.inputMask || 0;
     const hasMouseAim =
       ((mask & (INPUT_FLAG_MOUSE_AIM | INPUT_FLAG_MOUSE_ACTIVE)) !== 0 ||
-       (input.aimAngle !== undefined && input.aimAngle !== null && (input.aimThrottle ?? 0) > 0)) &&
+        (input.aimAngle !== undefined &&
+          input.aimAngle !== null &&
+          (input.aimThrottle ?? 0) > 0)) &&
       input.aimAngle !== null &&
       input.aimAngle !== undefined &&
       (input.aimThrottle ?? 0) > 0;
@@ -222,9 +224,13 @@ export class BinaryProtocol {
     count: number = entries.length,
     outBuffer?: ArrayBuffer
   ): ArrayBuffer {
-    const clampedCount = Math.max(1, Math.min(this.INPUT_BUNDLE_MAX_COUNT, Math.min(entries.length, count)));
+    const clampedCount = Math.max(
+      1,
+      Math.min(this.INPUT_BUNDLE_MAX_COUNT, Math.min(entries.length, count))
+    );
     const totalSize = this.INPUT_BUNDLE_HEADER_SIZE + clampedCount * this.INPUT_BUNDLE_ENTRY_SIZE;
-    const buf = outBuffer && outBuffer.byteLength === totalSize ? outBuffer : new ArrayBuffer(totalSize);
+    const buf =
+      outBuffer && outBuffer.byteLength === totalSize ? outBuffer : new ArrayBuffer(totalSize);
     const view = getCachedDataView(buf);
 
     view.setUint8(0, OP_INPUT_BUNDLE);
@@ -238,7 +244,8 @@ export class BinaryProtocol {
         entry.aimAngle !== null &&
         entry.aimAngle !== undefined &&
         (entry.aimThrottle ?? 0) > 0 &&
-        ((mask & (INPUT_FLAG_MOUSE_AIM | INPUT_FLAG_MOUSE_ACTIVE)) !== 0 || entry.aimAngle !== undefined);
+        ((mask & (INPUT_FLAG_MOUSE_AIM | INPUT_FLAG_MOUSE_ACTIVE)) !== 0 ||
+          entry.aimAngle !== undefined);
 
       if (hasMouseAim) {
         mask |= INPUT_FLAG_MOUSE_ACTIVE;
@@ -269,7 +276,10 @@ export class BinaryProtocol {
    * Decodifica OP_INPUT_BUNDLE u OP_INPUT en un arreglo scratch preasignado (Zero-GC en el Host).
    * Devuelve la cantidad de entradas escritas en orden cronológico (más antigua a más reciente).
    */
-  public static decodeInputBundleInto(buffer: ArrayBuffer | DataView, outEntries: PlayerInput[]): number {
+  public static decodeInputBundleInto(
+    buffer: ArrayBuffer | DataView,
+    outEntries: PlayerInput[]
+  ): number {
     const view = getCachedDataView(buffer);
     if (view.byteLength < 2) return 0;
     const op = view.getUint8(0);
@@ -311,7 +321,9 @@ export class BinaryProtocol {
 
     if (op !== OP_INPUT_BUNDLE) return 0;
     const rawCount = view.getUint8(1);
-    const maxFitting = Math.floor((view.byteLength - this.INPUT_BUNDLE_HEADER_SIZE) / this.INPUT_BUNDLE_ENTRY_SIZE);
+    const maxFitting = Math.floor(
+      (view.byteLength - this.INPUT_BUNDLE_HEADER_SIZE) / this.INPUT_BUNDLE_ENTRY_SIZE
+    );
     const count = Math.min(this.INPUT_BUNDLE_MAX_COUNT, Math.min(rawCount, maxFitting));
     if (count <= 0) return 0;
 
@@ -370,11 +382,13 @@ export class BinaryProtocol {
     let aimAngle: number | null | undefined = undefined;
     let aimThrottle: number | undefined = undefined;
 
-    const hasMouseAim = (inputMask & (INPUT_FLAG_MOUSE_AIM | INPUT_FLAG_MOUSE_ACTIVE)) !== 0 && view.byteLength >= this.MOUSE_INPUT_SIZE;
+    const hasMouseAim =
+      (inputMask & (INPUT_FLAG_MOUSE_AIM | INPUT_FLAG_MOUSE_ACTIVE)) !== 0 &&
+      view.byteLength >= this.MOUSE_INPUT_SIZE;
     if (hasMouseAim) {
       const qAngle = view.getInt16(9, false);
       const qThrottle = view.getUint8(11);
-      if (qThrottle === 0xFF || qAngle === 0x7fff || qThrottle === 0) {
+      if (qThrottle === 0xff || qAngle === 0x7fff || qThrottle === 0) {
         aimAngle = null;
         aimThrottle = 0;
       } else {
@@ -421,7 +435,8 @@ export class BinaryProtocol {
   public static encodeSnapshot(snapshot: GameStateSnapshot, outBuffer?: ArrayBuffer): ArrayBuffer {
     const discCount = snapshot.discs.length;
     const totalLength = this.SNAPSHOT_HEADER_SIZE + discCount * this.DISC_RECORD_SIZE;
-    const buf = outBuffer && outBuffer.byteLength === totalLength ? outBuffer : new ArrayBuffer(totalLength);
+    const buf =
+      outBuffer && outBuffer.byteLength === totalLength ? outBuffer : new ArrayBuffer(totalLength);
     const view = getCachedDataView(buf);
 
     view.setUint8(0, OP_SNAPSHOT);
@@ -430,7 +445,7 @@ export class BinaryProtocol {
     view.setUint16(6, snapshot.matchTimer & 0xffff, false);
     view.setUint8(8, snapshot.redScore & 0xff);
     view.setUint8(9, snapshot.blueScore & 0xff);
-    const kickoffActive = snapshot.kickoffActive ?? (snapshot.phase === 1);
+    const kickoffActive = snapshot.kickoffActive ?? snapshot.phase === 1;
     let byte10 = snapshot.soundMask & SOUND_MASK_BITS;
     if (kickoffActive) byte10 |= SNAPSHOT_FLAG_KICKOFF_ACTIVE;
     if (snapshot.isGoldenGoal) byte10 |= SNAPSHOT_FLAG_GOLDEN_GOAL;
@@ -453,7 +468,11 @@ export class BinaryProtocol {
       view.setUint32(offset + 24, d.lastAckedInputSeq ?? 0, true);
       view.setUint8(offset + 28, Math.max(0, Math.min(255, Math.round(d.dashTimer ?? 0))));
       view.setInt8(offset + 29, Math.max(-128, Math.min(127, Math.round((d.spin ?? 0) * 50))));
-      view.setUint16(offset + 30, Math.max(0, Math.min(65535, Math.round((d.dashCooldown ?? 0) * 1000))), true);
+      view.setUint16(
+        offset + 30,
+        Math.max(0, Math.min(65535, Math.round((d.dashCooldown ?? 0) * 1000))),
+        true
+      );
       view.setUint16(offset + 32, (d.inputMask ?? 0) & 0xffff, true);
       view.setUint8(offset + 34, (d.aimAngleByte ?? AIM_ANGLE_BYTE_NONE) & 0xff);
 
@@ -467,7 +486,10 @@ export class BinaryProtocol {
    * Decodifica OP_SNAPSHOT directamente en un `GameStateSnapshot` preasignado (Zero-Allocation).
    * Mantiene compatibilidad con registros actuales (35 B) y legacy (32, 18 y 16 B).
    */
-  public static decodeSnapshotInto(buffer: ArrayBuffer | DataView, target: GameStateSnapshot): boolean {
+  public static decodeSnapshotInto(
+    buffer: ArrayBuffer | DataView,
+    target: GameStateSnapshot
+  ): boolean {
     const view = getCachedDataView(buffer);
     if (view.byteLength < this.SNAPSHOT_HEADER_SIZE || view.getUint8(0) !== OP_SNAPSHOT) {
       return false;
@@ -495,7 +517,11 @@ export class BinaryProtocol {
         return false;
       }
 
-      for (let i = 0, checkOffset = this.SNAPSHOT_HEADER_SIZE; i < discCount; i++, checkOffset += discStride) {
+      for (
+        let i = 0, checkOffset = this.SNAPSHOT_HEADER_SIZE;
+        i < discCount;
+        i++, checkOffset += discStride
+      ) {
         if (checkOffset + discStride > view.byteLength) {
           return false;
         }

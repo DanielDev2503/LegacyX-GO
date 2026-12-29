@@ -2,7 +2,11 @@
   import { PLAYER_POSITIONS, type PlayerPosition } from '@legacyx/core';
   import { gameUI, type TeamSlot } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
-  import { playerCardStore, computePopoverPosition, type ReportReason } from '../state/playerCardStore.svelte.js';
+  import {
+    playerCardStore,
+    computePopoverPosition,
+    type ReportReason
+  } from '../state/playerCardStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
@@ -22,18 +26,18 @@
   const isGuestTarget = $derived(
     Boolean(
       target &&
-        (target.isGuest || target.isBot || !target.accountId || /^inv_/i.test(target.nickname))
+      (target.isGuest || target.isBot || !target.accountId || /^inv_/i.test(target.nickname))
     )
   );
 
   const isSelf = $derived(
     Boolean(
       target &&
-        ((target.accountId && userProfile.id && target.accountId === userProfile.id) ||
-          (target.playerId !== undefined &&
-            target.playerId !== null &&
-            gameUI.currentScreen === 'IN_GAME' &&
-            target.playerId === gameUI.localPlayerId))
+      ((target.accountId && userProfile.id && target.accountId === userProfile.id) ||
+        (target.playerId !== undefined &&
+          target.playerId !== null &&
+          gameUI.currentScreen === 'IN_GAME' &&
+          target.playerId === gameUI.localPlayerId))
     )
   );
 
@@ -42,7 +46,14 @@
   );
 
   const canUseSocialActions = $derived(
-    Boolean(!userProfile.isGuest && userProfile.isAuthenticated && userProfile.isVerified && !isGuestTarget && !isSelf && target?.accountId)
+    Boolean(
+      !userProfile.isGuest &&
+      userProfile.isAuthenticated &&
+      userProfile.isVerified &&
+      !isGuestTarget &&
+      !isSelf &&
+      target?.accountId
+    )
   );
 
   const relationship = $derived(
@@ -63,12 +74,16 @@
     socialStatus = null;
     if (relationship === 'none') {
       const res = await presenceStore.sendFriendRequest(target.accountId, target.nickname);
-      socialStatus = res.ok ? 'Solicitud enviada' : (res.error || 'Error');
+      socialStatus = res.ok ? 'Solicitud enviada' : res.error || 'Error';
     } else if (relationship === 'incoming') {
       const req = presenceStore.incomingRequests.find((r) => r.userId === target.accountId);
       if (req) {
-        const res = await presenceStore.respondFriendRequest(req.friendshipId, 'accept', req.userId);
-        socialStatus = res.ok ? 'Ahora son amigos' : (res.error || 'Error');
+        const res = await presenceStore.respondFriendRequest(
+          req.friendshipId,
+          'accept',
+          req.userId
+        );
+        socialStatus = res.ok ? 'Ahora son amigos' : res.error || 'Error';
       }
     }
   }
@@ -85,7 +100,7 @@
     if (!target?.accountId) return;
     soundFX.playUIClick();
     const res = await clubStore.inviteToClub(target.accountId);
-    socialStatus = res.ok ? 'Invitación al club enviada' : (res.error || 'Error invitando.');
+    socialStatus = res.ok ? 'Invitación al club enviada' : res.error || 'Error invitando.';
   }
 
   async function handleBlockToggle() {
@@ -93,35 +108,33 @@
     soundFX.playUIClick();
     if (relationship === 'blocked') {
       const res = await presenceStore.unblockUser(target.accountId);
-      socialStatus = res.ok ? 'Usuario desbloqueado' : (res.error || 'Error');
+      socialStatus = res.ok ? 'Usuario desbloqueado' : res.error || 'Error';
     } else {
       const res = await presenceStore.blockUser(target.accountId, target.nickname);
-      socialStatus = res.ok ? 'Usuario bloqueado en todos los canales' : (res.error || 'Error');
+      socialStatus = res.ok ? 'Usuario bloqueado en todos los canales' : res.error || 'Error';
     }
   }
 
   const inRoomAdminContext = $derived(
     Boolean(
       gameUI.currentScreen === 'IN_GAME' &&
-        target?.playerId !== undefined &&
-        target?.playerId !== null &&
-        (gameUI.isHost || gameUI.isAdmin)
+      target?.playerId !== undefined &&
+      target?.playerId !== null &&
+      (gameUI.isHost || gameUI.isAdmin)
     )
   );
 
   const canAssignTargetPos = $derived(
     Boolean(
       gameUI.currentScreen === 'IN_GAME' &&
-        target?.playerId !== undefined &&
-        target?.playerId !== null &&
-        (target.team === 'red' || target.team === 'blue') &&
-        gameUI.canManageTeamPositions(target.team)
+      target?.playerId !== undefined &&
+      target?.playerId !== null &&
+      (target.team === 'red' || target.team === 'blue') &&
+      gameUI.canManageTeamPositions(target.team)
     )
   );
 
-  const isTargetImmutableHost = $derived(
-    Boolean(target?.isHost || target?.playerId === 1)
-  );
+  const isTargetImmutableHost = $derived(Boolean(target?.isHost || target?.playerId === 1));
 
   const pos = $derived.by(() => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -217,7 +230,9 @@
         avatarUrl={isGuestTarget ? null : (card?.avatarUrl ?? target.avatarUrl ?? null)}
         avatarPresetId={card?.avatarPresetId ?? target.avatarPresetId ?? 'preset_cyber_01'}
         fallbackText={target.nickname.slice(0, 2)}
-        frameId={isGuestTarget ? 'frame_default' : (card?.equippedFrameId ?? target.frameId ?? 'frame_default')}
+        frameId={isGuestTarget
+          ? 'frame_default'
+          : (card?.equippedFrameId ?? target.frameId ?? 'frame_default')}
         level={isGuestTarget ? 1 : (card?.level ?? target.level ?? 1)}
         prestige={isGuestTarget ? 0 : (card?.prestige ?? target.prestige ?? 0)}
         size="md"
@@ -239,7 +254,13 @@
             <span class="club-chip">[{card.club.acronym}] {card.club.name}</span>
           {/if}
           {#if targetPresence}
-            <span class="pres-chip">🟢 {targetPresence.status === 'in_room' ? 'En Sala' : targetPresence.status === 'training' ? 'Entrenando' : 'En Línea'}</span>
+            <span class="pres-chip"
+              >🟢 {targetPresence.status === 'in_room'
+                ? 'En Sala'
+                : targetPresence.status === 'training'
+                  ? 'Entrenando'
+                  : 'En Línea'}</span
+            >
           {/if}
           {#if target.countryCode}
             <CountryFlagSvg code={target.countryCode} size={15} />
@@ -261,8 +282,8 @@
         type="button"
         class="pc-close"
         aria-label="Cerrar tarjeta"
-        onclick={() => playerCardStore.close()}
-      >✕</button>
+        onclick={() => playerCardStore.close()}>✕</button
+      >
     </header>
 
     {#if playerCardStore.isLoading}
@@ -282,13 +303,13 @@
               <button
                 type="button"
                 class:is-active={playerCardStore.statsScope === 'global'}
-                onclick={() => (playerCardStore.statsScope = 'global')}
-              >Global</button>
+                onclick={() => (playerCardStore.statsScope = 'global')}>Global</button
+              >
               <button
                 type="button"
                 class:is-active={playerCardStore.statsScope === 'room'}
-                onclick={() => (playerCardStore.statsScope = 'room')}
-              >En esta sala</button>
+                onclick={() => (playerCardStore.statsScope = 'room')}>En esta sala</button
+              >
             </div>
           {/if}
         </div>
@@ -361,9 +382,13 @@
         {:else if relationship === 'outgoing'}
           <span class="pc-social-chip">Solicitud enviada</span>
         {:else if relationship === 'incoming'}
-          <button type="button" class="pc-btn primary" onclick={handleFriendAction}>Aceptar solicitud</button>
+          <button type="button" class="pc-btn primary" onclick={handleFriendAction}
+            >Aceptar solicitud</button
+          >
         {:else if relationship !== 'blocked'}
-          <button type="button" class="pc-btn primary" onclick={handleFriendAction}>Añadir amigo</button>
+          <button type="button" class="pc-btn primary" onclick={handleFriendAction}
+            >Añadir amigo</button
+          >
         {/if}
 
         {#if relationship !== 'blocked'}
@@ -392,7 +417,12 @@
           <option value="griefing_afk">Sabotaje / AFK intencional</option>
           <option value="other">Otro motivo</option>
         </select>
-        <input type="text" maxlength="200" placeholder="Detalles opcionales..." bind:value={reportDetails} />
+        <input
+          type="text"
+          maxlength="200"
+          placeholder="Detalles opcionales..."
+          bind:value={reportDetails}
+        />
         <button
           type="button"
           class="pc-btn danger"
@@ -413,18 +443,30 @@
 
     {#if inRoomAdminContext || canAssignTargetPos}
       <div class="pc-admin-section">
-        <div class="pc-admin-title">{inRoomAdminContext ? 'ADMINISTRACIÓN DE SALA' : 'POSICIÓN EN CANCHA'}</div>
+        <div class="pc-admin-title">
+          {inRoomAdminContext ? 'ADMINISTRACIÓN DE SALA' : 'POSICIÓN EN CANCHA'}
+        </div>
         {#if inRoomAdminContext}
           <div class="pc-admin-row">
-            <button type="button" class="mini-btn red" onclick={() => handleRoomMoveTeam('red')}>Rojo</button>
-            <button type="button" class="mini-btn spec" onclick={() => handleRoomMoveTeam('spectator')}>Espec.</button>
-            <button type="button" class="mini-btn blue" onclick={() => handleRoomMoveTeam('blue')}>Azul</button>
+            <button type="button" class="mini-btn red" onclick={() => handleRoomMoveTeam('red')}
+              >Rojo</button
+            >
+            <button
+              type="button"
+              class="mini-btn spec"
+              onclick={() => handleRoomMoveTeam('spectator')}>Espec.</button
+            >
+            <button type="button" class="mini-btn blue" onclick={() => handleRoomMoveTeam('blue')}
+              >Azul</button
+            >
           </div>
         {/if}
         {#if (target.team === 'red' || target.team === 'blue') && (inRoomAdminContext || canAssignTargetPos)}
           <div class="pc-admin-row">
             {#each PLAYER_POSITIONS as posOpt}
-              <button type="button" class="mini-btn" onclick={() => handleRoomPosition(posOpt)}>{posOpt}</button>
+              <button type="button" class="mini-btn" onclick={() => handleRoomPosition(posOpt)}
+                >{posOpt}</button
+              >
             {/each}
           </div>
         {/if}
@@ -433,8 +475,12 @@
             <button type="button" class="mini-btn" onclick={handleToggleAdmin}>
               {target.isAdmin ? 'Quitar Admin' : 'Dar Admin'}
             </button>
-            <button type="button" class="mini-btn warn" onclick={() => handleKick(false)}>Expulsar</button>
-            <button type="button" class="mini-btn danger" onclick={() => handleKick(true)}>Banear</button>
+            <button type="button" class="mini-btn warn" onclick={() => handleKick(false)}
+              >Expulsar</button
+            >
+            <button type="button" class="mini-btn danger" onclick={() => handleKick(true)}
+              >Banear</button
+            >
           </div>
         {/if}
       </div>
@@ -450,7 +496,9 @@
     background: rgba(10, 16, 26, 0.98);
     border: 1px solid rgba(0, 229, 255, 0.45);
     border-radius: 10px;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 18px rgba(0, 229, 255, 0.14);
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.78),
+      0 0 18px rgba(0, 229, 255, 0.14);
     padding: 12px;
     display: flex;
     flex-direction: column;
@@ -697,10 +745,22 @@
     cursor: pointer;
   }
 
-  .mini-btn.red { border-color: rgba(231, 76, 60, 0.55); color: #fca5a5; }
-  .mini-btn.blue { border-color: rgba(52, 152, 219, 0.55); color: #93c5fd; }
-  .mini-btn.warn { border-color: rgba(245, 158, 11, 0.55); color: #fde68a; }
-  .mini-btn.danger { border-color: rgba(255, 71, 87, 0.6); color: #ffb4ab; }
+  .mini-btn.red {
+    border-color: rgba(231, 76, 60, 0.55);
+    color: #fca5a5;
+  }
+  .mini-btn.blue {
+    border-color: rgba(52, 152, 219, 0.55);
+    color: #93c5fd;
+  }
+  .mini-btn.warn {
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+  }
+  .mini-btn.danger {
+    border-color: rgba(255, 71, 87, 0.6);
+    color: #ffb4ab;
+  }
 
   .pc-social-actions {
     display: flex;

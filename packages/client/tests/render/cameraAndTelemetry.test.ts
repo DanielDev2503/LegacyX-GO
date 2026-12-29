@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Camera } from '../../src/renderer/Camera';
 import { StatsMonitor } from '../../src/controllers/components/StatsMonitor';
-import { $theme, $themeTokens, DARK_THEME_TOKENS, setTheme } from '../../src/controllers/stores/gameStore';
+import {
+  $theme,
+  $themeTokens,
+  DARK_THEME_TOKENS,
+  setTheme
+} from '../../src/controllers/stores/gameStore';
 import { PeerConnection } from '../../src/net/PeerConnection';
 import { Stadium } from '@legacyx/core';
 import { CanvasRenderer } from '../../src/renderer/CanvasRenderer';
@@ -160,12 +165,15 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
   describe('4. PeerConnection RTT Measurement', () => {
     it('PeerConnection measureRtt returns numerical RTT from WebRTC stats', async () => {
       const mockStatsReport = new Map<string, any>([
-        ['candidate-pair-1', {
-          type: 'candidate-pair',
-          state: 'succeeded',
-          nominated: true,
-          currentRoundTripTime: 0.035 // 35ms in seconds
-        }]
+        [
+          'candidate-pair-1',
+          {
+            type: 'candidate-pair',
+            state: 'succeeded',
+            nominated: true,
+            currentRoundTripTime: 0.035 // 35ms in seconds
+          }
+        ]
       ]);
 
       const mockDataChannel: any = {
@@ -185,7 +193,7 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
         close: vi.fn()
       };
 
-      (globalThis as any).RTCPeerConnection = function() {
+      (globalThis as any).RTCPeerConnection = function () {
         return mockPC;
       };
 
@@ -250,19 +258,46 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       const ymax = 600;
 
       // Point far to the right (off-screen)
-      const rightResult = OffscreenIndicatorRenderer.projectToEdge(1500, 350, cx, cy, xmin, ymin, xmax, ymax);
+      const rightResult = OffscreenIndicatorRenderer.projectToEdge(
+        1500,
+        350,
+        cx,
+        cy,
+        xmin,
+        ymin,
+        xmax,
+        ymax
+      );
       expect(rightResult.ex).toBeLessThanOrEqual(xmax);
       expect(rightResult.ex).toBeGreaterThanOrEqual(xmin);
       expect(rightResult.theta).toBeCloseTo(0, 2);
 
       // Point far above (off-screen top)
-      const topResult = OffscreenIndicatorRenderer.projectToEdge(500, -200, cx, cy, xmin, ymin, xmax, ymax);
+      const topResult = OffscreenIndicatorRenderer.projectToEdge(
+        500,
+        -200,
+        cx,
+        cy,
+        xmin,
+        ymin,
+        xmax,
+        ymax
+      );
       expect(topResult.ey).toBeCloseTo(ymin, 1);
       expect(topResult.ex).toBeCloseTo(500, 1);
       expect(topResult.theta).toBeCloseTo(-Math.PI / 2, 2);
 
       // Point diagonally off-screen
-      const diagResult = OffscreenIndicatorRenderer.projectToEdge(2000, 2000, cx, cy, xmin, ymin, xmax, ymax);
+      const diagResult = OffscreenIndicatorRenderer.projectToEdge(
+        2000,
+        2000,
+        cx,
+        cy,
+        xmin,
+        ymin,
+        xmax,
+        ymax
+      );
       expect(diagResult.ex).toBeLessThanOrEqual(xmax);
       expect(diagResult.ey).toBeLessThanOrEqual(ymax);
       expect(diagResult.ex).toBeGreaterThanOrEqual(xmin);
@@ -287,7 +322,7 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       const discs: any[] = [
         { id: 1, team: 0, x: 2000, y: 300, radius: 10 }, // Ball off-screen to the right
         { id: 2, team: 1, x: -1000, y: 300, radius: 15 }, // Red player off-screen to the left
-        { id: 3, team: 2, x: 500, y: 300, radius: 15 }   // Blue player on-screen
+        { id: 3, team: 2, x: 500, y: 300, radius: 15 } // Blue player on-screen
       ];
 
       renderer.draw(mockCtx, discs, null, 0, 0, 500, 300, 1000, 600, 130);
@@ -309,7 +344,15 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       expect(tokens.bgPrimary).toBe('#0B111E');
       expect(tokens.textPrimary).toBe('#FFFFFF');
 
-      const forbiddenGrayPatterns = ['gray', 'slate', '#94a3b8', '#64748b', '#6b7280', '#4b5563', '#374151'];
+      const forbiddenGrayPatterns = [
+        'gray',
+        'slate',
+        '#94a3b8',
+        '#64748b',
+        '#6b7280',
+        '#4b5563',
+        '#374151'
+      ];
       for (const [, val] of Object.entries(tokens)) {
         const lowerVal = String(val).toLowerCase();
         for (const pattern of forbiddenGrayPatterns) {
@@ -329,12 +372,18 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       (globalThis as any).document = {
         getElementById: (id: string) => {
           if (id === 'chat-container' || id === 'chat-messages') return mockChatBox;
-          if (id === 'chat-input') return { value: '', blur: vi.fn(), focus: vi.fn(), addEventListener: vi.fn() };
+          if (id === 'chat-input')
+            return { value: '', blur: vi.fn(), focus: vi.fn(), addEventListener: vi.fn() };
           if (id === 'chatForm') return { addEventListener: vi.fn() };
           return null;
         },
         querySelector: () => null,
-        createElement: (_tag: string) => ({ id: '', className: '', style: {}, addEventListener: vi.fn() }),
+        createElement: (_tag: string) => ({
+          id: '',
+          className: '',
+          style: {},
+          addEventListener: vi.fn()
+        }),
         body: { style: {} }
       };
 
@@ -356,11 +405,31 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
 
   describe('9. Pre-Match Only Restrictions: Stadium Selection Locked During Match', () => {
     it('disables pick button and stadium select when match is in progress (PLAYING, COUNTDOWN, PAUSED)', () => {
-      const selectEl = { value: 'classic', disabled: false, dataset: {}, addEventListener: vi.fn() };
-      const pickBtn = { disabled: false, title: '', classList: { add: vi.fn(), remove: vi.fn() }, addEventListener: vi.fn() };
-      const stadiumPickerModal = { classList: { add: vi.fn(), remove: vi.fn() }, style: { display: 'none' } };
-      const ingameMenuEl = { classList: { add: vi.fn(), remove: vi.fn(), contains: vi.fn(() => true) }, style: {} };
-      const optionBtn = { getAttribute: () => 'big', classList: { toggle: vi.fn() }, addEventListener: vi.fn() };
+      const selectEl = {
+        value: 'classic',
+        disabled: false,
+        dataset: {},
+        addEventListener: vi.fn()
+      };
+      const pickBtn = {
+        disabled: false,
+        title: '',
+        classList: { add: vi.fn(), remove: vi.fn() },
+        addEventListener: vi.fn()
+      };
+      const stadiumPickerModal = {
+        classList: { add: vi.fn(), remove: vi.fn() },
+        style: { display: 'none' }
+      };
+      const ingameMenuEl = {
+        classList: { add: vi.fn(), remove: vi.fn(), contains: vi.fn(() => true) },
+        style: {}
+      };
+      const optionBtn = {
+        getAttribute: () => 'big',
+        classList: { toggle: vi.fn() },
+        addEventListener: vi.fn()
+      };
 
       (globalThis as any).document = {
         getElementById: (id: string) => {
@@ -406,13 +475,17 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
         value: 'classic',
         disabled: false,
         dataset: {},
-        addEventListener: vi.fn((ev, cb) => { if (ev === 'change') selectListener = cb; })
+        addEventListener: vi.fn((ev, cb) => {
+          if (ev === 'change') selectListener = cb;
+        })
       };
       const pickBtn = {
         disabled: false,
         title: '',
         classList: { add: vi.fn(), remove: vi.fn() },
-        addEventListener: vi.fn((ev, cb) => { if (ev === 'click') pickListener = cb; })
+        addEventListener: vi.fn((ev, cb) => {
+          if (ev === 'click') pickListener = cb;
+        })
       };
       const stadiumPickerModal = {
         classList: { add: vi.fn(), remove: vi.fn() },
@@ -421,7 +494,9 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       const optionBtn = {
         getAttribute: () => 'big',
         classList: { toggle: vi.fn() },
-        addEventListener: vi.fn((ev, cb) => { if (ev === 'click') optionListener = cb; })
+        addEventListener: vi.fn((ev, cb) => {
+          if (ev === 'click') optionListener = cb;
+        })
       };
 
       (globalThis as any).document = {
@@ -478,7 +553,10 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
         },
         set className(val: string) {
           classSet.clear();
-          val.split(/\s+/).filter(Boolean).forEach(c => classSet.add(c));
+          val
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classSet.add(c));
         },
         innerHTML: '',
         textContent: '',
@@ -486,11 +564,18 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
         style: {} as Record<string, string>,
         disabled: false,
         classList: {
-          add: vi.fn((...classes: string[]) => { classes.forEach(c => classSet.add(c)); }),
-          remove: vi.fn((...classes: string[]) => { classes.forEach(c => classSet.delete(c)); }),
+          add: vi.fn((...classes: string[]) => {
+            classes.forEach((c) => classSet.add(c));
+          }),
+          remove: vi.fn((...classes: string[]) => {
+            classes.forEach((c) => classSet.delete(c));
+          }),
           contains: vi.fn((c: string) => classSet.has(c))
         },
-        appendChild: vi.fn((child: any) => { children.push(child); return child; }),
+        appendChild: vi.fn((child: any) => {
+          children.push(child);
+          return child;
+        }),
         addEventListener: vi.fn((event: string, cb: Function) => {
           if (!listeners[event]) listeners[event] = [];
           listeners[event].push(cb);
@@ -519,10 +604,17 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       const alertMock = vi.fn();
       (globalThis as any).alert = alertMock;
 
-      const modal = new GameplayModifierModal(DEFAULT_GAMEPLAY_CONFIG, onChange, isHost, isMatchInProgress);
+      const modal = new GameplayModifierModal(
+        DEFAULT_GAMEPLAY_CONFIG,
+        onChange,
+        isHost,
+        isMatchInProgress
+      );
       modal.show();
 
-      expect(alertMock).toHaveBeenCalledWith('Los modificadores de físicas solo se pueden ajustar antes de empezar una partida.');
+      expect(alertMock).toHaveBeenCalledWith(
+        'Los modificadores de físicas solo se pueden ajustar antes de empezar una partida.'
+      );
       expect(modal.isOpen()).toBe(false);
 
       // Match is stopped
@@ -539,7 +631,12 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
       let isPlaying = false;
       const isMatchInProgress = () => isPlaying;
 
-      const modal = new GameplayModifierModal(DEFAULT_GAMEPLAY_CONFIG, onChange, isHost, isMatchInProgress);
+      const modal = new GameplayModifierModal(
+        DEFAULT_GAMEPLAY_CONFIG,
+        onChange,
+        isHost,
+        isMatchInProgress
+      );
       modal.show();
       expect(modal.isOpen()).toBe(true);
 
@@ -563,18 +660,23 @@ describe('Camera Framing, Safe Area, Default Dark Theme & Telemetry Sparkline', 
 
       // Close X button dark styling
       expect(cssContent).toContain('[data-theme="dark"] .icon-btn-close');
-      expect(cssContent).toContain('#67E8F9');
+      expect(cssContent.toLowerCase()).toContain('#67e8f9');
 
       // Stadium picker modal dark styling
       expect(cssContent).toContain('[data-theme="dark"] #stadiumPickerModal');
       expect(cssContent).toContain('[data-theme="dark"] .stadium-option-btn');
 
       // Ensure no gray/slate class in admin-config-section or icon-btn-close dark rules
-      const forbiddenTokens = ['text-gray', 'bg-gray', 'border-gray', 'text-slate-600', 'bg-slate-800'];
+      const forbiddenTokens = [
+        'text-gray',
+        'bg-gray',
+        'border-gray',
+        'text-slate-600',
+        'bg-slate-800'
+      ];
       for (const token of forbiddenTokens) {
         expect(cssContent.includes(token)).toBe(false);
       }
     });
   });
 });
-

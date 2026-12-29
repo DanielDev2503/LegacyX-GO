@@ -137,9 +137,7 @@ export function resolveKitStyle(
     hasOutline = Boolean(kit.outline);
   } else if (kit?.outlineColor !== undefined) {
     hasOutline =
-      kit.outlineColor !== 'none' &&
-      kit.outlineColor !== 'transparent' &&
-      kit.outlineColor !== '';
+      kit.outlineColor !== 'none' && kit.outlineColor !== 'transparent' && kit.outlineColor !== '';
   }
 
   return {
@@ -428,10 +426,12 @@ export function drawKitPatternCanvas(
   radius: number = 0,
   fallbackPrimary: string = '#e74c3c'
 ): void {
-  const { primaryColor: c1, secondaryColor: c2, pattern, hasOutline } = resolveKitStyle(
-    kit,
-    fallbackPrimary
-  );
+  const {
+    primaryColor: c1,
+    secondaryColor: c2,
+    pattern,
+    hasOutline
+  } = resolveKitStyle(kit, fallbackPrimary);
 
   ctx.save();
   traceRoundedRect(ctx, x, y, w, h, radius);

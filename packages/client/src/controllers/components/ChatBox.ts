@@ -34,7 +34,8 @@ export class ChatBox {
   };
 
   constructor() {
-    this.container = document.getElementById('chat-messages') || document.getElementById('chatMessages');
+    this.container =
+      document.getElementById('chat-messages') || document.getElementById('chatMessages');
     if (!this.container) {
       console.warn('[ChatBox] Element "#chat-messages" was not found in DOM.');
     } else if (this.container.style) {
@@ -42,15 +43,21 @@ export class ChatBox {
       (this.container.style as any).webkitUserSelect = 'text';
     }
 
-    this.boxEl = document.getElementById('chat-container') || (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? (document.querySelector('.chat-box') as HTMLElement | null) : null);
+    this.boxEl =
+      document.getElementById('chat-container') ||
+      (typeof document !== 'undefined' && typeof document.querySelector === 'function'
+        ? (document.querySelector('.chat-box') as HTMLElement | null)
+        : null);
     this.resizeHandleEl = document.getElementById('chat-resize-handle');
 
-    this.inputEl = (document.getElementById('chat-input') || document.getElementById('chatInput')) as HTMLInputElement | null;
+    this.inputEl = (document.getElementById('chat-input') ||
+      document.getElementById('chatInput')) as HTMLInputElement | null;
     if (!this.inputEl) {
       console.warn('[ChatBox] Element "#chat-input" was not found in DOM.');
     }
 
-    this.formEl = (document.getElementById('chatForm') || document.getElementById('chat-form')) as HTMLFormElement | null;
+    this.formEl = (document.getElementById('chatForm') ||
+      document.getElementById('chat-form')) as HTMLFormElement | null;
     if (!this.formEl) {
       console.warn('[ChatBox] Element "#chatForm" was not found in DOM.');
     }
@@ -196,7 +203,11 @@ export class ChatBox {
       startY = e.clientY;
       startH = this.boxEl?.getBoundingClientRect().height || this.preferredHeight;
 
-      if ('pointerId' in e && this.resizeHandleEl && typeof this.resizeHandleEl.setPointerCapture === 'function') {
+      if (
+        'pointerId' in e &&
+        this.resizeHandleEl &&
+        typeof this.resizeHandleEl.setPointerCapture === 'function'
+      ) {
         try {
           this.resizeHandleEl.setPointerCapture(e.pointerId);
         } catch {
@@ -235,7 +246,12 @@ export class ChatBox {
       if (!isDragging) return;
       isDragging = false;
 
-      if (e && 'pointerId' in e && this.resizeHandleEl && typeof this.resizeHandleEl.releasePointerCapture === 'function') {
+      if (
+        e &&
+        'pointerId' in e &&
+        this.resizeHandleEl &&
+        typeof this.resizeHandleEl.releasePointerCapture === 'function'
+      ) {
         try {
           this.resizeHandleEl.releasePointerCapture(e.pointerId);
         } catch {
@@ -278,7 +294,9 @@ export class ChatBox {
     try {
       this.resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          const h = Math.round(entry.contentRect.height || entry.target.getBoundingClientRect().height);
+          const h = Math.round(
+            entry.contentRect.height || entry.target.getBoundingClientRect().height
+          );
           if (h > 0) {
             this.notifyHeightChange(h);
           }
@@ -425,14 +443,20 @@ export class ChatBox {
           }
           this.onExtrapolationChange?.(rounded);
           this.onExtrapolationChanged?.(rounded);
-          this.addSystemMessage(`[Ajustes] Tu extrapolación visual ha sido fijada en ${rounded} ms (Afecta únicamente a tu pantalla).`);
+          this.addSystemMessage(
+            `[Ajustes] Tu extrapolación visual ha sido fijada en ${rounded} ms (Afecta únicamente a tu pantalla).`
+          );
         } else {
           const current = this.getCurrentExtrapolation();
-          this.addSystemMessage(`[Ajustes] Extrapolación actual: ${current} ms. Uso: /extrapolation <0-250>`);
+          this.addSystemMessage(
+            `[Ajustes] Extrapolación actual: ${current} ms. Uso: /extrapolation <0-250>`
+          );
         }
       } else {
         const current = this.getCurrentExtrapolation();
-        this.addSystemMessage(`[Ajustes] Extrapolación actual: ${current} ms. Uso: /extrapolation <0-250>`);
+        this.addSystemMessage(
+          `[Ajustes] Extrapolación actual: ${current} ms. Uso: /extrapolation <0-250>`
+        );
       }
       return true;
     }
@@ -449,7 +473,9 @@ export class ChatBox {
     }
     if (typeof localStorage !== 'undefined') {
       try {
-        const val = localStorage.getItem('haxball_extrapolation_ms') ?? localStorage.getItem('haxball_extrapolation');
+        const val =
+          localStorage.getItem('haxball_extrapolation_ms') ??
+          localStorage.getItem('haxball_extrapolation');
         if (val !== null) {
           const num = parseInt(val, 10);
           if (!isNaN(num)) return Math.max(0, Math.min(250, num));
@@ -467,7 +493,8 @@ export class ChatBox {
       row.style.color = '#00E5FF';
       row.style.fontWeight = '600';
     }
-    row.textContent = 'Controles: WASD (Moverse) | Espacio (Patear) | Shift (Turbo) | Flecha Arriba (Dash) | Flechas Izq/Der (Efecto)';
+    row.textContent =
+      'Controles: WASD (Moverse) | Espacio (Patear) | Shift (Turbo) | Flecha Arriba (Dash) | Flechas Izq/Der (Efecto)';
     this.container.appendChild(row);
     this.container.scrollTop = this.container.scrollHeight;
     this.animateRowEntry(row);

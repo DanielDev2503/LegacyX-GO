@@ -1,7 +1,7 @@
 <script lang="ts">
   import { LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
 
-  let {
+  const {
     pathname = '/'
   }: {
     pathname?: string;
@@ -28,7 +28,8 @@
     <h1>Balón fuera del estadio</h1>
     <p class="notfound-desc">
       La ruta <code class="path-chip">{pathname}</code> no existe o fue movida en
-      <strong>{LEGAL_OPERATOR.domain}</strong>. Regresa al campo para seguir jugando o consulta nuestro Centro Legal independiente.
+      <strong>{LEGAL_OPERATOR.domain}</strong>. Regresa al campo para seguir jugando o consulta
+      nuestro Centro Legal independiente.
     </p>
 
     <div class="notfound-actions">
@@ -80,7 +81,9 @@
     border-radius: 1rem;
     padding: clamp(1.35rem, 3vw, 2.2rem);
     text-align: center;
-    box-shadow: 0 0 36px rgba(0, 229, 255, 0.2), 0 18px 40px rgba(0, 0, 0, 0.75);
+    box-shadow:
+      0 0 36px rgba(0, 229, 255, 0.2),
+      0 18px 40px rgba(0, 0, 0, 0.75);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -206,7 +209,9 @@
     font-size: 0.8rem;
     font-weight: 800;
     letter-spacing: 0.03em;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   .cta-primary {

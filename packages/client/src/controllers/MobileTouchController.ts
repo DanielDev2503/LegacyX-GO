@@ -23,12 +23,7 @@ import { userProfile } from '../ui/state/userProfile.svelte.js';
 import { mobileHaptics } from './MobileHaptics.js';
 
 export type MobileHudControlId =
-  | 'joystick'
-  | 'kickCluster'
-  | 'dash'
-  | 'turbo'
-  | 'emotes'
-  | 'chatBtn';
+  'joystick' | 'kickCluster' | 'dash' | 'turbo' | 'emotes' | 'chatBtn';
 
 export const MOBILE_HUD_CONTROL_IDS: readonly MobileHudControlId[] = [
   'joystick',
@@ -40,13 +35,7 @@ export const MOBILE_HUD_CONTROL_IDS: readonly MobileHudControlId[] = [
 ] as const;
 
 export type ActionZone =
-  | 'kick'
-  | 'curveLeft'
-  | 'curveRight'
-  | 'dash'
-  | 'turbo'
-  | 'emotes'
-  | 'minimap';
+  'kick' | 'curveLeft' | 'curveRight' | 'dash' | 'turbo' | 'emotes' | 'minimap';
 
 export interface ZoneRect {
   x: number;
@@ -156,9 +145,12 @@ export function computeJoystickVector(
   deadzone: number = DEFAULT_JOYSTICK_DEADZONE,
   mode: MobileJoystickMode = '360'
 ): JoystickMathResult {
-  const safeMaxRadius = Number.isFinite(maxRadius) && maxRadius > 0 ? maxRadius : DEFAULT_JOYSTICK_MAX_RADIUS;
+  const safeMaxRadius =
+    Number.isFinite(maxRadius) && maxRadius > 0 ? maxRadius : DEFAULT_JOYSTICK_MAX_RADIUS;
   const safeDeadzone =
-    Number.isFinite(deadzone) && deadzone >= 0 ? Math.min(safeMaxRadius * 0.9, deadzone) : DEFAULT_JOYSTICK_DEADZONE;
+    Number.isFinite(deadzone) && deadzone >= 0
+      ? Math.min(safeMaxRadius * 0.9, deadzone)
+      : DEFAULT_JOYSTICK_DEADZONE;
   const dist = Math.hypot(dx, dy);
 
   if (!Number.isFinite(dist) || dist <= safeDeadzone) {
@@ -380,7 +372,10 @@ export class MobileTouchController {
   }
 
   public get dashMaxCooldown(): number {
-    return Math.max(0.2, Number(gameUI.localDashMaxCooldown) || Number(gameUI.modifiers.dashCooldown) || 1.0);
+    return Math.max(
+      0.2,
+      Number(gameUI.localDashMaxCooldown) || Number(gameUI.modifiers.dashCooldown) || 1.0
+    );
   }
 
   public get stamina(): number {
@@ -396,7 +391,10 @@ export class MobileTouchController {
     return Math.max(0, Math.min(1, safeCool / safeMax));
   }
 
-  public isDashReady(cooldown: number = this.dashCooldown, stamina: number = this.stamina): boolean {
+  public isDashReady(
+    cooldown: number = this.dashCooldown,
+    stamina: number = this.stamina
+  ): boolean {
     return cooldown <= 1e-4 && stamina >= 0;
   }
 
@@ -603,9 +601,14 @@ export class MobileTouchController {
     ptr.currentX = clientX;
     ptr.currentY = clientY;
 
-    const hitZone = targetZoneOverride !== undefined ? targetZoneOverride : this.hitTestZone(clientX, clientY);
+    const hitZone =
+      targetZoneOverride !== undefined ? targetZoneOverride : this.hitTestZone(clientX, clientY);
 
-    if (ptr.originZone === 'kick' || ptr.originZone === 'curveLeft' || ptr.originZone === 'curveRight') {
+    if (
+      ptr.originZone === 'kick' ||
+      ptr.originZone === 'curveLeft' ||
+      ptr.originZone === 'curveRight'
+    ) {
       let nextZone: ActionZone = ptr.currentZone;
 
       if (hitZone === 'curveLeft' || hitZone === 'curveRight' || hitZone === 'kick') {
@@ -736,7 +739,9 @@ export class MobileTouchController {
   }
 
   private isRegisteredAccount(): boolean {
-    return Boolean((!userProfile.isGuest && userProfile.isAuthenticated) || gameUI.isAuthenticatedUser);
+    return Boolean(
+      (!userProfile.isGuest && userProfile.isAuthenticated) || gameUI.isAuthenticatedUser
+    );
   }
 
   private showEmoteAuthToast(): void {
@@ -985,7 +990,8 @@ export class MobileTouchController {
   private notifyChange(): void {
     this.onStateChanged?.();
     const mask = this.getInputMask(false);
-    const angle = this.joystickMode === '360' && this.joystickMath.active ? this.joystickMath.aimAngle : null;
+    const angle =
+      this.joystickMode === '360' && this.joystickMath.active ? this.joystickMath.aimAngle : null;
     const throttle =
       this.joystickMode === '360' && this.joystickMath.active ? this.joystickMath.aimThrottle : 0;
 

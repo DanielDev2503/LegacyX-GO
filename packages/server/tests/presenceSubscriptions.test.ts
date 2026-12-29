@@ -8,7 +8,9 @@ import { setupSignalingServer } from '../src/signalingServer.js';
 
 async function startTestServer() {
   const httpServer = createServer();
-  await new Promise<void>((resolveListen) => httpServer.listen(0, '127.0.0.1', () => resolveListen()));
+  await new Promise<void>((resolveListen) =>
+    httpServer.listen(0, '127.0.0.1', () => resolveListen())
+  );
   const port = (httpServer.address() as any).port as number;
   const wss = new WebSocketServer({ server: httpServer });
   const ctx = setupSignalingServer(wss);
@@ -124,7 +126,9 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
     }
 
     await vi.waitFor(() => {
-      expect(watchers.every((w) => w.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT'))).toBe(true);
+      expect(watchers.every((w) => w.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT'))).toBe(
+        true
+      );
     });
 
     // Subject A emits PRESENCE_UPDATE
@@ -143,7 +147,9 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
     await vi.waitFor(() => {
       const received = watchers
         .slice(0, K)
-        .filter((w) => w.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.userId === 'user-A'));
+        .filter((w) =>
+          w.messages.some((m) => m.type === 'PRESENCE_DELTA' && m.presence?.userId === 'user-A')
+        );
       expect(received).toHaveLength(K);
     });
     await new Promise((r) => setTimeout(r, 60));
@@ -163,7 +169,9 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
     await vi.waitFor(() => {
       const offlineCount = watchers
         .slice(0, K)
-        .filter((w) => w.messages.some((m) => m.type === 'PRESENCE_OFFLINE' && m.userId === 'user-A')).length;
+        .filter((w) =>
+          w.messages.some((m) => m.type === 'PRESENCE_OFFLINE' && m.userId === 'user-A')
+        ).length;
       expect(offlineCount).toBe(K);
     });
     await new Promise((r) => setTimeout(r, 60));
@@ -185,7 +193,10 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
 
     // Seed 4 online users in memory
     srv.ctx.socialService.updatePresence({ userId: 'u1', username: 'U1', status: 'lobby' }, 1000);
-    srv.ctx.socialService.updatePresence({ userId: 'u2', username: 'U2', status: 'training' }, 1001);
+    srv.ctx.socialService.updatePresence(
+      { userId: 'u2', username: 'U2', status: 'training' },
+      1001
+    );
     srv.ctx.socialService.updatePresence({ userId: 'u3', username: 'U3', status: 'lobby' }, 1002);
     srv.ctx.socialService.updatePresence({ userId: 'u4', username: 'U4', status: 'lobby' }, 1003);
 
@@ -308,8 +319,8 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
 
   it('regression guard: broadcastPresenceDelta and broadcastPresenceOffline do not iterate wss.clients or activeUserSockets', () => {
     const src = readFileSync(resolve(import.meta.dirname, '../src/signalingServer.ts'), 'utf8');
-    const deltaMatch = src.match(/function broadcastPresenceDelta\([\s\S]*?\n  \}/);
-    const offlineMatch = src.match(/function broadcastPresenceOffline\([\s\S]*?\n  \}/);
+    const deltaMatch = src.match(/function broadcastPresenceDelta\([\s\S]*?\n {2}\}/);
+    const offlineMatch = src.match(/function broadcastPresenceOffline\([\s\S]*?\n {2}\}/);
 
     expect(deltaMatch).not.toBeNull();
     expect(offlineMatch).not.toBeNull();
@@ -359,7 +370,9 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
     }
 
     await vi.waitFor(() => {
-      expect(watchers.every((w) => w.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT'))).toBe(true);
+      expect(watchers.every((w) => w.messages.some((m) => m.type === 'PRESENCE_SNAPSHOT'))).toBe(
+        true
+      );
     });
 
     // Send 100 PRESENCE_UPDATE events from bench-subject
@@ -379,7 +392,10 @@ describe('Server Interest-Set Presence Subscriptions & O(K) Fan-Out', () => {
       () => {
         const subscriberTotal = watchers
           .slice(0, K)
-          .reduce((sum, w) => sum + w.messages.filter((m) => m.type === 'PRESENCE_DELTA').length, 0);
+          .reduce(
+            (sum, w) => sum + w.messages.filter((m) => m.type === 'PRESENCE_DELTA').length,
+            0
+          );
         expect(subscriberTotal).toBe(K * EVENTS);
       },
       { timeout: 10_000 }

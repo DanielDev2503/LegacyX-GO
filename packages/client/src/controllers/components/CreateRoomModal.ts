@@ -263,27 +263,57 @@ export class CreateRoomModal {
     if (!this.overlayEl) return;
     this.cardEl = this.overlayEl.querySelector('#createRoomCard');
     this.backBtn = this.overlayEl.querySelector('#btnCreateRoomBack') as HTMLButtonElement | null;
-    this.themeBtn = this.overlayEl.querySelector('#btnCreateRoomThemeToggle') as HTMLButtonElement | null;
-    this.submitBtn = this.overlayEl.querySelector('#btnCreateRoomSubmit') as HTMLButtonElement | null;
+    this.themeBtn = this.overlayEl.querySelector(
+      '#btnCreateRoomThemeToggle'
+    ) as HTMLButtonElement | null;
+    this.submitBtn = this.overlayEl.querySelector(
+      '#btnCreateRoomSubmit'
+    ) as HTMLButtonElement | null;
 
-    this.roomNameInput = this.overlayEl.querySelector('#newRoomNameInput') as HTMLInputElement | null;
-    this.maxPlayersInput = this.overlayEl.querySelector('#newRoomMaxPlayersInput') as HTMLInputElement | null;
+    this.roomNameInput = this.overlayEl.querySelector(
+      '#newRoomNameInput'
+    ) as HTMLInputElement | null;
+    this.maxPlayersInput = this.overlayEl.querySelector(
+      '#newRoomMaxPlayersInput'
+    ) as HTMLInputElement | null;
     this.maxPlayersDisplay = this.overlayEl.querySelector('#createRoomMaxPlayersDisplay');
-    this.decMaxPlayersBtn = this.overlayEl.querySelector('#btnDecMaxPlayersCreate') as HTMLButtonElement | null;
-    this.incMaxPlayersBtn = this.overlayEl.querySelector('#btnIncMaxPlayersCreate') as HTMLButtonElement | null;
-    this.isPrivateCheckbox = this.overlayEl.querySelector('#newRoomIsPrivate') as HTMLInputElement | null;
+    this.decMaxPlayersBtn = this.overlayEl.querySelector(
+      '#btnDecMaxPlayersCreate'
+    ) as HTMLButtonElement | null;
+    this.incMaxPlayersBtn = this.overlayEl.querySelector(
+      '#btnIncMaxPlayersCreate'
+    ) as HTMLButtonElement | null;
+    this.isPrivateCheckbox = this.overlayEl.querySelector(
+      '#newRoomIsPrivate'
+    ) as HTMLInputElement | null;
     this.passwordContainer = this.overlayEl.querySelector('#newRoomPasswordContainer');
-    this.passwordInput = this.overlayEl.querySelector('#newRoomPasswordInput') as HTMLInputElement | null;
-    this.isPublicCheckbox = this.overlayEl.querySelector('#newRoomIsPublic') as HTMLInputElement | null;
+    this.passwordInput = this.overlayEl.querySelector(
+      '#newRoomPasswordInput'
+    ) as HTMLInputElement | null;
+    this.isPublicCheckbox = this.overlayEl.querySelector(
+      '#newRoomIsPublic'
+    ) as HTMLInputElement | null;
 
-    this.timeLimitSelect = this.overlayEl.querySelector('#newRoomTimeLimitInput') as HTMLSelectElement | null;
-    this.scoreLimitSelect = this.overlayEl.querySelector('#newRoomScoreLimitInput') as HTMLSelectElement | null;
-    this.lockTeamsBtn = this.overlayEl.querySelector('#btnCreateRoomLockTeams') as HTMLButtonElement | null;
-    this.modifiersBtn = this.overlayEl.querySelector('#btnCreateRoomModifiers') as HTMLButtonElement | null;
+    this.timeLimitSelect = this.overlayEl.querySelector(
+      '#newRoomTimeLimitInput'
+    ) as HTMLSelectElement | null;
+    this.scoreLimitSelect = this.overlayEl.querySelector(
+      '#newRoomScoreLimitInput'
+    ) as HTMLSelectElement | null;
+    this.lockTeamsBtn = this.overlayEl.querySelector(
+      '#btnCreateRoomLockTeams'
+    ) as HTMLButtonElement | null;
+    this.modifiersBtn = this.overlayEl.querySelector(
+      '#btnCreateRoomModifiers'
+    ) as HTMLButtonElement | null;
 
-    this.stadiumCanvas = this.overlayEl.querySelector('#createRoomStadiumCanvas') as HTMLCanvasElement | null;
+    this.stadiumCanvas = this.overlayEl.querySelector(
+      '#createRoomStadiumCanvas'
+    ) as HTMLCanvasElement | null;
     this.stadiumNameLabel = this.overlayEl.querySelector('#createRoomStadiumName');
-    this.changeStadiumBtn = this.overlayEl.querySelector('#btnChangeStadiumInCreate') as HTMLButtonElement | null;
+    this.changeStadiumBtn = this.overlayEl.querySelector(
+      '#btnChangeStadiumInCreate'
+    ) as HTMLButtonElement | null;
   }
 
   private initStadiumModal(): void {
@@ -300,7 +330,8 @@ export class CreateRoomModal {
   }
 
   public updateStadiumPreview(): void {
-    const preset: StadiumPreset = StadiumRegistry[this.selectedStadiumId] || StadiumRegistry['AF 3v3 Official'];
+    const preset: StadiumPreset =
+      StadiumRegistry[this.selectedStadiumId] || StadiumRegistry['AF 3v3 Official'];
     if (!preset) return;
 
     if (this.stadiumNameLabel) {
@@ -315,7 +346,12 @@ export class CreateRoomModal {
     }
   }
 
-  private drawPitchPreview(ctx: CanvasRenderingContext2D, width: number, height: number, preset: StadiumPreset): void {
+  private drawPitchPreview(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    preset: StadiumPreset
+  ): void {
     ctx.clearRect(0, 0, width, height);
 
     // Fondo césped
@@ -427,7 +463,9 @@ export class CreateRoomModal {
     this.lockTeamsBtn?.addEventListener('click', () => {
       this.teamsLocked = !this.teamsLocked;
       if (this.lockTeamsBtn) {
-        this.lockTeamsBtn.textContent = this.teamsLocked ? '🔒 Equipos Bloqueados' : '🔓 Equipos Libres';
+        this.lockTeamsBtn.textContent = this.teamsLocked
+          ? '🔒 Equipos Bloqueados'
+          : '🔓 Equipos Libres';
         this.lockTeamsBtn.style.color = this.teamsLocked ? '#f87171' : 'var(--neon-cyan)';
       }
     });
@@ -521,7 +559,10 @@ export class CreateRoomModal {
       try {
         animate(
           this.cardEl,
-          { opacity: [0, 1], transform: ['translateY(16px) scale(0.95)', 'translateY(0px) scale(1)'] },
+          {
+            opacity: [0, 1],
+            transform: ['translateY(16px) scale(0.95)', 'translateY(0px) scale(1)']
+          },
           { duration: 0.25, ease: [0.16, 1, 0.3, 1] }
         );
       } catch {

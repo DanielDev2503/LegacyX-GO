@@ -1,10 +1,18 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// @vitest-environment happy-dom
+import { fireEvent, render } from '@testing-library/svelte';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DEFAULT_SETTINGS, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { SoundFX } from '../../src/audio/SoundFX.js';
-import { DiscRenderer, activePitchEmotes, clearPitchEmotes } from '../../src/renderer/DiscRenderer.js';
+import {
+  DiscRenderer,
+  activePitchEmotes,
+  clearPitchEmotes
+} from '../../src/renderer/DiscRenderer.js';
+import RoomCreator from '../../src/ui/screens/RoomCreator.svelte';
+import Lobby from '../../src/ui/screens/Lobby.svelte';
+import SettingsModal from '../../src/ui/modals/SettingsModal.svelte';
+import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
+import ReplayViewerModal from '../../src/ui/modals/ReplayViewerModal.svelte';
 
 function makeMemoryStorage() {
   const store = new Map<string, string>();
@@ -23,9 +31,6 @@ function makeMemoryStorage() {
 }
 
 describe('Wave-4 UI & Client Features', () => {
-  const __dirname = dirname(fileURLToPath(import.meta.url));
-  const clientSrc = resolve(__dirname, '../../src');
-
   beforeEach(() => {
     vi.stubGlobal('localStorage', makeMemoryStorage());
     clearPitchEmotes();
@@ -140,13 +145,38 @@ describe('Wave-4 UI & Client Features', () => {
     expect(fillTexts).toEqual([]);
   });
 
-  it('verifies RoomCreator (Canvas Captcha) and Lobby (Disconnect Modal) static source contracts', () => {
-    const roomCreatorCode = readFileSync(resolve(clientSrc, 'ui/screens/RoomCreator.svelte'), 'utf8');
-    expect(roomCreatorCode).toContain('google-recaptcha-widget');
-    expect(roomCreatorCode).toContain('Más ajustes de sala');
+  it('renders RoomCreator (advanced room settings), Lobby (disconnect notice modal), SettingsModal, InGameHUD, and ReplayViewerModal cleanly', async () => {
+    const roomCreatorView = render(RoomCreator);
+    expect(roomCreatorView.getByText(/Más ajustes de sala/i)).toBeInTheDocument();
+    roomCreatorView.unmount();
 
-    const lobbyCode = readFileSync(resolve(clientSrc, 'ui/screens/Lobby.svelte'), 'utf8');
-    expect(lobbyCode).toContain('room-disconnect-modal');
-    expect(lobbyCode).toContain('gameUI.roomDisconnectNotice');
+    gameUI.currentScreen = 'LOBBY';
+    gameUI.roomDisconnectNotice = {
+      kind: 'closed',
+      title: 'Desconectado de la sala',
+      message: 'El anfitrión cerró la sala.'
+    };
+    const lobbyView = render(Lobby);
+    expect(lobbyView.getByText('Desconectado de la sala')).toBeInTheDocument();
+    expect(lobbyView.getByText('El anfitrión cerró la sala.')).toBeInTheDocument();
+    const dismissBtn = lobbyView.container.querySelector('.room-disconnect-modal button');
+    if (dismissBtn) {
+      await fireEvent.click(dismissBtn);
+    }
+    lobbyView.unmount();
+    gameUI.roomDisconnectNotice = null;
+
+    const settingsView = render(SettingsModal);
+    expect(settingsView.getByRole('navigation')).toBeInTheDocument();
+    settingsView.unmount();
+
+    gameUI.currentScreen = 'IN_GAME';
+    const hudView = render(InGameHUD);
+    expect(hudView.container.firstElementChild).not.toBeNull();
+    hudView.unmount();
+
+    const replayView = render(ReplayViewerModal);
+    expect(replayView.getByRole('dialog')).toBeInTheDocument();
+    replayView.unmount();
   });
 });

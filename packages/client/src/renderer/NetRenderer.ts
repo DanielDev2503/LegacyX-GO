@@ -58,8 +58,16 @@ export class NetRenderer {
       // Renderizado procedimental estético con micro-deformación ante la cercanía del balón
       let curtainMidX = backX;
       if (ballX !== undefined && ballY !== undefined) {
-        const isNearLeft = side === 'left' && ballX < mouthX + 20 && ballX > backX - 30 && Math.abs(ballY) < bottomY + 10;
-        const isNearRight = side === 'right' && ballX > mouthX - 20 && ballX < backX + 30 && Math.abs(ballY) < bottomY + 10;
+        const isNearLeft =
+          side === 'left' &&
+          ballX < mouthX + 20 &&
+          ballX > backX - 30 &&
+          Math.abs(ballY) < bottomY + 10;
+        const isNearRight =
+          side === 'right' &&
+          ballX > mouthX - 20 &&
+          ballX < backX + 30 &&
+          Math.abs(ballY) < bottomY + 10;
         if (isNearLeft) {
           curtainMidX = Math.min(backX, ballX - 8);
         } else if (isNearRight) {

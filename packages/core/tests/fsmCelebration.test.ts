@@ -2,7 +2,10 @@
 import { GameEngine } from '../src/game/GameEngine';
 import { MatchState } from '../src/game/GameFSM';
 import { Player } from '../src/game/Player';
-import { RoomSettingsRequestMessage, RoomSettingsSyncMessage } from '../src/protocol/ControlMessages';
+import {
+  RoomSettingsRequestMessage,
+  RoomSettingsSyncMessage
+} from '../src/protocol/ControlMessages';
 
 describe('Goal Celebration and Match Ended Lifecycle (FSM & Engine)', () => {
   it('manages 180-tick active goal celebration: physics steps, goals suppressed, resets to countdown', () => {
@@ -107,7 +110,9 @@ describe('Goal Celebration and Match Ended Lifecycle (FSM & Engine)', () => {
 
     // 2. Score Lock: ball pushed into goal does NOT increase score or emit new goal events
     let extraGoalFired = false;
-    engine.onGoal = () => { extraGoalFired = true; };
+    engine.onGoal = () => {
+      extraGoalFired = true;
+    };
     engine.ball.pos.set(engine.stadium.halfWidth + 30, 0);
     engine.tick(emptyInputs);
     expect(engine.redScore).toBe(1); // Score locked!
@@ -133,7 +138,7 @@ describe('Goal Celebration and Match Ended Lifecycle (FSM & Engine)', () => {
       type: 'ROOM_SETTINGS_REQUEST',
       timeLimit: 5,
       goalLimit: 3,
-      teamsLocked: false,
+      teamsLocked: false
     };
     expect(req.type).toBe('ROOM_SETTINGS_REQUEST');
     expect(req.timeLimit).toBe(5);
@@ -143,10 +148,9 @@ describe('Goal Celebration and Match Ended Lifecycle (FSM & Engine)', () => {
       type: 'ROOM_SETTINGS_SYNC',
       timeLimit: 5,
       goalLimit: 3,
-      teamsLocked: false,
+      teamsLocked: false
     };
     expect(sync.type).toBe('ROOM_SETTINGS_SYNC');
     expect(sync.teamsLocked).toBe(false);
   });
 });
-

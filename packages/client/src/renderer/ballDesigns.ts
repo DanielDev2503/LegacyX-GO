@@ -92,11 +92,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 function mixRgb(a: RgbTuple, b: RgbTuple, t: number): RgbTuple {
   const k = clamp(t, 0, 1);
-  return [
-    a[0] + (b[0] - a[0]) * k,
-    a[1] + (b[1] - a[1]) * k,
-    a[2] + (b[2] - a[2]) * k
-  ];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
 
 // ---------- Precomputed Spherical Polyhedron Symmetry Bases ----------
@@ -142,9 +138,18 @@ function makeSite(x: number, y: number, z: number, refX = 0, refY = 1, refZ = 0)
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const ICOSA_RAW: ReadonlyArray<[number, number, number]> = [
-  [-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0],
-  [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
-  [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]
+  [-1, PHI, 0],
+  [1, PHI, 0],
+  [-1, -PHI, 0],
+  [1, -PHI, 0],
+  [0, -1, PHI],
+  [0, 1, PHI],
+  [0, -1, -PHI],
+  [0, 1, -PHI],
+  [PHI, 0, -1],
+  [PHI, 0, 1],
+  [-PHI, 0, -1],
+  [-PHI, 0, 1]
 ];
 
 const ICOSA_SITES: readonly SymmetrySite[] = ICOSA_RAW.map(([x, y, z]) => makeSite(x, y, z));
@@ -201,7 +206,11 @@ const C_BRIGHT_ORANGE: RgbTuple = [249, 115, 22];
 
 // ---------- Geometric Helpers in 3D Sphere Coordinates ----------
 
-function sampleTruncatedIcosa(x: number, y: number, z: number): {
+function sampleTruncatedIcosa(
+  x: number,
+  y: number,
+  z: number
+): {
   inPentagon: boolean;
   pentBorderDist: number;
   hexSeamDist: number;
@@ -271,7 +280,11 @@ function starSdf(u: number, v: number, outerR: number): number {
  * Computes pyritohedral (T_h) cube-panel local tangent projection `(axis, u, v, d1, d2)`
  * matching the interlocking figure-8 & propeller symmetries used by Teamgeist & Brazuca.
  */
-function samplePyritoCube(x: number, y: number, z: number): {
+function samplePyritoCube(
+  x: number,
+  y: number,
+  z: number
+): {
   axis: 0 | 1 | 2;
   sign: number;
   u: number;
@@ -284,16 +297,34 @@ function samplePyritoCube(x: number, y: number, z: number): {
   if (ax >= ay && ax >= az) {
     const sign = x >= 0 ? 1 : -1;
     // Cyclic basis for X face: (y, z)
-    return { axis: 0, sign, u: y / (ax || 1), v: (sign * z) / (ax || 1), rEdge: ax - Math.max(ay, az) };
+    return {
+      axis: 0,
+      sign,
+      u: y / (ax || 1),
+      v: (sign * z) / (ax || 1),
+      rEdge: ax - Math.max(ay, az)
+    };
   }
   if (ay >= ax && ay >= az) {
     const sign = y >= 0 ? 1 : -1;
     // Cyclic basis for Y face: (z, x)
-    return { axis: 1, sign, u: z / (ay || 1), v: (sign * x) / (ay || 1), rEdge: ay - Math.max(ax, az) };
+    return {
+      axis: 1,
+      sign,
+      u: z / (ay || 1),
+      v: (sign * x) / (ay || 1),
+      rEdge: ay - Math.max(ax, az)
+    };
   }
   const sign = z >= 0 ? 1 : -1;
   // Cyclic basis for Z face: (x, y)
-  return { axis: 2, sign, u: x / (az || 1), v: (sign * y) / (az || 1), rEdge: az - Math.max(ax, ay) };
+  return {
+    axis: 2,
+    sign,
+    u: x / (az || 1),
+    v: (sign * y) / (az || 1),
+    rEdge: az - Math.max(ax, ay)
+  };
 }
 
 // ---------- Per-Skin 3D Spherical Procedural Shaders ----------
@@ -426,13 +457,10 @@ function shadeWc2006Teamgeist(x: number, y: number, z: number): RgbTuple {
   // Pyritohedral field maps 6 bone panels along cube axes and 8 curved triangular panels at corners
   const c = samplePyritoCube(x, y, z);
   // Hourglass/propeller pinch: widen at ends (high |u|), narrow cleanly at waist (`u=0`)
-  const waist = 0.30 + 0.42 * (c.u * c.u);
+  const waist = 0.3 + 0.42 * (c.u * c.u);
   const absV = Math.abs(c.v);
   const inBoneCore = c.rEdge > 0.03 && Math.abs(c.u) < 0.9 && absV < waist;
-  const boneBorderDist = Math.min(
-    Math.abs(absV - waist),
-    Math.abs(Math.abs(c.u) - 0.9)
-  );
+  const boneBorderDist = Math.min(Math.abs(absV - waist), Math.abs(Math.abs(c.u) - 0.9));
 
   const innerWhiteF = absV < waist * 0.38 && Math.abs(c.u) < 0.68;
   const innerBorderDist = Math.abs(absV - waist * 0.38);
@@ -496,7 +524,7 @@ function shadeWc2010Jabulani(x: number, y: number, z: number): RgbTuple {
     const swirlPhi = phi + 1.15 * rTri;
     const normPhi = (((swirlPhi % TWO_PI) + TWO_PI) % TWO_PI) / TWO_PI; // 0..1
     const band = Math.floor((normPhi * 3 + rTri * 1.4) % 3);
-    const radialSub = ((rTri - 0.185) / 0.27);
+    const radialSub = (rTri - 0.185) / 0.27;
     if (radialSub > 0.66) {
       return band === 0 ? C_RED : band === 1 ? C_GREEN : C_BLUE;
     }
@@ -791,7 +819,7 @@ interface SphereLut {
   ny: Float32Array;
   nz: Float32Array;
   shade: Float32Array; // diffuse + ambient multiplier
-  spec: Float32Array;  // additive specular highlight (0..255)
+  spec: Float32Array; // additive specular highlight (0..255)
   alpha: Uint8ClampedArray;
 }
 
@@ -826,7 +854,8 @@ function getSphereLut(size: number): SphereLut {
       const distPx = Math.sqrt(r2) * rPx;
       if (distPx > rPx + 0.75) continue;
 
-      const edgeAlpha = distPx <= rPx - 0.5 ? 255 : Math.round(clamp(rPx + 0.5 - distPx, 0, 1) * 255);
+      const edgeAlpha =
+        distPx <= rPx - 0.5 ? 255 : Math.round(clamp(rPx + 0.5 - distPx, 0, 1) * 255);
       if (edgeAlpha <= 0) continue;
 
       const clampedR2 = Math.min(0.9995, r2);
@@ -895,7 +924,11 @@ function ensureScratchSurface(size: number): ScratchSurface | null {
     }
     if (!canvas) return null;
     const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
-    if (!ctx || typeof ctx.createImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+    if (
+      !ctx ||
+      typeof ctx.createImageData !== 'function' ||
+      typeof ctx.putImageData !== 'function'
+    ) {
       return null;
     }
     const imageData = ctx.createImageData(size, size);
@@ -987,7 +1020,16 @@ function renderSphereUvToScratch(
   const r21 = mat[7]!;
   const r22 = mat[8]!;
 
-  const { offsets, nx: nxArr, ny: nyArr, nz: nzArr, shade: shadeArr, spec: specArr, alpha: alphaArr, count } = lut;
+  const {
+    offsets,
+    nx: nxArr,
+    ny: nyArr,
+    nz: nzArr,
+    shade: shadeArr,
+    spec: specArr,
+    alpha: alphaArr,
+    count
+  } = lut;
 
   for (let i = 0; i < count; i++) {
     const nx = nxArr[i]!;
@@ -1023,8 +1065,10 @@ function renderSphereUvToScratch(
     const w11 = wx * wy;
 
     const rTex = aData[o00]! * w00 + aData[o10]! * w10 + aData[o01]! * w01 + aData[o11]! * w11;
-    const gTex = aData[o00 + 1]! * w00 + aData[o10 + 1]! * w10 + aData[o01 + 1]! * w01 + aData[o11 + 1]! * w11;
-    const bTex = aData[o00 + 2]! * w00 + aData[o10 + 2]! * w10 + aData[o01 + 2]! * w01 + aData[o11 + 2]! * w11;
+    const gTex =
+      aData[o00 + 1]! * w00 + aData[o10 + 1]! * w10 + aData[o01 + 1]! * w01 + aData[o11 + 1]! * w11;
+    const bTex =
+      aData[o00 + 2]! * w00 + aData[o10 + 2]! * w10 + aData[o01 + 2]! * w01 + aData[o11 + 2]! * w11;
 
     const sh = shadeArr[i]!;
     const sp = specArr[i]!;
@@ -1080,7 +1124,8 @@ export function drawBallDesign(ctx: CanvasRenderingContext2D, opts: DrawBallDesi
   }
   ctx.fill();
 
-  const mat = rotMatrix && rotMatrix.length >= 9 ? rotMatrix : rotationFromEuler(rotX, rotY, TEMP_MAT);
+  const mat =
+    rotMatrix && rotMatrix.length >= 9 ? rotMatrix : rotationFromEuler(rotX, rotY, TEMP_MAT);
 
   if (ballMode === 'color' || skin === 'solid') {
     ctx.save();
@@ -1090,7 +1135,14 @@ export function drawBallDesign(ctx: CanvasRenderingContext2D, opts: DrawBallDesi
     ctx.fillStyle = customColor || '#ffffff';
     ctx.fill();
     if (typeof ctx.createRadialGradient === 'function') {
-      const shine = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.05, x, y, radius);
+      const shine = ctx.createRadialGradient(
+        x - radius * 0.35,
+        y - radius * 0.35,
+        radius * 0.05,
+        x,
+        y,
+        radius
+      );
       shine.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
       shine.addColorStop(0.35, 'rgba(255, 255, 255, 0.20)');
       shine.addColorStop(0.7, 'rgba(0, 0, 0, 0.05)');

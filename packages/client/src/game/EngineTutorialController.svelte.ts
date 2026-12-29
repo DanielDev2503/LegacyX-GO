@@ -96,7 +96,11 @@ class EngineTutorialController {
   private feedbackTimer = 0;
   private pulseTime = 0;
 
-  public start(engine: EngineInstance, renderer: GameRenderer | null, localPlayerId: number = 1): void {
+  public start(
+    engine: EngineInstance,
+    renderer: GameRenderer | null,
+    localPlayerId: number = 1
+  ): void {
     this.engine = engine;
     this.renderer = renderer;
     this.localPlayerId = localPlayerId;
@@ -393,7 +397,10 @@ class EngineTutorialController {
         }
       } else if (this.kickedBall && this.postActionTimer >= 2.5) {
         this.triggerRetry('El tiro no entró a la portería. Inténtalo de nuevo.');
-      } else if (engine.ball.pos.x > engine.stadium.halfWidth - 18 && Math.abs(engine.ball.pos.y) > engine.stadium.goalHalfHeight) {
+      } else if (
+        engine.ball.pos.x > engine.stadium.halfWidth - 18 &&
+        Math.abs(engine.ball.pos.y) > engine.stadium.goalHalfHeight
+      ) {
         this.triggerRetry('El balón se fue desviado. Apunta entre los postes.');
       }
     } else if (this.stageIndex === 2) {
@@ -436,7 +443,9 @@ class EngineTutorialController {
       this.prevTouchActive = inTouch;
 
       if (this.touchCount > 1) {
-        this.triggerRetry('Solo 1 toque permitido: apunta y dispara con Curva Magnus en un solo remate.');
+        this.triggerRetry(
+          'Solo 1 toque permitido: apunta y dispara con Curva Magnus en un solo remate.'
+        );
         return;
       }
 
@@ -448,7 +457,11 @@ class EngineTutorialController {
       }
 
       if (scoredRightGoal) {
-        if (this.usedMagnusKick || Math.abs(engine.ball.spin) > 0.01 || engine.lastGoalDetails?.isCurve) {
+        if (
+          this.usedMagnusKick ||
+          Math.abs(engine.ball.spin) > 0.01 ||
+          engine.lastGoalDetails?.isCurve
+        ) {
           this.markStageComplete('¡Curva Magnus perfecta!');
         } else {
           this.triggerRetry('Debes aplicar Curva (izq/der) al disparar para doblar el tiro.');
@@ -485,19 +498,16 @@ class EngineTutorialController {
         y: cp.y,
         radius: cp.radius,
         label: String(idx + 1),
-        state:
-          idx < this.checkpointIdx
-            ? 'done'
-            : idx === this.checkpointIdx
-              ? 'active'
-              : 'pending'
+        state: idx < this.checkpointIdx ? 'done' : idx === this.checkpointIdx ? 'active' : 'pending'
       }));
     } else if (this.stageIndex === 2) {
       overlay.gate = { x: 260, y: -135, w: 68, h: 270, label: 'META' };
     } else if (this.stageIndex === 3) {
       overlay.gate = { x: 240, y: -135, w: 68, h: 270, label: 'META' };
     } else if (this.stageIndex === 4) {
-      overlay.barriers = [{ x1: BARRIER_X, y1: -BARRIER_HALF_H, x2: BARRIER_X, y2: BARRIER_HALF_H }];
+      overlay.barriers = [
+        { x1: BARRIER_X, y1: -BARRIER_HALF_H, x2: BARRIER_X, y2: BARRIER_HALF_H }
+      ];
       overlay.curveArrow = { x1: 15, y1: 0, cx: 195, cy: -145, x2: 590, y2: 0 };
     }
 

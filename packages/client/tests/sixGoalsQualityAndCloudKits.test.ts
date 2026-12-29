@@ -2,11 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createStadium } from '@legacyx/core';
-import {
-  gameUI,
-  DEFAULT_SETTINGS,
-  sanitizeKitRecord
-} from '../src/ui/state/gameUI.svelte.js';
+import { gameUI, DEFAULT_SETTINGS, sanitizeKitRecord } from '../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../src/ui/state/userProfile.svelte.js';
 import { SoundFX } from '../src/audio/SoundFX.js';
 import { GameRenderer } from '../src/renderer/GameRenderer.js';
@@ -107,8 +103,20 @@ describe('Cloud Kits, Club Kit Toggle, Music Auto-Mute, Boosted SFX, DPR Cap & T
       primary_color: '#ffaa00',
       secondary_color: '#000000',
       accent_color: '#00e5ff',
-      kit_home: { pattern: 'hoops', primaryColor: '#ffaa00', secondaryColor: '#111111', tertiaryColor: '#ffffff', hasOutline: true },
-      kit_away: { pattern: 'diagonal', primaryColor: '#00e5ff', secondaryColor: '#0f172a', tertiaryColor: '#ffffff', hasOutline: false }
+      kit_home: {
+        pattern: 'hoops',
+        primaryColor: '#ffaa00',
+        secondaryColor: '#111111',
+        tertiaryColor: '#ffffff',
+        hasOutline: true
+      },
+      kit_away: {
+        pattern: 'diagonal',
+        primaryColor: '#00e5ff',
+        secondaryColor: '#0f172a',
+        tertiaryColor: '#ffffff',
+        hasOutline: false
+      }
     });
 
     expect(gameUI.setKitSource('club')).toBe(true);
@@ -133,13 +141,19 @@ describe('Cloud Kits, Club Kit Toggle, Music Auto-Mute, Boosted SFX, DPR Cap & T
     );
     globalThis.fetch = fetchMock as any;
 
-    const fakePayload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+    const fakePayload = Buffer.from(
+      JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })
+    ).toString('base64url');
     userProfile.isAuthenticated = true;
     userProfile.isGuest = false;
     userProfile.isVerified = true;
     userProfile.jwt = `hdr.${fakePayload}.sig`;
 
-    userProfile.scheduleUserKitsCloudSave(DEFAULT_SETTINGS.localKit, DEFAULT_SETTINGS.visitorKit, 250);
+    userProfile.scheduleUserKitsCloudSave(
+      DEFAULT_SETTINGS.localKit,
+      DEFAULT_SETTINGS.visitorKit,
+      250
+    );
     userProfile.scheduleUserKitsCloudSave(
       { ...DEFAULT_SETTINGS.localKit, primaryColor: '#00ff88' },
       DEFAULT_SETTINGS.visitorKit,
@@ -410,7 +424,10 @@ describe('Cloud Kits, Club Kit Toggle, Music Auto-Mute, Boosted SFX, DPR Cap & T
   });
 
   it('InGameHUD mobile chat overrides desktop max-width and prevents input from pushing ENVIAR out of bounds', () => {
-    const hudSrc = readFileSync(resolve(import.meta.dirname, '../src/ui/hud/InGameHUD.svelte'), 'utf8');
+    const hudSrc = readFileSync(
+      resolve(import.meta.dirname, '../src/ui/hud/InGameHUD.svelte'),
+      'utf8'
+    );
     const expandedMatch = hudSrc.match(/\.hud-chat-container\.mobile-chat-expanded\s*\{[\s\S]*?\}/);
     expect(expandedMatch?.[0] ?? '').toContain('max-width:');
     expect(expandedMatch?.[0] ?? '').toContain('overflow: hidden;');

@@ -5,7 +5,7 @@
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
-  let { slug = null }: { slug?: string | null } = $props();
+  const { slug = null }: { slug?: string | null } = $props();
 
   const posts = getDevlogPosts();
   const activePost = $derived(slug ? getDevlogPost(slug) : undefined);
@@ -23,7 +23,13 @@
 <div class="devlog-root" data-testid="devlog-page">
   <header class="devlog-header">
     <a href="/" class="brand">
-      <img src="/icons/logo-72.webp" alt="Logo de LegacyX-GO" width="32" height="32" decoding="async" />
+      <img
+        src="/icons/logo-72.webp"
+        alt="Logo de LegacyX-GO"
+        width="32"
+        height="32"
+        decoding="async"
+      />
       <span>LegacyX-GO</span>
     </a>
     <nav class="devlog-nav" aria-label="Navegación principal">
@@ -100,7 +106,8 @@
       <span class="badge">DEVLOG Y NOTAS DE PARCHE</span>
       <h1>Novedades y Diario de Desarrollo de LegacyX-GO</h1>
       <p class="post-lead">
-        Documentamos de forma abierta la arquitectura, el motor físico determinista a 60 Hz, el netcode WebRTC P2P y cada actualización de rendimiento y jugabilidad de LegacyX-GO.
+        Documentamos de forma abierta la arquitectura, el motor físico determinista a 60 Hz, el
+        netcode WebRTC P2P y cada actualización de rendimiento y jugabilidad de LegacyX-GO.
       </p>
 
       <div class="post-grid">
@@ -153,9 +160,14 @@
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
     user-select: text;
-    background: radial-gradient(circle at 80% 6%, rgba(46, 204, 113, 0.09), transparent 46%), #050811;
+    background:
+      radial-gradient(circle at 80% 6%, rgba(46, 204, 113, 0.09), transparent 46%), #050811;
     color: #dde2f1;
-    font-family: 'Chivo', system-ui, -apple-system, sans-serif;
+    font-family:
+      'Chivo',
+      system-ui,
+      -apple-system,
+      sans-serif;
     display: flex;
     flex-direction: column;
   }
