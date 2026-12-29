@@ -28,6 +28,7 @@ COPY scripts ./scripts
 COPY supabase ./supabase
 COPY Dockerfile railway.json AGENTS.md knip.json ./
 COPY docs ./docs
+COPY .github ./.github
 COPY ["video intro", "./video intro"]
 COPY ["musica", "./musica"]
 
