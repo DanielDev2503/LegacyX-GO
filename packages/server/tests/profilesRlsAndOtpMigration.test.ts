@@ -22,6 +22,9 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
       /DROP POLICY IF EXISTS\s+"Perfiles públicos legibles por todos"\s+ON\s+public\.profiles\s*;/i
     );
     expect(sql).toMatch(
+      /DROP POLICY IF EXISTS\s+"Perfiles públicos visibles para todos"\s+ON\s+public\.profiles\s*;/i
+    );
+    expect(sql).toMatch(
       /CREATE POLICY\s+"[^"]+"\s+ON\s+public\.profiles\s+FOR\s+SELECT\s+TO\s+authenticated\s+USING\s*\(\s*\(select\s+auth\.uid\(\)\)\s*=\s*id\s*\)\s*;/i
     );
   });
@@ -66,6 +69,8 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
       'get_leaderboard',
       'get_leaderboard_v2',
       'get_leaderboard_v3',
+      'get_leaderboard_paged',
+      'get_player_rank_summary',
       'get_player_rank_summary_v3'
     ]) {
       const fnRegex = new RegExp(
@@ -87,7 +92,15 @@ describe('public.profiles SELECT RLS hardening & OTP column revocation migration
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard\(text, integer\) TO anon, authenticated;/i);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard_v2\(text, integer\) TO anon, authenticated;/i);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard_v3\(text, text, text, integer\) TO anon, authenticated;/i);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_leaderboard_paged\(text, integer, integer\) TO anon, authenticated;/i);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_player_rank_summary\(uuid, text\) TO anon, authenticated;/i);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.get_player_rank_summary_v3\(uuid, text, text, text\) TO anon, authenticated;/i);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.check_account_availability\(text, text\) TO anon, authenticated;/i);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.resolve_login_identifier\(text\) TO anon, authenticated;/i);
+
+    // Ensure every 'inv_%' LIKE filter escapes the literal underscore
+    expect(sql).not.toMatch(/NOT ILIKE\s+'inv_%'/i);
+    expect(sql).toMatch(/NOT ILIKE\s+'inv\\_%'\s+ESCAPE\s+'\\'/i);
   });
 
   it('ensures client PostgREST reads on public.profiles do not use select=*', () => {

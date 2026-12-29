@@ -1,8 +1,9 @@
 -- Restrict public.profiles SELECT RLS to authenticated self-reads, hide OTP columns,
--- and preserve public leaderboard / rank summary RPCs via SECURITY DEFINER.
+-- and preserve public leaderboard / rank summary / auth-helper RPCs via SECURITY DEFINER.
 
--- 1. Replace permissive SELECT policy on public.profiles
+-- 1. Replace ALL permissive SELECT policies on public.profiles
 DROP POLICY IF EXISTS "Perfiles públicos legibles por todos" ON public.profiles;
+DROP POLICY IF EXISTS "Perfiles públicos visibles para todos" ON public.profiles;
 DROP POLICY IF EXISTS "Usuarios pueden leer su propio perfil" ON public.profiles;
 
 CREATE POLICY "Usuarios pueden leer su propio perfil"
@@ -11,8 +12,7 @@ CREATE POLICY "Usuarios pueden leer su propio perfil"
 
 -- 2. Revoke table-level SELECT and OTP column reads from PUBLIC, anon, and authenticated.
 --    Grant column-level SELECT only on non-OTP columns to authenticated.
---    service_role and SECURITY DEFINER RPCs (handle_new_auth_user, verify_account_code,
---    refresh_verification_code, etc.) retain full access.
+--    service_role and SECURITY DEFINER RPCs retain full access.
 REVOKE SELECT ON TABLE public.profiles FROM PUBLIC, anon, authenticated;
 REVOKE SELECT (verification_code, code_expires_at) ON TABLE public.profiles FROM PUBLIC, anon, authenticated;
 
@@ -45,20 +45,15 @@ GRANT SELECT (
 ) ON TABLE public.profiles TO authenticated;
 
 -- 3. Preserve public leaderboards & rank summary RPCs with SECURITY DEFINER
---    without exposing email, verification_code, or code_expires_at.
+--    matching exact production return signatures, without exposing email or OTP fields,
+--    and escaping literal '_' in the 'inv\_%' placeholder filter.
 CREATE OR REPLACE FUNCTION public.get_leaderboard(category TEXT, limit_count INT DEFAULT 50)
 RETURNS TABLE (
   "position" BIGINT,
   player_id UUID,
   username VARCHAR(15),
   metric_value INTEGER,
-  elo INTEGER,
-  avatar_url TEXT,
-  avatar_preset_id TEXT,
-  equipped_frame_id TEXT,
-  equipped_tag_id TEXT,
-  level INTEGER,
-  prestige INTEGER
+  elo INTEGER
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -86,17 +81,11 @@ BEGIN
       WHEN category = 'saves' THEN pr.saves
       ELSE pr.elo
     END AS metric_value,
-    pr.elo,
-    p.avatar_url,
-    p.avatar_preset_id,
-    p.equipped_frame_id,
-    p.equipped_tag_id,
-    p.level,
-    p.prestige
+    pr.elo
   FROM public.player_rankings pr
   JOIN public.profiles p ON p.id = pr.player_id
   WHERE p.is_verified = TRUE
-    AND p.username NOT ILIKE 'inv_%'
+    AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
   LIMIT GREATEST(1, LEAST(COALESCE(limit_count, 50), 200));
 END;
 $function$;
@@ -151,7 +140,7 @@ BEGIN
   FROM public.player_rankings pr
   JOIN public.profiles p ON p.id = pr.player_id
   WHERE p.is_verified = TRUE
-    AND p.username NOT ILIKE 'inv_%'
+    AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
   LIMIT GREATEST(1, LEAST(COALESCE(limit_count, 50), 200));
 END;
 $function$;
@@ -239,7 +228,7 @@ BEGIN
     JOIN public.profiles p ON p.id = psr.player_id
     WHERE psr.season_id = v_season_id
       AND p.is_verified = TRUE
-      AND p.username NOT ILIKE 'inv_%'
+      AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
     LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 200));
     RETURN;
   END IF;
@@ -277,8 +266,142 @@ BEGIN
   FROM public.player_rankings pr
   JOIN public.profiles p ON p.id = pr.player_id
   WHERE p.is_verified = TRUE
-    AND p.username NOT ILIKE 'inv_%'
+    AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
   LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 200));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_leaderboard_paged(
+  sort_by TEXT DEFAULT 'elo',
+  row_limit INT DEFAULT 50,
+  row_offset INT DEFAULT 0
+)
+RETURNS TABLE (
+  player_id UUID,
+  username VARCHAR(15),
+  display_name VARCHAR(25),
+  role user_role,
+  elo INTEGER,
+  matches_played INTEGER,
+  wins INTEGER,
+  losses INTEGER,
+  draws INTEGER,
+  goals INTEGER,
+  assists INTEGER,
+  saves INTEGER,
+  mvp_count INTEGER
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  RETURN QUERY
+  SELECT
+    p.id AS player_id,
+    p.username,
+    p.display_name,
+    p.role,
+    r.elo,
+    r.matches_played,
+    r.wins,
+    r.losses,
+    r.draws,
+    r.goals,
+    r.assists,
+    r.saves,
+    r.mvp_count
+  FROM public.player_rankings r
+  JOIN public.profiles p ON p.id = r.player_id
+  WHERE p.is_verified = TRUE
+    AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
+  ORDER BY
+    CASE WHEN sort_by = 'goals' THEN r.goals END DESC NULLS LAST,
+    CASE WHEN sort_by = 'assists' THEN r.assists END DESC NULLS LAST,
+    CASE WHEN sort_by = 'saves' THEN r.saves END DESC NULLS LAST,
+    CASE WHEN sort_by = 'wins' THEN r.wins END DESC NULLS LAST,
+    r.elo DESC
+  LIMIT GREATEST(1, LEAST(COALESCE(row_limit, 50), 200))
+  OFFSET GREATEST(0, COALESCE(row_offset, 0));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_player_rank_summary(
+  target_player_id UUID,
+  category TEXT DEFAULT 'elo'
+)
+RETURNS TABLE (
+  "position" BIGINT,
+  player_id UUID,
+  username VARCHAR(15),
+  metric_value INTEGER,
+  elo INTEGER,
+  matches_played INTEGER,
+  wins INTEGER,
+  losses INTEGER,
+  draws INTEGER,
+  goals INTEGER,
+  assists INTEGER,
+  saves INTEGER,
+  mvp_count INTEGER
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  RETURN QUERY
+  WITH ranked AS (
+    SELECT
+      ROW_NUMBER() OVER (
+        ORDER BY
+          CASE
+            WHEN category = 'goals' THEN pr.goals
+            WHEN category = 'assists' THEN pr.assists
+            WHEN category = 'saves' THEN pr.saves
+            ELSE pr.elo
+          END DESC,
+          pr.elo DESC,
+          p.created_at ASC
+      ) AS pos,
+      p.id AS pid,
+      p.username AS uname,
+      CASE
+        WHEN category = 'goals' THEN pr.goals
+        WHEN category = 'assists' THEN pr.assists
+        WHEN category = 'saves' THEN pr.saves
+        ELSE pr.elo
+      END AS mval,
+      pr.elo AS pelo,
+      pr.matches_played AS mp,
+      pr.wins AS w,
+      pr.losses AS l,
+      pr.draws AS d,
+      pr.goals AS g,
+      pr.assists AS a,
+      pr.saves AS s,
+      pr.mvp_count AS mvp
+    FROM public.player_rankings pr
+    JOIN public.profiles p ON p.id = pr.player_id
+    WHERE p.is_verified = TRUE
+      AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
+  )
+  SELECT
+    ranked.pos,
+    ranked.pid,
+    ranked.uname,
+    ranked.mval,
+    ranked.pelo,
+    ranked.mp,
+    ranked.w,
+    ranked.l,
+    ranked.d,
+    ranked.g,
+    ranked.a,
+    ranked.s,
+    ranked.mvp
+  FROM ranked
+  WHERE ranked.pid = target_player_id;
 END;
 $function$;
 
@@ -368,7 +491,7 @@ BEGIN
       JOIN public.profiles p ON p.id = psr.player_id
       WHERE psr.season_id = v_season_id
         AND p.is_verified = TRUE
-        AND p.username NOT ILIKE 'inv_%'
+        AND p.username NOT ILIKE 'inv\_%' ESCAPE '\'
     )
     SELECT
       ranked.pos, ranked.pid, ranked.uname, ranked.mval, ranked.pelo,
@@ -401,10 +524,18 @@ BEGIN
 END;
 $function$;
 
+-- 4. Upgrade auth-helper RPCs that read public.profiles as anon (required because
+--    the server runs without SUPABASE_SERVICE_ROLE_KEY and client fallback calls them).
 DO $$
 BEGIN
-  IF to_regprocedure('public.get_player_rank_summary(uuid, text)') IS NOT NULL THEN
-    ALTER FUNCTION public.get_player_rank_summary(uuid, text)
+  IF to_regprocedure('public.check_account_availability(text, text)') IS NOT NULL THEN
+    ALTER FUNCTION public.check_account_availability(text, text)
+      SECURITY DEFINER
+      SET search_path = public, pg_temp;
+  END IF;
+
+  IF to_regprocedure('public.resolve_login_identifier(text)') IS NOT NULL THEN
+    ALTER FUNCTION public.resolve_login_identifier(text)
       SECURITY DEFINER
       SET search_path = public, pg_temp;
   END IF;
@@ -413,4 +544,8 @@ END $$;
 GRANT EXECUTE ON FUNCTION public.get_leaderboard(text, integer) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_leaderboard_v2(text, integer) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_leaderboard_v3(text, text, text, integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_leaderboard_paged(text, integer, integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_player_rank_summary(uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_player_rank_summary_v3(uuid, text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_account_availability(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.resolve_login_identifier(text) TO anon, authenticated;

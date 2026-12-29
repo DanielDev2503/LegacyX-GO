@@ -567,10 +567,16 @@ class UserProfileStore {
       { headers: this.supabaseHeaders(bearerToken) }
     );
     if (res.status === 400) {
-      return fetch(
-        `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,username,display_name,email,role,is_verified,name_changed`,
-        { headers: this.supabaseHeaders(bearerToken) }
-      );
+      const errBody = await res
+        .clone()
+        .text()
+        .catch(() => '');
+      if (/column|does not exist|42703/i.test(errBody)) {
+        return fetch(
+          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,username,display_name,email,role,is_verified,name_changed`,
+          { headers: this.supabaseHeaders(bearerToken) }
+        );
+      }
     }
     return res;
   }

@@ -8,7 +8,7 @@
   import { getGuideContent } from '../../content/editorialContent.js';
   import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
-  import { initAnalytics, trackAnalyticsEvent } from '../../analytics/ga4.js';
+  import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
 
   let {
     slug = 'haxball',
@@ -36,12 +36,14 @@
     tactics: { es: 'Estrategia y posiciones', en: 'Tactics & positions', pt: 'Estratégia e posições' }
   };
 
-  onMount(() => {
-    initAnalytics();
-  });
+  onMount(() => {});
 
   function trackGuidePlay(source: string): void {
-    trackAnalyticsEvent('play_click', { source: `seo_${slug}_${source}`, locale });
+    trackEvent('play_click', {
+      source: `seo_${slug}_${source}`,
+      locale,
+      platform: resolveAnalyticsPlatform()
+    });
   }
 </script>
 

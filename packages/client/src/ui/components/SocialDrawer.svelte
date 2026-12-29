@@ -7,6 +7,7 @@
   import { gameApp } from '../../net/GameApp.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
+  import { resolveAnalyticsPlatform, resolveRoomMode, trackEvent } from '../../analytics/analytics.js';
 
   interface Props {
     onGoCreateAccount?: () => void;
@@ -101,6 +102,12 @@
     }
     const ok = await gameApp.joinRoom(roomId);
     if (ok) {
+      trackEvent('join_room', {
+        mode: resolveRoomMode(room?.maxPlayers ?? 12),
+        is_private: Boolean(room?.isPrivate),
+        stadium: room?.stadium || 'mediano',
+        platform: resolveAnalyticsPlatform()
+      });
       gameUI.navigateTo('IN_GAME');
       gameUI.clearModalStack();
       gameUI.openModal('TEAM_SELECT');
