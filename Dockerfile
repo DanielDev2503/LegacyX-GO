@@ -26,6 +26,7 @@ COPY packages/client ./packages/client
 COPY packages/desktop ./packages/desktop
 COPY scripts ./scripts
 COPY supabase ./supabase
+COPY Dockerfile railway.json ./
 COPY ["video intro", "./video intro"]
 COPY ["musica", "./musica"]
 
