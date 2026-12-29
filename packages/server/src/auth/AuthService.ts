@@ -352,12 +352,29 @@ export function calculateEloDelta(
   return Math.round(kFactor * (actual - expected));
 }
 
+export interface SupabaseHealthCheckResult {
+  ok: boolean;
+  cached: boolean;
+  checkedAt: number;
+  latencyMs: number;
+  status?: number;
+  error?: string;
+}
+
+const DEFAULT_SUPABASE_HEALTH_CACHE_TTL_MS = 20_000;
+const MIN_SUPABASE_HEALTH_CACHE_TTL_MS = 15_000;
+const MAX_SUPABASE_HEALTH_CACHE_TTL_MS = 30_000;
+const DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS = 2_000;
+
 export class AuthService {
   private readonly supabaseUrl: string;
   private readonly apiKey: string;
   private readonly serviceRoleKey: string;
   private readonly tokenSecret: string;
   private readonly superadminIdentifiers: Set<string>;
+  private cachedHealthResult: SupabaseHealthCheckResult | null = null;
+  private cachedHealthExpiresAt: number = 0;
+  private inFlightHealthCheck: Promise<SupabaseHealthCheckResult> | null = null;
 
   constructor() {
     this.supabaseUrl = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
@@ -373,6 +390,109 @@ export class AuthService {
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean)
     );
+  }
+
+  public resetHealthCheckCache(): void {
+    this.cachedHealthResult = null;
+    this.cachedHealthExpiresAt = 0;
+    this.inFlightHealthCheck = null;
+  }
+
+  public async checkSupabaseHealth(options?: {
+    force?: boolean;
+    timeoutMs?: number;
+    cacheTtlMs?: number;
+  }): Promise<SupabaseHealthCheckResult> {
+    const now = Date.now();
+    if (!options?.force && this.cachedHealthResult && now < this.cachedHealthExpiresAt) {
+      return {
+        ...this.cachedHealthResult,
+        cached: true
+      };
+    }
+
+    if (this.inFlightHealthCheck) {
+      return this.inFlightHealthCheck;
+    }
+
+    const envTtl = Number(process.env.SUPABASE_HEALTH_CACHE_TTL_MS);
+    const rawTtl =
+      options?.cacheTtlMs !== undefined
+        ? options.cacheTtlMs
+        : Number.isFinite(envTtl) && envTtl > 0
+          ? envTtl
+          : DEFAULT_SUPABASE_HEALTH_CACHE_TTL_MS;
+    const cacheTtlMs =
+      options?.cacheTtlMs !== undefined
+        ? Math.max(0, Math.floor(rawTtl))
+        : Math.min(MAX_SUPABASE_HEALTH_CACHE_TTL_MS, Math.max(MIN_SUPABASE_HEALTH_CACHE_TTL_MS, Math.floor(rawTtl)));
+
+    const envTimeout = Number(process.env.SUPABASE_HEALTH_TIMEOUT_MS);
+    const timeoutMs = Math.max(
+      100,
+      Math.floor(
+        options?.timeoutMs !== undefined
+          ? options.timeoutMs
+          : Number.isFinite(envTimeout) && envTimeout > 0
+            ? envTimeout
+            : DEFAULT_SUPABASE_HEALTH_TIMEOUT_MS
+      )
+    );
+
+    const task = (async (): Promise<SupabaseHealthCheckResult> => {
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(`${this.supabaseUrl}/auth/v1/health`, {
+          method: 'GET',
+          headers: {
+            apikey: this.apiKey,
+            Accept: 'application/json'
+          },
+          signal: controller.signal
+        });
+        const checkedAt = Date.now();
+        const result: SupabaseHealthCheckResult = res.ok
+          ? {
+              ok: true,
+              cached: false,
+              checkedAt,
+              latencyMs: Math.max(0, checkedAt - startedAt),
+              status: res.status
+            }
+          : {
+              ok: false,
+              cached: false,
+              checkedAt,
+              latencyMs: Math.max(0, checkedAt - startedAt),
+              status: res.status,
+              error: `Supabase health returned HTTP ${res.status}`
+            };
+        this.cachedHealthResult = result;
+        this.cachedHealthExpiresAt = checkedAt + cacheTtlMs;
+        return result;
+      } catch (err: any) {
+        const checkedAt = Date.now();
+        const isAbort = err?.name === 'AbortError';
+        const result: SupabaseHealthCheckResult = {
+          ok: false,
+          cached: false,
+          checkedAt,
+          latencyMs: Math.max(0, checkedAt - startedAt),
+          error: isAbort ? `Supabase health check timed out after ${timeoutMs}ms` : (err?.message || 'Supabase unreachable')
+        };
+        this.cachedHealthResult = result;
+        this.cachedHealthExpiresAt = checkedAt + cacheTtlMs;
+        return result;
+      } finally {
+        clearTimeout(timer);
+        this.inFlightHealthCheck = null;
+      }
+    })();
+
+    this.inFlightHealthCheck = task;
+    return task;
   }
 
   private buildHeaders(bearerToken?: string, useServiceRole: boolean = false): Record<string, string> {

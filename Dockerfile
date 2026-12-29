@@ -52,6 +52,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Instalar tini para manejo correcto de señales (PID 1) y limpieza de procesos zombi
+RUN apk add --no-cache tini
+
 # Copiar manifiestos y dependencias de producción
 COPY package.json package-lock.json* ./
 COPY packages/core/package.json ./packages/core/
@@ -75,4 +78,8 @@ USER node
 
 EXPOSE 8080
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["node", "-e", "const port = process.env.PORT || 8080; fetch(`http://127.0.0.1:${port}/healthz`).then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1));"]
+
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "packages/server/dist/index.js"]

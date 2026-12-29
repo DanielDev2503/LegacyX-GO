@@ -4,8 +4,14 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember } from './signalingServer.js';
-import { authService, isValidUserRole, type LeaderboardCategory, type UserRole } from './auth/AuthService.js';
+import { setupSignalingServer, registry, notifyUserSocket, evictClubChatMember, type SignalingServerOptions } from './signalingServer.js';
+import {
+  authService,
+  isValidUserRole,
+  type LeaderboardCategory,
+  type UserRole,
+  type SupabaseHealthCheckResult
+} from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
 import {
   CANONICAL_ORIGIN,
@@ -273,6 +279,104 @@ function serveMediaWithRange(
 
 const PORT = Number(process.env.PORT) || 8080;
 const MAX_JSON_BODY_BYTES = 256_000;
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 10_000;
+
+export type ServerLifecycleState = 'starting' | 'ready' | 'draining' | 'stopped';
+
+export class ServerLifecycleController {
+  private currentState: ServerLifecycleState = 'starting';
+
+  public get state(): ServerLifecycleState {
+    return this.currentState;
+  }
+
+  public setState(next: ServerLifecycleState): void {
+    this.currentState = next;
+  }
+
+  public markReady(): void {
+    if (this.currentState === 'starting') {
+      this.currentState = 'ready';
+    }
+  }
+
+  public markDraining(): void {
+    if (this.currentState !== 'stopped') {
+      this.currentState = 'draining';
+    }
+  }
+
+  public markStopped(): void {
+    this.currentState = 'stopped';
+  }
+
+  public isAlive(): boolean {
+    return this.currentState !== 'stopped';
+  }
+
+  public isReady(): boolean {
+    return this.currentState === 'ready';
+  }
+
+  public isAcceptingTraffic(): boolean {
+    return this.currentState === 'starting' || this.currentState === 'ready';
+  }
+}
+
+export interface CreateHttpServerOptions {
+  lifecycle?: ServerLifecycleController;
+  checkSupabaseHealth?: () => Promise<SupabaseHealthCheckResult>;
+}
+
+export interface ShutdownOptions {
+  signal?: string;
+  timeoutMs?: number;
+  exitProcess?: boolean;
+  onExit?: (code: number) => void;
+}
+
+export interface ShutdownResult {
+  timedOut: boolean;
+  state: ServerLifecycleState;
+}
+
+export interface StartSignalingServerOptions {
+  shutdownTimeoutMs?: number;
+  signalingOptions?: SignalingServerOptions;
+  httpOptions?: CreateHttpServerOptions;
+  distPath?: string;
+}
+
+const serverLifecycleMap = new WeakMap<http.Server, ServerLifecycleController>();
+
+export function getServerLifecycle(target: http.Server | WebSocketServer): ServerLifecycleController | undefined {
+  if ((target as any)?.lifecycle instanceof ServerLifecycleController) {
+    return (target as any).lifecycle as ServerLifecycleController;
+  }
+  const httpServer = (target as any)?.httpServer instanceof http.Server
+    ? ((target as any).httpServer as http.Server)
+    : (target as http.Server);
+  return serverLifecycleMap.get(httpServer);
+}
+
+function hasClientAssets(distPath: string): boolean {
+  try {
+    return fs.existsSync(path.join(path.resolve(distPath), 'index.html'));
+  } catch {
+    return false;
+  }
+}
+
+function resolveShutdownTimeoutMs(overrideMs?: number): number {
+  if (overrideMs !== undefined && Number.isFinite(overrideMs) && overrideMs > 0) {
+    return Math.floor(overrideMs);
+  }
+  const envVal = Number(process.env.SHUTDOWN_TIMEOUT_MS);
+  if (Number.isFinite(envVal) && envVal > 0) {
+    return Math.floor(envVal);
+  }
+  return DEFAULT_SHUTDOWN_TIMEOUT_MS;
+}
 
 class PayloadTooLargeError extends Error {
   readonly statusCode = 413;
@@ -389,8 +493,14 @@ function sendJson(
   res.end(JSON.stringify(body), onFinish);
 }
 
-export function createHttpServer(distPath: string = clientDistPath): http.Server {
-  return http.createServer(async (req, res) => {
+export function createHttpServer(
+  distPath: string = clientDistPath,
+  options?: CreateHttpServerOptions
+): http.Server {
+  const lifecycle = options?.lifecycle ?? new ServerLifecycleController();
+  const checkSupabase = options?.checkSupabaseHealth ?? (() => authService.checkSupabaseHealth());
+
+  const server = http.createServer(async (req, res) => {
     if (!req.url) {
       res.writeHead(400);
       return res.end('Bad Request');
@@ -406,7 +516,89 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
       return res.end();
     }
 
-    if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    } catch {
+      res.writeHead(400);
+      return res.end('Bad Request');
+    }
+
+    // Fast liveness probe: does not call external services
+    if (parsedUrl.pathname === '/healthz') {
+      if (lifecycle.isAlive()) {
+        return sendJson(
+          res,
+          200,
+          { status: 'ok', state: lifecycle.state, time: Date.now() },
+          { 'Cache-Control': 'no-store' }
+        );
+      }
+      return sendJson(
+        res,
+        503,
+        { status: 'stopped', state: lifecycle.state, time: Date.now() },
+        { 'Cache-Control': 'no-store', Connection: 'close' }
+      );
+    }
+
+    // Readiness probes: require ready state, listening HTTP server, client assets, and cached Supabase reachability
+    if (parsedUrl.pathname === '/readyz' || parsedUrl.pathname === '/api/health') {
+      const listening = server.listening;
+      const clientAssets = hasClientAssets(distPath);
+      if (!lifecycle.isReady()) {
+        return sendJson(
+          res,
+          503,
+          {
+            status: 'not_ready',
+            state: lifecycle.state,
+            checks: {
+              listening,
+              clientAssets,
+              supabase: { ok: false, skipped: true }
+            },
+            time: Date.now()
+          },
+          {
+            'Cache-Control': 'no-store',
+            ...(lifecycle.state === 'draining' || lifecycle.state === 'stopped' ? { Connection: 'close' } : {})
+          }
+        );
+      }
+
+      const supabase = await checkSupabase();
+      const readyNow = lifecycle.isReady() && server.listening && clientAssets && supabase.ok;
+      return sendJson(
+        res,
+        readyNow ? 200 : 503,
+        {
+          status: readyNow ? 'ok' : 'not_ready',
+          state: lifecycle.state,
+          checks: {
+            listening: server.listening,
+            clientAssets,
+            supabase
+          },
+          time: Date.now()
+        },
+        {
+          'Cache-Control': 'no-store',
+          ...(!lifecycle.isAcceptingTraffic() ? { Connection: 'close' } : {})
+        }
+      );
+    }
+
+    if (!lifecycle.isAcceptingTraffic()) {
+      return sendJson(
+        res,
+        503,
+        { success: false, status: lifecycle.state, error: 'Server is shutting down' },
+        { 'Cache-Control': 'no-store', Connection: 'close' }
+      );
+    }
+
+    if (req.method === 'OPTIONS' && parsedUrl.pathname.startsWith('/api/')) {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -414,12 +606,6 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
       });
       return res.end();
     }
-
-    if (req.url === '/healthz' || req.url === '/api/health') {
-      return sendJson(res, 200, { status: 'ok', time: Date.now() });
-    }
-
-    const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
     // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
     if (parsedUrl.pathname.startsWith('/api/')) {
@@ -916,16 +1102,55 @@ export function createHttpServer(distPath: string = clientDistPath): http.Server
       sendCompressed(req, res, isUnknownRoute ? 404 : 200, headers, data, ext, cacheKey);
     });
   });
+
+  serverLifecycleMap.set(server, lifecycle);
+  server.on('listening', () => {
+    lifecycle.markReady();
+  });
+  server.on('close', () => {
+    lifecycle.markStopped();
+  });
+
+  return server;
 }
 
-export function startSignalingServer(port: number = PORT, customHttpServer?: http.Server): WebSocketServer {
-  const server = customHttpServer || createHttpServer();
-  const wss = new WebSocketServer({ server });
+export function startSignalingServer(
+  port: number = PORT,
+  customHttpServer?: http.Server,
+  options?: StartSignalingServerOptions
+): WebSocketServer {
+  const server = customHttpServer || createHttpServer(options?.distPath ?? clientDistPath, options?.httpOptions);
+  let lifecycle = serverLifecycleMap.get(server);
+  if (!lifecycle) {
+    lifecycle = new ServerLifecycleController();
+    serverLifecycleMap.set(server, lifecycle);
+    server.on('listening', () => {
+      lifecycle!.markReady();
+    });
+    server.on('close', () => {
+      lifecycle!.markStopped();
+    });
+  }
+  if (server.listening) {
+    lifecycle.markReady();
+  }
+
+  const wss = new WebSocketServer({
+    server,
+    verifyClient: (_info, cb) => {
+      if (!lifecycle!.isAcceptingTraffic()) {
+        cb(false, 503, 'Server is shutting down');
+        return;
+      }
+      cb(true);
+    }
+  });
 
   if (!server.listening) {
     server.listen(port, '0.0.0.0', () => {
+      lifecycle!.markReady();
       console.log(`[LegacyX-GO Server] HTTP & WebSockets escuchando en puerto ${port}`);
-      console.log(`[LegacyX-GO Server] Sirviendo frontend desde: ${clientDistPath}`);
+      console.log(`[LegacyX-GO Server] Sirviendo frontend desde: ${options?.distPath ?? clientDistPath}`);
     });
   }
 
@@ -939,10 +1164,122 @@ export function startSignalingServer(port: number = PORT, customHttpServer?: htt
     return originalClose(cb);
   };
   (wss as any).httpServer = server;
+  (wss as any).lifecycle = lifecycle;
 
-  setupSignalingServer(wss);
+  const signaling = setupSignalingServer(wss, options?.signalingOptions);
+
+  let activeShutdownPromise: Promise<ShutdownResult> | null = null;
+  const shutdown = (shutdownOpts?: ShutdownOptions): Promise<ShutdownResult> => {
+    if (activeShutdownPromise) {
+      return activeShutdownPromise;
+    }
+
+    const timeoutMs = resolveShutdownTimeoutMs(shutdownOpts?.timeoutMs ?? options?.shutdownTimeoutMs);
+    const signalLabel = shutdownOpts?.signal ?? 'MANUAL';
+    const exitProcess = shutdownOpts?.exitProcess ?? false;
+    const onExit = shutdownOpts?.onExit ?? ((code: number) => process.exit(code));
+
+    lifecycle!.markDraining();
+    console.log(`[LegacyX-GO Server] Señal de apagado (${signalLabel}) recibida. Drenando conexiones (timeout ${timeoutMs}ms)...`);
+
+    activeShutdownPromise = new Promise<ShutdownResult>((resolve) => {
+      let settled = false;
+
+      const finalize = (timedOut: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(forceTimer);
+        lifecycle!.markStopped();
+        resolve({ timedOut, state: lifecycle!.state });
+        if (exitProcess) {
+          onExit(timedOut ? 1 : 0);
+        }
+      };
+
+      const forceTimer = setTimeout(() => {
+        console.error(`[LegacyX-GO Server] Tiempo de apagado (${timeoutMs}ms) excedido. Forzando salida.`);
+        for (const client of wss.clients) {
+          try {
+            client.terminate();
+          } catch {
+            // Ignore terminate errors
+          }
+        }
+        try {
+          (server as any).closeAllConnections?.();
+        } catch {
+          // Ignore
+        }
+        try {
+          originalClose();
+        } catch {
+          // Ignore
+        }
+        try {
+          if (server.listening) {
+            server.close();
+          }
+        } catch {
+          // Ignore
+        }
+        finalize(true);
+      }, timeoutMs);
+      if (typeof forceTimer.unref === 'function') {
+        forceTimer.unref();
+      }
+
+      (async () => {
+        try {
+          await signaling.drainForShutdown();
+
+          await new Promise<void>((resWss) => {
+            try {
+              originalClose(() => resWss());
+            } catch {
+              resWss();
+            }
+          });
+
+          await new Promise<void>((resHttp) => {
+            if (!server.listening) {
+              resHttp();
+              return;
+            }
+            try {
+              server.close(() => resHttp());
+              (server as any).closeIdleConnections?.();
+            } catch {
+              resHttp();
+            }
+          });
+
+          finalize(false);
+        } catch (err) {
+          console.error('[LegacyX-GO Server] Error durante el cierre ordenado:', err);
+          finalize(true);
+        }
+      })();
+    });
+
+    return activeShutdownPromise;
+  };
+
+  (wss as any).shutdown = shutdown;
 
   return wss;
+}
+
+export function shutdownSignalingServer(
+  wss: WebSocketServer,
+  options?: ShutdownOptions
+): Promise<ShutdownResult> {
+  const shutdownFn = (wss as any)?.shutdown as ((opts?: ShutdownOptions) => Promise<ShutdownResult>) | undefined;
+  if (typeof shutdownFn === 'function') {
+    return shutdownFn(options);
+  }
+  return new Promise<ShutdownResult>((resolve) => {
+    wss.close(() => resolve({ timedOut: false, state: 'stopped' }));
+  });
 }
 
 export { registry };
@@ -963,7 +1300,8 @@ export {
   type LeaderboardCategory,
   type LeaderboardEntry,
   type RankedMatchReportInput,
-  type RankedMatchValidationResult
+  type RankedMatchValidationResult,
+  type SupabaseHealthCheckResult
 } from './auth/AuthService.js';
 export { MAX_ROOM_PLAYERS } from './rooms/RoomRegistry.js';
 export {
@@ -1015,5 +1353,12 @@ const isDirectExecution = process.argv[1] && (
 );
 
 if (isDirectExecution) {
-  startSignalingServer();
+  const wss = startSignalingServer();
+
+  const handleShutdownSignal = (signal: NodeJS.Signals) => {
+    void shutdownSignalingServer(wss, { signal, exitProcess: true });
+  };
+
+  process.on('SIGINT', () => handleShutdownSignal('SIGINT'));
+  process.on('SIGTERM', () => handleShutdownSignal('SIGTERM'));
 }

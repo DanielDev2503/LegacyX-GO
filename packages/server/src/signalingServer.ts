@@ -350,6 +350,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
   const hostGraceMs = Math.max(50, options?.hostGraceMs ?? DEFAULT_HOST_GRACE_MS);
   const heartbeatIntervalMs = Math.max(50, options?.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
   const hostGraceTimers = new Map<string, NodeJS.Timeout>();
+  const activeRankedAborts = new Set<Promise<unknown>>();
+  let isShuttingDown = false;
 
   function clearHostGraceTimer(roomId: string): void {
     const t = hostGraceTimers.get(roomId);
@@ -632,18 +634,29 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     hostUserId?: string;
     hostAccessToken?: string;
     stadiumId: string;
-  }): void {
+  }): Promise<unknown> | null {
     if (room.roomType === 'ranked' && room.activeMatchToken && room.hostUserId) {
       const tokenToAbort = room.activeMatchToken;
       room.activeMatchToken = null;
       room.activeMatchParticipantUserIds?.clear();
-      void authService.abortRankedMatch({
-        matchToken: tokenToAbort,
-        hostUserId: room.hostUserId,
-        stadiumId: room.stadiumId,
-        accessToken: room.hostAccessToken
-      });
+      const abortPromise = Promise.resolve(
+        authService.abortRankedMatch({
+          matchToken: tokenToAbort,
+          hostUserId: room.hostUserId,
+          stadiumId: room.stadiumId,
+          accessToken: room.hostAccessToken
+        })
+      )
+        .catch((err) => {
+          console.warn('[SignalingServer] Error aborting ranked match:', err);
+        })
+        .finally(() => {
+          activeRankedAborts.delete(abortPromise);
+        });
+      activeRankedAborts.add(abortPromise);
+      return abortPromise;
     }
+    return null;
   }
 
   function handlePeerLeave(
@@ -2538,11 +2551,58 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
 
-      handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
-      registry.purgeInactiveRooms(new Set(peerSockets.keys()));
-      broadcastRoomList();
+      if (!isShuttingDown) {
+        handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });
+        registry.purgeInactiveRooms(new Set(peerSockets.keys()));
+        broadcastRoomList();
+      }
     });
   });
+
+  async function drainForShutdown(): Promise<void> {
+    isShuttingDown = true;
+
+    for (const timer of hostGraceTimers.values()) {
+      clearTimeout(timer);
+    }
+    hostGraceTimers.clear();
+
+    for (const entry of pendingPingProbes.values()) {
+      clearTimeout(entry.timer);
+    }
+    pendingPingProbes.clear();
+
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        send(client, {
+          type: 'SERVER_SHUTDOWN',
+          code: 'SERVER_SHUTDOWN',
+          reason: 'server_shutdown',
+          message: 'El servidor se está reiniciando. Por favor reconecta en unos segundos.'
+        });
+      }
+    }
+
+    const rooms = registry.getAllRooms();
+    for (const room of rooms) {
+      maybeAbortRankedRoomMatch(room);
+      registry.deleteRoom(room.id);
+    }
+
+    if (activeRankedAborts.size > 0) {
+      await Promise.allSettled([...activeRankedAborts]);
+    }
+
+    for (const client of wss.clients) {
+      try {
+        if (client.readyState === WebSocket.OPEN || client.readyState === WebSocket.CONNECTING) {
+          client.close(1001, 'Server shutting down');
+        }
+      } catch {
+        // Ignore close errors
+      }
+    }
+  }
 
   return {
     registry,
@@ -2550,7 +2610,8 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     getRealOnlineCount,
     globalChat,
     socialService,
-    evictClubChatMember: evictClubChatMemberLocal
+    evictClubChatMember: evictClubChatMemberLocal,
+    drainForShutdown
   };
 }
 
