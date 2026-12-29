@@ -5,15 +5,17 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspaces --if-present",
+    "dev": "concurrently --kill-others-on-fail --names server,client --prefix-colors cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "npm run dev -w @legacyx/client",
     "dev:server": "npm run dev -w @legacyx/server",
     "build": "npm run build -w @legacyx/core && npm run build -w @legacyx/server && npm run build -w @legacyx/client --if-present",
     "android:builds": "node scripts/build-android-packages.mjs",
-    "check": "npm run build -w @legacyx/core && npm run check --workspaces --if-present",
-    "test": "npm run build -w @legacyx/core && npm run test --workspaces --if-present"
+    "db:types": "node scripts/generate-supabase-types.mjs",
+    "check": "npm run check --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "svelte": "^5.57.2",
     "typescript": "^5.4.0",
     "vitest": "^5.0.5"

@@ -5,6 +5,18 @@
  */
 
 import { gameUI, type BallSkinType, type TeamKitConfig } from './gameUI.svelte.js';
+import {
+  callTypedRpc,
+  selectFromTable,
+  insertIntoTable,
+  updateTable,
+  deleteFromTable,
+  fetchProfileRowWithFallback,
+  type Json,
+  type PostgrestRequestConfig,
+  type ProfileSelectedRow,
+  type TableRow
+} from '@legacyx/core';
 import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
@@ -410,6 +422,17 @@ class UserProfileStore {
     return this.supabaseUrl;
   }
 
+  public hasSupabaseConfig(): boolean {
+    return Boolean(this.supabaseUrl && this.supabaseKey);
+  }
+
+  public getSupabaseConfig(token?: string | null): PostgrestRequestConfig {
+    return {
+      supabaseUrl: this.supabaseUrl,
+      headers: this.supabaseHeaders(token)
+    };
+  }
+
   public loginWithGoogle(): void {
     if (typeof window === 'undefined') return;
     let isNative = false;
@@ -445,25 +468,27 @@ class UserProfileStore {
     const userId = userData?.id;
     if (!userId) return false;
 
-    let profile: any = null;
+    let profile: ProfileSelectedRow | null = null;
     for (let attempt = 0; attempt < 4; attempt++) {
       const pRes = await this.fetchOwnProfileRow(userId, accessToken);
-      if (pRes.ok) {
-        const rows = await pRes.json();
-        profile = Array.isArray(rows) ? rows[0] : null;
-        if (profile) break;
+      if (pRes.ok && pRes.data) {
+        profile = pRes.data;
+        break;
       }
       await new Promise((r) => setTimeout(r, 250));
     }
 
     if (!profile) return false;
 
-    const rankRes = await fetch(
-      `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodeURIComponent(userId)}&select=*`,
-      { headers: this.supabaseHeaders(accessToken) }
+    const rankRes = await selectFromTable(
+      this.getSupabaseConfig(accessToken),
+      'player_rankings',
+      {
+        filter: `player_id=eq.${encodeURIComponent(userId)}`,
+        select: '*'
+      }
     );
-    const ranks = rankRes.ok ? await rankRes.json() : [];
-    const ranking = Array.isArray(ranks) ? ranks[0] : {};
+    const ranking = rankRes.ok && rankRes.data?.[0] ? rankRes.data[0] : {};
 
     this.applyServerProfilePayload({
       profile,
@@ -564,26 +589,10 @@ class UserProfileStore {
     };
   }
 
-  private async fetchOwnProfileRow(userId: string, bearerToken: string): Promise<Response> {
-    const ext =
-      'id,username,display_name,email,role,is_verified,name_changed,avatar_url,avatar_preset_id,avatar_updated_at,xp,level,prestige,coins,equipped_frame_id,equipped_tag_id,equipped_turbo_id,equipped_magnus_id,equipped_explosion_id,equipped_ball_id,equipped_pitch_id,allow_dm_from,local_kit,visitor_kit';
-    const res = await fetch(
-      `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=${ext}`,
-      { headers: this.supabaseHeaders(bearerToken) }
-    );
-    if (res.status === 400) {
-      const errBody = await res
-        .clone()
-        .text()
-        .catch(() => '');
-      if (/column|does not exist|42703/i.test(errBody)) {
-        return fetch(
-          `${this.supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=id,username,display_name,email,role,is_verified,name_changed`,
-          { headers: this.supabaseHeaders(bearerToken) }
-        );
-      }
-    }
-    return res;
+  private async fetchOwnProfileRow(userId: string, bearerToken: string) {
+    return fetchProfileRowWithFallback(this.getSupabaseConfig(bearerToken), userId, {
+      checkColumnErrorBody: true
+    });
   }
 
   public setCoinsBalance(nextCoins: number): void {
@@ -807,21 +816,21 @@ class UserProfileStore {
       }
       if (!pRes.ok) return false;
 
-      const rows = await pRes.json().catch(() => null);
-      const profile = Array.isArray(rows) ? rows[0] : null;
+      const profile = pRes.data;
       if (!profile || !profile.id) return false;
 
-      let ranking: any = undefined;
+      let ranking: TableRow<'player_rankings'> | undefined = undefined;
       try {
-        const rankRes = await fetch(
-          `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodeURIComponent(this.id!)}&select=*`,
-          { headers: this.supabaseHeaders(token) }
-        );
-        if (rankRes.ok) {
-          const rankRows = await rankRes.json().catch(() => []);
-          if (Array.isArray(rankRows) && rankRows[0]) {
-            ranking = rankRows[0];
+        const rankRes = await selectFromTable(
+          this.getSupabaseConfig(token),
+          'player_rankings',
+          {
+            filter: `player_id=eq.${encodeURIComponent(this.id!)}`,
+            select: '*'
           }
+        );
+        if (rankRes.ok && rankRes.data?.[0]) {
+          ranking = rankRes.data[0];
         }
       } catch {
         // Mantener ranking actual si falla consulta auxiliar
@@ -1139,14 +1148,13 @@ class UserProfileStore {
       }
 
       // Fallback directo contra Supabase Auth + RPC check_account_availability
-      const availRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/check_account_availability`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(),
-        body: JSON.stringify({ p_username: cleanUsername, p_email: cleanEmail })
-      });
-      if (availRes.ok) {
-        const avail = await availRes.json();
-        const row = Array.isArray(avail) ? avail[0] : avail;
+      const availRes = await callTypedRpc(
+        this.getSupabaseConfig(),
+        'check_account_availability',
+        { p_username: cleanUsername, p_email: cleanEmail }
+      );
+      if (availRes.ok && availRes.data) {
+        const row = Array.isArray(availRes.data) ? availRes.data[0] : availRes.data;
         if (row?.username_taken) {
           this.authError = 'Ese nombre de usuario ya está en uso.';
           return { ok: false, error: this.authError };
@@ -1250,10 +1258,9 @@ class UserProfileStore {
           const supVerifyData = await supVerifyRes.json();
           supSessionToken = supVerifyData?.access_token || null;
           // Sincronizar en profiles para que verify_account_code complete el registro
-          await fetch(`${this.supabaseUrl}/rest/v1/rpc/refresh_verification_code`, {
-            method: 'POST',
-            headers: this.supabaseHeaders(),
-            body: JSON.stringify({ p_email: cleanEmail, p_new_code: cleanCode })
+          await callTypedRpc(this.getSupabaseConfig(), 'refresh_verification_code', {
+            p_email: cleanEmail,
+            p_new_code: cleanCode
           });
         }
       } catch (err) {
@@ -1261,15 +1268,16 @@ class UserProfileStore {
       }
 
       // 2. Fallback / validación contra Supabase RPC verify_account_code + token login
-      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/verify_account_code`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(),
-        body: JSON.stringify({ p_email: cleanEmail, p_code: cleanCode })
+      const rpcRes = await callTypedRpc(this.getSupabaseConfig(), 'verify_account_code', {
+        p_email: cleanEmail,
+        p_code: cleanCode
       });
-      const rpcData = await rpcRes.json();
-      const verifyRow = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      const verifyRow = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
       if (!rpcRes.ok || !verifyRow?.success) {
-        this.authError = verifyRow?.message || 'Código de verificación inválido o expirado.';
+        this.authError =
+          verifyRow?.error ||
+          verifyRow?.message ||
+          'Código de verificación inválido o expirado.';
         return { ok: false, error: this.authError ?? undefined };
       }
 
@@ -1339,10 +1347,9 @@ class UserProfileStore {
       }
 
       const newCode = String(Math.floor(100000 + Math.random() * 900000));
-      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/refresh_verification_code`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(),
-        body: JSON.stringify({ p_email: cleanEmail, p_new_code: newCode })
+      const rpcRes = await callTypedRpc(this.getSupabaseConfig(), 'refresh_verification_code', {
+        p_email: cleanEmail,
+        p_new_code: newCode
       });
       if (!rpcRes.ok && !supResendOk) {
         this.authError = 'No se pudo regenerar el código.';
@@ -1400,17 +1407,13 @@ class UserProfileStore {
       // Fallback directo contra Supabase Auth + PostgREST
       let loginEmail = cleanId.toLowerCase();
       if (!cleanId.includes('@')) {
-        const resolveRes = await fetch(
-          `${this.supabaseUrl}/rest/v1/rpc/resolve_login_identifier`,
-          {
-            method: 'POST',
-            headers: this.supabaseHeaders(),
-            body: JSON.stringify({ p_identifier: cleanId })
-          }
+        const resolveRes = await callTypedRpc(
+          this.getSupabaseConfig(),
+          'resolve_login_identifier',
+          { p_identifier: cleanId }
         );
-        if (resolveRes.ok) {
-          const rows = await resolveRes.json();
-          const first = Array.isArray(rows) ? rows[0] : rows;
+        if (resolveRes.ok && resolveRes.data) {
+          const first = Array.isArray(resolveRes.data) ? resolveRes.data[0] : resolveRes.data;
           if (!first?.email) {
             this.authError = 'Usuario o contraseña incorrectos.';
             return { ok: false, error: this.authError };
@@ -1443,26 +1446,28 @@ class UserProfileStore {
       const userId = tokenData.user?.id;
       const accessToken = tokenData.access_token as string;
       const profileRes = await this.fetchOwnProfileRow(userId, accessToken);
-      const profileRows = await profileRes.json();
-      const profile = Array.isArray(profileRows) ? profileRows[0] : null;
+      const profile = profileRes.data;
       if (!profile) {
         this.authError = 'No se encontró el perfil asociado a esta cuenta.';
         return { ok: false, error: this.authError };
       }
       if (!profile.is_verified) {
-        this.pendingVerificationEmail = profile.email;
+        this.pendingVerificationEmail = profile.email ?? loginEmail;
         this.pendingPasswordCache = password;
         this.gatekeeperTab = 'verify';
         this.authNotice = 'Verifica tu cuenta ingresando el código de 6 dígitos.';
         return { ok: false, needsVerification: true };
       }
 
-      const rankRes = await fetch(
-        `${this.supabaseUrl}/rest/v1/player_rankings?player_id=eq.${encodeURIComponent(userId)}&select=*`,
-        { headers: this.supabaseHeaders(accessToken) }
+      const rankRes = await selectFromTable(
+        this.getSupabaseConfig(accessToken),
+        'player_rankings',
+        {
+          filter: `player_id=eq.${encodeURIComponent(userId)}`,
+          select: '*'
+        }
       );
-      const rankRows = await rankRes.json();
-      const ranking = Array.isArray(rankRows) ? rankRows[0] : {};
+      const ranking = rankRes.ok && rankRes.data?.[0] ? rankRes.data[0] : {};
 
       this.applyServerProfilePayload({
         profile,
@@ -1597,18 +1602,18 @@ class UserProfileStore {
         }
 
         // Fallback paralelo directo contra Supabase RPC (leaderboard + personal rank simultáneos)
-        const leaderboardPromise = fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard_v2`, {
-          method: 'POST',
-          headers: this.supabaseHeaders(this.jwt),
-          body: JSON.stringify({ category, limit_count: 50 })
-        }).then(async (res) => {
-          if (res.ok) return res.json();
-          const legacyRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard`, {
-            method: 'POST',
-            headers: this.supabaseHeaders(this.jwt),
-            body: JSON.stringify({ category, limit_count: 50 })
-          });
-          return legacyRes.ok ? legacyRes.json() : null;
+        const leaderboardPromise = callTypedRpc(
+          this.getSupabaseConfig(this.jwt),
+          'get_leaderboard_v2',
+          { category, limit_count: 50 }
+        ).then(async (res) => {
+          if (res.ok && res.data) return res.data;
+          const legacyRes = await callTypedRpc(
+            this.getSupabaseConfig(this.jwt),
+            'get_leaderboard',
+            { category, limit_count: 50 }
+          );
+          return legacyRes.ok ? legacyRes.data : null;
         });
 
         const personalPromise =
@@ -1689,15 +1694,18 @@ class UserProfileStore {
     const playerId = this.id;
     const task = (async () => {
       try {
-        const pRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/get_player_rank_summary`, {
-          method: 'POST',
-          headers: this.supabaseHeaders(this.jwt),
-          body: JSON.stringify({ p_player_id: playerId, p_category: category })
-        });
-        if (pRes.ok) {
-          const pRows = await pRes.json();
-          const pRow = Array.isArray(pRows) ? pRows[0] : pRows;
-          const pos = Number(pRow?.rank_position ?? pRow?.position ?? 0);
+        const pRes = await callTypedRpc(
+          this.getSupabaseConfig(this.jwt),
+          'get_player_rank_summary',
+          { target_player_id: playerId, category }
+        );
+        if (pRes.ok && pRes.data) {
+          const pRow = Array.isArray(pRes.data) ? pRes.data[0] : pRes.data;
+          const legacyRankPos =
+            pRow && 'rank_position' in pRow
+              ? (pRow as { rank_position?: number }).rank_position
+              : undefined;
+          const pos = Number(legacyRankPos ?? pRow?.position ?? 0);
           if (pRow && pos > 0) {
             const summary: PersonalRankSummary = {
               position: pos,
@@ -1837,29 +1845,29 @@ class UserProfileStore {
           }
         }
 
-        const lbPromise = fetch(`${this.supabaseUrl}/rest/v1/rpc/get_leaderboard_v3`, {
-          method: 'POST',
-          headers: this.supabaseHeaders(this.jwt),
-          body: JSON.stringify({
+        const lbPromise = callTypedRpc(
+          this.getSupabaseConfig(this.jwt),
+          'get_leaderboard_v3',
+          {
             p_category: category,
             p_scope: 'season',
             p_season_id: this.activeSeasonId,
             p_limit: 50
-          })
-        }).then((r) => (r.ok ? r.json() : null));
+          }
+        ).then((r) => (r.ok ? r.data : null));
 
         const prPromise =
           this.isAuthenticated && this.id
-            ? fetch(`${this.supabaseUrl}/rest/v1/rpc/get_player_rank_summary_v3`, {
-                method: 'POST',
-                headers: this.supabaseHeaders(this.jwt),
-                body: JSON.stringify({
-                  p_player_id: this.id,
+            ? callTypedRpc(
+                this.getSupabaseConfig(this.jwt),
+                'get_player_rank_summary_v3',
+                {
+                  p_target_player_id: this.id,
                   p_category: category,
                   p_scope: 'season',
                   p_season_id: this.activeSeasonId
-                })
-              }).then((r) => (r.ok ? r.json() : null))
+                }
+              ).then((r) => (r.ok ? r.data : null))
             : Promise.resolve(null);
 
         const [rows, prData] = await Promise.all([lbPromise, prPromise]);
@@ -1876,9 +1884,14 @@ class UserProfileStore {
           this.seasonLeaderboardFetchedAt[category] = Date.now();
         }
         const prRow = Array.isArray(prData) ? prData[0] : prData;
-        if (prRow && Number(prRow?.rank_position ?? prRow?.position ?? 0) > 0) {
+        const prLegacyPos =
+          prRow && 'rank_position' in prRow
+            ? (prRow as { rank_position?: number }).rank_position
+            : undefined;
+        const prPos = Number(prLegacyPos ?? prRow?.position ?? 0);
+        if (prRow && prPos > 0) {
           this.personalSeasonRankByCategory[category] = {
-            position: Number(prRow.rank_position ?? prRow.position),
+            position: prPos,
             elo: Number(prRow.elo ?? 1000),
             goals: Number(prRow.goals ?? 0),
             assists: Number(prRow.assists ?? 0),
@@ -1930,10 +1943,8 @@ class UserProfileStore {
     this.authError = null;
 
     const invokeRpc = async (bearerToken: string) =>
-      fetch(`${this.supabaseUrl}/rest/v1/rpc/change_username_once`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(bearerToken),
-        body: JSON.stringify({ p_new_username: clean })
+      callTypedRpc(this.getSupabaseConfig(bearerToken), 'change_username_once', {
+        p_new_username: clean
       });
 
     let res = await invokeRpc(token);
@@ -1948,12 +1959,11 @@ class UserProfileStore {
       res = await invokeRpc(token);
     }
 
-    const raw = await res.json().catch(() => null);
-    const result = Array.isArray(raw) ? raw[0] : raw;
+    const result = Array.isArray(res.data) ? res.data[0] : res.data;
 
     if (!res.ok) {
       const msg = String(
-        result?.error || result?.message || 'Error al actualizar el nombre en el servidor.'
+        result?.error || res.errorMessage || 'Error al actualizar el nombre en el servidor.'
       );
       this.authError = msg;
       throw new Error(msg);
@@ -1961,7 +1971,7 @@ class UserProfileStore {
 
     if (!result || result.success !== true) {
       const msg = String(
-        result?.error || result?.message || 'No se pudo actualizar el nombre de usuario.'
+        result?.error || 'No se pudo actualizar el nombre de usuario.'
       );
       this.authError = msg;
       throw new Error(msg);
@@ -1995,13 +2005,16 @@ class UserProfileStore {
     }
     this.isLoadingReplays = true;
     try {
-      const res = await fetch(
-        `${this.supabaseUrl}/rest/v1/user_replays?user_id=eq.${encodeURIComponent(this.id)}&order=created_at.desc`,
-        { headers: this.supabaseHeaders(token) }
+      const res = await selectFromTable(
+        this.getSupabaseConfig(token),
+        'user_replays',
+        {
+          filter: `user_id=eq.${encodeURIComponent(this.id)}`,
+          order: 'created_at.desc'
+        }
       );
-      if (res.ok) {
-        const rows: UserReplayRow[] = await res.json();
-        this.userReplays = Array.isArray(rows) ? rows : [];
+      if (res.ok && res.data) {
+        this.userReplays = res.data as UserReplayRow[];
         return this.userReplays;
       }
       return [];
@@ -2079,14 +2092,12 @@ class UserProfileStore {
       file_size_bytes: compressed.byteLength
     };
 
-    const dbRes = await fetch(`${this.supabaseUrl}/rest/v1/user_replays`, {
-      method: 'POST',
-      headers: {
-        ...this.supabaseHeaders(activeToken),
-        Prefer: 'return=representation'
-      },
-      body: JSON.stringify(rowPayload)
-    });
+    const dbRes = await insertIntoTable(
+      this.getSupabaseConfig(activeToken),
+      'user_replays',
+      rowPayload,
+      { prefer: 'return=representation' }
+    );
 
     if (!dbRes.ok) {
       // Limpiar objeto huérfano en Storage si falló el registro en DB
@@ -2097,12 +2108,12 @@ class UserProfileStore {
           Authorization: `Bearer ${activeToken}`
         }
       }).catch(() => {});
-      const err = await dbRes.json().catch(() => ({}));
-      throw new Error(err.message || 'Error al registrar la repetición en la base de datos.');
+      throw new Error(
+        dbRes.errorMessage || 'Error al registrar la repetición en la base de datos.'
+      );
     }
 
-    const insertedRows: UserReplayRow[] = await dbRes.json();
-    const inserted = insertedRows[0]!;
+    const inserted = (dbRes.data?.[0] ?? null) as UserReplayRow;
     await this.fetchUserReplays();
     return inserted;
   }
@@ -2137,10 +2148,11 @@ class UserProfileStore {
           Authorization: `Bearer ${token}`
         }
       });
-      await fetch(`${this.supabaseUrl}/rest/v1/user_replays?id=eq.${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: this.supabaseHeaders(token)
-      });
+      await deleteFromTable(
+        this.getSupabaseConfig(token),
+        'user_replays',
+        `id=eq.${encodeURIComponent(id)}`
+      );
     } finally {
       this.userReplays = this.userReplays.filter((r) => r.id !== id);
     }
@@ -2151,14 +2163,13 @@ class UserProfileStore {
     if (!token) return;
     const clean = newName.trim().slice(0, 60);
     if (!clean) return;
-    const res = await fetch(`${this.supabaseUrl}/rest/v1/user_replays?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: {
-        ...this.supabaseHeaders(token),
-        Prefer: 'return=representation'
-      },
-      body: JSON.stringify({ name: clean })
-    });
+    const res = await updateTable(
+      this.getSupabaseConfig(token),
+      'user_replays',
+      `id=eq.${encodeURIComponent(id)}`,
+      { name: clean },
+      { prefer: 'return=representation' }
+    );
     if (res.ok) {
       const item = this.userReplays.find((r) => r.id === id);
       if (item) item.name = clean;
@@ -2184,11 +2195,11 @@ class UserProfileStore {
         replaysToRemove.map((r) => this.deleteUserReplay(r.id, r.storage_path))
       );
 
-      let rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/delete_own_account`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(token),
-        body: JSON.stringify({})
-      });
+      let rpcRes = await callTypedRpc(
+        this.getSupabaseConfig(token),
+        'delete_own_account',
+        {}
+      );
 
       if (rpcRes.status === 401) {
         const refreshed = await this.ensureValidAccessToken(true);
@@ -2196,16 +2207,15 @@ class UserProfileStore {
           return { ok: false, error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
         }
         token = refreshed;
-        rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/delete_own_account`, {
-          method: 'POST',
-          headers: this.supabaseHeaders(token),
-          body: JSON.stringify({})
-        });
+        rpcRes = await callTypedRpc(
+          this.getSupabaseConfig(token),
+          'delete_own_account',
+          {}
+        );
       }
 
       if (rpcRes.ok) {
-        const raw = await rpcRes.json().catch(() => null);
-        const result = Array.isArray(raw) ? raw[0] : raw;
+        const result = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
         if (result && result.success === false) {
           return { ok: false, error: String(result.error || 'No se pudo eliminar la cuenta.') };
         }
@@ -2268,42 +2278,43 @@ class UserProfileStore {
     if (!token) return;
 
     try {
+      const config = this.getSupabaseConfig(token);
       const [invRes, progRes, achRes] = await Promise.all([
-        fetch(
-          `${this.supabaseUrl}/rest/v1/user_inventory?user_id=eq.${encodeURIComponent(this.id)}&select=cosmetic_id`,
-          { headers: this.supabaseHeaders(token) }
+        selectFromTable<'user_inventory', Pick<TableRow<'user_inventory'>, 'cosmetic_id'>>(
+          config,
+          'user_inventory',
+          {
+            filter: `user_id=eq.${encodeURIComponent(this.id)}`,
+            select: 'cosmetic_id'
+          }
         ).catch(() => null),
-        fetch(
-          `${this.supabaseUrl}/rest/v1/user_daily_missions?user_id=eq.${encodeURIComponent(this.id)}&mission_date=eq.${todayUtc}&select=mission_id,progress,claimed`,
-          { headers: this.supabaseHeaders(token) }
-        ).catch(() => null),
-        fetch(
-          `${this.supabaseUrl}/rest/v1/user_achievements?user_id=eq.${encodeURIComponent(this.id)}&select=achievement_id`,
-          { headers: this.supabaseHeaders(token) }
+        selectFromTable<
+          'user_daily_missions',
+          Pick<TableRow<'user_daily_missions'>, 'mission_id' | 'progress' | 'claimed'>
+        >(config, 'user_daily_missions', {
+          filter: `user_id=eq.${encodeURIComponent(this.id)}&mission_date=eq.${todayUtc}`,
+          select: 'mission_id,progress,claimed'
+        }).catch(() => null),
+        selectFromTable<'user_achievements', Pick<TableRow<'user_achievements'>, 'achievement_id'>>(
+          config,
+          'user_achievements',
+          {
+            filter: `user_id=eq.${encodeURIComponent(this.id)}`,
+            select: 'achievement_id'
+          }
         ).catch(() => null)
       ]);
 
-      if (invRes?.ok) {
-        const rows = (await invRes.json().catch(() => [])) as Array<{ cosmetic_id?: string }>;
-        if (Array.isArray(rows)) {
-          this.inventoryIds = rows.map((r) => String(r.cosmetic_id || '')).filter(Boolean);
-        }
+      if (invRes?.ok && Array.isArray(invRes.data)) {
+        this.inventoryIds = invRes.data.map((r) => String(r.cosmetic_id || '')).filter(Boolean);
       }
 
-      if (achRes?.ok) {
-        const rows = (await achRes.json().catch(() => [])) as Array<{ achievement_id?: string }>;
-        if (Array.isArray(rows)) {
-          this.achievements = rows.map((r) => String(r.achievement_id || '')).filter(Boolean);
-        }
+      if (achRes?.ok && Array.isArray(achRes.data)) {
+        this.achievements = achRes.data.map((r) => String(r.achievement_id || '')).filter(Boolean);
       }
 
-      if (progRes?.ok) {
-        const rows = (await progRes.json().catch(() => [])) as Array<{
-          mission_id: string;
-          progress: number;
-          claimed: boolean;
-        }>;
-        const map = new Map(rows.map((r) => [r.mission_id, r]));
+      if (progRes?.ok && Array.isArray(progRes.data)) {
+        const map = new Map(progRes.data.map((r) => [r.mission_id, r]));
         this.dailyMissions = baseMissions.map((m) => {
           const hit = map.get(m.id);
           return {
@@ -2346,20 +2357,16 @@ class UserProfileStore {
     if (!token) return { ok: false, error: 'Sesión expirada. Vuelve a iniciar sesión.' };
 
     try {
-      const res = await fetch(`${this.supabaseUrl}/rest/v1/rpc/equip_cosmetic`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(token),
-        body: JSON.stringify({ p_cosmetic_id: cleanId })
+      const res = await callTypedRpc(this.getSupabaseConfig(token), 'equip_cosmetic', {
+        p_cosmetic_id: cleanId
       });
       if (!res.ok) {
-        const errPayload = await res.json().catch(() => null);
         return {
           ok: false,
-          error: String(errPayload?.message || errPayload?.error || `Error ${res.status} equipando cosmético.`)
+          error: String(res.errorMessage || `Error ${res.status} equipando cosmético.`)
         };
       }
-      const data = await res.json().catch(() => null);
-      const result = Array.isArray(data) ? data[0] : data;
+      const result = Array.isArray(res.data) ? res.data[0] : res.data;
       if (result && result.success === false) {
         return { ok: false, error: String(result.error || 'No se pudo equipar.') };
       }
@@ -2439,12 +2446,10 @@ class UserProfileStore {
       if (apiRes && ct.includes('application/json')) {
         data = await apiRes.json().catch(() => null);
       } else {
-        const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/purchase_cosmetic`, {
-          method: 'POST',
-          headers: this.supabaseHeaders(token),
-          body: JSON.stringify({ p_cosmetic_id: cleanId })
+        const rpcRes = await callTypedRpc(this.getSupabaseConfig(token), 'purchase_cosmetic', {
+          p_cosmetic_id: cleanId
         });
-        data = await rpcRes.json().catch(() => null);
+        data = rpcRes.data;
       }
 
       const result = Array.isArray(data) ? data[0] : data;
@@ -2524,21 +2529,21 @@ class UserProfileStore {
       }
 
       const publicUrl = `${this.supabaseUrl}/storage/v1/object/public/avatars/${storagePath}?v=${Date.now()}`;
-      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/update_avatar_metadata`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(token),
-        body: JSON.stringify({ p_avatar_url: publicUrl })
-      });
+      const rpcRes = await callTypedRpc(
+        this.getSupabaseConfig(token),
+        'update_avatar_metadata',
+        { p_avatar_url: publicUrl }
+      );
 
       if (!rpcRes.ok) {
-        const errPayload = await rpcRes.json().catch(() => ({}));
         return {
           ok: false,
-          error: String(errPayload?.message || errPayload?.error || `Error ${rpcRes.status} guardando metadata del avatar.`)
+          error: String(
+            rpcRes.errorMessage || `Error ${rpcRes.status} guardando metadata del avatar.`
+          )
         };
       }
-      const raw = await rpcRes.json().catch(() => null);
-      const result = Array.isArray(raw) ? raw[0] : raw;
+      const result = Array.isArray(rpcRes.data) ? rpcRes.data[0] : rpcRes.data;
       if (result && result.success === false) {
         return { ok: false, error: String(result.error || 'No se pudo actualizar el avatar.') };
       }
@@ -2568,16 +2573,13 @@ class UserProfileStore {
     if (!token) return { ok: false, error: 'Sesión expirada.' };
 
     try {
-      const res = await fetch(`${this.supabaseUrl}/rest/v1/rpc/claim_daily_mission`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(token),
-        body: JSON.stringify({ p_mission_id: missionId })
+      const res = await callTypedRpc(this.getSupabaseConfig(token), 'claim_daily_mission', {
+        p_mission_id: missionId
       });
       if (!res.ok) {
         return { ok: false, error: 'No se pudo reclamar la misión en el servidor.' };
       }
-      const raw = await res.json().catch(() => null);
-      const result = Array.isArray(raw) ? raw[0] : raw;
+      const result = Array.isArray(res.data) ? res.data[0] : res.data;
       if (!result || result.success !== true) {
         return { ok: false, error: String(result?.error || 'No se pudo reclamar la misión.') };
       }
@@ -2674,17 +2676,14 @@ class UserProfileStore {
         return { ok: true };
       }
 
-      const rpcRes = await fetch(`${this.supabaseUrl}/rest/v1/rpc/save_user_kits`, {
-        method: 'POST',
-        headers: this.supabaseHeaders(token),
-        body: JSON.stringify({
-          p_local_kit: localKit,
-          p_visitor_kit: visitorKit
-        })
+      const rpcRes = await callTypedRpc(this.getSupabaseConfig(token), 'save_user_kits', {
+        p_local_kit: localKit as unknown as Json,
+        p_visitor_kit: visitorKit as unknown as Json
       });
-      const rpcData = await rpcRes.json().catch(() => ({}));
+      const rpcData = rpcRes.data;
       if (!rpcRes.ok || rpcData?.success === false) {
-        const msg = rpcData?.error || rpcData?.message || 'Error al guardar equipaciones.';
+        const msg =
+          rpcData?.error || rpcRes.errorMessage || 'Error al guardar equipaciones.';
         this.kitsCloudSyncStatus = 'error';
         this.kitsCloudSyncError = msg;
         return { ok: false, error: msg };

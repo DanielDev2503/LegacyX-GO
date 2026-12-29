@@ -6,17 +6,17 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "@legacyx/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -b tsconfig.build.json",
     "check": "tsc --noEmit",
     "test": "vitest run --maxWorkers=4 --testTimeout=15000"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
-    "vitest": "^5.0.5"
+    "typescript": "^5.4.0"
   }
 }
