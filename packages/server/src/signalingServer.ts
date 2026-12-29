@@ -1607,7 +1607,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const muteCmdMatch = rawText.trim().match(/^\/mute\s+([A-Za-z0-9_.-]+)(?:\s+(\d+))?(?:\s+(.+))?$/i);
             if (muteCmdMatch) {
               const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
-              const actor = accessToken ? await authService.verifySession(accessToken) : null;
+              const actor = accessToken ? await authService.verifySession(accessToken, { bypassCache: true }) : null;
               if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
                 ws.cachedProfile = null;
                 send(socket, {
@@ -1672,6 +1672,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
 
               const effectiveTargetId = muteRes.userId || targetId;
+              authService.invalidateGlobalMuteCache(effectiveTargetId);
+              if (targetId !== effectiveTargetId) {
+                authService.invalidateGlobalMuteCache(targetId);
+              }
               globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
               const targetSock = activeUserSockets.get(effectiveTargetId);
               if (targetSock && targetSock.readyState === WebSocket.OPEN) {
@@ -1764,7 +1768,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
 
           case 'GLOBAL_CHAT_MUTE': {
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken.trim() : '';
-            const actor = accessToken ? await authService.verifySession(accessToken) : null;
+            const actor = accessToken ? await authService.verifySession(accessToken, { bypassCache: true }) : null;
             if (!actor || (actor.role !== 'superadmin' && actor.role !== 'representante')) {
               ws.cachedProfile = null;
               send(socket, {
@@ -1829,6 +1833,10 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
               }
             }
 
+            authService.invalidateGlobalMuteCache(effectiveTargetId);
+            if (targetUserId !== effectiveTargetId) {
+              authService.invalidateGlobalMuteCache(targetUserId);
+            }
             globalChat.muteUser(actor.role, effectiveTargetId, minutes * 60_000, reason, Date.now(), actor.id);
             const targetSock = activeUserSockets.get(effectiveTargetId);
             if (targetSock && targetSock.readyState === WebSocket.OPEN) {
@@ -2714,36 +2722,27 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             ws.cachedProfile = prof;
             ws.accessToken = accessToken;
             updateSocketIdentity(socket, msg, prof.id, false);
-            const clubState = await authService.fetchMyClubState(accessToken);
-            if (!clubState.success || !clubState.club?.id) {
+            const membership = await authService.fetchUserClubMembership(prof.id, accessToken);
+            if (!membership?.clubId) {
               socketClubBinding.delete(socket);
               socialService.setUserClub(prof.id, null);
               send(socket, { type: 'CLUB_CHAT_ERROR', error: 'No perteneces a ningún Club.' });
               break;
             }
-            const clubId = String(clubState.club.id);
+            const clubId = String(membership.clubId);
             const verifiedUserId = String(prof.id);
-            const activeMemberIds = new Set<string>(
-              Array.isArray(clubState.members)
-                ? clubState.members
-                    .map((m: any) => (m?.userId !== undefined && m?.userId !== null ? String(m.userId) : ''))
-                    .filter(Boolean)
-                : []
-            );
-            activeMemberIds.add(verifiedUserId);
-            socialService.syncClubMembers(clubId, activeMemberIds);
+            socialService.setUserClub(verifiedUserId, clubId);
             socketClubBinding.set(socket, { clubId, userId: verifiedUserId });
-            const full = await authService.fetchFullProfile(prof.id, accessToken);
             const pub = socialService.publishClubMessage(
               clubId,
               {
                 userId: prof.id,
                 username: prof.username,
-                role: clubState.myRole ?? undefined,
-                avatarUrl: full?.avatarUrl ?? null,
-                avatarPresetId: full?.avatarPresetId ?? 'preset_cyber_01',
-                frameId: full?.equippedFrameId ?? 'frame_default',
-                tagId: full?.equippedTagId ?? null
+                role: membership.role ?? undefined,
+                avatarUrl: prof.avatarUrl ?? null,
+                avatarPresetId: prof.avatarPresetId ?? 'preset_cyber_01',
+                frameId: prof.equippedFrameId ?? 'frame_default',
+                tagId: prof.equippedTagId ?? null
               },
               String(msg.text || '')
             );
@@ -2756,10 +2755,6 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             for (const client of wss.clients) {
               const binding = socketClubBinding.get(client);
               if (!binding || binding.clubId !== clubId) continue;
-              if (!activeMemberIds.has(binding.userId)) {
-                socketClubBinding.delete(client);
-                continue;
-              }
               if (client.readyState === WebSocket.OPEN) {
                 sendRaw(client, pkt, { droppable: true });
               }
