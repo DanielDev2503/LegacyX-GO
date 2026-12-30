@@ -961,7 +961,7 @@
   .room-search-ico {
     position: absolute;
     left: 9px;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     display: inline-flex;
     pointer-events: none;
   }

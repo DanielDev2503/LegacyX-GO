@@ -596,7 +596,7 @@
   .cfg-chip small {
     font-size: 0.65rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .cfg-chip.is-compact {

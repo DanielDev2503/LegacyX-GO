@@ -299,7 +299,7 @@
   display: block;
   font-family: "Chivo", system-ui, sans-serif;
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
 }
 
 .settings-modal-root .key-badge {
@@ -580,7 +580,7 @@
 .settings-modal-root .channel-desc {
   display: block;
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
 }
 
 .settings-modal-root .channel-actions {
@@ -752,11 +752,43 @@
   background: rgba(9, 14, 24, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 0.5rem;
-  transition: opacity 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .settings-modal-root .slider-block.control-dimmed {
-  opacity: 0.58;
+  opacity: 1;
+  background: #0a101b;
+  border: 1px dashed rgba(148, 163, 184, 0.34);
+}
+
+.settings-modal-root .slider-block.control-dimmed .extrap-stepper-group {
+  background: #080e18;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.settings-modal-root .slider-block.control-dimmed .extrap-number-input {
+  color: #cbd5e1;
+}
+
+.settings-modal-root .slider-block.control-dimmed .extrap-unit-badge {
+  color: var(--ui-text-muted-strong, #9fb3c8);
+}
+
+.settings-modal-root .extrap-auto-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: #080e18;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  color: #cbd5e1;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .settings-modal-root .slider-meta {
@@ -846,7 +878,7 @@
 .settings-modal-root .info-help-icon {
   width: 0.85rem;
   height: 0.85rem;
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
   transition: color 0.15s ease;
 }
 
@@ -1404,7 +1436,7 @@
 .settings-modal-root .cyber-btn-rename:disabled {
   background: linear-gradient(135deg, #273041 0%, #1e2533 100%);
   border-color: rgba(148, 163, 184, 0.22);
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.75;
@@ -1450,7 +1482,7 @@
 .settings-modal-root .triggers-subtitle {
   display: block;
   font-size: 0.75rem;
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
 }
 
 .settings-modal-root .triggers-table-wrap {
@@ -1583,7 +1615,7 @@
   opacity: 0.4;
   cursor: not-allowed;
   border-color: rgba(255, 255, 255, 0.2);
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
 }
 
 /* Controles numéricos estilizados para Zoom (0.40x - 2.50x) */
@@ -1721,7 +1753,7 @@
   font-family: "JetBrains Mono", monospace;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--ui-text-secondary-dark, #94a3b8);
   padding-right: 0.15rem;
   user-select: none;
 }

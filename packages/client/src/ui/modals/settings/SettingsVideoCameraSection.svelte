@@ -279,6 +279,9 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           <span id="video-extrapolation-label">Extrapolación manual (0 - 250 ms)</span>
+          {#if gameUI.settings.autoExtrapolation !== false}
+            <span class="extrap-auto-status-pill">Auto activo</span>
+          {/if}
           <span
             class="info-tooltip-wrapper"
             tabindex="0"

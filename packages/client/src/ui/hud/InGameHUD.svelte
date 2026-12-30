@@ -2852,7 +2852,7 @@
   .nd-k {
     font-size: 0.58rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     letter-spacing: 0.06em;
   }
 
@@ -3677,7 +3677,7 @@
   }
 
   .victory-assist-sep {
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   @keyframes chatMsgSlideIn {
@@ -4190,7 +4190,7 @@
 
   .chat-dm-empty {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     padding: 4px 6px;
   }
 

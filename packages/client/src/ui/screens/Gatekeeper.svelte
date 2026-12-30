@@ -1197,7 +1197,7 @@
   .divider-text {
     font-family: 'JetBrains Mono', monospace;
     font-size: 9.5px;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     letter-spacing: 0.08em;
   }
 

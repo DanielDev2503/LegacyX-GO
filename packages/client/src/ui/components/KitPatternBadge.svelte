@@ -3,7 +3,12 @@
 </script>
 
 <script lang="ts">
-  import { getKitPatternCss, resolveKitStyle, type KitPatternInput } from '../utils/kitPatterns.js';
+  import {
+    getKitPatternCss,
+    resolveAccessibleBadgeTextColor,
+    resolveKitStyle,
+    type KitPatternInput
+  } from '../utils/kitPatterns.js';
 
   interface Props {
     kit?: KitPatternInput | null;
@@ -28,6 +33,13 @@
   const displayLabel = $derived((label || kit?.tag || '').trim());
   const isClippedShape = $derived(shape === 'hex' || shape === 'angled');
   const rimStrokeColor = $derived(styleMeta.hasOutline ? '#000000' : 'rgba(255, 255, 255, 0.45)');
+  const badgeContrast = $derived(resolveAccessibleBadgeTextColor(kit, fallbackColor));
+  const shouldApplyAdaptiveContrast = $derived(showLabel && !styleMeta.hasOutline);
+  const effectiveLabelColor = $derived(
+    shouldApplyAdaptiveContrast ? badgeContrast.color : styleMeta.tertiaryColor
+  );
+  const useBackingPill = $derived(shouldApplyAdaptiveContrast && badgeContrast.useBackingPill);
+  const backingPillBg = $derived(useBackingPill ? badgeContrast.backingBackground : null);
 </script>
 
 <span
@@ -35,12 +47,14 @@
   class:is-compact={compact}
   class:is-flag={!showLabel}
   class:has-outline={styleMeta.hasOutline}
+  class:has-backing-pill={useBackingPill}
   data-pattern={styleMeta.pattern}
   data-outline={styleMeta.hasOutline ? 'true' : 'false'}
   data-shape={shape}
   data-show-label={showLabel ? 'true' : 'false'}
+  data-backing-pill={useBackingPill ? 'true' : 'false'}
   style:background={patternBg}
-  style:color={styleMeta.tertiaryColor}
+  style:color={effectiveLabelColor}
   style:border={isClippedShape
     ? 'none'
     : styleMeta.hasOutline
@@ -53,7 +67,12 @@
       : '0 2px 6px rgba(0, 0, 0, 0.45)'}
 >
   {#if showLabel}
-    <span class="kit-badge-label">{displayLabel}</span>
+    <span
+      class="kit-badge-label"
+      class:has-backing-pill={useBackingPill}
+      style:background-color={backingPillBg}
+      style:color={effectiveLabelColor}>{displayLabel}</span
+    >
   {/if}
   {#if shape === 'hex'}
     <svg class="shape-rim-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -200,6 +219,23 @@
 
   .kit-badge-label {
     paint-order: stroke fill;
+  }
+
+  .kit-badge-label.has-backing-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: #0b111c;
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    line-height: 1;
+  }
+
+  .kit-pattern-badge.is-compact .kit-badge-label.has-backing-pill {
+    padding: 1px 4px;
+    border-radius: 3px;
   }
 
   .kit-pattern-badge.has-outline .kit-badge-label {

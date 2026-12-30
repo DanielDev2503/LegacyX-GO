@@ -518,6 +518,6 @@
   .footer-copy {
     margin: 0;
     font-size: 0.8rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 </style>

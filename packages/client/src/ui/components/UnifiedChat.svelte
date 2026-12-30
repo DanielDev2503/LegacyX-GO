@@ -511,7 +511,7 @@
   .uc-empty-box,
   .uc-empty-sm {
     font-size: 0.74rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     padding: 8px;
   }
 

@@ -1613,7 +1613,7 @@
 
   .param-sub {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     font-weight: 600;
   }
 
