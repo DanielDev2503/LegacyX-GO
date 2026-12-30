@@ -10,7 +10,8 @@ import { DedicatedHost } from '../src/headless/DedicatedHost.js';
 function requestRaw(
   port: number,
   urlPath: string,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  method = 'GET'
 ): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -18,7 +19,7 @@ function requestRaw(
         hostname: '127.0.0.1',
         port,
         path: urlPath,
-        method: 'GET',
+        method,
         headers
       },
       (res) => {
@@ -138,6 +139,23 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
     });
     expect(apex.status).toBe(301);
     expect(apex.headers.location).toBe('https://www.legacyxgo.com/juegos-como-haxball?ref=test');
+
+    const headRoot = await requestRaw(port, '/', { Host: 'legacyxgo.com' }, 'HEAD');
+    expect(headRoot.status).toBe(301);
+    expect(headRoot.headers.location).toBe('https://www.legacyxgo.com/');
+    expect(headRoot.body.length).toBe(0);
+
+    const headSubpath = await requestRaw(
+      port,
+      '/juegos-como-haxball?ref=test',
+      { Host: 'legacyxgo.com' },
+      'HEAD'
+    );
+    expect(headSubpath.status).toBe(301);
+    expect(headSubpath.headers.location).toBe(
+      'https://www.legacyxgo.com/juegos-como-haxball?ref=test'
+    );
+    expect(headSubpath.body.length).toBe(0);
 
     const local = await requestRaw(port, '/', {
       Host: `localhost:${port}`

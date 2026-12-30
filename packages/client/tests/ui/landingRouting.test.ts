@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 import { render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { resolveAppRoute } from '../../src/routing/appRoutes.js';
+import {
+  hasPlayDeepLinkParams,
+  resolveAppRoute,
+  resolveReplayIdFromPath,
+  resolveRoomIdFromPath
+} from '../../src/routing/appRoutes.js';
 import LandingPage from '../../src/ui/screens/LandingPage.svelte';
 import LegalPage from '../../src/ui/screens/LegalPage.svelte';
 import DeleteAccountPage from '../../src/ui/screens/DeleteAccountPage.svelte';
@@ -49,6 +54,18 @@ describe('Landing & /play routing', () => {
       view: 'play',
       redirectTo: null
     });
+    expect(resolveRoomIdFromPath('/room/ABC123')).toBe('ABC123');
+    expect(hasPlayDeepLinkParams('', '', '/room/ABC123')).toBe(true);
+    expect(resolveAppRoute('/replay/rep_001', '', '', false)).toEqual({
+      view: 'replay',
+      redirectTo: null
+    });
+    expect(resolveAppRoute('/replay/rep_001/', '', '', true)).toEqual({
+      view: 'replay',
+      redirectTo: null
+    });
+    expect(resolveReplayIdFromPath('/replay/rep_001')).toBe('rep_001');
+    expect(resolveReplayIdFromPath('/replay/ab')).toBeNull();
     expect(resolveAppRoute('/legal/terms', '', '', false)).toEqual({
       view: 'legal',
       redirectTo: null

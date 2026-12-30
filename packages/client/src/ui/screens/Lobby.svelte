@@ -25,12 +25,12 @@
   import LobbyIcons from '../components/LobbyIcons.svelte';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
+  import ReferralWelcomeBanner from '../components/ReferralWelcomeBanner.svelte';
   import {
     resolveAnalyticsPlatform,
     resolveRoomMode,
     trackEvent
   } from '../../analytics/analytics.js';
-
   let passwordInput = $state('');
   let passwordError = $state('');
   let isAutoJoiningInvite = $state(false);
@@ -43,12 +43,10 @@
   let isResizingLobbyChat = $state(false);
   const canDragResizeLobbyChat = $derived(!gameUI.isMobileLayout && !gameUI.hasCoarsePointer);
   let lobbyResizeCleanup: (() => void) | null = null;
-
   onDestroy(() => {
     lobbyResizeCleanup?.();
     lobbyResizeCleanup = null;
   });
-
   function startLobbyChatResize(e: PointerEvent) {
     if (!canDragResizeLobbyChat || typeof window === 'undefined') return;
     e.preventDefault();
@@ -392,6 +390,7 @@
   </svg>
 
   <LobbyTopBar onGoCreateAccount={goCreateAccount} />
+  <ReferralWelcomeBanner />
 
   {#if gameUI.lobbyError}
     <div class="lobby-error-banner" role="alert">

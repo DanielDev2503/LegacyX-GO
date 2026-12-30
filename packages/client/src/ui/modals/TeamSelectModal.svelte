@@ -3,6 +3,7 @@
   import { gameUI, type TeamSlot, type RosterPlayer } from '../state/gameUI.svelte';
   import { soundFX } from '../../audio/SoundFX';
   import { gameApp } from '../../net/GameApp';
+  import { getPublicWebOrigin } from '../../net/apiBase.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
@@ -322,9 +323,8 @@
 
   function handleCopyLink() {
     soundFX.playUIClick();
-    const roomCode = gameUI.matchId || gameUI.activeRoom?.id || 'CTNYRS';
-    const fullUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}/play#room=${roomCode}` : roomCode;
+    const roomCode = (gameUI.matchId || gameUI.activeRoom?.id || 'CTNYRS').trim();
+    const fullUrl = `${getPublicWebOrigin()}/room/${encodeURIComponent(roomCode)}`;
     navigator.clipboard?.writeText(fullUrl).catch(() => {});
     copyStatus = 'copied';
     setTimeout(() => (copyStatus = 'idle'), 2000);
