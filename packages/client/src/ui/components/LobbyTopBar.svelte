@@ -218,6 +218,9 @@
       class:is-active={chatStore.isMobileLobbyDrawerOpen}
       data-testid="topbar-chat-btn"
       aria-label={i18nState.lobby.chatTitle}
+      aria-haspopup="dialog"
+      aria-expanded={chatStore.isMobileLobbyDrawerOpen}
+      aria-controls="lobby-chat-drawer-dialog"
       use:tooltip={i18nState.lobby.chatTitle}
       onclick={handleToggleChat}
     >
@@ -237,6 +240,9 @@
       class:is-active={presenceStore.isDrawerOpen}
       data-testid="topbar-friends-btn"
       aria-label={i18nState.lobby.navSocial}
+      aria-haspopup="dialog"
+      aria-expanded={presenceStore.isDrawerOpen}
+      aria-controls="social-drawer-dialog"
       use:tooltip={i18nState.lobby.socialTitle}
       onclick={handleToggleFriends}
     >
@@ -258,6 +264,9 @@
       class:is-active={gameUI.isInboxDrawerOpen}
       data-testid="topbar-inbox-btn"
       aria-label={i18nState.lobby.navInbox}
+      aria-haspopup="dialog"
+      aria-expanded={gameUI.isInboxDrawerOpen}
+      aria-controls="inbox-drawer-dialog"
       use:tooltip={i18nState.lobby.inboxTitle}
       onclick={handleToggleInbox}
     >
@@ -308,7 +317,6 @@
     position: relative;
     z-index: 30;
   }
-
   .profile-capsule-shell {
     display: flex;
     flex-direction: column;
@@ -322,14 +330,12 @@
     min-width: 0;
     max-width: min(560px, 68vw);
   }
-
   .capsule-top-band {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
   }
-
   .profile-main-btn {
     display: flex;
     align-items: center;
@@ -343,15 +349,12 @@
     text-align: left;
     min-width: 0;
   }
-
   .profile-main-btn:hover .acc-nick {
     color: #7dd3fc;
   }
-
   .capsule-avatar {
     flex-shrink: 0;
   }
-
   .capsule-identity {
     display: flex;
     flex-direction: column;
@@ -359,7 +362,6 @@
     min-width: 0;
     width: clamp(142px, 19vw, 224px);
   }
-
   .capsule-head-row {
     display: flex;
     align-items: center;

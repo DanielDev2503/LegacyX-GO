@@ -1,5 +1,12 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+// @vitest-environment happy-dom
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/svelte';
+import { INPUT_FLAG_KICK, MatchPhase } from '@legacyx/core';
 import { gameUI } from '../../src/ui/state/gameUI.svelte.js';
+import { matchRecorder } from '../../src/recorder/MatchRecorder.svelte.js';
+import InGameHUD from '../../src/ui/hud/InGameHUD.svelte';
+import { createPlayInputController } from '../../src/controllers/play/PlayInputController.js';
+import type { PlaySessionContext } from '../../src/controllers/play/playSessionContext.js';
 
 describe('InGameHUD & PostMatchCarousel Integration Suite (Cyber-Pitch HUD)', () => {
   beforeEach(() => {
@@ -209,6 +216,234 @@ describe('InGameHUD & PostMatchCarousel Integration Suite (Cyber-Pitch HUD)', ()
       gameUI.startMatch();
       expect(gameUI.fsmPhase).toBe('PLAYING');
       expect(gameUI.matchPhase).toBe(2);
+    });
+  });
+
+  describe('5. HUD Keyboard Access, Voice Labels & Focus Management (WCAG 2.2)', () => {
+    beforeEach(() => {
+      gameUI.currentScreen = 'IN_GAME';
+      gameUI.fsmPhase = 'PLAYING';
+      gameUI.matchPhase = 2;
+      gameUI.activeModal = 'NONE';
+      gameUI.isHudEditorOpen = false;
+      gameUI.isTutorialMode = false;
+      gameUI.isHost = true;
+      gameUI.isAdmin = true;
+      gameUI.localPlayerId = 1;
+      gameUI.activeGoalScorerId = 1;
+      gameUI.showNetDebug = false;
+      gameUI.showVarMonitor = false;
+      gameUI.isAudioMuted = false;
+      gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
+      (matchRecorder as any).isRecording = false;
+    });
+
+    afterEach(() => {
+      gameUI.showNetDebug = false;
+      gameUI.showVarMonitor = false;
+      gameUI.activeModal = 'NONE';
+      gameUI.isAudioMuted = false;
+      gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
+      (matchRecorder as any).isRecording = false;
+    });
+
+    it('exposes zero HUD buttons with tabindex="-1" across desktop and mobile states', async () => {
+      gameUI.matchPhase = 3.5;
+      gameUI.showNetDebug = true;
+      gameUI.showVarMonitor = true;
+      const desktopView = render(InGameHUD);
+      const desktopButtons = desktopView.container.querySelectorAll('button');
+      expect(desktopButtons.length).toBeGreaterThan(0);
+      expect(desktopView.container.querySelectorAll('button[tabindex="-1"]').length).toBe(0);
+      desktopView.unmount();
+
+      gameUI.setViewportEnvironment(844, 390, true, false, true, true);
+      gameUI.matchPhase = 2;
+      const mobileCollapsedView = render(InGameHUD);
+      expect(mobileCollapsedView.container.querySelectorAll('button[tabindex="-1"]').length).toBe(
+        0
+      );
+      const toggleChatBtn = mobileCollapsedView.container.querySelector('#btn-mobile-chat-toggle');
+      expect(toggleChatBtn).not.toBeNull();
+      await fireEvent.click(toggleChatBtn!);
+      expect(mobileCollapsedView.container.querySelectorAll('button[tabindex="-1"]').length).toBe(
+        0
+      );
+      mobileCollapsedView.unmount();
+    });
+
+    it('aligns #btn-hud-record aria-label with visible REC/GRABANDO text and sets aria-pressed on toggle buttons', () => {
+      (matchRecorder as any).isRecording = false;
+      const idleView = render(InGameHUD);
+      const idleRecBtn = idleView.container.querySelector('#btn-hud-record');
+      expect(idleRecBtn?.getAttribute('aria-label')).toBe('REC: Iniciar grabación');
+      expect(idleRecBtn?.getAttribute('aria-label')?.startsWith('REC')).toBe(true);
+      expect(idleRecBtn?.getAttribute('aria-pressed')).toBe('false');
+
+      const audioBtn = idleView.container.querySelector('#btn-audio-toggle');
+      expect(audioBtn?.getAttribute('aria-pressed')).toBe('false');
+      idleView.unmount();
+
+      (matchRecorder as any).isRecording = true;
+      gameUI.isAudioMuted = true;
+      gameUI.setViewportEnvironment(844, 390, true, false, true, true);
+      gameUI.fsmPhase = 'PAUSED';
+      gameUI.matchPhase = 2.1;
+
+      const activeView = render(InGameHUD);
+      const activeRecBtn = activeView.container.querySelector('#btn-hud-record');
+      expect(activeRecBtn?.getAttribute('aria-label')).toBe('GRABANDO: Detener grabación');
+      expect(activeRecBtn?.getAttribute('aria-label')?.startsWith('GRABANDO')).toBe(true);
+      expect(activeRecBtn?.getAttribute('aria-pressed')).toBe('true');
+
+      const activeAudioBtn = activeView.container.querySelector('#btn-audio-toggle');
+      expect(activeAudioBtn?.getAttribute('aria-pressed')).toBe('true');
+
+      const pauseBtn = activeView.container.querySelector('#btn-hud-pause');
+      expect(pauseBtn?.getAttribute('aria-pressed')).toBe('true');
+      activeView.unmount();
+    });
+
+    it('blurs HUD controls on pointer click (detail > 0) while preserving focus on keyboard click (detail === 0)', async () => {
+      const view = render(InGameHUD);
+      const audioBtn = view.container.querySelector('#btn-audio-toggle') as HTMLButtonElement;
+      expect(audioBtn).not.toBeNull();
+
+      audioBtn.focus();
+      expect(document.activeElement).toBe(audioBtn);
+
+      // Keyboard / AT click reports detail === 0 and must keep focus
+      await fireEvent(
+        audioBtn,
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })
+      );
+      expect(gameUI.isAudioMuted).toBe(true);
+      expect(document.activeElement).toBe(audioBtn);
+
+      // Pointer click reports detail >= 1 and must blur back to pitch
+      await fireEvent(
+        audioBtn,
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })
+      );
+      expect(gameUI.isAudioMuted).toBe(false);
+      expect(document.activeElement).not.toBe(audioBtn);
+      view.unmount();
+    });
+
+    it('guards global Enter chat focus so focused HUD buttons are not blurred or hijacked', async () => {
+      const view = render(InGameHUD);
+      const audioBtn = view.container.querySelector('#btn-audio-toggle') as HTMLButtonElement;
+      const chatInput = view.container.querySelector('.chat-text-input') as HTMLInputElement;
+      expect(audioBtn).not.toBeNull();
+      expect(chatInput).not.toBeNull();
+
+      // When a HUD button has focus, Enter should not blur it or hijack focus to chat
+      audioBtn.focus();
+      const btnEnter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+        cancelable: true
+      });
+      window.dispatchEvent(btnEnter);
+      expect(btnEnter.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(audioBtn);
+
+      // When body has focus (gameplay), Enter focuses the chat input
+      audioBtn.blur();
+      const bodyEnter = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+        cancelable: true
+      });
+      window.dispatchEvent(bodyEnter);
+      expect(bodyEnter.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(chatInput);
+      view.unmount();
+    });
+
+    it('gates gameplay keys on HUD focus, allows Shift+Tab into HUD, and returns focus to canvas on Escape', () => {
+      const canvas = document.createElement('canvas');
+      canvas.tabIndex = -1;
+      document.body.appendChild(canvas);
+
+      const hudButton = document.createElement('button');
+      hudButton.type = 'button';
+      hudButton.textContent = 'Audio';
+      document.body.appendChild(hudButton);
+
+      const ctx = {
+        canvasEl: canvas,
+        renderer: { focusBallOnly: false },
+        engine: null,
+        sharedSimSync: null,
+        currSnapshot: { phase: MatchPhase.PLAYING, discs: [] }
+      } as unknown as PlaySessionContext;
+
+      const controller = createPlayInputController(ctx);
+      try {
+        // Hold Space while canvas/body has focus -> kick active
+        canvas.focus();
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+        expect(
+          (controller.computeLocalPlayerInput(false).inputMask ?? 0) & INPUT_FLAG_KICK
+        ).toBeTruthy();
+
+        // Focusing a HUD button releases held gameplay inputs
+        hudButton.focus();
+        hudButton.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        expect((controller.computeLocalPlayerInput(false).inputMask ?? 0) & INPUT_FLAG_KICK).toBe(
+          0
+        );
+
+        // Pressing Space while HUD button has focus does not dispatch gameplay kick
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+        expect((controller.computeLocalPlayerInput(false).inputMask ?? 0) & INPUT_FLAG_KICK).toBe(
+          0
+        );
+
+        // Pressing Escape while HUD button has focus blurs it back to canvas without opening room menu
+        const toggleRoomMenuSpy = vi.spyOn(gameUI, 'toggleRoomMenu');
+        const escEvent = new KeyboardEvent('keydown', {
+          code: 'Escape',
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true
+        });
+        window.dispatchEvent(escEvent);
+        expect(escEvent.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(canvas);
+        expect(toggleRoomMenuSpy).not.toHaveBeenCalled();
+
+        // Shift+Tab from canvas skips preventDefault so keyboard users can enter HUD
+        const shiftTabEvent = new KeyboardEvent('keydown', {
+          code: 'Tab',
+          key: 'Tab',
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true
+        });
+        window.dispatchEvent(shiftTabEvent);
+        expect(shiftTabEvent.defaultPrevented).toBe(false);
+
+        // Plain Tab from canvas still calls preventDefault for focusBall
+        const tabEvent = new KeyboardEvent('keydown', {
+          code: 'Tab',
+          key: 'Tab',
+          shiftKey: false,
+          bubbles: true,
+          cancelable: true
+        });
+        window.dispatchEvent(tabEvent);
+        expect(tabEvent.defaultPrevented).toBe(true);
+
+        toggleRoomMenuSpy.mockRestore();
+      } finally {
+        controller.destroy();
+        hudButton.remove();
+        canvas.remove();
+      }
     });
   });
 });

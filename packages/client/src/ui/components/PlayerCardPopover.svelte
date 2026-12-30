@@ -14,6 +14,7 @@
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import CountryFlagSvg from './CountryFlagSvg.svelte';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
 
   let popoverEl = $state<HTMLDivElement | null>(null);
   let reportReason = $state<ReportReason>('toxic_chat');
@@ -158,14 +159,9 @@
     }
   });
 
-  // Cierre automático al pulsar Esc, clic fuera o iniciar dragstart
+  // Cierre automático al hacer clic fuera o iniciar dragstart
   $effect(() => {
     if (!playerCardStore.visible || typeof window === 'undefined') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        playerCardStore.close();
-      }
-    };
     const onPointerDown = (e: PointerEvent) => {
       const node = e.target as Node | null;
       if (popoverEl && node && !popoverEl.contains(node)) {
@@ -175,11 +171,9 @@
     const onDragStart = () => {
       playerCardStore.close();
     };
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('dragstart', onDragStart, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('dragstart', onDragStart, true);
     };
@@ -224,6 +218,7 @@
     aria-label="Tarjeta de jugador"
     style:left="{pos.left}px"
     style:top="{pos.top}px"
+    use:accessibleDialog={{ modal: false, onClose: () => playerCardStore.close() }}
   >
     <header class="pc-header">
       <AvatarWithFrame

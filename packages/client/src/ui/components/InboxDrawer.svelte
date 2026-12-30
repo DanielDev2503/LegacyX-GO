@@ -6,6 +6,7 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
 
   const lb = $derived(i18nState.lobby ?? lobbyEs);
 
@@ -27,15 +28,7 @@
     soundFX.playUIClick();
     gameUI.openInboxDrawer(false);
   }
-
-  function handleWindowKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && gameUI.isInboxDrawerOpen) {
-      gameUI.openInboxDrawer(false);
-    }
-  }
 </script>
-
-<svelte:window onkeydown={handleWindowKeydown} />
 
 {#if gameUI.isInboxDrawerOpen}
   <div
@@ -45,7 +38,14 @@
       if (e.target === e.currentTarget) closeDrawer();
     }}
   >
-    <aside class="inbox-drawer" aria-label={lb.inboxTitle}>
+    <div
+      id="inbox-drawer-dialog"
+      class="inbox-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={lb.inboxTitle}
+      use:accessibleDialog={{ modal: true, onClose: closeDrawer }}
+    >
       <header class="inb-head">
         <div>
           <span class="inb-kicker">{lb.inboxTitle}</span>
@@ -188,7 +188,7 @@
           </section>
         {/if}
       </div>
-    </aside>
+    </div>
   </div>
 {/if}
 
