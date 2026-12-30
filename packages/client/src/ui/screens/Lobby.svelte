@@ -1,10 +1,17 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
+  import { DEFAULT_BOT_PRACTICE_SETUP, gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
+  import {
+    getDisconnectBadgeLabel,
+    getDisconnectVariant,
+    getLobbyPingTier as getPingTier,
+    hydrateAuthenticatedLobbySession,
+    mapStadiumToAspect
+  } from '../state/lobbyAuthHydration.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { sharedSignaling } from '../../net/SignalingClient.js';
   import { gameApp } from '../../net/GameApp.js';
@@ -22,6 +29,9 @@
   import SocialDrawer from '../components/SocialDrawer.svelte';
   import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
+  import GuestUpgradeModal, {
+    type GuestUpgradeContext
+  } from '../components/GuestUpgradeModal.svelte';
   import LobbyIcons from '../components/LobbyIcons.svelte';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
@@ -44,6 +54,7 @@
   let roomPreviewCanvas = $state<HTMLCanvasElement | null>(null);
   let lobbyChatWidth = $state(420);
   let isResizingLobbyChat = $state(false);
+  let guestUpgradeContext = $state<GuestUpgradeContext | null>(null);
   const canDragResizeLobbyChat = $derived(!gameUI.isMobileLayout && !gameUI.hasCoarsePointer);
   let lobbyResizeCleanup: (() => void) | null = null;
   onDestroy(() => {
@@ -83,13 +94,6 @@
   const inspectedRoom = $derived(
     visibleLobbyRooms.find((r) => r.id === inspectedRoomId) ?? visibleLobbyRooms[0] ?? null
   );
-  function mapStadiumToAspect(stadium?: string): '1v1' | '3v3' | '7v7' | '11v11' {
-    const s = (stadium || '').toLowerCase();
-    if (s.includes('individual') || s.includes('1v1')) return '1v1';
-    if (s.includes('11v11') || s.includes('mundial')) return '11v11';
-    if (s.includes('7v7') || s.includes('big') || s.includes('grande')) return '7v7';
-    return '3v3';
-  }
 
   $effect(() => {
     const canvas = roomPreviewCanvas;
@@ -104,7 +108,7 @@
 
   function handleQuickPlay() {
     soundFX.playUIClick();
-    const candidates = visibleLobbyRooms
+    const candidates = gameUI.rooms
       .filter(
         (r) =>
           !r.isPrivate &&
@@ -120,36 +124,28 @@
     if (best) {
       void handleJoinRoom(best);
     } else {
-      gameUI.enterPracticeMode();
+      gameUI.enterPracticeMode(DEFAULT_BOT_PRACTICE_SETUP);
     }
+  }
+
+  function openGuestUpgrade(context: GuestUpgradeContext) {
+    soundFX.playUIClick();
+    userProfile.authError = null;
+    userProfile.authNotice = null;
+    guestUpgradeContext = context;
+  }
+
+  function handleGuestUpgraded() {
+    guestUpgradeContext = null;
+    hydrateAuthenticatedLobbySession();
   }
 
   onMount(() => {
     chatStore.joinGlobalChat();
-    if (!userProfile.isGuest && userProfile.isAuthenticated) {
-      void userProfile.resolveFreshToken().then((t) => {
-        if (userProfile.id) {
-          sharedSignaling.setUserId(userProfile.id, t);
-        }
-      });
-      void userProfile.loadProgressionAndInventory();
-      void presenceStore.loadSocialState();
-      void clubStore.loadClubState();
-      presenceStore.broadcastPresence('lobby');
-      presenceStore.requestPresenceSnapshot();
-      chatStore.loadRecentDmConversations();
-    } else {
-      void clubStore.loadClubState();
-    }
+    if (!userProfile.isGuest && userProfile.isAuthenticated) hydrateAuthenticatedLobbySession();
+    else void clubStore.loadClubState();
     autoProbeVisibleRooms();
   });
-
-  function getPingTier(pingMs: number): 'optimal' | 'good' | 'high' | 'pending' {
-    if (!Number.isFinite(pingMs) || pingMs <= 0) return 'pending';
-    if (pingMs < 75) return 'optimal';
-    if (pingMs < 135) return 'good';
-    return 'high';
-  }
 
   function handleRoomHover(roomId: string) {
     if (!roomId) return;
@@ -314,21 +310,6 @@
     }
   }
 
-  type DisconnectKind = NonNullable<typeof gameUI.roomDisconnectNotice>['kind'];
-
-  function getDisconnectBadgeLabel(kind: DisconnectKind): string {
-    if (kind === 'banned' || kind === 'banned_join') return 'BAN DE SALA';
-    if (kind === 'kicked') return 'EXPULSIÓN';
-    if (kind === 'closed') return 'SALA CERRADA';
-    return 'DESCONEXIÓN';
-  }
-
-  function getDisconnectVariant(kind: DisconnectKind): 'ban' | 'kick' | 'closed' {
-    if (kind === 'banned' || kind === 'banned_join') return 'ban';
-    if (kind === 'kicked') return 'kick';
-    return 'closed';
-  }
-
   function dismissRoomDisconnectNotice() {
     soundFX.playUIClick();
     gameUI.clearRoomDisconnectNotice();
@@ -336,7 +317,10 @@
 
   function handleLobbyWindowKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
-      if (gameUI.roomDisconnectNotice) {
+      if (guestUpgradeContext) {
+        e.preventDefault();
+        guestUpgradeContext = null;
+      } else if (gameUI.roomDisconnectNotice) {
         e.preventDefault();
         dismissRoomDisconnectNotice();
       } else if (chatStore.isMobileLobbyDrawerOpen) {
@@ -519,13 +503,7 @@
                     class="toolbar-btn quick-play-btn"
                     onclick={() => {
                       soundFX.playUIClick();
-                      gameUI.enterPracticeMode({
-                        stadiumId: 'mediano',
-                        scoreLimit: 3,
-                        timeLimitMinutes: 3,
-                        format: '3v3',
-                        botDifficulty: 'medium'
-                      });
+                      gameUI.enterPracticeMode(DEFAULT_BOT_PRACTICE_SETUP);
                     }}
                   >
                     <LobbyIcons name="bolt" size={14} active={true} />
@@ -695,7 +673,7 @@
     {:else if gameUI.activeLobbyTab === 'shop'}
       <ShopView onGoCreateAccount={goCreateAccount} />
     {:else if gameUI.activeLobbyTab === 'club'}
-      <ClubView />
+      <ClubView onOpenGuestUpgrade={openGuestUpgrade} />
     {/if}
   </main>
 
@@ -741,10 +719,18 @@
           </button>
         </div>
         <div class="drawer-body">
-          <UnifiedChat />
+          <UnifiedChat onOpenGuestUpgrade={openGuestUpgrade} />
         </div>
       </aside>
     </div>
+  {/if}
+
+  {#if guestUpgradeContext}
+    <GuestUpgradeModal
+      context={guestUpgradeContext}
+      onClose={() => (guestUpgradeContext = null)}
+      onAuthenticated={handleGuestUpgraded}
+    />
   {/if}
 
   <!-- PASSWORD PROMPT MODAL -->

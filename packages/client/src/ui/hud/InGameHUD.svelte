@@ -1485,13 +1485,15 @@
       <span class="tel-sep">|</span>
       <span class="tel-label">ICE:</span>
       <span class="tel-val"
-        >{gameUI.iceRoute.includes('TURN')
-          ? 'TURN'
-          : gameUI.iceRoute.includes('STUN')
-            ? 'STUN'
-            : gameUI.iceRoute.includes('LAN')
-              ? 'LAN'
-              : 'HOST'}</span
+        >{gameUI.iceRoute.includes('WS')
+          ? 'WS RELAY'
+          : gameUI.iceRoute.includes('TURN')
+            ? 'TURN'
+            : gameUI.iceRoute.includes('STUN')
+              ? 'STUN'
+              : gameUI.iceRoute.includes('LAN')
+                ? 'LAN'
+                : 'HOST'}</span
       >
       <span class="tel-sep">|</span>
       <span class="tel-label">FPS:</span>

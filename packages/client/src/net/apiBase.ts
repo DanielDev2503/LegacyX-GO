@@ -16,11 +16,14 @@ function stripToHttpOrigin(raw: string): string | null {
 }
 
 export function getPublicWebOrigin(): string {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  const fromApi = env?.VITE_API_URL ? stripToHttpOrigin(env.VITE_API_URL) : null;
+  const fromApi = import.meta.env?.VITE_API_URL
+    ? stripToHttpOrigin(import.meta.env.VITE_API_URL)
+    : null;
   if (fromApi) return fromApi;
 
-  const fromSig = env?.VITE_SIGNALING_URL ? stripToHttpOrigin(env.VITE_SIGNALING_URL) : null;
+  const fromSig = import.meta.env?.VITE_SIGNALING_URL
+    ? stripToHttpOrigin(import.meta.env.VITE_SIGNALING_URL)
+    : null;
   if (fromSig) return fromSig;
 
   return DEFAULT_PUBLIC_WEB_ORIGIN;
@@ -38,7 +41,7 @@ export function isNativeOrEmbeddedOrigin(): boolean {
   const host = String(window.location.hostname || '').toLowerCase();
   const port = String(window.location.port || '');
 
-  if (proto === 'file:') return true;
+  if (proto === 'file:' || proto === 'capacitor:') return true;
   // Capacitor Android WebView serves bundled assets from https://localhost (no port)
   if (proto === 'https:' && host === 'localhost' && !port) return true;
 

@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  ApiErrorCode,
-  ErrorParams,
-  GlobalChatMessage,
-  GlobalChatRegion,
-  UserRole
+import {
+  GLOBAL_CHAT_LFG_COOLDOWN_MS,
+  GLOBAL_CHAT_LFG_PRESETS,
+  resolveGlobalChatLfgPreset,
+  resolveGlobalChatLfgPresetByText,
+  type ApiErrorCode,
+  type ErrorParams,
+  type GlobalChatLfgPresetKey,
+  type GlobalChatMessage,
+  type GlobalChatRegion,
+  type UserRole
 } from '@legacyx/core';
 
-export type { GlobalChatMessage, GlobalChatRegion, UserRole };
+export type { GlobalChatLfgPresetKey, GlobalChatMessage, GlobalChatRegion, UserRole };
+export { GLOBAL_CHAT_LFG_COOLDOWN_MS, GLOBAL_CHAT_LFG_PRESETS };
 
 export const GLOBAL_CHAT_REGIONS: readonly GlobalChatRegion[] = [
   'canal_1',
@@ -165,7 +171,8 @@ export class GlobalChatService {
     sender: GlobalChatSender,
     rawRegion: string | undefined,
     rawText: string,
-    nowMs: number = Date.now()
+    nowMs: number = Date.now(),
+    options?: { presetKey?: string }
   ): GlobalChatPublishResult {
     if (sender.isGuest || !sender.isVerified || !sender.userId || /^inv_/i.test(sender.username)) {
       return {
@@ -179,7 +186,43 @@ export class GlobalChatService {
     const level = Math.max(1, Math.floor(sender.level || 1));
     const prestige = Math.max(0, Math.floor(sender.prestige || 0));
     const isPrivilegedStaff = sender.role === 'superadmin' || sender.role === 'representante';
-    if (!isPrivilegedStaff && prestige === 0 && level < GLOBAL_CHAT_MIN_LEVEL) {
+    const isBelowFreeTextLevel =
+      !isPrivilegedStaff && prestige === 0 && level < GLOBAL_CHAT_MIN_LEVEL;
+
+    const rawPresetKey = typeof options?.presetKey === 'string' ? options.presetKey.trim() : '';
+    const hasExplicitPresetKey = rawPresetKey.length > 0;
+    const presetFromKey = hasExplicitPresetKey ? resolveGlobalChatLfgPreset(rawPresetKey) : null;
+
+    if (hasExplicitPresetKey && !presetFromKey) {
+      if (isBelowFreeTextLevel) {
+        return {
+          ok: false,
+          code: 'LEVEL_REQUIRED',
+          error_code: 'CHAT_LEVEL_REQUIRED',
+          error_params: { minLevel: GLOBAL_CHAT_MIN_LEVEL },
+          error: `Necesitas alcanzar Nivel ${GLOBAL_CHAT_MIN_LEVEL} para escribir en el Chat Global.`
+        };
+      }
+      return {
+        ok: false,
+        code: 'INVALID_MESSAGE',
+        error_code: 'CHAT_INVALID_MESSAGE',
+        error_params: { maxLength: GLOBAL_CHAT_MAX_LENGTH },
+        error: `El mensaje debe tener entre 1 y ${GLOBAL_CHAT_MAX_LENGTH} caracteres.`
+      };
+    }
+
+    const cleanedInput = String(rawText ?? '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+    const matchedLfgPreset =
+      presetFromKey ??
+      (!hasExplicitPresetKey ? resolveGlobalChatLfgPresetByText(cleanedInput) : null);
+    const isLfgPreset = matchedLfgPreset !== null;
+
+    if (isBelowFreeTextLevel && !isLfgPreset) {
       return {
         ok: false,
         code: 'LEVEL_REQUIRED',
@@ -203,10 +246,7 @@ export class GlobalChatService {
       };
     }
 
-    const cleaned = String(rawText ?? '')
-      .replace(/[\r\n\t]+/g, ' ')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
+    const cleaned = matchedLfgPreset ? matchedLfgPreset.text : cleanedInput;
 
     if (!cleaned || cleaned.length > GLOBAL_CHAT_MAX_LENGTH) {
       return {
@@ -218,10 +258,12 @@ export class GlobalChatService {
       };
     }
 
+    const requiredCooldownMs =
+      isBelowFreeTextLevel && isLfgPreset ? GLOBAL_CHAT_LFG_COOLDOWN_MS : GLOBAL_CHAT_SLOW_MODE_MS;
     const lastSentAt = this.lastSentAtByUser.get(sender.userId) ?? 0;
     const elapsed = nowMs - lastSentAt;
-    if (lastSentAt > 0 && elapsed < GLOBAL_CHAT_SLOW_MODE_MS) {
-      const retryAfterMs = GLOBAL_CHAT_SLOW_MODE_MS - elapsed;
+    if (lastSentAt > 0 && elapsed < requiredCooldownMs) {
+      const retryAfterMs = requiredCooldownMs - elapsed;
       const seconds = Math.ceil(retryAfterMs / 1000);
       return {
         ok: false,
@@ -234,7 +276,12 @@ export class GlobalChatService {
     }
 
     const prevText = this.lastTextByUser.get(sender.userId);
-    if (prevText && prevText.text === cleaned.toLowerCase() && nowMs - prevText.at < 15_000) {
+    if (
+      !(isBelowFreeTextLevel && isLfgPreset) &&
+      prevText &&
+      prevText.text === cleaned.toLowerCase() &&
+      nowMs - prevText.at < 15_000
+    ) {
       return {
         ok: false,
         code: 'SPAM_DUPLICATE',
@@ -270,5 +317,16 @@ export class GlobalChatService {
     this.lastTextByUser.set(sender.userId, { text: cleaned.toLowerCase(), at: nowMs });
 
     return { ok: true, message };
+  }
+
+  public toErrorPayload(res: Extract<GlobalChatPublishResult, { ok: false }>) {
+    return {
+      type: 'GLOBAL_CHAT_ERROR' as const,
+      code: res.code,
+      error_code: res.error_code,
+      error_params: res.error_params,
+      error: res.error,
+      retryAfterMs: res.retryAfterMs
+    };
   }
 }

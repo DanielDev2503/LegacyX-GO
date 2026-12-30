@@ -12,8 +12,19 @@
   import KitEditor from './KitEditor.svelte';
   import ClubRecruitmentPanel from './ClubRecruitmentPanel.svelte';
   import ClubDirectoryRow from './ClubDirectoryRow.svelte';
-  import { sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
+  import type { GuestUpgradeContext } from './GuestUpgradeModal.svelte';
+  import { gameUI, sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
+
+  const { onOpenGuestUpgrade }: { onOpenGuestUpgrade?: (context: GuestUpgradeContext) => void } =
+    $props();
+  function handleCreateClubClick() {
+    soundFX.playUIClick();
+    if (!userProfile.isGuest) return void (showCreateModal = true);
+    if (onOpenGuestUpgrade) return onOpenGuestUpgrade('club_create');
+    userProfile.gatekeeperTab = 'register';
+    gameUI.navigateTo('GATEKEEPER');
+  }
   let searchQuery = $state('');
   let showCreateModal = $state(false);
   let subTab = $state<'overview' | 'explore' | 'leaderboard'>('overview');
@@ -218,16 +229,14 @@
       >
         Ranking de Clubes
       </button>
-      {#if !clubStore.myClub && !userProfile.isGuest}
+      {#if !clubStore.myClub}
         <button
           type="button"
           class="c-btn primary"
-          onclick={() => {
-            soundFX.playUIClick();
-            showCreateModal = true;
-          }}
+          class:guest-create-club-btn={userProfile.isGuest}
+          onclick={handleCreateClubClick}
         >
-          + Crear Club ({CLUB_CREATION_COST_COINS} ◈)
+          {userProfile.isGuest ? '+ Crear Club' : `+ Crear Club (${CLUB_CREATION_COST_COINS} ◈)`}
         </button>
       {/if}
     </div>

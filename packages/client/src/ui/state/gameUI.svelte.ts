@@ -73,6 +73,14 @@ export const PRACTICE_FORMAT_TEAM_SIZE: Record<PracticeFormatId, number> = {
   '11v11': 11
 };
 
+export const DEFAULT_BOT_PRACTICE_SETUP: PracticeSetupOptions = {
+  stadiumId: 'mediano',
+  scoreLimit: 3,
+  timeLimitMinutes: 3,
+  format: '3v3',
+  botDifficulty: 'medium'
+};
+
 export type LobbyTabType =
   'training' | 'replays' | 'shop' | 'missions' | 'ranking' | 'club' | 'campaign' | 'play';
 
@@ -503,7 +511,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   envVolume: 1.0,
   crowdVolume: 1.0,
   musicVolume: 0.65,
-  musicEnabled: true,
+  musicEnabled: false,
   musicInMatch: false,
   isMuted: false,
 
@@ -1230,94 +1238,9 @@ export const DEFAULT_PHYSICS_MODIFIERS: Readonly<PhysicsModifiers> = {
   magnusEnabled: true
 };
 
-export function detectUserRegion(): string {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    const lower = tz.toLowerCase();
+import { detectUserRegion } from './regionDetection.js';
 
-    // South America
-    if (lower.includes('bogota') || lower.includes('colombia')) return 'SA - Bogotá';
-    if (lower.includes('sao_paulo') || lower.includes('brazil') || lower.includes('rio'))
-      return 'SA - São Paulo';
-    if (lower.includes('buenos_aires') || lower.includes('argentina')) return 'SA - Buenos Aires';
-    if (lower.includes('santiago') || lower.includes('chile')) return 'SA - Santiago';
-    if (lower.includes('lima') || lower.includes('peru')) return 'SA - Lima';
-    if (lower.includes('caracas') || lower.includes('venezuela')) return 'SA - Caracas';
-    if (lower.includes('montevideo') || lower.includes('uruguay')) return 'SA - Montevideo';
-    if (lower.includes('asuncion') || lower.includes('paraguay')) return 'SA - Asunción';
-    if (lower.includes('la_paz') || lower.includes('bolivia')) return 'SA - La Paz';
-    if (lower.includes('guayaquil') || lower.includes('ecuador')) return 'SA - Guayaquil';
-    if (
-      lower.includes('america/') &&
-      (lower.includes('south') || lower.includes('cordoba') || lower.includes('mendoza'))
-    ) {
-      return 'SA - Sudamérica';
-    }
-
-    // North America
-    if (
-      lower.includes('new_york') ||
-      lower.includes('toronto') ||
-      lower.includes('montreal') ||
-      lower.includes('detroit') ||
-      lower.includes('indiana')
-    ) {
-      return 'US - East';
-    }
-    if (
-      lower.includes('chicago') ||
-      lower.includes('mexico') ||
-      lower.includes('winnipeg') ||
-      lower.includes('houston')
-    ) {
-      return 'US - Central';
-    }
-    if (
-      lower.includes('los_angeles') ||
-      lower.includes('vancouver') ||
-      lower.includes('seattle') ||
-      lower.includes('san_francisco')
-    ) {
-      return 'US - West';
-    }
-
-    // Europe
-    if (
-      lower.includes('frankfurt') ||
-      lower.includes('berlin') ||
-      lower.includes('zurich') ||
-      lower.includes('amsterdam') ||
-      lower.includes('brussels') ||
-      lower.includes('vienna')
-    ) {
-      return 'EU - Frankfurt';
-    }
-    if (lower.includes('madrid') || lower.includes('lisbon')) {
-      return 'EU - Madrid';
-    }
-    if (lower.includes('london') || lower.includes('dublin')) {
-      return 'EU - London';
-    }
-    if (lower.includes('paris') || lower.includes('rome')) {
-      return 'EU - Paris';
-    }
-    if (lower.includes('europe/')) {
-      return 'EU - Central';
-    }
-
-    // Asia & Pacific
-    if (lower.includes('tokyo') || lower.includes('japan')) return 'AS - Tokyo';
-    if (lower.includes('singapore')) return 'AS - Singapore';
-    if (lower.includes('sydney') || lower.includes('australia')) return 'OC - Sydney';
-
-    // Fallback if America/
-    if (lower.startsWith('america/')) return 'SA - Bogotá';
-
-    return tz ? tz.replace(/_/g, ' ') : 'SA - Bogotá';
-  } catch {
-    return 'SA - Bogotá';
-  }
-}
+export { detectUserRegion };
 
 class GameUIStore {
   // Navigation & Screens
@@ -4720,12 +4643,17 @@ class GameUIStore {
   private _filteredRooms = $derived.by<RoomInfo[]>(() => {
     const lockedOnly = this.filterLockedOnly;
     const rawQuery = this.roomFilterQuery;
-    const hasQuery = rawQuery.trim().length > 0;
-    const q = hasQuery ? rawQuery.toLowerCase() : '';
+    const trimmedQuery = rawQuery.trim();
+    const hasQuery = trimmedQuery.length > 0;
+    const q = hasQuery ? trimmedQuery.toLowerCase() : '';
     return this.rooms.filter((room) => {
       if (lockedOnly && !room.isPrivate) return false;
       if (hasQuery) {
-        return room.name.toLowerCase().includes(q) || room.id.toLowerCase().includes(q);
+        return (
+          room.name.toLowerCase().includes(q) ||
+          room.id.toLowerCase().includes(q) ||
+          (room.countryCode ?? '').toLowerCase().includes(q)
+        );
       }
       return true;
     });

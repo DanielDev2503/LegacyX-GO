@@ -1,6 +1,5 @@
 import { WebSocket } from 'ws';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { parseDedicatedHostCliArgs } from './dedicatedHostCli.js';
 import {
   EngineInstance,
   MatchPhase,
@@ -62,6 +61,7 @@ export interface DedicatedHostConfig {
   autoRestartDelayMs: number;
   targetPlayersPerTeam?: number;
   botDifficulty?: 'easy' | 'medium' | 'hard';
+  dedicatedSecret?: string;
   modifiers: DedicatedPhysicsModifiers;
 }
 
@@ -99,6 +99,7 @@ export class DedicatedHost {
   private isRunning: boolean = false;
   private tickInterval: NodeJS.Timeout | null = null;
   private restartTimeout: NodeJS.Timeout | null = null;
+  private reconnectTimeout: NodeJS.Timeout | null = null;
   private peerToIdMap = new Map<string, number>();
   private botPlayerIds = new Set<number>();
   private nextPlayerId: number = 1;
@@ -108,6 +109,9 @@ export class DedicatedHost {
     this.config = {
       ...DEFAULT_DEDICATED_CONFIG,
       ...partialConfig,
+      dedicatedSecret:
+        partialConfig?.dedicatedSecret ??
+        (String(process.env.DEDICATED_ROOM_SECRET || '').trim() || undefined),
       modifiers: {
         ...DEFAULT_PHYSICS_MODIFIERS,
         ...DEFAULT_DEDICATED_CONFIG.modifiers,
@@ -437,7 +441,10 @@ export class DedicatedHost {
               stadiumId: this.config.stadiumId,
               password: this.config.password || undefined,
               maxPlayers: this.config.maxPlayers,
-              isDedicated: true
+              isDedicated: true,
+              ...(this.config.dedicatedSecret
+                ? { dedicatedSecret: this.config.dedicatedSecret }
+                : {})
             };
             this.ws?.send(JSON.stringify(createMsg));
             break;
@@ -485,7 +492,11 @@ export class DedicatedHost {
         console.warn('[DedicatedHost] Desconectado del servidor de señalización.');
         // Reintento de reconexión si el runner sigue activo
         if (this.isRunning) {
-          setTimeout(() => {
+          if (this.reconnectTimeout) {
+            clearTimeout(this.reconnectTimeout);
+          }
+          this.reconnectTimeout = setTimeout(() => {
+            this.reconnectTimeout = null;
             if (this.isRunning) this.connectSignaling();
           }, 3000);
         }
@@ -512,14 +523,26 @@ export class DedicatedHost {
       clearTimeout(this.restartTimeout);
       this.restartTimeout = null;
     }
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
     if (this.ws) {
-      this.ws.removeAllListeners();
+      const socket = this.ws;
+      this.ws = null;
+      socket.removeAllListeners();
+      socket.on('error', () => {
+        // Ignorar errores al cerrar durante CONNECTING
+      });
       try {
-        this.ws.close();
+        if (socket.readyState === WebSocket.CONNECTING) {
+          socket.terminate();
+        } else {
+          socket.close();
+        }
       } catch {
         // Ignorar
       }
-      this.ws = null;
     }
     console.log('[DedicatedHost] Servidor dedicado detenido.');
   }
@@ -540,56 +563,12 @@ export class DedicatedHost {
 // ==========================================
 // CLI Entrypoint
 // ==========================================
-function parseCliArgs(): Partial<DedicatedHostConfig> {
-  const args = process.argv.slice(2);
-  const result: Partial<DedicatedHostConfig> = {};
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === '--config' && i + 1 < args.length) {
-      const configPath = path.resolve(process.cwd(), args[++i]);
-      if (fs.existsSync(configPath)) {
-        try {
-          const raw = fs.readFileSync(configPath, 'utf-8');
-          const parsed = JSON.parse(raw);
-          Object.assign(result, parsed);
-          console.log(`[DedicatedHost] Configuración cargada desde ${configPath}`);
-        } catch (e: any) {
-          console.error(
-            `[DedicatedHost] Error al leer archivo de configuración ${configPath}:`,
-            e.message
-          );
-        }
-      }
-    } else if (arg === '--name' && i + 1 < args.length) {
-      result.roomName = args[++i];
-    } else if (arg === '--stadium' && i + 1 < args.length) {
-      result.stadiumId = args[++i];
-    } else if (arg === '--password' && i + 1 < args.length) {
-      result.password = args[++i];
-    } else if (arg === '--max-players' && i + 1 < args.length) {
-      result.maxPlayers = parseInt(args[++i], 10);
-    } else if (arg === '--signaling' && i + 1 < args.length) {
-      result.signalingUrl = args[++i];
-    } else if (arg === '--bots-per-team' && i + 1 < args.length) {
-      result.targetPlayersPerTeam = Math.max(0, parseInt(args[++i], 10) || 0);
-    } else if (arg === '--bot-difficulty' && i + 1 < args.length) {
-      const diff = args[++i];
-      if (diff === 'easy' || diff === 'medium' || diff === 'hard') {
-        result.botDifficulty = diff;
-      }
-    }
-  }
-
-  return result;
-}
-
 const isDirectExecution =
   process.argv[1] &&
   (process.argv[1].endsWith('DedicatedHost.ts') || process.argv[1].endsWith('DedicatedHost.js'));
 
 if (isDirectExecution) {
-  const cliConfig = parseCliArgs();
+  const cliConfig = parseDedicatedHostCliArgs();
   const host = new DedicatedHost(cliConfig);
 
   const shutdown = () => {

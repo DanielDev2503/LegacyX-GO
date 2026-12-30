@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -12,6 +13,7 @@ import {
   evictClubChatMember,
   type SignalingServerOptions
 } from './signalingServer.js';
+import { DedicatedHost, type DedicatedHostConfig } from './headless/DedicatedHost.js';
 import {
   authService,
   isValidUserRole,
@@ -50,12 +52,16 @@ import {
   resolveMediaDir,
   serveMediaWithRange
 } from './http/mediaRoutes.js';
-import { buildAndroidAssetLinksPayload, tryHandleAssetLinksRequest } from './replays/assetLinks.js';
+import {
+  buildAndroidAssetLinksPayload,
+  buildAppleAppSiteAssociationPayload,
+  tryHandleAssetLinksRequest
+} from './replays/assetLinks.js';
 import {
   tryHandleReplayApiRoute,
   tryRenderDynamicShareRouteHtml
 } from './replays/replayHttpHandlers.js';
-export { buildAndroidAssetLinksPayload };
+export { buildAndroidAssetLinksPayload, buildAppleAppSiteAssociationPayload };
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const possibleClientDistPaths = [
@@ -66,6 +72,28 @@ const possibleClientDistPaths = [
 ];
 export const clientDistPath =
   possibleClientDistPaths.find((p) => fs.existsSync(p)) || possibleClientDistPaths[0];
+const possibleRoomConfigPaths = [
+  path.resolve(__dirname, '../room.config.json'),
+  path.resolve(process.cwd(), 'packages/server/room.config.json'),
+  path.resolve(process.cwd(), 'room.config.json')
+];
+
+function loadDedicatedRoomConfig(): Partial<DedicatedHostConfig> {
+  const configPath = possibleRoomConfigPaths.find((p) => fs.existsSync(p));
+  if (!configPath) {
+    return {};
+  }
+  try {
+    const raw = fs.readFileSync(configPath, 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Partial<DedicatedHostConfig>;
+    }
+  } catch (err) {
+    console.warn(`[LegacyX-GO Server] No se pudo leer ${configPath}:`, err);
+  }
+  return {};
+}
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -474,6 +502,7 @@ export interface StartSignalingServerOptions {
   signalingOptions?: SignalingServerOptions;
   httpOptions?: CreateHttpServerOptions;
   distPath?: string;
+  enableDedicatedBotHost?: boolean;
 }
 
 const serverLifecycleMap = new WeakMap<http.Server, ServerLifecycleController>();
@@ -1559,8 +1588,59 @@ export function startSignalingServer(
     });
   }
 
+  const shouldStartDedicatedBotHost =
+    options?.enableDedicatedBotHost ??
+    String(process.env.ENABLE_DEDICATED_BOT_HOST || '')
+      .trim()
+      .toLowerCase() !== 'false';
+  const envDedicatedSecret = String(process.env.DEDICATED_ROOM_SECRET || '').trim();
+  const embeddedDedicatedSecret = envDedicatedSecret || randomBytes(24).toString('hex');
+
+  let embeddedDedicatedHost: DedicatedHost | null = null;
+  let isServerClosed = false;
+
+  const startEmbeddedDedicatedHost = () => {
+    if (!shouldStartDedicatedBotHost || isServerClosed || embeddedDedicatedHost) {
+      return;
+    }
+    const address = server.address();
+    const listeningPort =
+      address && typeof address === 'object' && typeof address.port === 'number'
+        ? address.port
+        : port;
+    if (!listeningPort || listeningPort <= 0) {
+      return;
+    }
+    const roomConfig = loadDedicatedRoomConfig();
+    const host = new DedicatedHost({
+      ...roomConfig,
+      signalingUrl: `ws://127.0.0.1:${listeningPort}`,
+      dedicatedSecret: embeddedDedicatedSecret
+    });
+    embeddedDedicatedHost = host;
+    (wss as any).dedicatedHost = host;
+    void host.start().catch((err) => {
+      console.error('[LegacyX-GO Server] Error al iniciar DedicatedHost embebido:', err);
+    });
+  };
+
+  const stopEmbeddedDedicatedHost = () => {
+    isServerClosed = true;
+    server.off('listening', startEmbeddedDedicatedHost);
+    if (!embeddedDedicatedHost) return;
+    const hostToStop = embeddedDedicatedHost;
+    embeddedDedicatedHost = null;
+    const createdRoomId = hostToStop.roomId;
+    hostToStop.stop();
+    if (createdRoomId) {
+      registry.deleteRoom(createdRoomId);
+    }
+    (wss as any).dedicatedHost = null;
+  };
+
   const originalClose = wss.close.bind(wss);
   wss.close = function (this: WebSocketServer, cb?: (err?: Error) => void) {
+    stopEmbeddedDedicatedHost();
     if (server.listening) {
       try {
         server.close();
@@ -1570,8 +1650,21 @@ export function startSignalingServer(
   };
   (wss as any).httpServer = server;
   (wss as any).lifecycle = lifecycle;
+  (wss as any).dedicatedHost = null;
 
-  const signaling = setupSignalingServer(wss, options?.signalingOptions);
+  const signaling = setupSignalingServer(wss, {
+    ...options?.signalingOptions,
+    internalDedicatedSecret:
+      options?.signalingOptions?.internalDedicatedSecret ?? embeddedDedicatedSecret
+  });
+
+  if (shouldStartDedicatedBotHost) {
+    if (server.listening) {
+      startEmbeddedDedicatedHost();
+    } else {
+      server.once('listening', startEmbeddedDedicatedHost);
+    }
+  }
 
   let activeShutdownPromise: Promise<ShutdownResult> | null = null;
   const shutdown = (shutdownOpts?: ShutdownOptions): Promise<ShutdownResult> => {
@@ -1641,6 +1734,7 @@ export function startSignalingServer(
 
       (async () => {
         try {
+          stopEmbeddedDedicatedHost();
           await signaling.drainForShutdown();
 
           await new Promise<void>((resWss) => {
