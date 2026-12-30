@@ -2,6 +2,7 @@
   import { gameUI } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
   import { tooltip } from '../../actions/tooltip.js';
+  import AccessibleRangeSlider from '../../components/AccessibleRangeSlider.svelte';
 </script>
 
 <section class="graphics-card video-section-card" aria-labelledby="video-card-hud">
@@ -33,7 +34,7 @@
     <div class="slider-meta">
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
-          Opacidad del chat
+          <span id="video-chat-opacity-label">Opacidad del chat</span>
           <span
             class="info-tooltip-wrapper"
             tabindex="0"
@@ -60,13 +61,12 @@
       </div>
       <strong class="param-val-pill">{Math.round(gameUI.settings.chatOpacity)}%</strong>
     </div>
-    <input
-      type="range"
-      class="custom-slider"
-      min="10"
-      max="100"
-      step="5"
-      style:--val-percent="{((gameUI.settings.chatOpacity - 10) / 90) * 100}%"
+    <AccessibleRangeSlider
+      labelledBy="video-chat-opacity-label"
+      min={10}
+      max={100}
+      step={5}
+      style="--val-percent: {((gameUI.settings.chatOpacity - 10) / 90) * 100}%;"
       value={gameUI.settings.chatOpacity}
       oninput={(e) => {
         gameUI.settings.chatOpacity = Number((e.currentTarget as HTMLInputElement).value);
@@ -224,7 +224,7 @@
     <div class="slider-meta">
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
-          Opacidad del minimapa
+          <span id="video-minimap-opacity-label">Opacidad del minimapa</span>
           <span
             class="info-tooltip-wrapper"
             tabindex="0"
@@ -249,13 +249,12 @@
       </div>
       <strong class="param-val-pill">{Math.round(gameUI.settings.minimapOpacity)}%</strong>
     </div>
-    <input
-      type="range"
-      class="custom-slider"
-      min="10"
-      max="100"
-      step="5"
-      style:--val-percent="{((gameUI.settings.minimapOpacity - 10) / 90) * 100}%"
+    <AccessibleRangeSlider
+      labelledBy="video-minimap-opacity-label"
+      min={10}
+      max={100}
+      step={5}
+      style="--val-percent: {((gameUI.settings.minimapOpacity - 10) / 90) * 100}%;"
       value={gameUI.settings.minimapOpacity}
       oninput={(e) => {
         gameUI.settings.minimapOpacity = Number((e.currentTarget as HTMLInputElement).value);

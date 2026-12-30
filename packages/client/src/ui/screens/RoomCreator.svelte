@@ -6,6 +6,7 @@
   import { tooltip } from '../actions/tooltip.js';
   import { gameApp } from '../../net/GameApp.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
+  import ToggleSwitch from '../components/ToggleSwitch.svelte';
   import { resolveApiUrl } from '../../net/apiBase.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import {
@@ -586,7 +587,7 @@
 
           <div class="param-row">
             <div class="toggle-row">
-              <span class="toggle-label">
+              <label class="toggle-label" for="rc-password-toggle" id="rc-password-toggle-label">
                 <svg
                   viewBox="0 0 24 24"
                   width="14"
@@ -594,26 +595,27 @@
                   fill="none"
                   stroke="#00e5ff"
                   stroke-width="2"
+                  aria-hidden="true"
                 >
                   <rect x="3" y="11" width="18" height="11" rx="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
                 <span>Proteger con contraseña</span>
-              </span>
-              <label class="switch">
-                <input
-                  type="checkbox"
-                  bind:checked={isPasswordProtected}
-                  onchange={() => soundFX.playUIClick()}
-                />
-                <span class="slider"></span>
               </label>
+              <ToggleSwitch
+                id="rc-password-toggle"
+                bind:checked={isPasswordProtected}
+                labelledBy="rc-password-toggle-label"
+                onchange={() => soundFX.playUIClick()}
+              />
             </div>
 
             {#if isPasswordProtected}
               <input
+                id="room-password"
                 type="text"
                 class="styled-sub-input"
+                aria-label="Contraseña de la sala"
                 placeholder="Ingresa la clave de acceso..."
                 bind:value={roomPassword}
               />
@@ -779,7 +781,7 @@
           <div class="param-row">
             <div class="toggle-row">
               <div class="label-with-tooltip">
-                <span class="toggle-label">
+                <label class="toggle-label" for="rc-public-toggle" id="rc-public-toggle-label">
                   <svg
                     viewBox="0 0 24 24"
                     width="14"
@@ -787,6 +789,7 @@
                     fill="none"
                     stroke="#00e5ff"
                     stroke-width="2"
+                    aria-hidden="true"
                   >
                     <circle cx="12" cy="12" r="10"></circle>
                     <line x1="2" y1="12" x2="22" y2="12"></line>
@@ -795,7 +798,7 @@
                     ></path>
                   </svg>
                   <span>Mostrar en lista pública</span>
-                </span>
+                </label>
                 <div
                   class="info-tooltip-wrapper"
                   tabindex="0"
@@ -816,14 +819,12 @@
                   </svg>
                 </div>
               </div>
-              <label class="switch">
-                <input
-                  type="checkbox"
-                  bind:checked={isPublic}
-                  onchange={() => soundFX.playUIClick()}
-                />
-                <span class="slider"></span>
-              </label>
+              <ToggleSwitch
+                id="rc-public-toggle"
+                bind:checked={isPublic}
+                labelledBy="rc-public-toggle-label"
+                onchange={() => soundFX.playUIClick()}
+              />
             </div>
           </div>
 
@@ -835,16 +836,23 @@
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2"
+                aria-hidden="true"
               >
                 <circle cx="12" cy="12" r="9"></circle>
                 <polyline points="12 7 12 12 15 15"></polyline>
               </svg>
-              <select class="rule-select" value={selectedTimeMinutes} onchange={handleTimeChange}>
+              <select
+                id="room-time-limit"
+                class="rule-select"
+                aria-label="Tiempo de partido"
+                value={selectedTimeMinutes}
+                onchange={handleTimeChange}
+              >
                 {#each Array.from({ length: 16 }, (_, i) => i) as t}
                   <option value={t}>{formatTimeLimit(t)}</option>
                 {/each}
               </select>
-              <span class="rule-arrow">▾</span>
+              <span class="rule-arrow" aria-hidden="true">▾</span>
             </div>
 
             <div class="rule-select-box" title="Límite de goles">
@@ -854,16 +862,23 @@
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2"
+                aria-hidden="true"
               >
                 <circle cx="12" cy="12" r="9"></circle>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
-              <select class="rule-select" value={selectedGoalsLimit} onchange={handleGoalsChange}>
+              <select
+                id="room-goals-limit"
+                class="rule-select"
+                aria-label="Límite de goles"
+                value={selectedGoalsLimit}
+                onchange={handleGoalsChange}
+              >
                 {#each Array.from({ length: 16 }, (_, i) => i) as g}
                   <option value={g}>{formatGoalsLimit(g)}</option>
                 {/each}
               </select>
-              <span class="rule-arrow">▾</span>
+              <span class="rule-arrow" aria-hidden="true">▾</span>
             </div>
 
             <button
@@ -1315,6 +1330,7 @@
     gap: 7px;
     font-size: 12.5px;
     color: #dbe7f5;
+    cursor: pointer;
   }
 
   .label-with-tooltip {
@@ -1327,49 +1343,6 @@
     width: 14px;
     height: 14px;
     color: #67e8f9;
-  }
-
-  .switch {
-    position: relative;
-    display: inline-block;
-    width: 40px;
-    height: 22px;
-  }
-
-  .switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
-
-  .slider {
-    position: absolute;
-    inset: 0;
-    cursor: pointer;
-    background-color: #1c293d;
-    border-radius: 999px;
-    transition: 0.2s;
-  }
-
-  .slider::before {
-    position: absolute;
-    content: '';
-    height: 16px;
-    width: 16px;
-    left: 3px;
-    bottom: 3px;
-    background-color: #ffffff;
-    border-radius: 50%;
-    transition: 0.2s;
-  }
-
-  .switch input:checked + .slider {
-    background-color: #00e5ff;
-  }
-
-  .switch input:checked + .slider::before {
-    transform: translateX(18px);
-    background-color: #050811;
   }
 
   .stepper-box {

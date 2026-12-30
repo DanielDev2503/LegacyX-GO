@@ -418,6 +418,7 @@
                 <input
                   type="search"
                   class="room-search-input"
+                  aria-label={i18nState.lobby.searchRoomsPlaceholder}
                   placeholder={i18nState.lobby.searchRoomsPlaceholder}
                   value={searchDraft}
                   oninput={handleSearchInput}
@@ -745,6 +746,7 @@
         <input
           type="password"
           class="modal-password-input"
+          aria-label="Contraseña de la sala"
           placeholder="Contraseña de la sala..."
           bind:value={passwordInput}
           onkeydown={(e) => e.key === 'Enter' && handleConfirmPassword()}

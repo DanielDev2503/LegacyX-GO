@@ -2,6 +2,7 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { tooltip } from '../actions/tooltip.js';
+  import AccessibleRangeSlider from '../components/AccessibleRangeSlider.svelte';
   import {
     DEFAULT_GAMEPLAY_CONFIG,
     GAMEPLAY_CONFIG_LIMITS,
@@ -628,7 +629,7 @@
               <div class="control-item">
                 <div class="control-header">
                   <div class="label-with-tooltip">
-                    <span class="control-label">{ctrl.label}</span>
+                    <span id="physics-label-{ctrl.key}" class="control-label">{ctrl.label}</span>
                     <div
                       class="info-tooltip-wrapper"
                       tabindex="0"
@@ -656,6 +657,7 @@
                     <input
                       type="number"
                       class="num-input"
+                      aria-label="{ctrl.label} (valor numérico)"
                       min={ctrl.min}
                       max={ctrl.max}
                       step={ctrl.step}
@@ -724,9 +726,9 @@
                       )}%;"
                     ></div>
 
-                    <input
-                      type="range"
-                      class="range-slider"
+                    <AccessibleRangeSlider
+                      variant="physics"
+                      ariaLabel="{ctrl.label} (control deslizante)"
                       min={ctrl.min}
                       max={ctrl.max}
                       step={ctrl.step}
@@ -757,7 +759,7 @@
               <div class="control-item">
                 <div class="control-header">
                   <div class="label-with-tooltip">
-                    <span class="control-label">{ctrl.label}</span>
+                    <span id="physics-label-{ctrl.key}" class="control-label">{ctrl.label}</span>
                     <div
                       class="info-tooltip-wrapper"
                       tabindex="0"
@@ -785,6 +787,7 @@
                     <input
                       type="number"
                       class="num-input"
+                      aria-label="{ctrl.label} (valor numérico)"
                       min={ctrl.min}
                       max={ctrl.max}
                       step={ctrl.step}
@@ -850,9 +853,9 @@
                       )}%;"
                     ></div>
 
-                    <input
-                      type="range"
-                      class="range-slider"
+                    <AccessibleRangeSlider
+                      variant="physics"
+                      ariaLabel="{ctrl.label} (control deslizante)"
                       min={ctrl.min}
                       max={ctrl.max}
                       step={ctrl.step}
@@ -967,7 +970,7 @@
               <div class="control-item" class:slider-disabled={isParentDisabled}>
                 <div class="control-header">
                   <div class="label-with-tooltip">
-                    <span class="control-label">{ctrl.label}</span>
+                    <span id="physics-label-{ctrl.key}" class="control-label">{ctrl.label}</span>
                     <div
                       class="info-tooltip-wrapper"
                       tabindex="0"
@@ -995,6 +998,7 @@
                     <input
                       type="number"
                       class="num-input"
+                      aria-label="{ctrl.label} (valor numérico)"
                       min={ctrl.min}
                       max={ctrl.max}
                       step={ctrl.step}
@@ -1060,9 +1064,9 @@
                       )}%;"
                     ></div>
 
-                    <input
-                      type="range"
-                      class="range-slider"
+                    <AccessibleRangeSlider
+                      variant="physics"
+                      ariaLabel="{ctrl.label} (control deslizante)"
                       min={ctrl.min}
                       max={ctrl.max}
                       step={ctrl.step}
@@ -1668,53 +1672,6 @@
     box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
   }
 
-  .range-slider {
-    position: relative;
-    width: 100%;
-    height: 24px;
-    touch-action: pan-x;
-    background: transparent;
-    appearance: none;
-    cursor: pointer;
-    z-index: 3;
-    outline: none;
-    margin: 0;
-  }
-
-  .range-slider::-webkit-slider-thumb {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #00e5ff;
-    border: 2px solid #0d1526;
-    box-shadow: 0 0 8px #00e5ff;
-    cursor: pointer;
-    transition:
-      transform 0.1s ease,
-      box-shadow 0.1s ease;
-  }
-
-  .range-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.25);
-    box-shadow: 0 0 14px #00e5ff;
-  }
-
-  .range-slider::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #00e5ff;
-    border: 2px solid #0d1526;
-    box-shadow: 0 0 8px #00e5ff;
-    cursor: pointer;
-  }
-
-  .range-slider:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
   /* Toggles Card (Spans full width in 2-col grid) */
   .toggles-panel-card {
     grid-column: 1 / -1;
@@ -1917,10 +1874,6 @@
     .micro-step-btn {
       padding: 3px 6px;
       font-size: 0.62rem;
-    }
-
-    .range-slider {
-      touch-action: pan-x;
     }
   }
 

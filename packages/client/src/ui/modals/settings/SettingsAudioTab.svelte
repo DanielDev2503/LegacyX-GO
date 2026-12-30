@@ -2,6 +2,7 @@
   import { gameUI } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
   import { musicPlayer } from '../../../audio/MusicPlayer.svelte.js';
+  import AccessibleRangeSlider from '../../components/AccessibleRangeSlider.svelte';
 
   let showChatAccordion = $state(false);
   let showSfxAccordion = $state(false);
@@ -35,7 +36,9 @@
             </svg>
           </span>
           <div>
-            <strong class="master-title">Audio General (Master)</strong>
+            <strong id="audio-master-volume-label" class="master-title"
+              >Audio General (Master)</strong
+            >
             <span class="master-desc">Control maestro de ganancia acústica</span>
           </div>
         </div>
@@ -62,12 +65,12 @@
       </div>
 
       <div class="master-slider-row">
-        <input
-          type="range"
-          class="custom-slider master-slider"
-          min="0"
-          max="1"
-          step="0.01"
+        <AccessibleRangeSlider
+          class="master-slider"
+          labelledBy="audio-master-volume-label"
+          min={0}
+          max={1}
+          step={0.01}
           style="--val-percent: {Math.round(gameUI.settings.masterVolume * 100)}%;"
           value={gameUI.settings.masterVolume}
           oninput={(e) => {
@@ -87,7 +90,7 @@
       <div class="channel-card">
         <div class="channel-header">
           <div class="channel-info">
-            <span class="channel-name">Chat y Social</span>
+            <span id="audio-chat-volume-label" class="channel-name">Chat y Social</span>
             <span class="channel-desc">Mensajes, menciones y emotes</span>
           </div>
           <div class="channel-actions">
@@ -103,12 +106,11 @@
           </div>
         </div>
 
-        <input
-          type="range"
-          class="custom-slider"
-          min="0"
-          max="1"
-          step="0.01"
+        <AccessibleRangeSlider
+          labelledBy="audio-chat-volume-label"
+          min={0}
+          max={1}
+          step={0.01}
           style="--val-percent: {Math.round(gameUI.settings.chatVolume * 100)}%;"
           value={gameUI.settings.chatVolume}
           oninput={(e) => {
@@ -199,7 +201,7 @@
         <div class="channel-card">
           <div class="channel-header">
             <div class="channel-info">
-              <span class="channel-name">Efectos (SFX)</span>
+              <span id="audio-sfx-volume-label" class="channel-name">Efectos (SFX)</span>
               <span class="channel-desc">Impactos mecánicos y balísticos</span>
             </div>
             <div class="channel-actions">
@@ -215,12 +217,11 @@
             </div>
           </div>
 
-          <input
-            type="range"
-            class="custom-slider"
-            min="0"
-            max="1"
-            step="0.01"
+          <AccessibleRangeSlider
+            labelledBy="audio-sfx-volume-label"
+            min={0}
+            max={1}
+            step={0.01}
             style="--val-percent: {Math.round(gameUI.settings.sfxVolume * 100)}%;"
             value={gameUI.settings.sfxVolume}
             oninput={(e) => {
@@ -272,7 +273,7 @@
         <div class="channel-card">
           <div class="channel-header">
             <div class="channel-info">
-              <span class="channel-name">Entorno</span>
+              <span id="audio-env-volume-label" class="channel-name">Entorno</span>
               <span class="channel-desc">Silbato, ovaciones y ambiente</span>
             </div>
             <div class="channel-actions">
@@ -288,12 +289,11 @@
             </div>
           </div>
 
-          <input
-            type="range"
-            class="custom-slider"
-            min="0"
-            max="1"
-            step="0.01"
+          <AccessibleRangeSlider
+            labelledBy="audio-env-volume-label"
+            min={0}
+            max={1}
+            step={0.01}
             style="--val-percent: {Math.round(gameUI.settings.envVolume * 100)}%;"
             value={gameUI.settings.envVolume}
             oninput={(e) => {
@@ -381,7 +381,9 @@
     <div class="channel-card music-player-card" data-testid="music-player-card">
       <div class="channel-header">
         <div class="channel-info">
-          <span class="channel-name">Música de Fondo (carpeta <code>musica/</code>)</span>
+          <span id="audio-music-volume-label" class="channel-name"
+            >Música de Fondo (carpeta <code>musica/</code>)</span
+          >
           <span class="channel-desc">
             {musicPlayer.currentTrack
               ? `Sonando: ${musicPlayer.currentTrack.title}`
@@ -395,12 +397,11 @@
         </div>
       </div>
 
-      <input
-        type="range"
-        class="custom-slider"
-        min="0"
-        max="1"
-        step="0.01"
+      <AccessibleRangeSlider
+        labelledBy="audio-music-volume-label"
+        min={0}
+        max={1}
+        step={0.01}
         style="--val-percent: {Math.round(gameUI.settings.musicVolume * 100)}%;"
         value={gameUI.settings.musicVolume}
         oninput={(e) => {
