@@ -5,8 +5,10 @@
     type PracticeSetupOptions
   } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { engineTutorialController } from '../../game/EngineTutorialController.svelte.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
   import LobbyIcons from './LobbyIcons.svelte';
+  import TutorialProgressBadge from './TutorialProgressBadge.svelte';
   import { i18nState } from '../../i18n/locale.svelte.js';
 
   interface Props {
@@ -99,6 +101,7 @@
 
   function startEngineTutorial() {
     soundFX.playUIClick();
+    engineTutorialController.markWelcomePromptDismissed();
     if (typeof gameUI.enterTutorialMode === 'function') {
       gameUI.enterTutorialMode();
     } else {
@@ -155,7 +158,7 @@
         >
           <div class="hub-card-badge">
             <LobbyIcons name="tutorial_target" size={30} active={true} />
-            <span class="badge-pill is-gold">60 HZ · MAGNUS</span>
+            <TutorialProgressBadge />
           </div>
           <div class="hub-card-copy">
             <h3>{i18nState.lobby.soloTutorialTitle}</h3>
@@ -469,12 +472,6 @@
     background: rgba(56, 189, 248, 0.14);
     border: 1px solid rgba(56, 189, 248, 0.36);
     color: #bae6fd;
-  }
-
-  .badge-pill.is-gold {
-    background: rgba(250, 204, 21, 0.14);
-    border-color: rgba(250, 204, 21, 0.42);
-    color: #fef08a;
   }
 
   .hub-card-copy h3 {
