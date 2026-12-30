@@ -2,6 +2,8 @@
   import type { TeamKitConfig, PatternType } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import KitPatternBadge from './KitPatternBadge.svelte';
+  import ColorSwatchGroup from './ColorSwatchGroup.svelte';
+  import SelectionButtonGroup from './SelectionButtonGroup.svelte';
   import {
     KIT_PATTERN_CATALOG,
     KIT_COLOR_PALETTE,
@@ -219,20 +221,13 @@
           <strong>{getPaletteColorName(activeChannelHex)}</strong>
         </div>
 
-        <div class="palette-swatch-grid" role="listbox" aria-label="Paleta oficial de colores">
-          {#each KIT_COLOR_PALETTE as swatch (swatch.hex)}
-            <button
-              type="button"
-              class="palette-swatch"
-              class:active={activeChannelHex.toLowerCase() === swatch.hex.toLowerCase()}
-              style="background-color: {swatch.hex};"
-              disabled={readonly}
-              title={swatch.name}
-              aria-label={swatch.name}
-              onclick={() => selectPaletteColor(swatch.hex)}
-            ></button>
-          {/each}
-        </div>
+        <ColorSwatchGroup
+          options={KIT_COLOR_PALETTE}
+          value={activeChannelHex}
+          disabled={readonly}
+          ariaLabel="Paleta oficial de colores"
+          onSelect={selectPaletteColor}
+        />
       </div>
 
       <label class="outline-toggle-row">
@@ -252,24 +247,25 @@
             >{KIT_PATTERN_CATALOG.find((p) => p.id === currentKit.pattern)?.name || 'Liso'}</strong
           >
         </span>
-        <div class="patterns-grid">
-          {#each KIT_PATTERN_CATALOG as pattern (pattern.id)}
-            <button
-              type="button"
-              class="pattern-card"
-              class:active={currentKit.pattern === pattern.id}
-              disabled={readonly}
-              title={pattern.name}
-              aria-label={pattern.name}
-              onclick={() => selectPattern(pattern.id)}
-            >
-              <div
-                class="pattern-sample"
-                style="background: {getKitPatternCss({ ...currentKit, pattern: pattern.id })};"
-              ></div>
-            </button>
-          {/each}
-        </div>
+        <SelectionButtonGroup
+          options={KIT_PATTERN_CATALOG}
+          value={currentKit.pattern}
+          disabled={readonly}
+          containerClass="patterns-grid"
+          buttonClass="pattern-card"
+          activeClass="active"
+          ariaLabel="Patrón de camiseta"
+          getButtonLabel={(pattern) => pattern.name}
+          getButtonTitle={(pattern) => pattern.name}
+          onSelect={(pattern) => selectPattern(pattern.id)}
+        >
+          {#snippet children(pattern)}
+            <div
+              class="pattern-sample"
+              style="background: {getKitPatternCss({ ...currentKit, pattern: pattern.id })};"
+            ></div>
+          {/snippet}
+        </SelectionButtonGroup>
       </div>
     </div>
 
@@ -570,33 +566,7 @@
     font-weight: 700;
   }
 
-  .palette-swatch-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 0.28rem;
-  }
-
-  .palette-swatch {
-    width: 100%;
-    aspect-ratio: 1;
-    min-height: 22px;
-    max-height: 28px;
-    border-radius: 0.32rem;
-    border: 1.5px solid rgba(255, 255, 255, 0.2);
-    cursor: pointer;
-    padding: 0;
-  }
-
-  .palette-swatch.active {
-    border-color: #00e5ff;
-    box-shadow:
-      0 0 0 2px #050811,
-      0 0 0 3px #00e5ff;
-    z-index: 2;
-  }
-
-  .palette-swatch:disabled,
-  .pattern-card:disabled {
+  .patterns-block :global(.pattern-card:disabled) {
     cursor: default;
   }
 
@@ -665,13 +635,13 @@
     color: #f8fafc;
   }
 
-  .patterns-grid {
+  .patterns-block :global(.patterns-grid) {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 0.28rem;
   }
 
-  .pattern-card {
+  .patterns-block :global(.pattern-card) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -682,9 +652,14 @@
     cursor: pointer;
   }
 
-  .pattern-card.active {
+  .patterns-block :global(.pattern-card.active) {
     border-color: #00e5ff;
     background: rgba(0, 229, 255, 0.18);
+  }
+
+  .patterns-block :global(.pattern-card:focus-visible) {
+    outline: 2px solid #00e5ff;
+    outline-offset: 2px;
   }
 
   .pattern-sample {
@@ -899,22 +874,22 @@
       font-size: 0.66rem;
     }
 
-    .palette-swatch-grid {
+    .kit-palette-box :global(.palette-swatch-grid) {
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 0.2rem;
     }
 
-    .palette-swatch {
+    .kit-palette-box :global(.palette-swatch) {
       min-height: 20px;
       max-height: 24px;
     }
 
-    .patterns-grid {
+    .patterns-block :global(.patterns-grid) {
       grid-template-columns: repeat(8, minmax(0, 1fr));
       gap: 0.2rem;
     }
 
-    .pattern-card {
+    .patterns-block :global(.pattern-card) {
       padding: 0.18rem;
     }
 
@@ -991,12 +966,12 @@
       font-size: 0.92rem;
     }
 
-    .palette-swatch-grid {
+    .kit-palette-box :global(.palette-swatch-grid) {
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 0.22rem;
     }
 
-    .patterns-grid {
+    .patterns-block :global(.patterns-grid) {
       grid-template-columns: repeat(8, minmax(0, 1fr));
       gap: 0.2rem;
     }
@@ -1017,7 +992,7 @@
       flex-direction: row;
     }
 
-    .palette-swatch-grid {
+    .kit-palette-box :global(.palette-swatch-grid) {
       grid-template-columns: repeat(7, minmax(0, 1fr));
     }
   }

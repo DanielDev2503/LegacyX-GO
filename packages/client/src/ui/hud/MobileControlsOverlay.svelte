@@ -1,6 +1,7 @@
 <script lang="ts">
   import { gameUI } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import MobileEmoteRadialMenu from './MobileEmoteRadialMenu.svelte';
   import {
     mobileTouchController,
     resolveMobileControlPixelOffset,
@@ -416,19 +417,6 @@
     }
     mobileTouchController.endActionPointer(e.pointerId);
   }
-
-  function getEmoteFanOffset(index: number, total: number): { x: number; y: number } {
-    const count = Math.max(1, total);
-    const startAngle = Math.PI * 0.72;
-    const endAngle = Math.PI * 1.48;
-    const angle =
-      count === 1 ? Math.PI * 1.1 : startAngle + (index / (count - 1)) * (endAngle - startAngle);
-    const radius = 50;
-    return {
-      x: Math.round(Math.cos(angle) * radius),
-      y: Math.round(Math.sin(angle) * radius)
-    };
-  }
 </script>
 
 <div
@@ -504,55 +492,21 @@
   <div class="mobile-action-cluster">
     <!-- A) EMOTES BUTTON (Oculto en Tutorial en cancha) -->
     {#if !gameUI.isTutorialMode}
-      <div
-        class="action-node node-emotes"
-        class:is-editable={isEditorActive}
-        style="transform: translate3d({emotesOffset.x}px, {emotesOffset.y}px, 0) scale({hudScale});"
-      >
-        {#if isEmoteMenuOpen && !isEditorActive}
-          <div class="emote-radial-fan" role="menu" aria-label="Menú radial de emotes">
-            {#each emoteItems as item, idx (item.trigger)}
-              {@const pos = getEmoteFanOffset(idx, emoteItems.length)}
-              <button
-                type="button"
-                class="emote-fan-item"
-                class:is-hovered={hoveredEmoteIndex === idx}
-                data-emote-index={idx}
-                style="transform: translate3d({pos.x}px, {pos.y}px, 0);"
-                onpointerdown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  mobileTouchController.selectEmoteByIndex(idx);
-                }}
-                aria-label={`Emote ${item.trigger} ${item.emoji}`}
-              >
-                <span class="fan-emoji">{item.emoji}</span>
-              </button>
-            {/each}
-          </div>
-        {/if}
-
-        <button
-          type="button"
-          bind:this={emotesBtnEl}
-          class="touch-btn btn-emotes"
-          class:is-open={isEmoteMenuOpen}
-          aria-label="Emotes"
-          onpointerdown={(e) => onActionPointerDown('emotes', 'emotes', e)}
-          onpointermove={(e) => onActionPointerMove('emotes', e)}
-          onpointerup={onActionPointerUp}
-          onpointercancel={onActionPointerUp}
-        >
-          <span class="btn-icon-emoji" aria-hidden="true">😊</span>
-          <span class="btn-sub-label">Emotes</span>
-        </button>
-
-        {#if emoteAuthWarning}
-          <div class="emote-auth-toast" role="alert">
-            <span>🔒 {emoteAuthWarning}</span>
-          </div>
-        {/if}
-      </div>
+      <MobileEmoteRadialMenu
+        {emoteItems}
+        isOpen={isEmoteMenuOpen}
+        {isEditorActive}
+        hoveredIndex={hoveredEmoteIndex}
+        authWarning={emoteAuthWarning}
+        offset={emotesOffset}
+        {hudScale}
+        onButtonRef={(el) => {
+          emotesBtnEl = el;
+        }}
+        onTriggerPointerDown={(e) => onActionPointerDown('emotes', 'emotes', e)}
+        onTriggerPointerMove={(e) => onActionPointerMove('emotes', e)}
+        onTriggerPointerUp={onActionPointerUp}
+      />
     {/if}
 
     <!-- B) TURBO BUTTON (Above-Right of Patear, with Stamina Arc & Slide to Patear) -->
@@ -903,11 +857,6 @@
     right: 36px;
   }
 
-  .node-emotes {
-    bottom: 146px;
-    right: 132px;
-  }
-
   .touch-btn {
     position: relative;
     border-radius: 9999px;
@@ -924,6 +873,11 @@
     padding: 0;
     touch-action: none;
     user-select: none;
+  }
+
+  .touch-btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
   }
 
   .touch-btn:active,
@@ -1013,20 +967,6 @@
     height: 60px;
   }
 
-  .btn-emotes {
-    width: 34px;
-    height: 34px;
-    border-width: 1.5px;
-  }
-
-  .btn-emotes .btn-icon-emoji {
-    font-size: 0.95rem;
-  }
-
-  .btn-emotes .btn-sub-label {
-    display: none;
-  }
-
   .btn-turbo.is-active {
     background: #082f49;
     border-color: #38bdf8;
@@ -1089,19 +1029,6 @@
     line-height: 1.1;
   }
 
-  .btn-sub-label {
-    font-size: 0.62rem;
-    font-weight: 800;
-    color: #cbd5e1;
-    line-height: 1;
-    margin-top: 2px;
-  }
-
-  .btn-icon-emoji {
-    font-size: 1.05rem;
-    line-height: 1;
-  }
-
   .btn-telemetry-mini {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.56rem;
@@ -1109,64 +1036,6 @@
     color: #93c5fd;
     line-height: 1;
     margin-top: 1px;
-  }
-
-  /* EMOTE RADIAL FAN POPUP */
-  .emote-radial-fan {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 0;
-    height: 0;
-    z-index: 110;
-    pointer-events: auto;
-  }
-
-  .emote-fan-item {
-    position: absolute;
-    left: -17px;
-    top: -17px;
-    width: 34px;
-    height: 34px;
-    border-radius: 9999px;
-    background: #0d1729;
-    border: 1.5px solid rgba(0, 229, 255, 0.6);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-    touch-action: manipulation;
-  }
-
-  .emote-fan-item.is-hovered,
-  .emote-fan-item:active {
-    background: #163052;
-    border-color: #ffd700;
-    box-shadow: 0 0 14px rgba(255, 215, 0, 0.7);
-  }
-
-  .fan-emoji {
-    font-size: 1.2rem;
-    line-height: 1;
-  }
-
-  .emote-auth-toast {
-    position: absolute;
-    bottom: calc(100% + 10px);
-    right: -20px;
-    background: #181216;
-    border: 1px solid #ef4444;
-    color: #fca5a5;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.7rem;
-    font-weight: 700;
-    white-space: nowrap;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8);
-    z-index: 120;
   }
 
   /* 4. HUD LAYOUT EDITOR MODE */
