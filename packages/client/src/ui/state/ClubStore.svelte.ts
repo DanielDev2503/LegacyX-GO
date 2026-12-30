@@ -49,6 +49,8 @@ class ClubStore {
   public clubKitsSyncError = $state<string | null>(null);
   private clubKitsSaveTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingClubKits: { kitHome: ClubKitSpec; kitAway: ClubKitSpec } | null = null;
+  private directorySearchAbortController: AbortController | null = null;
+  private directorySearchSeq = 0;
 
   public readonly canManageClub = $derived(
     this.myRole === 'president' || this.myRole === 'captain'
@@ -106,6 +108,41 @@ class ClubStore {
       // Offline/test fallback
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  public cancelDirectorySearch(): void {
+    this.directorySearchSeq += 1;
+    if (this.directorySearchAbortController) {
+      this.directorySearchAbortController.abort();
+      this.directorySearchAbortController = null;
+    }
+  }
+
+  public async searchDirectory(searchQuery: string = ''): Promise<void> {
+    if (typeof fetch !== 'function') return;
+    this.cancelDirectorySearch();
+    const seq = this.directorySearchSeq;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    this.directorySearchAbortController = controller;
+    try {
+      const cleanQuery = searchQuery.trim();
+      const dirRes = await apiFetch('/api/clubs', {
+        query: cleanQuery ? { q: cleanQuery } : undefined,
+        signal: controller?.signal
+      });
+      if (seq !== this.directorySearchSeq || controller?.signal.aborted) {
+        return;
+      }
+      if (dirRes.ok && Array.isArray(dirRes.data?.clubs)) {
+        this.directory = dirRes.data.clubs;
+      }
+    } catch {
+      // Aborted requests and offline/network errors return quietly without mutating directory or error state
+    } finally {
+      if (this.directorySearchAbortController === controller) {
+        this.directorySearchAbortController = null;
+      }
     }
   }
 
@@ -531,6 +568,7 @@ class ClubStore {
       clearTimeout(this.clubKitsSaveTimer);
       this.clubKitsSaveTimer = null;
     }
+    this.cancelDirectorySearch();
     this.pendingClubKits = null;
     this.clubKitsSyncStatus = 'idle';
     this.clubKitsSyncError = null;

@@ -27,7 +27,9 @@
     userProfile.gatekeeperTab = 'register';
     gameUI.navigateTo('GATEKEEPER');
   }
+  const SEARCH_DEBOUNCE_MS = 250;
   let searchQuery = $state('');
+  let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let showCreateModal = $state(false);
   let subTab = $state<'overview' | 'explore' | 'leaderboard'>('overview');
   let mobileClubColTab = $state<'identity' | 'announcements'>('identity');
@@ -77,70 +79,61 @@
   let annTitle = $state('');
   let annContent = $state('');
   // Kit editor state derived from clubStore (shared KitEditor with cloud auto-save)
-  const clubLocalKit = $derived.by((): TeamKitConfig => {
-    const club = clubStore.myClub;
+  const BASE_CLUB_KIT = {
+    tertiaryColor: '#ffffff',
+    pattern: 'solid' as const,
+    hasOutline: true,
+    outline: true,
+    outlineColor: '#000000'
+  };
+  function buildClubKit(club: typeof clubStore.myClub, isHome: boolean): TeamKitConfig {
+    const primary = isHome ? '#e74c3c' : '#00e5ff';
     if (!club) {
       return {
         name: 'CLUB',
         tag: 'CLB',
-        primaryColor: '#e74c3c',
-        secondaryColor: '#991b1b',
-        tertiaryColor: '#ffffff',
-        pattern: 'solid',
-        hasOutline: true,
-        outline: true,
-        outlineColor: '#000000'
+        primaryColor: primary,
+        secondaryColor: isHome ? '#991b1b' : '#0284c7',
+        ...BASE_CLUB_KIT
       };
     }
     return {
-      ...sanitizeKitRecord(club.kit_home, {
+      ...sanitizeKitRecord(isHome ? club.kit_home : club.kit_away, {
         name: club.name,
         tag: club.acronym,
-        primaryColor: club.primary_color || '#e74c3c',
+        primaryColor: (isHome ? club.primary_color : club.accent_color) || primary,
         secondaryColor: club.secondary_color || '#0f172a',
-        tertiaryColor: '#ffffff',
-        pattern: 'solid',
-        hasOutline: true,
-        outline: true,
-        outlineColor: '#000000'
+        ...BASE_CLUB_KIT
       }),
       name: club.name,
       tag: club.acronym
     };
-  });
-  const clubVisitorKit = $derived.by((): TeamKitConfig => {
-    const club = clubStore.myClub;
-    if (!club) {
-      return {
-        name: 'CLUB',
-        tag: 'CLB',
-        primaryColor: '#00e5ff',
-        secondaryColor: '#0284c7',
-        tertiaryColor: '#ffffff',
-        pattern: 'solid',
-        hasOutline: true,
-        outline: true,
-        outlineColor: '#000000'
-      };
+  }
+  const clubLocalKit = $derived(buildClubKit(clubStore.myClub, true));
+  const clubVisitorKit = $derived(buildClubKit(clubStore.myClub, false));
+  function handleSearchInput() {
+    if (searchDebounceTimer) {
+      clearTimeout(searchDebounceTimer);
     }
-    return {
-      ...sanitizeKitRecord(club.kit_away, {
-        name: club.name,
-        tag: club.acronym,
-        primaryColor: club.accent_color || '#00e5ff',
-        secondaryColor: club.secondary_color || '#0f172a',
-        tertiaryColor: '#ffffff',
-        pattern: 'solid',
-        hasOutline: true,
-        outline: true,
-        outlineColor: '#000000'
-      }),
-      name: club.name,
-      tag: club.acronym
-    };
-  });
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = null;
+      void clubStore.searchDirectory(searchQuery);
+    }, SEARCH_DEBOUNCE_MS);
+  }
+
   onMount(() => {
     void clubStore.loadClubState();
+    return () => {
+      if (searchDebounceTimer) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+      }
+      if (clubConfirmTimer) {
+        clearTimeout(clubConfirmTimer);
+        clubConfirmTimer = null;
+      }
+      clubStore.cancelDirectorySearch();
+    };
   });
 
   function handleClubKitsChange(nextLocal: TeamKitConfig, nextVisitor: TeamKitConfig) {
@@ -461,7 +454,7 @@
           type="search"
           placeholder="Buscar club por nombre o acrónimo..."
           bind:value={searchQuery}
-          oninput={() => clubStore.loadClubState(searchQuery)}
+          oninput={handleSearchInput}
         />
       </div>
 
