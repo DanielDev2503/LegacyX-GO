@@ -8,6 +8,7 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import SocialShareLinkBox from './SocialShareLinkBox.svelte';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import {
     resolveAnalyticsPlatform,
@@ -129,7 +130,14 @@
       if (e.target === e.currentTarget) presenceStore.openDrawer(false);
     }}
   >
-    <aside class="social-drawer" aria-label={i18nState.lobby.socialTitle}>
+    <div
+      id="social-drawer-dialog"
+      class="social-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={i18nState.lobby.socialTitle || 'Panel social'}
+      use:accessibleDialog={{ modal: true, onClose: () => presenceStore.openDrawer(false) }}
+    >
       <header class="sd-head">
         <div>
           <span class="sd-kicker">{i18nState.lobby.navSocial.toUpperCase()}</span>
@@ -138,7 +146,7 @@
         <button
           type="button"
           class="sd-close"
-          aria-label={i18nState.lobby.close}
+          aria-label={i18nState.lobby.close || 'Cerrar panel social'}
           onclick={() => presenceStore.openDrawer(false)}>✕</button
         >
       </header>
@@ -453,7 +461,7 @@
           </section>
         {/if}
       </div>
-    </aside>
+    </div>
   </div>
 {/if}
 
@@ -466,7 +474,6 @@
     display: flex;
     justify-content: flex-end;
   }
-
   .social-drawer {
     width: min(380px, 94vw);
     height: 100%;
@@ -481,25 +488,21 @@
     gap: 6px;
     color: #f8fafc;
   }
-
   .sd-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
-
   .sd-kicker {
     display: block;
     font-size: 0.64rem;
     font-weight: 800;
     color: #00e5ff;
   }
-
   .sd-head h3 {
     margin: 2px 0 0;
     font-size: 0.98rem;
   }
-
   .sd-close {
     min-width: 36px;
     min-height: 36px;

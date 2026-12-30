@@ -33,6 +33,7 @@
     type GuestUpgradeContext
   } from '../components/GuestUpgradeModal.svelte';
   import LobbyIcons from '../components/LobbyIcons.svelte';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
   import ReferralWelcomeBanner from '../components/ReferralWelcomeBanner.svelte';
@@ -323,9 +324,6 @@
       } else if (gameUI.roomDisconnectNotice) {
         e.preventDefault();
         dismissRoomDisconnectNotice();
-      } else if (chatStore.isMobileLobbyDrawerOpen) {
-        e.preventDefault();
-        chatStore.toggleMobileDrawer(false);
       }
     }
   }
@@ -691,11 +689,15 @@
         if (e.target === e.currentTarget) chatStore.toggleMobileDrawer(false);
       }}
     >
-      <aside
+      <div
+        id="lobby-chat-drawer-dialog"
         class="chat-drawer"
         class:is-resizing={isResizingLobbyChat}
         style:width={canDragResizeLobbyChat ? `${lobbyChatWidth}px` : undefined}
+        role="dialog"
+        aria-modal="true"
         aria-label="Chat multicanal de LegacyX"
+        use:accessibleDialog={{ modal: true, onClose: () => chatStore.toggleMobileDrawer(false) }}
       >
         {#if canDragResizeLobbyChat}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -721,7 +723,7 @@
         <div class="drawer-body">
           <UnifiedChat onOpenGuestUpgrade={openGuestUpgrade} />
         </div>
-      </aside>
+      </div>
     </div>
   {/if}
 
@@ -736,8 +738,18 @@
   <!-- PASSWORD PROMPT MODAL -->
   {#if gameUI.activeModal === 'PASSWORD_PROMPT' && gameUI.pendingPasswordRoom}
     <div class="modal-backdrop" role="presentation">
-      <div class="password-modal-card">
-        <h3 class="modal-title">SALA PRIVADA</h3>
+      <div
+        class="password-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="password-modal-title"
+        use:accessibleDialog={{
+          modal: true,
+          initialFocus: '.modal-password-input',
+          onClose: () => gameUI.closeModal()
+        }}
+      >
+        <h3 id="password-modal-title" class="modal-title">SALA PRIVADA</h3>
         <p class="modal-sub">
           Introduce la clave de acceso para <strong>{gameUI.pendingPasswordRoom.name}</strong>:
         </p>

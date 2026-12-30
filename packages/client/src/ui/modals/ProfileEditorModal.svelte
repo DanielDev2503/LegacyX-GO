@@ -8,6 +8,7 @@
   import { EMOJI_CATALOG } from '../utils/constants.js';
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
 
   type EditorTab = 'avatar' | 'frames' | 'tags' | 'pitch';
   let activeTab = $state<EditorTab>('avatar');
@@ -171,18 +172,18 @@
 
 <div
   class="profile-editor-backdrop"
-  role="dialog"
-  aria-modal="true"
-  aria-label="Personalizar perfil"
-  tabindex="-1"
+  role="presentation"
   onclick={(e) => {
     if (e.target === e.currentTarget) close();
   }}
-  onkeydown={(e) => {
-    if (e.key === 'Escape') close();
-  }}
 >
-  <div class="profile-editor-modal">
+  <div
+    class="profile-editor-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Personalizar perfil"
+    use:accessibleDialog={{ modal: true, onClose: close }}
+  >
     <header class="pe-header">
       <div class="pe-identity">
         <AvatarWithFrame
@@ -271,6 +272,7 @@
             <label class="upload-btn" class:is-disabled={!uploadGate.allowed}>
               <input
                 type="file"
+                class="sr-only"
                 accept="image/png,image/jpeg,image/webp"
                 disabled={!uploadGate.allowed || isBusy}
                 onchange={handleFileSelected}
@@ -507,7 +509,6 @@
     padding: 16px;
     pointer-events: auto;
   }
-
   .profile-editor-modal {
     width: min(760px, 100%);
     max-height: min(90dvh, 720px);
@@ -521,7 +522,6 @@
     color: #dde2f1;
     font-family: 'Chivo', system-ui, sans-serif;
   }
-
   .pe-header {
     display: flex;
     align-items: center;
@@ -531,33 +531,28 @@
     border-bottom: 1px solid rgba(0, 229, 255, 0.2);
     flex-shrink: 0;
   }
-
   .pe-identity {
     display: flex;
     align-items: center;
     gap: 10px;
   }
-
   .pe-name-line {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
   }
-
   .pe-name-line h3 {
     margin: 0;
     font-family: 'Space Grotesk', sans-serif;
     font-size: 0.96rem;
     color: #ffffff;
   }
-
   .pe-sub {
     margin: 2px 0 0;
     font-size: 0.72rem;
     color: #94a3b8;
   }
-
   .close-btn {
     width: 30px;
     height: 30px;
@@ -567,7 +562,6 @@
     color: #e2e8f0;
     cursor: pointer;
   }
-
   .pe-tabs {
     display: flex;
     gap: 6px;
@@ -577,7 +571,6 @@
     flex-wrap: wrap;
     flex-shrink: 0;
   }
-
   .pe-tab {
     padding: 5px 10px;
     border-radius: 6px;
@@ -588,13 +581,11 @@
     font-weight: 700;
     cursor: pointer;
   }
-
   .pe-tab.is-active {
     border-color: #00e5ff;
     background: rgba(0, 229, 255, 0.14);
     color: #00e5ff;
   }
-
   .pe-alert {
     margin: 6px 14px 0;
     padding: 6px 10px;
@@ -602,19 +593,16 @@
     font-size: 0.74rem;
     flex-shrink: 0;
   }
-
   .pe-alert.is-error {
     background: rgba(255, 71, 87, 0.14);
     border: 1px solid rgba(255, 71, 87, 0.5);
     color: #ffb4ab;
   }
-
   .pe-alert.is-ok {
     background: rgba(46, 204, 113, 0.14);
     border: 1px solid rgba(46, 204, 113, 0.5);
     color: #86efac;
   }
-
   .pe-body {
     flex: 1;
     min-height: 0;
@@ -624,7 +612,6 @@
     flex-direction: column;
     gap: 10px;
   }
-
   .pe-section h4 {
     margin: 0 0 7px;
     font-size: 0.78rem;
@@ -632,7 +619,6 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
-
   .section-head {
     display: flex;
     align-items: center;
@@ -640,7 +626,6 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-
   .gate-pill {
     font-size: 0.72rem;
     padding: 3px 8px;
@@ -649,7 +634,6 @@
     border: 1px solid rgba(255, 215, 0, 0.35);
     color: #fde68a;
   }
-
   .cropper-row {
     display: flex;
     align-items: flex-start;
@@ -658,6 +642,7 @@
   }
 
   .upload-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     padding: 8px 14px;
@@ -670,6 +655,11 @@
     cursor: pointer;
   }
 
+  .upload-btn:focus-within {
+    outline: 2px solid #00e5ff;
+    outline-offset: 2px;
+  }
+
   .upload-btn.is-disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -677,8 +667,16 @@
     color: #94a3b8;
   }
 
-  .upload-btn input {
-    display: none;
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .crop-preview {

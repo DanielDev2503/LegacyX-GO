@@ -15,6 +15,7 @@
   import type { GuestUpgradeContext } from './GuestUpgradeModal.svelte';
   import { gameUI, sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
 
   const { onOpenGuestUpgrade }: { onOpenGuestUpgrade?: (context: GuestUpgradeContext) => void } =
     $props();
@@ -484,7 +485,17 @@
         if (e.target === e.currentTarget) showCreateModal = false;
       }}
     >
-      <div class="create-club-modal" role="dialog" aria-modal="true" aria-label="Crear Club">
+      <div
+        class="create-club-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Crear Club"
+        use:accessibleDialog={{
+          modal: true,
+          initialFocus: 'input',
+          onClose: () => (showCreateModal = false)
+        }}
+      >
         <h3>Fundar Club Oficial</h3>
         <p class="muted-note">
           Requisito: Cuenta verificada, Nivel {CLUB_CREATION_MIN_LEVEL}+ y {CLUB_CREATION_COST_COINS}
@@ -542,7 +553,6 @@
     min-height: 0;
     color: #f8fafc;
   }
-
   .club-header {
     display: flex;
     justify-content: space-between;
@@ -554,30 +564,25 @@
     border-radius: 12px;
     padding: 10px 14px;
   }
-
   .club-header > div:first-child {
     min-width: 0;
     flex: 1;
   }
-
   .club-kicker {
     display: block;
     font-size: 0.64rem;
     font-weight: 800;
     color: #ffd700;
   }
-
   .club-header h2 {
     margin: 2px 0 0;
     font-size: 1.04rem;
   }
-
   .club-hdr-acts {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
   }
-
   .c-tab,
   .c-btn {
     padding: 6px 11px;
@@ -589,29 +594,24 @@
     font-weight: 800;
     cursor: pointer;
   }
-
   .c-tab.is-active,
   .c-btn.primary {
     border-color: #00e5ff;
     background: rgba(0, 229, 255, 0.16);
     color: #e0f2fe;
   }
-
   .c-btn.danger {
     border-color: rgba(239, 68, 68, 0.45);
     color: #fca5a5;
   }
-
   .c-btn.danger.is-confirming {
     border-color: #ef4444;
     background: rgba(239, 68, 68, 0.24);
     color: #ffffff;
   }
-
   .club-mobile-subtabs {
     display: none;
   }
-
   .c-subtab {
     flex: 1;
     min-height: 32px;
