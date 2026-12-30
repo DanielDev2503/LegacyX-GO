@@ -4,11 +4,13 @@ import path from 'node:path';
 import { render } from 'svelte/server';
 import {
   resolveAppRoute,
+  resolveDocumentTitle,
   resolveLocaleFromPath,
   resolveSeoGuideFromPath,
   resolveDevlogSlugFromPath,
   resolveTrustPageFromPath,
-  getLocalizedPath
+  getLocalizedPath,
+  NOT_FOUND_DOCUMENT_TITLE
 } from '../../src/routing/appRoutes.js';
 import { getGuideContent, getDevlogPosts } from '../../src/content/editorialContent.js';
 import LandingPage from '../../src/ui/screens/LandingPage.svelte';
@@ -180,5 +182,110 @@ describe('Multi-language routing, SEO guides, Landing conversion & 9:16 export c
   it('exports vertical 9:16 replay dimensions (720x1280)', () => {
     expect(REPLAY_VERTICAL_WIDTH).toBe(720);
     expect(REPLAY_VERTICAL_HEIGHT).toBe(1280);
+  });
+
+  it('resolveDocumentTitle returns distinct localized titles across landing, guides, devlog, trust, legal, play, room, delete-account, and 404 routes', () => {
+    const landingEs = resolveDocumentTitle('/', 'landing', 'privacy', 'es');
+    const landingEn = resolveDocumentTitle('/en/', 'landing', 'privacy', 'en');
+    const landingPt = resolveDocumentTitle('/pt/', 'landing', 'privacy', 'pt');
+    expect(landingEs).toBe(
+      'LegacyX-GO — Juego de Fútbol 2D Multijugador Online Gratis (PC y Móvil)'
+    );
+    expect(landingEn).toBe('LegacyX-GO — Free 2D Multiplayer Online Soccer Game (PC & Mobile)');
+    expect(landingPt).toBe(
+      'LegacyX-GO — Jogo de Futebol 2D Multiplayer Online Grátis (PC e Celular)'
+    );
+
+    const guidePaths = [
+      '/juegos-como-haxball',
+      '/futbol-online-con-amigos',
+      '/como-jugar',
+      '/guias/efecto-magnus',
+      '/guias/estrategia-y-posiciones',
+      '/en/games-like-haxball',
+      '/en/soccer-with-friends',
+      '/en/how-to-play',
+      '/en/guides/magnus-effect',
+      '/en/guides/tactics-and-positions',
+      '/pt/jogos-como-haxball'
+    ];
+    const guideTitles = guidePaths.map((p) =>
+      resolveDocumentTitle(p, 'seoPage', 'privacy', resolveLocaleFromPath(p) ?? 'es')
+    );
+    expect(new Set(guideTitles).size).toBe(guidePaths.length);
+    expect(guideTitles[0]).toBe('Juegos como HaxBall Gratis en PC y Móvil (2026) — LegacyX-GO');
+    expect(guideTitles[5]).toBe('Best Games Like HaxBall Free on PC & Mobile — LegacyX-GO');
+    expect(guideTitles[10]).toBe('Jogos Parecidos com HaxBall Grátis (PC e Celular) — LegacyX-GO');
+
+    const devlogHubEs = resolveDocumentTitle('/novedades', 'devlog', 'privacy', 'es');
+    const devlogHubEn = resolveDocumentTitle('/en/devlog', 'devlog', 'privacy', 'en');
+    const devlogHubPt = resolveDocumentTitle('/pt/devlog', 'devlog', 'privacy', 'pt');
+    expect(new Set([devlogHubEs, devlogHubEn, devlogHubPt]).size).toBe(3);
+
+    const devlogPosts = [
+      '/novedades/motor-fisico-60hz-ccd',
+      '/novedades/netcode-webrtc-p2p-baja-latencia',
+      '/novedades/actualizacion-v1-1-movil-replays-rendimiento'
+    ].map((p) => resolveDocumentTitle(p, 'devlog', 'privacy', 'es'));
+    expect(new Set(devlogPosts).size).toBe(3);
+    expect(devlogPosts[0]).toContain('LegacyX-GO Devlog');
+
+    const trustTitles = [
+      resolveDocumentTitle('/acerca-de', 'trustPage', 'privacy', 'es'),
+      resolveDocumentTitle('/en/about', 'trustPage', 'privacy', 'en'),
+      resolveDocumentTitle('/contacto', 'trustPage', 'privacy', 'es'),
+      resolveDocumentTitle('/en/contact', 'trustPage', 'privacy', 'en')
+    ];
+    expect(new Set(trustTitles).size).toBe(4);
+
+    const legalDocs = ['privacy', 'terms', 'cookies', 'legal', 'rights'] as const;
+    const legalEsTitles = legalDocs.map((doc) =>
+      resolveDocumentTitle(`/legal/${doc}`, 'legal', doc, 'es')
+    );
+    expect(new Set(legalEsTitles).size).toBe(5);
+    expect(resolveDocumentTitle('/legal', 'legal', 'privacy', 'es')).toBe(legalEsTitles[0]);
+
+    const legalEnTitles = legalDocs.map((doc) =>
+      resolveDocumentTitle(`/en/legal/${doc}`, 'legal', doc, 'en')
+    );
+    expect(new Set(legalEnTitles).size).toBe(5);
+    expect(legalEnTitles[0]).toBe('Privacy Policy — LegacyX-GO');
+    expect(legalEnTitles[1]).toBe('Terms of Service — LegacyX-GO');
+
+    const playEs = resolveDocumentTitle('/play', 'play', 'privacy', 'es');
+    const playEn = resolveDocumentTitle('/play', 'play', 'privacy', 'en');
+    const playPt = resolveDocumentTitle('/play', 'play', 'privacy', 'pt');
+    expect(new Set([playEs, playEn, playPt]).size).toBe(3);
+    expect(resolveDocumentTitle('/room/ABCD12', 'play', 'privacy', 'es')).toBe(
+      'Sala #ABCD12 — LegacyX-GO'
+    );
+    expect(resolveDocumentTitle('/index.html', 'play', 'privacy', 'es')).toBe(playEs);
+
+    expect(resolveDocumentTitle('/delete-account', 'deleteAccount', 'privacy', 'es')).toBe(
+      'Eliminar Cuenta — LegacyX-GO'
+    );
+    expect(resolveDocumentTitle('/en/delete-account', 'deleteAccount', 'privacy', 'en')).toBe(
+      'Delete Account — LegacyX-GO'
+    );
+    expect(resolveDocumentTitle('/pt/delete-account', 'deleteAccount', 'privacy', 'pt')).toBe(
+      'Excluir Conta — LegacyX-GO'
+    );
+
+    expect(resolveDocumentTitle('/replay/rep123', 'replay', 'privacy', 'es')).toBe(
+      'Repetición de partida — LegacyX-GO'
+    );
+    expect(resolveDocumentTitle('/u/DaniPro', 'publicProfile', 'privacy', 'es')).toBe(
+      'DaniPro — Perfil de Jugador | LegacyX-GO'
+    );
+    expect(resolveDocumentTitle('/club/LXG', 'publicClub', 'privacy', 'es')).toBe(
+      'Club [LXG] — LegacyX-GO'
+    );
+    expect(resolveDocumentTitle('/invite/INV999', 'publicInvite', 'privacy', 'es')).toBe(
+      'Invitación a Club (INV999) — LegacyX-GO'
+    );
+
+    const notFoundTitle = resolveDocumentTitle('/does-not-exist-404', 'notFound', 'privacy', 'es');
+    expect(notFoundTitle).toBe(NOT_FOUND_DOCUMENT_TITLE);
+    expect(notFoundTitle).not.toBe(landingEs);
   });
 });

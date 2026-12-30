@@ -10,6 +10,7 @@
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
   import LobbyIcons from '../components/LobbyIcons.svelte';
+  import StatusBanner from '../components/StatusBanner.svelte';
   import MobileControlsOverlay from './MobileControlsOverlay.svelte';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
@@ -1818,11 +1819,22 @@
         {/if}
       {/if}
 
-      <div class="chat-messages-scroll custom-scrollbar" bind:this={chatScrollEl}>
+      <div
+        class="chat-messages-scroll custom-scrollbar"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        bind:this={chatScrollEl}
+      >
         {#if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'club'}
           {#if chatStore.lastClubError}
             <div class="chat-line chat-line-system">
-              <span class="chat-system-notice">{chatStore.lastClubError}</span>
+              <StatusBanner
+                message={chatStore.lastClubError}
+                tone="alert"
+                class="chat-system-notice"
+                tag="span"
+              />
             </div>
           {/if}
           {#if !clubStore.myClub}
@@ -1861,7 +1873,12 @@
         {:else if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'dm'}
           {#if chatStore.lastDmError}
             <div class="chat-line chat-line-system">
-              <span class="chat-system-notice">{chatStore.lastDmError}</span>
+              <StatusBanner
+                message={chatStore.lastDmError}
+                tone="alert"
+                class="chat-system-notice"
+                tag="span"
+              />
             </div>
           {/if}
           {#if isHudDmPickerOpen || !chatStore.activeDmPeerId}
@@ -1913,7 +1930,12 @@
         {:else if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'global'}
           {#if chatStore.lastGlobalError}
             <div class="chat-line chat-line-system">
-              <span class="chat-system-notice">{chatStore.lastGlobalError}</span>
+              <StatusBanner
+                message={chatStore.lastGlobalError}
+                tone="alert"
+                class="chat-system-notice"
+                tag="span"
+              />
             </div>
           {/if}
           {#if chatStore.currentGlobalMessages.length === 0}
@@ -2713,31 +2735,25 @@
     justify-content: center;
     cursor: pointer;
     transition: all 0.15s ease;
-    outline: none;
   }
-
   .hud-action-btn:hover {
     background: #242a35;
     border-color: #00e5ff;
     box-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
     transform: translateY(-1px);
   }
-
   .hud-action-btn:active {
     transform: scale(0.95);
   }
-
   .hud-action-btn.menu-toggle-btn {
     background: rgba(0, 229, 255, 0.18);
     border-color: rgba(0, 229, 255, 0.6);
   }
-
   .hud-action-btn.menu-toggle-btn:hover {
     background: #00e5ff;
     color: #050811;
     box-shadow: 0 0 14px rgba(0, 229, 255, 0.6);
   }
-
   .hud-action-btn.is-muted {
     border-color: rgba(255, 71, 87, 0.5);
     background: rgba(255, 71, 87, 0.15);
@@ -3078,13 +3094,17 @@
     touch-action: none;
     flex-shrink: 0;
     transition: background 0.15s ease;
-    outline: none;
   }
 
   .chat-resize-handle:hover,
-  .chat-resize-handle:active,
-  .chat-resize-handle:focus {
+  .chat-resize-handle:active {
     background: rgba(0, 229, 255, 0.15);
+  }
+  .chat-resize-handle:focus-visible {
+    background: rgba(0, 229, 255, 0.15);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .resize-handle-bar {
@@ -3097,7 +3117,7 @@
 
   .chat-resize-handle:hover .resize-handle-bar,
   .chat-resize-handle:active .resize-handle-bar,
-  .chat-resize-handle:focus .resize-handle-bar {
+  .chat-resize-handle:focus-visible .resize-handle-bar {
     background: #00e5ff;
     box-shadow: 0 0 6px #00e5ff;
     width: 48px;
@@ -3184,7 +3204,8 @@
     padding: 0.1rem 0;
   }
 
-  .chat-system-notice {
+  .chat-system-notice,
+  .chat-line-system :global(.chat-system-notice) {
     display: inline-flex;
     align-items: center;
     gap: 0.32rem;
@@ -3547,8 +3568,8 @@
     gap: 0.3rem;
     flex-shrink: 0;
   }
-
   .mobile-other-chats-btn {
+    min-height: 24px;
     padding: 2px 7px;
     border-radius: 6px;
     border: 1px solid rgba(0, 229, 255, 0.45);
@@ -3675,7 +3696,6 @@
   .victory-last-goal strong {
     color: #00e5ff;
   }
-
   .victory-assist-sep {
     color: var(--ui-text-secondary-dark, #94a3b8);
   }
@@ -3767,12 +3787,20 @@
     flex: 1 1 auto;
     min-width: 0;
     width: 0;
+    min-height: 24px;
+    padding: 4px 0;
     background: transparent;
     border: none;
-    outline: none;
+    border-radius: 0.25rem;
     font-family: 'Chivo', system-ui, sans-serif;
     font-size: 0.75rem;
     color: #ffffff;
+  }
+
+  .chat-text-input:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .chat-text-input::placeholder {
@@ -3780,6 +3808,7 @@
   }
 
   .chat-send-trigger {
+    min-height: 24px;
     padding: 0.25rem 0.65rem;
     background: rgba(0, 229, 255, 0.1);
     border: 1px solid rgba(0, 229, 255, 0.35);
@@ -4051,8 +4080,10 @@
   }
 
   .mobile-chat-close-btn {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
     border-radius: 0.35rem;
     background: #131c2b;
     border: 1px solid rgba(148, 163, 184, 0.3);
@@ -4086,6 +4117,7 @@
   }
 
   .hud-root.is-mobile .chat-send-trigger {
+    min-height: 24px;
     padding: 0.24rem 0.5rem;
     font-size: 0.64rem;
   }
@@ -4095,19 +4127,17 @@
   }
 
   .chat-channel-tabs {
-    height: 26px;
-    min-height: 26px;
+    min-height: 28px;
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 0 8px;
+    padding: 2px 8px;
     border-bottom: 1px solid rgba(56, 189, 248, 0.2);
     background: rgba(8, 13, 24, 0.94);
     flex-shrink: 0;
   }
-
   .chat-ch-tab {
-    height: 20px;
+    min-height: 24px;
     padding: 0 8px;
     border-radius: 5px;
     border: 1px solid transparent;
@@ -4187,7 +4217,6 @@
   .chat-dm-item:hover {
     background: rgba(0, 229, 255, 0.14);
   }
-
   .chat-dm-empty {
     font-size: 0.68rem;
     color: var(--ui-text-secondary-dark, #94a3b8);
@@ -4249,11 +4278,10 @@
     align-items: center;
     gap: 4px;
   }
-
   .hud-root button:focus-visible,
   .hud-root [role='slider']:focus-visible {
-    outline: 2px solid #00e5ff;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.28);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 </style>

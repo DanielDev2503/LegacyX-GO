@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   getContrastRatio,
@@ -179,12 +179,15 @@ describe('Shared Contrast Tokens and Adaptive Badge Contrast (WCAG 2.2 SC 1.4.3)
     });
 
     it('defines --ui-text-secondary-dark and --ui-text-muted-strong in index.html and removes opacity dimming from .control-dimmed', () => {
-      const indexHtml = readFileSync(resolve(process.cwd(), 'packages/client/index.html'), 'utf8');
+      const clientRoot = existsSync(resolve(process.cwd(), 'index.html'))
+        ? process.cwd()
+        : resolve(process.cwd(), 'packages/client');
+      const indexHtml = readFileSync(resolve(clientRoot, 'index.html'), 'utf8');
       expect(indexHtml).toContain('--ui-text-secondary-dark: #94a3b8;');
       expect(indexHtml).toContain('--ui-text-muted-strong: #9fb3c8;');
 
       const settingsCss = readFileSync(
-        resolve(process.cwd(), 'packages/client/src/ui/modals/settings/SettingsModal.css'),
+        resolve(clientRoot, 'src/ui/modals/settings/SettingsModal.css'),
         'utf8'
       );
       expect(settingsCss).not.toMatch(/\.slider-block\.control-dimmed\s*\{[^}]*opacity:\s*0\./);
@@ -198,7 +201,7 @@ describe('Shared Contrast Tokens and Adaptive Badge Contrast (WCAG 2.2 SC 1.4.3)
       expect(view.container.querySelector('.extrap-auto-status-pill')?.textContent).toContain(
         'Auto'
       );
-      expect(view.container.querySelector('.extrap-unit-badge')?.textContent).toBe('ms');
+      expect(view.container.querySelector('.stepper-unit-badge')?.textContent).toBe('ms');
       view.unmount();
     });
   });

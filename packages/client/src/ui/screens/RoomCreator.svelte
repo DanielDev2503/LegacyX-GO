@@ -3,8 +3,8 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
-  import { tooltip } from '../actions/tooltip.js';
   import { gameApp } from '../../net/GameApp.js';
+  import InfoTooltipButton from '../components/InfoTooltipButton.svelte';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import ToggleSwitch from '../components/ToggleSwitch.svelte';
   import { resolveApiUrl } from '../../net/apiBase.js';
@@ -799,25 +799,10 @@
                   </svg>
                   <span>Mostrar en lista pública</span>
                 </label>
-                <div
-                  class="info-tooltip-wrapper"
-                  tabindex="0"
-                  role="button"
-                  aria-label="Información sobre visibilidad en lista pública"
-                  use:tooltip={'Si se desactiva, la sala no aparecerá en la lista pública y solo se podrá acceder por su ID.'}
-                >
-                  <svg
-                    class="info-help-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="16" x2="12" y2="12"></line>
-                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                  </svg>
-                </div>
+                <InfoTooltipButton
+                  ariaLabel="Información sobre visibilidad en lista pública"
+                  text="Si se desactiva, la sala no aparecerá en la lista pública y solo se podrá acceder por su ID."
+                />
               </div>
               <ToggleSwitch
                 id="rc-public-toggle"
@@ -1296,8 +1281,17 @@
     font-family: 'Chivo', sans-serif;
     font-size: 13.5px;
     font-weight: 700;
-    outline: none;
     box-sizing: border-box;
+  }
+
+  .styled-input:focus-visible,
+  .styled-sub-input:focus-visible,
+  .rule-select-box:has(.rule-select:focus-visible),
+  .launch-btn:focus-visible {
+    border-color: var(--focus-ring-color, #00e5ff);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .param-row {
@@ -1337,12 +1331,6 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-  }
-
-  .info-help-icon {
-    width: 14px;
-    height: 14px;
-    color: #67e8f9;
   }
 
   .stepper-box {
@@ -1402,6 +1390,14 @@
     padding: 0 10px;
     gap: 6px;
   }
+  @supports not selector(:has(*)) {
+    .rule-select-box:focus-within {
+      border-color: var(--focus-ring-color, #00e5ff);
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+      outline-offset: var(--focus-ring-offset, 2px);
+      box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+    }
+  }
 
   .rule-svg {
     width: 14px;
@@ -1412,15 +1408,20 @@
 
   .rule-select {
     flex: 1;
+    height: 100%;
+    min-height: 24px;
     background: #09101c;
     border: none;
     color: #ffffff;
     font-family: 'Space Grotesk', sans-serif;
     font-size: 12px;
     font-weight: 700;
-    outline: none;
     appearance: none;
     cursor: pointer;
+  }
+
+  .rule-select:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid transparent;
   }
 
   .rule-arrow {
@@ -1656,7 +1657,6 @@
   .launch-btn:hover:not(:disabled) {
     filter: brightness(1.1);
   }
-
   .rc-modal-backdrop {
     position: fixed;
     inset: 0;

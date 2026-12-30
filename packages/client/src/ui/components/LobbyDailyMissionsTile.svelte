@@ -1,6 +1,7 @@
 <script lang="ts">
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import StatusBanner from './StatusBanner.svelte';
 
   interface Props {
     onGoCreateAccount: () => void;
@@ -10,6 +11,7 @@
 
   let claimingId = $state<string | null>(null);
   let feedbackMsg = $state<string | null>(null);
+  let feedbackTone = $state<'status' | 'alert'>('status');
 
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
 
@@ -21,8 +23,10 @@
     try {
       const res = await userProfile.claimDailyMission(missionId);
       if (res.ok) {
+        feedbackTone = 'status';
         feedbackMsg = 'Recompensa reclamada';
       } else if (res.error) {
+        feedbackTone = 'alert';
         feedbackMsg = res.error;
       }
     } finally {
@@ -38,7 +42,7 @@
       <h3 class="tile-title">OBJETIVOS DIARIOS</h3>
     </div>
     {#if feedbackMsg}
-      <span class="mission-feedback">{feedbackMsg}</span>
+      <StatusBanner message={feedbackMsg} tone={feedbackTone} class="mission-feedback" tag="span" />
     {/if}
   </header>
 
@@ -139,7 +143,7 @@
     letter-spacing: 0.04em;
   }
 
-  .mission-feedback {
+  .missions-tile :global(.mission-feedback) {
     font-size: 0.72rem;
     color: #4ade80;
     font-weight: 700;
@@ -320,7 +324,7 @@
       box-sizing: border-box;
       border-radius: 10px;
     }
-    .tile-header:not(:has(.mission-feedback)) {
+    .tile-header:not(:has(:global(.mission-feedback))) {
       display: none;
     }
     .tile-kicker,

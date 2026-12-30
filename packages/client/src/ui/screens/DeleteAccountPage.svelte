@@ -634,11 +634,16 @@
     background: rgba(7, 11, 20, 0.95);
     color: #ffffff;
     font-size: 0.9rem;
-    outline: none;
   }
 
   .text-input:focus {
-    border-color: #00e5ff;
+    border-color: var(--focus-ring-color, #00e5ff);
+  }
+
+  .text-input:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .text-input.is-danger:focus {

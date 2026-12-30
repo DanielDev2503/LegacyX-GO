@@ -1469,8 +1469,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    border-radius: 999px;
     cursor: help;
-    outline: none;
+  }
+
+  .info-tooltip-wrapper:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .info-help-icon {
@@ -1499,6 +1505,22 @@
     padding: 0.15rem 0.35rem 0.15rem 0.5rem;
   }
 
+  .number-input-wrap:has(.num-input:focus-visible) {
+    border-color: var(--focus-ring-color, #00e5ff);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+  }
+
+  @supports not selector(:has(*)) {
+    .number-input-wrap:focus-within {
+      border-color: var(--focus-ring-color, #00e5ff);
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+      outline-offset: var(--focus-ring-offset, 2px);
+      box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+    }
+  }
+
   .num-input {
     width: 54px;
     background: transparent;
@@ -1509,9 +1531,12 @@
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
     text-align: right;
-    outline: none;
     -moz-appearance: textfield;
     appearance: textfield;
+  }
+
+  .num-input:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid transparent;
   }
 
   .num-input::-webkit-inner-spin-button,

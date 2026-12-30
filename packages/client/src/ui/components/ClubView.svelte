@@ -12,6 +12,7 @@
   import KitEditor from './KitEditor.svelte';
   import ClubRecruitmentPanel from './ClubRecruitmentPanel.svelte';
   import ClubDirectoryRow from './ClubDirectoryRow.svelte';
+  import StatusBanner from './StatusBanner.svelte';
   import type { GuestUpgradeContext } from './GuestUpgradeModal.svelte';
   import { gameUI, sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
@@ -528,7 +529,7 @@
         </div>
 
         {#if formError}
-          <span class="err-txt">{formError}</span>
+          <StatusBanner message={formError} tone="alert" class="err-txt" tag="span" />
         {/if}
 
         <div class="modal-acts">
@@ -911,7 +912,7 @@
     color: #cbd5e1;
   }
 
-  .err-txt {
+  .create-club-modal :global(.err-txt) {
     font-size: 0.74rem;
     color: #fca5a5;
   }
