@@ -1,4 +1,23 @@
 import { Capacitor } from '@capacitor/core';
+import {
+  buildConsentModePayload,
+  getNormalizedAttributionParams,
+  readAnalyticsConsentFromStorage,
+  resetAttributionForTests
+} from './attribution.js';
+
+export {
+  COOKIE_PREFS_STORAGE_KEY,
+  FIRST_TOUCH_ATTRIBUTION_STORAGE_KEY,
+  SESSION_ATTRIBUTION_STORAGE_KEY,
+  appendAttributionParamsToHref,
+  captureAttributionFromLocation,
+  getFirstTouchAttribution,
+  getFirstTouchProfileAttribution,
+  getSessionAttribution,
+  readAnalyticsConsentFromStorage,
+  type ConsentModePayload
+} from './attribution.js';
 
 export type AnalyticsPlatform = 'web' | 'android';
 
@@ -6,6 +25,10 @@ export type AnalyticsEventName =
   | 'page_view'
   | 'landing_view'
   | 'play_click'
+  | 'sign_up_started'
+  | 'sign_up'
+  | 'login'
+  | 'guest_enter'
   | 'signup_completed'
   | 'gatekeeper_pass'
   | 'create_room'
@@ -206,6 +229,8 @@ export function initAnalyticsSync(overrideMeasurementId?: string): boolean {
     initializedWebId = measurementId;
 
     const gtag = ensureGtagShim(win);
+    const analyticsGranted = readAnalyticsConsentFromStorage();
+    gtag('consent', 'default', buildConsentModePayload(analyticsGranted));
     gtag('js', new Date());
     gtag('config', measurementId, {
       send_page_view: false,
@@ -237,12 +262,41 @@ export async function initAnalytics(overrideMeasurementId?: string): Promise<voi
   }
 }
 
+export function updateAnalyticsConsent(analyticsGranted: boolean): void {
+  try {
+    const granted = Boolean(analyticsGranted);
+    if (isNativePlatformSafe()) {
+      void getNativeAnalyticsClient().then((client) =>
+        client?.setCollectionEnabled({ enabled: granted }).catch((err) => {
+          logDevWarn('Native updateAnalyticsConsent failed', err);
+        })
+      );
+      return;
+    }
+
+    const win = getAnalyticsWindow();
+    if (!win) return;
+    if (
+      initializedWebId ||
+      typeof win.gtag === 'function' ||
+      Array.isArray(win.dataLayer) ||
+      readMeasurementId()
+    ) {
+      const gtag = ensureGtagShim(win);
+      gtag('consent', 'update', buildConsentModePayload(granted));
+    }
+  } catch (err) {
+    logDevWarn('updateAnalyticsConsent failed', err);
+  }
+}
+
 export function trackEventSync(
   name: AnalyticsEventName | string,
   params?: AnalyticsParams
 ): boolean {
   try {
-    const cleanParams = sanitizeParams(params);
+    const attributionParams = getNormalizedAttributionParams();
+    const cleanParams = sanitizeParams({ ...attributionParams, ...params });
     if (isNativePlatformSafe()) {
       void getNativeAnalyticsClient().then((client) =>
         client?.logEvent({ name, params: cleanParams }).catch((err) => {
@@ -344,4 +398,5 @@ export function resetAnalyticsForTests(): void {
   scriptInjected = false;
   loadScheduled = false;
   nativeClientPromise = null;
+  resetAttributionForTests();
 }

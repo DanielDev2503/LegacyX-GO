@@ -9,6 +9,9 @@ export type AppView =
   | 'replay'
   | 'legal'
   | 'deleteAccount'
+  | 'publicProfile'
+  | 'publicClub'
+  | 'publicInvite'
   | 'notFound';
 export type SupportedLocale = 'es' | 'en' | 'pt';
 export type SeoGuideSlug = 'haxball' | 'friends' | 'howto' | 'magnus' | 'tactics';
@@ -84,6 +87,24 @@ export function isDevlogRoute(pathname: string): boolean {
   const clean = normalizeAppPath(pathname).toLowerCase();
   if (clean === '/novedades') return true;
   return resolveDevlogSlugFromPath(clean) !== null;
+}
+
+export function resolvePublicProfileUsername(pathname: string): string | null {
+  const clean = normalizeAppPath(pathname);
+  const m = clean.match(/^\/u\/([A-Za-z0-9_.-]{2,32})$/);
+  return m?.[1] ?? null;
+}
+
+export function resolvePublicClubAcronym(pathname: string): string | null {
+  const clean = normalizeAppPath(pathname);
+  const m = clean.match(/^\/club\/([A-Za-z0-9_-]{2,12})$/i);
+  return m?.[1] ? m[1].toUpperCase() : null;
+}
+
+export function resolvePublicInviteCode(pathname: string): string | null {
+  const clean = normalizeAppPath(pathname);
+  const m = clean.match(/^\/invite\/([A-Za-z0-9_-]{4,32})$/i);
+  return m?.[1] ? m[1].toUpperCase() : null;
 }
 
 export function resolveLocaleFromPath(pathname: string): SupportedLocale | null {
@@ -264,6 +285,18 @@ export function resolveAppRoute(
 
   if (clean === PLAY_PATH || resolveRoomIdFromPath(clean) !== null) {
     return { view: 'play', redirectTo: null };
+  }
+
+  if (resolvePublicProfileUsername(clean)) {
+    return { view: 'publicProfile', redirectTo: null };
+  }
+
+  if (resolvePublicClubAcronym(clean)) {
+    return { view: 'publicClub', redirectTo: null };
+  }
+
+  if (resolvePublicInviteCode(clean)) {
+    return { view: 'publicInvite', redirectTo: null };
   }
 
   return { view: 'notFound', redirectTo: null };

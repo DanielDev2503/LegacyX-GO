@@ -4,19 +4,29 @@
   import LandingPage from './ui/screens/LandingPage.svelte';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import { i18nState } from './i18n/locale.svelte.js';
-  import { initAnalytics, trackPageView } from './analytics/analytics.js';
+  import {
+    appendAttributionParamsToHref,
+    captureAttributionFromLocation,
+    initAnalytics,
+    initAnalyticsSync,
+    trackPageView
+  } from './analytics/analytics.js';
   import {
     resolveAppRoute,
     resolveReplayIdFromPath,
     resolveSeoGuideFromPath,
     resolveDevlogSlugFromPath,
     resolveTrustPageFromPath,
+    resolvePublicProfileUsername,
+    resolvePublicClubAcronym,
+    resolvePublicInviteCode,
     isEmbeddedAppRuntime,
     type AppView,
     type SeoGuideSlug,
     type SupportedLocale,
     type TrustPageKind
   } from './routing/appRoutes.js';
+  import { captureReferralFromLocation } from './routing/referralContext.js';
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
@@ -35,6 +45,9 @@
       locale: i18nState.locale
     }
   );
+  const publicProfileUsername = $derived(resolvePublicProfileUsername(currentPath) ?? '');
+  const publicClubAcronym = $derived(resolvePublicClubAcronym(currentPath) ?? '');
+  const publicInviteCode = $derived(resolvePublicInviteCode(currentPath) ?? '');
 
   // Cached lazy component chunks — nothing heavy is downloaded on landing/SEO routes
   let PlayShellComp = $state<Component<{ onNavigate?: (href: string) => void }> | null>(null);
@@ -47,6 +60,18 @@
   );
   let LegalPageComp = $state<Component<{ initialDoc?: any }> | null>(null);
   let DeleteAccountComp = $state<Component | null>(null);
+  let PublicProfileComp = $state<Component<{
+    username?: string;
+    onNavigate?: (href: string) => void;
+  }> | null>(null);
+  let PublicClubComp = $state<Component<{
+    acronym?: string;
+    onNavigate?: (href: string) => void;
+  }> | null>(null);
+  let PublicInviteComp = $state<Component<{
+    code?: string;
+    onNavigate?: (href: string) => void;
+  }> | null>(null);
   let PublicReplayComp = $state<Component<{
     replayId: string;
     onNavigate?: (href: string) => void;
@@ -59,6 +84,9 @@
   let trustLoad: Promise<void> | null = null;
   let legalLoad: Promise<void> | null = null;
   let deleteLoad: Promise<void> | null = null;
+  let publicProfileLoad: Promise<void> | null = null;
+  let publicClubLoad: Promise<void> | null = null;
+  let publicInviteLoad: Promise<void> | null = null;
   let replayLoad: Promise<void> | null = null;
   let notFoundLoad: Promise<void> | null = null;
 
@@ -117,6 +145,33 @@
           deleteLoad = null;
           console.error('[App] Failed to load DeleteAccountPage view:', err);
         });
+    } else if (view === 'publicProfile' && !PublicProfileComp && !publicProfileLoad) {
+      publicProfileLoad = import('./ui/screens/PublicProfilePage.svelte')
+        .then((m) => {
+          PublicProfileComp = m.default;
+        })
+        .catch((err) => {
+          publicProfileLoad = null;
+          console.error('[App] Failed to load PublicProfilePage view:', err);
+        });
+    } else if (view === 'publicClub' && !PublicClubComp && !publicClubLoad) {
+      publicClubLoad = import('./ui/screens/PublicClubPage.svelte')
+        .then((m) => {
+          PublicClubComp = m.default;
+        })
+        .catch((err) => {
+          publicClubLoad = null;
+          console.error('[App] Failed to load PublicClubPage view:', err);
+        });
+    } else if (view === 'publicInvite' && !PublicInviteComp && !publicInviteLoad) {
+      publicInviteLoad = import('./ui/screens/PublicInvitePage.svelte')
+        .then((m) => {
+          PublicInviteComp = m.default;
+        })
+        .catch((err) => {
+          publicInviteLoad = null;
+          console.error('[App] Failed to load PublicInvitePage view:', err);
+        });
     } else if (view === 'replay' && !PublicReplayComp && !replayLoad) {
       replayLoad = import('./ui/screens/PublicReplayPage.svelte')
         .then((m) => {
@@ -152,6 +207,7 @@
       window.history.replaceState(window.history.state, '', r.redirectTo);
     }
     currentPath = window.location.pathname || '/';
+    captureReferralFromLocation(currentPath, window.location.search || '');
     i18nState.syncFromPathname(currentPath, allowAutoDetectLocale);
     appView = r.view;
     ensureViewLoaded(r.view);
@@ -163,12 +219,15 @@
 
   function navigateTo(href: string): void {
     if (typeof window === 'undefined') return;
-    window.history.pushState(null, '', href);
+    const nextHref = appendAttributionParamsToHref(href, window.location.search);
+    window.history.pushState(null, '', nextHref);
     syncRoute(false);
     window.scrollTo?.(0, 0);
   }
 
   if (typeof window !== 'undefined') {
+    captureAttributionFromLocation();
+    initAnalyticsSync();
     syncRoute(false);
   }
 
@@ -255,6 +314,24 @@
       <DeleteAccountComp />
     {:else}
       <div class="route-loader"><span>Cargando...</span></div>
+    {/if}
+  {:else if appView === 'publicProfile'}
+    {#if PublicProfileComp}
+      <PublicProfileComp username={publicProfileUsername} onNavigate={navigateTo} />
+    {:else}
+      <div class="route-loader"><span>Cargando perfil...</span></div>
+    {/if}
+  {:else if appView === 'publicClub'}
+    {#if PublicClubComp}
+      <PublicClubComp acronym={publicClubAcronym} onNavigate={navigateTo} />
+    {:else}
+      <div class="route-loader"><span>Cargando club...</span></div>
+    {/if}
+  {:else if appView === 'publicInvite'}
+    {#if PublicInviteComp}
+      <PublicInviteComp code={publicInviteCode} onNavigate={navigateTo} />
+    {:else}
+      <div class="route-loader"><span>Cargando invitación...</span></div>
     {/if}
   {:else if appView === 'replay'}
     {#if PublicReplayComp}

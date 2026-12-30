@@ -1,3 +1,4 @@
+import { isPublicEntityRoute } from './publicRouteMetadata.js';
 import { buildReplaySeoMeta, LEGAL_ROUTE_META, type ReplayPreviewInfo } from './replaySeoMeta.js';
 export type { ReplayPreviewInfo };
 export const CANONICAL_ORIGIN = 'https://www.legacyxgo.com';
@@ -354,7 +355,7 @@ export function normalizePathname(pathname: string): string {
 export function isKnownServerRoute(pathname: string): boolean {
   const clean = normalizePathname(pathname);
   if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
-  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
+  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean) || isPublicEntityRoute(clean)) return true;
   if (/^\/replay\/[A-Za-z0-9_-]{3,64}$/.test(clean)) return true;
 
   const lower = clean.toLowerCase();
@@ -386,8 +387,7 @@ export function isKnownServerRoute(pathname: string): boolean {
   }
 
   if (lower.startsWith('/novedades/')) {
-    const slug = lower.slice('/novedades/'.length);
-    return Boolean(DEVLOG_ARTICLES[slug]);
+    return Boolean(DEVLOG_ARTICLES[lower.slice('/novedades/'.length)]);
   }
 
   return false;

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { SOCIAL_LINKS, type SocialLinkEntry } from '../config/socialLinks.js';
+  import { getLiveSocialLinks, SOCIAL_LINKS, type SocialLinkEntry } from '../config/socialLinks.js';
   import { soundFX } from '../../audio/SoundFX.js';
 
   const {
     compact = false,
-    showUpcoming = true,
+    showUpcoming = false,
     title = 'COMUNIDAD Y REDES OFICIALES',
     subtitle = 'Conecta con jugadores, torneos y novedades de LegacyX-GO'
   }: {
@@ -15,7 +15,7 @@
   } = $props();
 
   const visibleLinks = $derived<readonly SocialLinkEntry[]>(
-    showUpcoming ? SOCIAL_LINKS : SOCIAL_LINKS.filter((item) => item.url !== null)
+    showUpcoming ? SOCIAL_LINKS : getLiveSocialLinks(SOCIAL_LINKS)
   );
 </script>
 

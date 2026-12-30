@@ -54,7 +54,7 @@
   "packages/core/src/protocol/BinaryProtocol.ts": 653,
   "packages/core/src/protocol/JitterBuffer.ts": 768,
   "packages/core/src/protocol/Signaling.ts": 700,
-  "packages/core/src/supabase/database.types.ts": 1186,
+  "packages/core/src/supabase/database.types.ts": 1386,
   "packages/server/src/auth/AuthService.ts": 3530,
   "packages/server/src/headless/DedicatedHost.ts": 608,
   "packages/server/src/index.ts": 1899,

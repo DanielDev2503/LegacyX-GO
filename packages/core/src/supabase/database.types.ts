@@ -61,6 +61,41 @@ export interface Database {
           created_at?: string;
         };
       };
+      club_invite_codes: {
+        Row: {
+          id: string;
+          club_id: string;
+          code: string;
+          created_by: string;
+          max_uses: number;
+          uses_count: number;
+          expires_at: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          club_id: string;
+          code: string;
+          created_by: string;
+          max_uses?: number;
+          uses_count?: number;
+          expires_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          club_id?: string;
+          code?: string;
+          created_by?: string;
+          max_uses?: number;
+          uses_count?: number;
+          expires_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+      };
       club_invites: {
         Row: {
           id: string;
@@ -85,6 +120,38 @@ export interface Database {
           invitee_id?: string;
           status?: string;
           created_at?: string;
+        };
+      };
+      club_join_requests: {
+        Row: {
+          id: string;
+          club_id: string;
+          applicant_id: string;
+          message: string;
+          status: string;
+          reviewed_by: string | null;
+          created_at: string;
+          reviewed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          club_id: string;
+          applicant_id: string;
+          message?: string;
+          status?: string;
+          reviewed_by?: string | null;
+          created_at?: string;
+          reviewed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          club_id?: string;
+          applicant_id?: string;
+          message?: string;
+          status?: string;
+          reviewed_by?: string | null;
+          created_at?: string;
+          reviewed_at?: string | null;
         };
       };
       club_members: {
@@ -148,6 +215,7 @@ export interface Database {
           matches_played: number;
           wins: number;
           created_at: string;
+          recruitment_mode: string;
         };
         Insert: {
           id?: string;
@@ -166,6 +234,7 @@ export interface Database {
           matches_played?: number;
           wins?: number;
           created_at?: string;
+          recruitment_mode?: string;
         };
         Update: {
           id?: string;
@@ -184,6 +253,7 @@ export interface Database {
           matches_played?: number;
           wins?: number;
           created_at?: string;
+          recruitment_mode?: string;
         };
       };
       cosmetic_catalog: {
@@ -396,6 +466,35 @@ export interface Database {
           updated_at?: string | null;
         };
       };
+      player_referrals: {
+        Row: {
+          id: string;
+          referrer_id: string | null;
+          referred_user_id: string;
+          club_id: string | null;
+          invite_code: string | null;
+          source_type: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          referrer_id?: string | null;
+          referred_user_id: string;
+          club_id?: string | null;
+          invite_code?: string | null;
+          source_type?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          referrer_id?: string | null;
+          referred_user_id?: string;
+          club_id?: string | null;
+          invite_code?: string | null;
+          source_type?: string;
+          created_at?: string;
+        };
+      };
       player_reports: {
         Row: {
           id: string;
@@ -504,6 +603,12 @@ export interface Database {
           equipped_pitch_id: string;
           local_kit: Json | null;
           visitor_kit: Json | null;
+          utm_source: string | null;
+          utm_medium: string | null;
+          utm_campaign: string | null;
+          referrer_host: string | null;
+          landing_path: string | null;
+          invite_source: string | null;
         };
         Insert: {
           id: string;
@@ -533,6 +638,12 @@ export interface Database {
           equipped_pitch_id?: string;
           local_kit?: Json | null;
           visitor_kit?: Json | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          referrer_host?: string | null;
+          landing_path?: string | null;
+          invite_source?: string | null;
         };
         Update: {
           id?: string;
@@ -562,6 +673,12 @@ export interface Database {
           equipped_pitch_id?: string;
           local_kit?: Json | null;
           visitor_kit?: Json | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          referrer_host?: string | null;
+          landing_path?: string | null;
+          invite_source?: string | null;
         };
       };
       progression_match_tokens: {
@@ -790,8 +907,8 @@ export interface Database {
           red_acronym: string;
           blue_acronym: string;
           file_size_bytes: number;
-          is_public: boolean;
           created_at: string;
+          is_public: boolean;
         };
         Insert: {
           id?: string;
@@ -805,8 +922,8 @@ export interface Database {
           red_acronym?: string;
           blue_acronym?: string;
           file_size_bytes?: number;
-          is_public?: boolean;
           created_at?: string;
+          is_public?: boolean;
         };
         Update: {
           id?: string;
@@ -820,8 +937,8 @@ export interface Database {
           red_acronym?: string;
           blue_acronym?: string;
           file_size_bytes?: number;
-          is_public?: boolean;
           created_at?: string;
+          is_public?: boolean;
         };
       };
       wallet_transactions: {
@@ -918,6 +1035,13 @@ export interface Database {
         };
         Returns: { success: boolean; club_id?: string; error?: string };
       };
+      create_club_invite_code: {
+        Args: {
+          p_max_uses?: number | null;
+          p_expires_in_hours?: number | null;
+        };
+        Returns: Json;
+      };
       delete_own_account: {
         Args: Record<string, never>;
         Returns: { success: boolean; error?: string };
@@ -1006,6 +1130,24 @@ export interface Database {
         };
         Returns: Array<{ position: number; player_id: string; username: string; metric_value: number; elo: number; matches_played: number; wins: number; losses: number; draws: number; goals: number; assists: number; saves: number; mvp_count: number; season_id: string; season_name: string }>;
       };
+      get_public_club_profile: {
+        Args: {
+          p_acronym: string;
+        };
+        Returns: Json;
+      };
+      get_public_invite_preview: {
+        Args: {
+          p_code: string;
+        };
+        Returns: Json;
+      };
+      get_public_player_profile: {
+        Args: {
+          p_username: string;
+        };
+        Returns: Json;
+      };
       get_rewarded_ad_status: {
         Args: Record<string, never>;
         Returns: { success: boolean; error?: string; coins?: number; reward_amount?: number; claimed_today?: number; daily_limit?: number; remaining_today?: number; cooldown_seconds_left?: number; next_claim_at?: string | null };
@@ -1024,6 +1166,12 @@ export interface Database {
           p_target_user_id: string;
         };
         Returns: { success: boolean; invite_id?: string; error?: string };
+      };
+      join_open_club: {
+        Args: {
+          p_club_id: string;
+        };
+        Returns: Json;
       };
       leave_or_kick_club_member: {
         Args: {
@@ -1065,6 +1213,21 @@ export interface Database {
           p_cosmetic_id: string;
         };
         Returns: { success: boolean; cosmetic_id?: string; coins?: number; error?: string };
+      };
+      record_player_referral: {
+        Args: {
+          p_referrer_username?: string | null;
+          p_club_acronym?: string | null;
+          p_invite_code?: string | null;
+          p_source_type?: string | null;
+        };
+        Returns: Json;
+      };
+      redeem_club_invite_code: {
+        Args: {
+          p_code: string;
+        };
+        Returns: Json;
       };
       refresh_verification_code: {
         Args: {
@@ -1113,6 +1276,19 @@ export interface Database {
         };
         Returns: { success: boolean; error?: string };
       };
+      review_club_join_request: {
+        Args: {
+          p_request_id: string;
+          p_approve: boolean;
+        };
+        Returns: Json;
+      };
+      revoke_club_invite_code: {
+        Args: {
+          p_code_id: string;
+        };
+        Returns: Json;
+      };
       save_user_kits: {
         Args: {
           p_local_kit: Json;
@@ -1140,6 +1316,24 @@ export interface Database {
         };
         Returns: { success: boolean; friendship_id?: string; error?: string };
       };
+      set_profile_attribution_once: {
+        Args: {
+          p_utm_source?: string | null;
+          p_utm_medium?: string | null;
+          p_utm_campaign?: string | null;
+          p_referrer_host?: string | null;
+          p_landing_path?: string | null;
+          p_invite_source?: string | null;
+        };
+        Returns: boolean;
+      };
+      submit_club_join_request: {
+        Args: {
+          p_club_id: string;
+          p_message?: string | null;
+        };
+        Returns: Json;
+      };
       unblock_user: {
         Args: {
           p_target_user_id: string;
@@ -1164,6 +1358,12 @@ export interface Database {
           p_kit_away?: Json | null;
         };
         Returns: { success: boolean; error?: string };
+      };
+      update_club_recruitment_mode: {
+        Args: {
+          p_mode: string;
+        };
+        Returns: Json;
       };
       update_dm_privacy: {
         Args: {

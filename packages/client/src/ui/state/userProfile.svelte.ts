@@ -41,6 +41,7 @@ import {
 import { apiFetch } from '../../net/apiClient.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
+import * as AttrSync from '../../analytics/profileAttributionSync.js';
 import { compressReplayGzip, type LxrReplayFile } from '../../recorder/replayCodec.js';
 
 export type { UserRole, LeaderboardCategory, LeaderboardEntry };
@@ -222,6 +223,7 @@ class UserProfileStore {
   public gatekeeperTab = $state<'login' | 'register' | 'verify'>('login');
   public pendingVerificationEmail = $state<string>('');
   public devVerificationCodeHint = $state<string | null>(null);
+  public lastOAuthWasNewUser: boolean = false;
   private pendingPasswordCache: string = '';
 
   // Estado de UI
@@ -474,6 +476,7 @@ class UserProfileStore {
     const userData = await userRes.json();
     const userId = userData?.id;
     if (!userId) return false;
+    this.lastOAuthWasNewUser = AttrSync.isNewOAuthUserRecord(userData);
 
     let profile: ProfileSelectedRow | null = null;
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -497,6 +500,11 @@ class UserProfileStore {
       profile,
       ranking,
       session: { access_token: accessToken, refresh_token: refreshToken }
+    });
+    void AttrSync.syncUserFirstTouchAttribution({
+      accessToken,
+      tryServerApi: (p, i) => this.tryServerApi(p, i),
+      getSupabaseConfig: (t) => this.getSupabaseConfig(t)
     });
     void this.fetchLeaderboard(this.leaderboardCategory);
     gameUI.navigateTo('LOBBY');
@@ -1141,12 +1149,7 @@ class UserProfileStore {
       const apiRes = await this.tryServerApi('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: cleanUsername,
-          displayName: cleanUsername,
-          email: cleanEmail,
-          password
-        })
+        body: AttrSync.stringifyRegisterPayload(cleanUsername, cleanEmail, password)
       });
 
       if (apiRes.handled) {
@@ -1183,15 +1186,12 @@ class UserProfileStore {
       const signupRes = await fetch(`${this.supabaseUrl}/auth/v1/signup`, {
         method: 'POST',
         headers: this.supabaseHeaders(),
-        body: JSON.stringify({
-          email: cleanEmail,
+        body: AttrSync.stringifySupabaseSignupPayload(
+          cleanUsername,
+          cleanEmail,
           password,
-          data: {
-            username: cleanUsername,
-            display_name: cleanUsername,
-            verification_code: generatedCode
-          }
-        })
+          generatedCode
+        )
       });
 
       const signupData = await signupRes.json();

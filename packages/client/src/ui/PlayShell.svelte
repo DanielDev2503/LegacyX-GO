@@ -73,6 +73,17 @@
     showIntroOverlay = true;
   }
 
+  function trackGoogleOAuthPass(isNewUser: boolean): void {
+    const platform = resolveAnalyticsPlatform();
+    trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
+    if (isNewUser) {
+      trackEvent('sign_up', { method: 'google', auth_mode: 'google', platform });
+      trackEvent('signup_completed', { auth_mode: 'google', platform });
+    } else {
+      trackEvent('login', { method: 'google', auth_mode: 'google', platform });
+    }
+  }
+
   function navigateTo(href: string): void {
     if (onNavigate) {
       onNavigate(href);
@@ -212,7 +223,7 @@
       return;
     }
     if (typeof window !== 'undefined' && window.location.hash?.includes('access_token=')) {
-      void userProfile.handleOAuthRedirect().then(() => {
+      void userProfile.handleOAuthRedirect().then((oauthOk) => {
         try {
           window.sessionStorage?.removeItem('legacyx_ga_auth_mode');
           const postOAuth = window.sessionStorage?.getItem('legacyx_post_oauth_path');
@@ -224,9 +235,7 @@
         } catch {
           // Ignore sessionStorage restrictions
         }
-        const platform = resolveAnalyticsPlatform();
-        trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
-        trackEvent('signup_completed', { auth_mode: 'google', platform });
+        if (oauthOk) trackGoogleOAuthPass(Boolean(userProfile.lastOAuthWasNewUser));
         const invite = gameUI.extractRoomIdFromLocation();
         if (invite && !gameUI.pendingInviteRoomId) {
           gameUI.pendingInviteRoomId = invite;
@@ -244,9 +253,7 @@
           window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google'
         ) {
           window.sessionStorage.removeItem('legacyx_ga_auth_mode');
-          const platform = resolveAnalyticsPlatform();
-          trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
-          trackEvent('signup_completed', { auth_mode: 'google', platform });
+          trackGoogleOAuthPass(Boolean(userProfile.lastOAuthWasNewUser));
         }
       } catch {
         // Ignore sessionStorage restrictions
