@@ -3549,6 +3549,7 @@
   }
 
   .mobile-other-chats-btn {
+    min-height: 24px;
     padding: 2px 7px;
     border-radius: 6px;
     border: 1px solid rgba(0, 229, 255, 0.45);
@@ -3767,6 +3768,8 @@
     flex: 1 1 auto;
     min-width: 0;
     width: 0;
+    min-height: 24px;
+    padding: 4px 0;
     background: transparent;
     border: none;
     outline: none;
@@ -3780,6 +3783,7 @@
   }
 
   .chat-send-trigger {
+    min-height: 24px;
     padding: 0.25rem 0.65rem;
     background: rgba(0, 229, 255, 0.1);
     border: 1px solid rgba(0, 229, 255, 0.35);
@@ -4051,8 +4055,10 @@
   }
 
   .mobile-chat-close-btn {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
     border-radius: 0.35rem;
     background: #131c2b;
     border: 1px solid rgba(148, 163, 184, 0.3);
@@ -4086,6 +4092,7 @@
   }
 
   .hud-root.is-mobile .chat-send-trigger {
+    min-height: 24px;
     padding: 0.24rem 0.5rem;
     font-size: 0.64rem;
   }
@@ -4095,19 +4102,18 @@
   }
 
   .chat-channel-tabs {
-    height: 26px;
-    min-height: 26px;
+    min-height: 28px;
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 0 8px;
+    padding: 2px 8px;
     border-bottom: 1px solid rgba(56, 189, 248, 0.2);
     background: rgba(8, 13, 24, 0.94);
     flex-shrink: 0;
   }
 
   .chat-ch-tab {
-    height: 20px;
+    min-height: 24px;
     padding: 0 8px;
     border-radius: 5px;
     border: 1px solid transparent;

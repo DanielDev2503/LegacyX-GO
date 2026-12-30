@@ -1545,11 +1545,12 @@
     border: 1px solid rgba(0, 229, 255, 0.28);
     border-radius: 6px;
     padding: 2px;
-    gap: 2px;
+    gap: 4px;
   }
 
   .mode-tab-btn {
-    padding: 3px 8px;
+    min-height: 24px;
+    padding: 4px 10px;
     border: none;
     border-radius: 4px;
     background: transparent;

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { gameUI, type CanvasResolutionMode } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
-  import { tooltip } from '../../actions/tooltip.js';
-  import AccessibleRangeSlider from '../../components/AccessibleRangeSlider.svelte';
+  import InfoTooltipButton from '../../components/InfoTooltipButton.svelte';
+  import RangeSlider from '../../components/RangeSlider.svelte';
+  import StepperControl from '../../components/StepperControl.svelte';
 
   const FPS_CAP_OPTIONS: readonly { value: 0 | 30 | 60 | 120 | 144 | 240; label: string }[] = [
     { value: 30, label: '30' },
@@ -62,25 +63,10 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           <span id="video-camera-zoom-label">Zoom de la cámara</span>
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info zoom"
-            use:tooltip={'Nivel de magnificación de la cámara respecto a la acción'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info zoom"
+            text="Nivel de magnificación de la cámara respecto a la acción"
+          />
         </span>
         <span class="setting-desc">Ajusta cuánto campo abarca tu vista durante el partido</span>
       </div>
@@ -91,24 +77,29 @@
       >
     </div>
 
-    <div class="zoom-stepper-control">
-      <button
-        type="button"
-        class="zoom-step-btn"
-        aria-label="Reducir zoom 0.05x"
-        disabled={gameUI.settings.cameraZoom <= 0.4}
-        onclick={() => {
-          const next = Math.max(0.4, Math.round((gameUI.settings.cameraZoom - 0.05) * 100) / 100);
-          gameUI.settings.cameraZoom = next;
-          gameUI.saveSettings();
-        }}>-</button
-      >
-      <AccessibleRangeSlider
+    <StepperControl
+      variant="slider"
+      decrementLabel="Reducir zoom 0.05x"
+      incrementLabel="Aumentar zoom 0.05x"
+      decrementSymbol="-"
+      decrementDisabled={gameUI.settings.cameraZoom <= 0.4}
+      incrementDisabled={gameUI.settings.cameraZoom >= 2.5}
+      onDecrement={() => {
+        const next = Math.max(0.4, Math.round((gameUI.settings.cameraZoom - 0.05) * 100) / 100);
+        gameUI.settings.cameraZoom = next;
+        gameUI.saveSettings();
+      }}
+      onIncrement={() => {
+        const next = Math.min(2.5, Math.round((gameUI.settings.cameraZoom + 0.05) * 100) / 100);
+        gameUI.settings.cameraZoom = next;
+        gameUI.saveSettings();
+      }}
+    >
+      <RangeSlider
         labelledBy="video-camera-zoom-label"
         min={0.4}
         max={2.5}
         step={0.05}
-        style="--val-percent: {((gameUI.settings.cameraZoom - 0.4) / (2.5 - 0.4)) * 100}%;"
         value={gameUI.settings.cameraZoom}
         oninput={(e) => {
           const val = Math.max(
@@ -119,18 +110,7 @@
           gameUI.saveSettings();
         }}
       />
-      <button
-        type="button"
-        class="zoom-step-btn"
-        aria-label="Aumentar zoom 0.05x"
-        disabled={gameUI.settings.cameraZoom >= 2.5}
-        onclick={() => {
-          const next = Math.min(2.5, Math.round((gameUI.settings.cameraZoom + 0.05) * 100) / 100);
-          gameUI.settings.cameraZoom = next;
-          gameUI.saveSettings();
-        }}>+</button
-      >
-    </div>
+    </StepperControl>
 
     <div class="zoom-presets-row">
       {#each [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5] as preset}
@@ -154,25 +134,10 @@
     <div class="setting-copy">
       <span class="setting-title label-with-tooltip">
         Límite de FPS
-        <span
-          class="info-tooltip-wrapper"
-          tabindex="0"
-          role="button"
-          aria-label="Info límite de FPS"
-          use:tooltip={'Limita la frecuencia de renderizado visual sin alterar el paso físico fijo de 60 Hz.'}
-        >
-          <svg
-            class="info-help-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </span>
+        <InfoTooltipButton
+          ariaLabel="Info límite de FPS"
+          text="Limita la frecuencia de renderizado visual sin alterar el paso físico fijo de 60 Hz."
+        />
       </span>
       <span class="setting-desc"
         >Frecuencia máxima de cuadros por segundo (Ilimitado usa el refresco nativo)</span
@@ -228,25 +193,10 @@
     <div class="setting-copy">
       <span class="setting-title label-with-tooltip">
         Extrapolación automática (según ping)
-        <span
-          class="info-tooltip-wrapper"
-          tabindex="0"
-          role="button"
-          aria-label="Info extrapolación automática"
-          use:tooltip={'Calcula dinámicamente la extrapolación física real (0 a 85 ms) según tu RTT, proyectando trayectorias y rebotes con @legacyx/core sin alterar al Host.'}
-        >
-          <svg
-            class="info-help-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </span>
+        <InfoTooltipButton
+          ariaLabel="Info extrapolación automática"
+          text="Calcula dinámicamente la extrapolación física real (0 a 85 ms) según tu RTT, proyectando trayectorias y rebotes con @legacyx/core sin alterar al Host."
+        />
       </span>
       <span class="setting-desc"
         >Ajusta automáticamente la extrapolación física real según tu latencia en sala</span
@@ -279,83 +229,52 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           <span id="video-extrapolation-label">Extrapolación manual (0 - 250 ms)</span>
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info extrapolación"
-            use:tooltip={'Ejecuta extrapolación física real (0 a 250 ms) con @legacyx/core sobre paredes y postes sin alterar el estado del Host ni disparar eventos falsos. Comando rápido: /extrapolation <0-250>'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info extrapolación"
+            text="Ejecuta extrapolación física real (0 a 250 ms) con @legacyx/core sobre paredes y postes sin alterar el estado del Host ni disparar eventos falsos. Comando rápido: /extrapolation <0-250>"
+          />
         </span>
         <span class="setting-desc"
           >Desactiva el modo automático para fijar un adelanto manual en milisegundos</span
         >
       </div>
-      <div class="extrap-stepper-group">
-        <button
-          type="button"
-          class="extrap-step-btn"
-          aria-label="Reducir extrapolación 5 ms"
-          disabled={gameUI.settings.autoExtrapolation !== false || gameUI.extrapolationMs <= 0}
-          onclick={() => {
-            soundFX.playUIClick();
-            gameUI.setExtrapolationMs(gameUI.extrapolationMs - 5);
-          }}
-        >
-          −
-        </button>
-        <input
-          id="input-extrapolation-ms"
-          type="number"
-          class="extrap-number-input"
-          min="0"
-          max="250"
-          step="5"
-          aria-label="Extrapolación en milisegundos"
-          disabled={gameUI.settings.autoExtrapolation !== false}
-          value={gameUI.extrapolationMs}
-          oninput={(e) => {
-            const raw = Number((e.currentTarget as HTMLInputElement).value);
-            if (Number.isFinite(raw)) {
-              gameUI.setExtrapolationMs(raw);
-            }
-          }}
-        />
-        <span class="extrap-unit-badge">ms</span>
-        <button
-          type="button"
-          class="extrap-step-btn"
-          aria-label="Aumentar extrapolación 5 ms"
-          disabled={gameUI.settings.autoExtrapolation !== false || gameUI.extrapolationMs >= 250}
-          onclick={() => {
-            soundFX.playUIClick();
-            gameUI.setExtrapolationMs(gameUI.extrapolationMs + 5);
-          }}
-        >
-          +
-        </button>
-      </div>
+      <StepperControl
+        variant="numeric"
+        inputId="input-extrapolation-ms"
+        inputAriaLabel="Extrapolación en milisegundos"
+        decrementLabel="Reducir extrapolación 5 ms"
+        incrementLabel="Aumentar extrapolación 5 ms"
+        min={0}
+        max={250}
+        step={5}
+        unit="ms"
+        disabled={gameUI.settings.autoExtrapolation !== false}
+        decrementDisabled={gameUI.extrapolationMs <= 0}
+        incrementDisabled={gameUI.extrapolationMs >= 250}
+        value={gameUI.extrapolationMs}
+        onDecrement={() => {
+          soundFX.playUIClick();
+          gameUI.setExtrapolationMs(gameUI.extrapolationMs - 5);
+        }}
+        onIncrement={() => {
+          soundFX.playUIClick();
+          gameUI.setExtrapolationMs(gameUI.extrapolationMs + 5);
+        }}
+        onInput={(e) => {
+          const raw = Number((e.currentTarget as HTMLInputElement).value);
+          if (Number.isFinite(raw)) {
+            gameUI.setExtrapolationMs(raw);
+          }
+        }}
+      />
     </div>
-    <AccessibleRangeSlider
+    <RangeSlider
       id="slider-extrapolation-ms"
       labelledBy="video-extrapolation-label"
       min={0}
       max={250}
       step={5}
       disabled={gameUI.settings.autoExtrapolation !== false}
-      style="--val-percent: {(gameUI.extrapolationMs / 250) * 100}%;"
       value={gameUI.extrapolationMs}
       oninput={(e) => {
         gameUI.setExtrapolationMs(Number((e.currentTarget as HTMLInputElement).value));

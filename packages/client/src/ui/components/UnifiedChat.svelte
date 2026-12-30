@@ -481,6 +481,7 @@
   }
 
   .uc-reg-btn {
+    min-height: 24px;
     padding: 2px 7px;
     border-radius: 5px;
     border: 1px solid rgba(148, 163, 184, 0.25);
@@ -516,6 +517,7 @@
   }
 
   .uc-open-friends-btn {
+    min-height: 24px;
     margin: 2px 6px 6px;
     padding: 5px 8px;
     border-radius: 5px;

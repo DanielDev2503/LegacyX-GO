@@ -38,8 +38,11 @@
   .switch {
     position: relative;
     display: inline-block;
-    width: 40px;
-    height: 22px;
+    width: 44px;
+    height: 24px;
+    min-width: 44px;
+    min-height: 24px;
+    flex-shrink: 0;
   }
 
   .switch input {
@@ -60,8 +63,8 @@
   .slider::before {
     position: absolute;
     content: '';
-    height: 16px;
-    width: 16px;
+    height: 18px;
+    width: 18px;
     left: 3px;
     bottom: 3px;
     background-color: #ffffff;
@@ -74,7 +77,7 @@
   }
 
   .switch input:checked + .slider::before {
-    transform: translateX(18px);
+    transform: translateX(20px);
     background-color: #050811;
   }
 </style>

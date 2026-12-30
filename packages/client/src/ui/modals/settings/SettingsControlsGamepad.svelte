@@ -1,5 +1,6 @@
 <script lang="ts">
   import { gameUI, formatKeybindCode, type GamepadBindConfig } from '../../state/gameUI.svelte.js';
+  import RangeSlider from '../../components/RangeSlider.svelte';
 
   const {
     rebindingGamepadAction,
@@ -74,15 +75,11 @@
       >
     </div>
     <div class="gamepad-slider-wrap">
-      <input
-        type="range"
-        class="custom-slider"
-        min="0.05"
-        max="0.4"
-        step="0.01"
-        style="--val-percent: {Math.round(
-          ((gameUI.settings.gamepadDeadzone - 0.05) / 0.35) * 100
-        )}%;"
+      <RangeSlider
+        ariaLabel="Zona muerta del Stick Izquierdo (Deadzone)"
+        min={0.05}
+        max={0.4}
+        step={0.01}
         value={gameUI.settings.gamepadDeadzone}
         oninput={(e) => {
           gameUI.settings.gamepadDeadzone = Number((e.currentTarget as HTMLInputElement).value);

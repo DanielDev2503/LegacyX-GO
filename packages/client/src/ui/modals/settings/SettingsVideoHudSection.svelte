@@ -1,8 +1,8 @@
 <script lang="ts">
   import { gameUI } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
-  import { tooltip } from '../../actions/tooltip.js';
-  import AccessibleRangeSlider from '../../components/AccessibleRangeSlider.svelte';
+  import InfoTooltipButton from '../../components/InfoTooltipButton.svelte';
+  import RangeSlider from '../../components/RangeSlider.svelte';
 </script>
 
 <section class="graphics-card video-section-card" aria-labelledby="video-card-hud">
@@ -35,25 +35,10 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           <span id="video-chat-opacity-label">Opacidad del chat</span>
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info opacidad chat"
-            use:tooltip={'Transparencia del cuadro de chat durante el partido'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info opacidad chat"
+            text="Transparencia del cuadro de chat durante el partido"
+          />
         </span>
         <span class="setting-desc"
           >Controla la visibilidad del fondo y mensajes del chat en partido</span
@@ -61,12 +46,11 @@
       </div>
       <strong class="param-val-pill">{Math.round(gameUI.settings.chatOpacity)}%</strong>
     </div>
-    <AccessibleRangeSlider
+    <RangeSlider
       labelledBy="video-chat-opacity-label"
       min={10}
       max={100}
       step={5}
-      style="--val-percent: {((gameUI.settings.chatOpacity - 10) / 90) * 100}%;"
       value={gameUI.settings.chatOpacity}
       oninput={(e) => {
         gameUI.settings.chatOpacity = Number((e.currentTarget as HTMLInputElement).value);
@@ -82,25 +66,10 @@
     <div class="setting-copy">
       <span class="setting-title label-with-tooltip">
         Minimapa activo
-        <span
-          class="info-tooltip-wrapper"
-          tabindex="0"
-          role="button"
-          aria-label="Info minimapa"
-          use:tooltip={'Radar táctico de posiciones en la esquina de la pantalla'}
-        >
-          <svg
-            class="info-help-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </span>
+        <InfoTooltipButton
+          ariaLabel="Info minimapa"
+          text="Radar táctico de posiciones en la esquina de la pantalla"
+        />
       </span>
       <span class="setting-desc">Muestra el radar táctico en tiempo real con jugadores y balón</span
       >
@@ -225,36 +194,20 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           <span id="video-minimap-opacity-label">Opacidad del minimapa</span>
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info opacidad minimapa"
-            use:tooltip={'Transparencia del radar sobre el campo de juego'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info opacidad minimapa"
+            text="Transparencia del radar sobre el campo de juego"
+          />
         </span>
         <span class="setting-desc">Ajusta la transparencia del radar sobre la cancha</span>
       </div>
       <strong class="param-val-pill">{Math.round(gameUI.settings.minimapOpacity)}%</strong>
     </div>
-    <AccessibleRangeSlider
+    <RangeSlider
       labelledBy="video-minimap-opacity-label"
       min={10}
       max={100}
       step={5}
-      style="--val-percent: {((gameUI.settings.minimapOpacity - 10) / 90) * 100}%;"
       value={gameUI.settings.minimapOpacity}
       oninput={(e) => {
         gameUI.settings.minimapOpacity = Number((e.currentTarget as HTMLInputElement).value);
@@ -268,25 +221,10 @@
     <div class="setting-copy">
       <span class="setting-title label-with-tooltip">
         Cono de visión en minimapa
-        <span
-          class="info-tooltip-wrapper"
-          tabindex="0"
-          role="button"
-          aria-label="Info cono de visión"
-          use:tooltip={'Área proyectada de la cámara visible en el radar'}
-        >
-          <svg
-            class="info-help-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </span>
+        <InfoTooltipButton
+          ariaLabel="Info cono de visión"
+          text="Área proyectada de la cámara visible en el radar"
+        />
       </span>
       <span class="setting-desc">Dibuja el recuadro de cámara visible dentro del minimapa</span>
     </div>
@@ -314,25 +252,10 @@
     <div class="setting-copy">
       <span class="setting-title label-with-tooltip">
         Indicadores perimetrales
-        <span
-          class="info-tooltip-wrapper"
-          tabindex="0"
-          role="button"
-          aria-label="Info indicadores"
-          use:tooltip={'Flechas direccionales para jugadores fuera de pantalla'}
-        >
-          <svg
-            class="info-help-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </span>
+        <InfoTooltipButton
+          ariaLabel="Info indicadores"
+          text="Flechas direccionales para jugadores fuera de pantalla"
+        />
       </span>
       <span class="setting-desc"
         >Marcadores en los bordes para ubicar jugadores fuera de pantalla</span
@@ -362,25 +285,10 @@
     <div class="setting-copy">
       <span class="setting-title label-with-tooltip">
         Textos flotantes de puntos / eventos
-        <span
-          class="info-tooltip-wrapper"
-          tabindex="0"
-          role="button"
-          aria-label="Info textos flotantes"
-          use:tooltip={'Notificaciones dinámicas de puntos y eventos en pantalla (personalizables por categoría)'}
-        >
-          <svg
-            class="info-help-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-        </span>
+        <InfoTooltipButton
+          ariaLabel="Info textos flotantes"
+          text="Notificaciones dinámicas de puntos y eventos en pantalla (personalizables por categoría)"
+        />
       </span>
       <span class="setting-desc">Etiquetas emergentes al anotar, asistir o atajar en cancha</span>
     </div>

@@ -3,7 +3,7 @@
   import { userProfile } from '../../state/userProfile.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
   import { EMOJI_CATALOG } from '../../utils/constants.js';
-  import { tooltip } from '../../actions/tooltip.js';
+  import InfoTooltipButton from '../../components/InfoTooltipButton.svelte';
   import EmojiPickerPopover from '../../components/EmojiPickerPopover.svelte';
   import GuestLockCard from './GuestLockCard.svelte';
 
@@ -152,25 +152,10 @@
           <div class="toggle-card-info">
             <div class="label-with-tooltip">
               <strong class="toggle-card-title">Mostrar emotes flotantes en cancha</strong>
-              <span
-                class="info-tooltip-wrapper"
-                tabindex="0"
-                role="button"
-                aria-label="Info emotes cancha"
-                use:tooltip={'Al escribir un comando (ej. gol), verás el emote flotante sobre el disco y el texto se ocultará del feed de chat.'}
-              >
-                <svg
-                  class="info-help-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="16" x2="12" y2="12"></line>
-                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                </svg>
-              </span>
+              <InfoTooltipButton
+                ariaLabel="Info emotes cancha"
+                text="Al escribir un comando (ej. gol), verás el emote flotante sobre el disco y el texto se ocultará del feed de chat."
+              />
             </div>
           </div>
           <label class="switch-toggle" aria-label="Mostrar emotes flotantes en cancha">

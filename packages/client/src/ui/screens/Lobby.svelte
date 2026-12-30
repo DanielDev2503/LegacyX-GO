@@ -865,6 +865,7 @@
   }
 
   .err-login-btn {
+    min-height: 24px;
     padding: 5px 10px;
     border-radius: 7px;
     border: 1px solid #ffd700;
@@ -878,6 +879,8 @@
   }
 
   .err-dismiss-btn {
+    min-width: 24px;
+    min-height: 24px;
     background: none;
     border: none;
     color: #fecaca;
@@ -1021,6 +1024,7 @@
   }
 
   .rf-chip {
+    min-height: 24px;
     padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid rgba(148, 163, 184, 0.24);

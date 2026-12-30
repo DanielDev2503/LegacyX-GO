@@ -1,7 +1,7 @@
 <script lang="ts">
   import { gameUI } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
-  import { tooltip } from '../../actions/tooltip.js';
+  import InfoTooltipButton from '../../components/InfoTooltipButton.svelte';
 </script>
 
 <section class="graphics-card video-section-card" aria-labelledby="video-card-players">
@@ -84,25 +84,10 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           Resplandor / Aura en jugadores
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info aura"
-            use:tooltip={'Aura neón distintiva alrededor del disco del jugador'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info aura"
+            text="Aura neón distintiva alrededor del disco del jugador"
+          />
         </span>
         <span class="setting-desc"
           >Halo luminoso alrededor de los discos para distinguir el ritmo en cancha</span
@@ -129,25 +114,10 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           Estela de curva Magnus
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info estela"
-            use:tooltip={'Rastro visual curvado al aplicar efecto de giro al balón'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info estela"
+            text="Rastro visual curvado al aplicar efecto de giro al balón"
+          />
         </span>
         <span class="setting-desc"
           >Trayectoria luminosa neón cuando el balón lleva efecto de giro</span
@@ -175,25 +145,10 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           Efecto de fuego en tiros (&gt;950 px/s)
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info fuego"
-            use:tooltip={'Llamas visuales en lanzamientos de alta potencia'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info fuego"
+            text="Llamas visuales en lanzamientos de alta potencia"
+          />
         </span>
         <span class="setting-desc"
           >Ignición en el balón al superar los 950 px/s tras un remate potente</span
@@ -220,25 +175,10 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           Sacudida de pantalla (Screen shake)
-          <span
-            class="info-tooltip-wrapper"
-            tabindex="0"
-            role="button"
-            aria-label="Info screen shake"
-            use:tooltip={'Vibración sutil al impactar postes o marcar gol'}
-          >
-            <svg
-              class="info-help-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="16" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12.01" y2="8"></line>
-            </svg>
-          </span>
+          <InfoTooltipButton
+            ariaLabel="Info screen shake"
+            text="Vibración sutil al impactar postes o marcar gol"
+          />
         </span>
         <span class="setting-desc">Micro-vibración de cámara en goles y choques con los postes</span
         >
