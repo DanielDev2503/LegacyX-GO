@@ -98,7 +98,18 @@
   align-items: center;
   gap: 0.4rem;
   z-index: 40;
-  outline: none;
+}
+
+.team-select-modal-root .external-nav-tab:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+}
+
+.team-select-modal-root .left-tab:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-guest, #ffd700);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
 }
 
 .team-select-modal-root .right-tab {
@@ -284,8 +295,20 @@
   align-items: center;
   gap: 0.35rem;
   transition: all 0.15s ease;
-  outline: none;
   white-space: nowrap;
+}
+
+.team-select-modal-root .btn-settings-quick:focus-visible,
+.team-select-modal-root .btn-copy-link:focus-visible,
+.team-select-modal-root .btn-leave:focus-visible,
+.team-select-modal-root .btn-close-x:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+}
+
+.team-select-modal-root .btn-settings-quick:focus-visible {
+  outline-color: var(--focus-ring-guest, #ffd700);
 }
 
 .team-select-modal-root .btn-settings-quick {
@@ -1026,7 +1049,7 @@
 .team-select-modal-root .seat-empty-num {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.6rem;
-  color: #64748b;
+  color: var(--ui-text-secondary-dark, #94a3b8);
   margin-top: 6px;
 }
 
@@ -1337,7 +1360,13 @@
   padding: 0.34rem 0.5rem;
   font-size: 0.78rem;
   color: #ffffff;
-  outline: none;
+}
+
+.team-select-modal-root .styled-adv-input:focus-visible {
+  border-color: var(--focus-ring-color, #00e5ff);
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
 }
 
 .team-select-modal-root .adv-capacity-row {

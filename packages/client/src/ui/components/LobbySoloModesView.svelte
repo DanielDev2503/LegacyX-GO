@@ -417,7 +417,7 @@
     font-size: 0.65rem;
     font-weight: 800;
     letter-spacing: 0.08em;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .campaign-card h3 {

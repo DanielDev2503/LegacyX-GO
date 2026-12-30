@@ -203,3 +203,36 @@ export function getLegalAlternates(baseLegalPath: string): readonly HreflangAlt[
   const clean = baseLegalPath.startsWith('/legal') ? baseLegalPath : '/legal';
   return buildTriLocaleAlternates(clean, `/en${clean}`, `/pt${clean}`);
 }
+
+export function buildNotFoundSeoMeta(canonicalOrigin: string, defaultOgImage: string) {
+  const url = `${canonicalOrigin}/`;
+  const title = 'Página no encontrada (404) — LegacyX-GO';
+  const description = 'La página que buscas no existe o fue movida en LegacyX-GO.';
+  return {
+    lang: 'es' as const,
+    title,
+    description,
+    canonical: url,
+    ogLocale: 'es_ES',
+    ogType: 'website',
+    ogTitle: title,
+    ogDescription: description,
+    ogUrl: url,
+    ogImage: defaultOgImage,
+    robots: 'noindex, nofollow',
+    alternates: [] as readonly HreflangAlt[],
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      url,
+      description,
+      inLanguage: 'es',
+      isPartOf: {
+        '@type': 'WebSite',
+        name: 'LegacyX-GO',
+        url
+      }
+    }
+  };
+}

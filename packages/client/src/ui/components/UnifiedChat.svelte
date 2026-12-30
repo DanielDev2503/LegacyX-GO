@@ -18,6 +18,7 @@
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import GlobalChatLfgBar from './GlobalChatLfgBar.svelte';
   import UnifiedChatGuestCta from './UnifiedChatGuestCta.svelte';
+  import StatusBanner from './StatusBanner.svelte';
   import type { GuestUpgradeContext } from './GuestUpgradeModal.svelte';
   const lb = $derived(i18nState.lobby ?? lobbyEs);
   interface Props {
@@ -33,6 +34,7 @@
   let inputEl = $state<HTMLInputElement | null>(null);
   let nowTick = $state(Date.now());
   const REGIONS: readonly GlobalChatRegion[] = GLOBAL_CHAT_CHANNELS;
+  const LOG_ARIA = { role: 'log', 'aria-live': 'polite', 'aria-relevant': 'additions' } as const;
   const CHANNEL_LABELS: Record<GlobalChatRegion, string> = {
     canal_1: 'Canal 1',
     canal_2: 'Canal 2',
@@ -170,7 +172,7 @@
       </div>
     </div>
 
-    <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+    <div class="uc-messages custom-scrollbar" {...LOG_ARIA} bind:this={scrollEl}>
       {#if chatStore.currentGlobalMessages.length === 0}
         <div class="uc-empty">
           Canal Global {chatStore.globalRegion} listo. Sé respetuoso con la comunidad.
@@ -217,7 +219,7 @@
     </div>
 
     {#if chatStore.lastGlobalError}
-      <div class="uc-error">{chatStore.lastGlobalError}</div>
+      <StatusBanner message={chatStore.lastGlobalError} tone="alert" class="uc-error" />
     {/if}
 
     {#if !chatStore.canWriteGlobal}
@@ -270,7 +272,7 @@
       <div class="uc-region-bar">
         <span class="uc-region-label">[{clubStore.myClub.acronym}] {clubStore.myClub.name}</span>
       </div>
-      <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+      <div class="uc-messages custom-scrollbar" {...LOG_ARIA} bind:this={scrollEl}>
         {#if chatStore.currentClubMessages.length === 0}
           <div class="uc-empty">No hay mensajes recientes en el club.</div>
         {:else}
@@ -293,7 +295,7 @@
         {/if}
       </div>
       {#if chatStore.lastClubError}
-        <div class="uc-error">{chatStore.lastClubError}</div>
+        <StatusBanner message={chatStore.lastClubError} tone="alert" class="uc-error" />
       {/if}
       <form class="uc-form" onsubmit={handleSubmit}>
         <input
@@ -356,7 +358,7 @@
           >
         </div>
 
-        <div class="uc-messages custom-scrollbar" bind:this={scrollEl}>
+        <div class="uc-messages custom-scrollbar" {...LOG_ARIA} bind:this={scrollEl}>
           {#if !chatStore.activeDmPeerId}
             <div class="uc-empty">Elige una conversación de la lista o usa /w nick mensaje.</div>
           {:else if chatStore.activeDmMessages.length === 0}
@@ -375,7 +377,7 @@
         </div>
 
         {#if chatStore.lastDmError}
-          <div class="uc-error">{chatStore.lastDmError}</div>
+          <StatusBanner message={chatStore.lastDmError} tone="alert" class="uc-error" />
         {/if}
 
         {#if userProfile.isGuest || !userProfile.isAuthenticated}
@@ -481,6 +483,7 @@
   }
 
   .uc-reg-btn {
+    min-height: 24px;
     padding: 2px 7px;
     border-radius: 5px;
     border: 1px solid rgba(148, 163, 184, 0.25);
@@ -511,11 +514,12 @@
   .uc-empty-box,
   .uc-empty-sm {
     font-size: 0.74rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     padding: 8px;
   }
 
   .uc-open-friends-btn {
+    min-height: 24px;
     margin: 2px 6px 6px;
     padding: 5px 8px;
     border-radius: 5px;
@@ -731,13 +735,13 @@
     margin-right: 4px;
   }
 
-  .uc-error,
+  .unified-chat :global(.uc-error),
   .uc-readonly-banner {
     padding: 6px 10px;
     font-size: 0.7rem;
   }
 
-  .uc-error {
+  .unified-chat :global(.uc-error) {
     background: rgba(255, 71, 87, 0.15);
     color: #ffb4ab;
   }

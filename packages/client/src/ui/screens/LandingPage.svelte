@@ -813,8 +813,9 @@
 
   a:focus-visible,
   summary:focus-visible {
-    outline: 2px solid #00e5ff;
-    outline-offset: 2px;
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   @media (max-width: 860px) {
