@@ -3,6 +3,7 @@ import { buildReplaySeoMeta, LEGAL_ROUTE_META, type ReplayPreviewInfo } from './
 export type { ReplayPreviewInfo };
 import { parseAcceptLanguageHeader, type SupportedLocaleCode } from '@legacyx/core';
 import {
+  buildNotFoundSeoMeta,
   DELETE_ACCOUNT_ALTERNATES,
   DELETE_ACCOUNT_COPY,
   DEVLOG_HUB_ALTERNATES,
@@ -955,6 +956,9 @@ export function resolveRouteSeoMeta(
       };
     }
     default: {
+      if (!isKnownServerRoute(clean)) {
+        return buildNotFoundSeoMeta(CANONICAL_ORIGIN, DEFAULT_OG_IMAGE);
+      }
       const devlogMatch = lower.match(/^\/(novedades|en\/devlog|pt\/devlog)\/([^/]+)$/);
       if (devlogMatch && devlogMatch[2]) {
         const slug = devlogMatch[2];
@@ -1023,7 +1027,7 @@ export function resolveRouteSeoMeta(
         ogDescription: description,
         ogUrl: url,
         ogImage: DEFAULT_OG_IMAGE,
-        robots: isKnownServerRoute(clean) ? 'index, follow' : 'noindex, nofollow',
+        robots: 'index, follow',
         alternates: HOME_ALTERNATES,
         jsonLd: buildLandingJsonLd(url, description, ['es', 'en', 'pt'], LANDING_FAQS.es)
       };

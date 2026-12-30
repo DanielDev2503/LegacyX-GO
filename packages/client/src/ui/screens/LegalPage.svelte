@@ -12,9 +12,11 @@
   const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
 
   const {
-    initialDoc = 'privacy'
+    initialDoc = 'privacy',
+    onSelectDoc
   }: {
     initialDoc?: LegalDocId;
+    onSelectDoc?: (docId: LegalDocId) => void;
   } = $props();
 
   $effect(() => {
@@ -51,6 +53,7 @@
   function selectDoc(id: LegalDocId) {
     soundFX.playUIClick();
     activeDocId = id;
+    onSelectDoc?.(id);
     if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
       try {
         window.history.pushState({}, '', getLegalHref(id, i18nState.locale));
@@ -67,6 +70,7 @@
     if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
       try {
         window.history.pushState({}, '', getLegalHref(activeDocId, loc));
+        window.dispatchEvent(new Event('popstate'));
       } catch {
         // Ignore security restrictions
       }

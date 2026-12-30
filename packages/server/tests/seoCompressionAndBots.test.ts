@@ -274,7 +274,12 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
 
     const missing = await requestRaw(port, '/esta-ruta-no-existe-123');
     expect(missing.status).toBe(404);
-    expect(missing.body.toString('utf8')).toContain('noindex, nofollow');
+    const missingHtml = missing.body.toString('utf8');
+    expect(missingHtml).toContain('noindex, nofollow');
+    expect(missingHtml).toContain('<title>Página no encontrada (404) — LegacyX-GO</title>');
+    expect(missingHtml).not.toContain(
+      '<title>LegacyX-GO — Juego de Fútbol 2D Multijugador Online Gratis (PC y Móvil)</title>'
+    );
 
     const legalRoutes = [
       '/legal',
@@ -285,6 +290,7 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
       '/legal/rights'
     ];
     const titles = new Set<string>();
+    const titleByRoute: Record<string, string> = {};
     const descs = new Set<string>();
     const h1s = new Set<string>();
     for (const r of legalRoutes) {
@@ -300,9 +306,13 @@ describe('Server SEO metadata, HTTP compression, canonical 301 & 24/7 Bot Dedica
       expect(descs.has(d)).toBe(false);
       expect(h1s.has(h1)).toBe(false);
       titles.add(t);
+      titleByRoute[r] = t;
       descs.add(d);
       h1s.add(h1);
     }
+    expect(titleByRoute['/legal/privacy']).toBe('Política de Privacidad — LegacyX-GO');
+    expect(titleByRoute['/legal/terms']).toBe('Condiciones del Servicio — LegacyX-GO');
+    expect(titleByRoute['/legal/privacy']).not.toBe(titleByRoute['/legal/terms']);
 
     const delRes = await requestRaw(port, '/delete-account');
     expect(delRes.status).toBe(200);
