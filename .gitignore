@@ -11,5 +11,9 @@ _raw_export/
 release-keys/
 builds/
 packages/client/android/app/google-services.json
+*.p12
+*.mobileprovision
+*.ipa
+*.xcarchive
 playwright-report/
 test-results/

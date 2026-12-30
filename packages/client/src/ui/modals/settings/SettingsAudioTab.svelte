@@ -464,8 +464,12 @@
               checked={gameUI.settings.musicEnabled}
               onchange={(e) => {
                 gameUI.settings.musicEnabled = (e.currentTarget as HTMLInputElement).checked;
-                if (!gameUI.settings.musicEnabled) musicPlayer.pause();
-                else musicPlayer.syncVolume();
+                if (!gameUI.settings.musicEnabled) {
+                  musicPlayer.pause();
+                } else {
+                  musicPlayer.syncVolume();
+                  void musicPlayer.tryAutoStart();
+                }
                 gameUI.saveSettings();
               }}
             />
@@ -478,6 +482,9 @@
               onchange={(e) => {
                 gameUI.settings.musicInMatch = (e.currentTarget as HTMLInputElement).checked;
                 musicPlayer.syncVolume();
+                if (gameUI.settings.musicInMatch && gameUI.settings.musicEnabled) {
+                  void musicPlayer.tryAutoStart();
+                }
                 gameUI.saveSettings();
               }}
             />

@@ -52,12 +52,16 @@ import {
   resolveMediaDir,
   serveMediaWithRange
 } from './http/mediaRoutes.js';
-import { buildAndroidAssetLinksPayload, tryHandleAssetLinksRequest } from './replays/assetLinks.js';
+import {
+  buildAndroidAssetLinksPayload,
+  buildAppleAppSiteAssociationPayload,
+  tryHandleAssetLinksRequest
+} from './replays/assetLinks.js';
 import {
   tryHandleReplayApiRoute,
   tryRenderDynamicShareRouteHtml
 } from './replays/replayHttpHandlers.js';
-export { buildAndroidAssetLinksPayload };
+export { buildAndroidAssetLinksPayload, buildAppleAppSiteAssociationPayload };
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const possibleClientDistPaths = [

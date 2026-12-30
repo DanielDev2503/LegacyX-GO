@@ -9,8 +9,46 @@
   const DARK_POSTER_SVG =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Crect width='1' height='1' fill='%2302050b'/%3E%3C/svg%3E";
 
+  function shouldSkipIntroAutoPlay(): boolean {
+    if (typeof navigator !== 'undefined') {
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+      if (nav.connection?.saveData) {
+        return true;
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)')?.matches) {
+          return true;
+        }
+      } catch {
+        // Ignore matchMedia errors
+      }
+    }
+    return false;
+  }
+
+  function abortVideoDownload(video: HTMLVideoElement | null): void {
+    if (!video) return;
+    try {
+      video.pause();
+    } catch {
+      // Ignore pause errors on teardown
+    }
+    try {
+      video.removeAttribute('src');
+      if (typeof video.load === 'function') {
+        video.load();
+      }
+    } catch {
+      // Ignore teardown errors on partial media mocks
+    }
+  }
+
+  const skipAutoPlay = shouldSkipIntroAutoPlay();
+
   let videoEl = $state<HTMLVideoElement | null>(null);
-  let introUrl = $state<string>(FALLBACK_INTRO_URL);
+  let introUrl = $state<string>(skipAutoPlay ? '' : FALLBACK_INTRO_URL);
   let isFinished = $state<boolean>(false);
   let isVideoReady = $state<boolean>(false);
 
@@ -44,39 +82,41 @@
     }, 280);
   }
 
-  function finishIntro() {
+  function finishIntro(fromUserInteraction = false) {
     if (isFinished) return;
     isFinished = true;
-    swallowPostSkipPointerEvents();
-    try {
-      if (videoEl) {
-        videoEl.pause();
-      }
-    } catch {
-      // Ignore pause errors on teardown
+    if (fromUserInteraction) {
+      swallowPostSkipPointerEvents();
     }
+    introUrl = '';
+    abortVideoDownload(videoEl);
     onFinish();
   }
 
   function handleSkipTap(e: Event) {
     e.preventDefault();
     e.stopPropagation();
-    finishIntro();
+    finishIntro(true);
   }
 
   onMount(() => {
+    if (skipAutoPlay) {
+      finishIntro(false);
+      return;
+    }
+
     let active = true;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
-      finishIntro();
+      finishIntro(true);
     };
     window.addEventListener('keydown', handleKeyDown);
 
     // Avoid blocking app startup if the video buffers slowly (> 1.2s)
     const safetyTimeout = window.setTimeout(() => {
       if (active && (!videoEl || videoEl.readyState < 2)) {
-        finishIntro();
+        finishIntro(false);
       }
     }, 1200);
 
@@ -86,6 +126,7 @@
           const res = await fetch(resolveApiUrl('/api/media/list'));
           if (res.ok) {
             const data = await res.json();
+            if (!active || isFinished) return;
             if (
               Array.isArray(data?.intros) &&
               data.intros.length > 0 &&
@@ -99,7 +140,7 @@
         // Use fallback intro path
       }
 
-      if (!active || !videoEl) return;
+      if (!active || isFinished || !videoEl) return;
       try {
         videoEl.muted = false;
         videoEl.volume = gameUI.settings.isMuted
@@ -108,11 +149,11 @@
         await videoEl.play();
       } catch {
         try {
-          if (!videoEl) return;
+          if (!active || isFinished || !videoEl) return;
           videoEl.muted = true;
           await videoEl.play();
         } catch {
-          finishIntro();
+          finishIntro(false);
         }
       }
     };
@@ -123,6 +164,9 @@
       active = false;
       window.clearTimeout(safetyTimeout);
       window.removeEventListener('keydown', handleKeyDown);
+      if (!isFinished) {
+        abortVideoDownload(videoEl);
+      }
     };
   });
 </script>
@@ -139,23 +183,23 @@
   onclick={handleSkipTap}
   onkeydown={(e) => {
     e.preventDefault();
-    finishIntro();
+    finishIntro(true);
   }}
 >
   <!-- svelte-ignore a11y_media_has_caption -->
   <video
     bind:this={videoEl}
-    src={introUrl}
+    src={introUrl || undefined}
     poster={DARK_POSTER_SVG}
     class="intro-video"
     class:is-ready={isVideoReady}
-    autoplay
+    autoplay={!skipAutoPlay}
     playsinline
-    preload="auto"
+    preload="metadata"
     onloadeddata={() => (isVideoReady = true)}
     onplaying={() => (isVideoReady = true)}
-    onended={finishIntro}
-    onerror={finishIntro}
+    onended={() => finishIntro(false)}
+    onerror={() => finishIntro(false)}
   ></video>
 
   <button

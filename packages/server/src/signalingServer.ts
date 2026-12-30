@@ -28,17 +28,34 @@ import {
   type UserPresenceRecord
 } from './social/PresenceAndSocialService.js';
 import { getPublicRecaptchaSiteKey, verifyRecaptchaToken } from './auth/RecaptchaService.js';
-import { fetchWithTimeout, getIceHttpTimeoutMs, safeParseJson } from './upstreamHttp.js';
 import { enrichSignalError } from './httpErrors.js';
+import { resolveCountryCode } from './geo/timezoneCountryMap.js';
 import {
+  getMeteredIceServers,
+  getProvisionedIceServers,
+  getRuntimeIceServers,
+  resetCachedIceServers,
+  type RTCIceServer
+} from './ice/iceProviders.js';
+import { createWsRelayRouter } from './relay/wsRelayRouter.js';
+import {
+  isRelayBinaryFrame,
   parseClientSignalMessage,
-  type IceServerConfig,
   type LegacySignalType,
   type MatchProgressionPlayerResult,
   type RoomCategory,
   type ServerSignalMessage,
   type SignalType
 } from '@legacyx/core';
+
+export {
+  resolveCountryCode,
+  getMeteredIceServers,
+  getProvisionedIceServers,
+  getRuntimeIceServers,
+  resetCachedIceServers,
+  type RTCIceServer
+};
 export interface RoomConfig {
   name: string;
   maxPlayers: number;
@@ -63,10 +80,6 @@ export interface Room {
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const DEFAULT_ROOM_LIST_BROADCAST_DEBOUNCE_MS = 200;
 const DEFAULT_HOST_RTT_BROADCAST_THRESHOLD_MS = 5;
-const DEFAULT_ICE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
-const DEFAULT_ICE_FAILURE_BACKOFF_MS = 30_000;
-const ICE_CREDENTIAL_SAFETY_MARGIN_MS = 5 * 60 * 1000;
-const ICE_PROACTIVE_REFRESH_FRACTION = 0.1;
 const DEFAULT_RANKED_ABORT_MAX_RETRIES = 3;
 const DEFAULT_RANKED_ABORT_RETRY_BASE_DELAY_MS = 250;
 const DEFAULT_RANKED_ABORT_RETRY_MAX_DELAY_MS = 2_000;
@@ -81,13 +94,6 @@ const DEFAULT_HARD_BUFFERED_AMOUNT_BYTES = 1024 * 1024;
 const DEFAULT_MAX_SOFT_BACKPRESSURE_MS = 15_000;
 function createPublicStunFallback(): RTCIceServer[] {
   return [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-}
-
-function getIceFailureBackoffMs(): number {
-  const configured = Number(process.env.METERED_ICE_FAILURE_BACKOFF_MS);
-  return Number.isFinite(configured) && configured > 0
-    ? Math.floor(configured)
-    : DEFAULT_ICE_FAILURE_BACKOFF_MS;
 }
 
 class PasswordConcurrencyBusyError extends Error {
@@ -110,241 +116,6 @@ interface AliveWebSocket extends WebSocket {
   accessToken?: string;
   softBackpressureSince?: number;
 }
-
-export type RTCIceServer = IceServerConfig;
-
-const TIMEZONE_TO_COUNTRY: Record<string, string> = {
-  'america/bogota': 'CO',
-  'america/argentina/buenos_aires': 'AR',
-  'america/argentina/cordoba': 'AR',
-  'america/argentina/mendoza': 'AR',
-  'america/buenos_aires': 'AR',
-  'america/sao_paulo': 'BR',
-  'america/fortaleza': 'BR',
-  'america/recife': 'BR',
-  'america/manaus': 'BR',
-  'america/belem': 'BR',
-  'america/mexico_city': 'MX',
-  'america/monterrey': 'MX',
-  'america/tijuana': 'MX',
-  'america/cancun': 'MX',
-  'america/santiago': 'CL',
-  'america/punta_arenas': 'CL',
-  'america/lima': 'PE',
-  'america/montevideo': 'UY',
-  'america/guayaquil': 'EC',
-  'america/caracas': 'VE',
-  'america/la_paz': 'BO',
-  'america/asuncion': 'PY',
-  'america/costa_rica': 'CR',
-  'america/panama': 'PA',
-  'america/santo_domingo': 'DO',
-  'america/guatemala': 'GT',
-  'america/el_salvador': 'SV',
-  'america/tegucigalpa': 'HN',
-  'america/managua': 'NI',
-  'america/puerto_rico': 'PR',
-  'america/havana': 'CU',
-  'america/new_york': 'US',
-  'america/chicago': 'US',
-  'america/denver': 'US',
-  'america/los_angeles': 'US',
-  'america/phoenix': 'US',
-  'america/detroit': 'US',
-  'america/toronto': 'CA',
-  'america/vancouver': 'CA',
-  'america/montreal': 'CA',
-  'europe/madrid': 'ES',
-  'atlantic/canary': 'ES',
-  'europe/lisbon': 'PT',
-  'europe/london': 'GB',
-  'europe/paris': 'FR',
-  'europe/berlin': 'DE',
-  'europe/rome': 'IT',
-  'europe/amsterdam': 'NL',
-  'asia/tokyo': 'JP',
-  'asia/seoul': 'KR',
-  'australia/sydney': 'AU'
-};
-
-export function resolveCountryCode(opts: {
-  explicitCountry?: string | null;
-  timeZone?: string | null;
-  headers?: IncomingMessage['headers'];
-}): string {
-  const h = opts.headers;
-  const headerCountry =
-    (h?.['cf-ipcountry'] as string | undefined) ||
-    (h?.['x-vercel-ip-country'] as string | undefined) ||
-    (h?.['x-country-code'] as string | undefined) ||
-    (h?.['x-appengine-country'] as string | undefined);
-
-  if (
-    headerCountry &&
-    /^[A-Za-z]{2}$/.test(headerCountry.trim()) &&
-    headerCountry.toUpperCase() !== 'XX'
-  ) {
-    return headerCountry.trim().toUpperCase();
-  }
-
-  if (opts.explicitCountry && /^[A-Za-z]{2}$/.test(opts.explicitCountry.trim())) {
-    return opts.explicitCountry.trim().toUpperCase();
-  }
-
-  if (opts.timeZone) {
-    const normTz = opts.timeZone.trim().toLowerCase();
-    if (TIMEZONE_TO_COUNTRY[normTz]) {
-      return TIMEZONE_TO_COUNTRY[normTz]!;
-    }
-    if (normTz.startsWith('america/argentina/')) return 'AR';
-    if (normTz.startsWith('america/indiana/') || normTz.startsWith('america/kentucky/'))
-      return 'US';
-  }
-
-  const acceptLang = h?.['accept-language'];
-  if (typeof acceptLang === 'string') {
-    const match = acceptLang.match(/[a-z]{2}-([A-Z]{2})/);
-    if (match?.[1]) {
-      return match[1].toUpperCase();
-    }
-  }
-
-  return 'CO';
-}
-
-let cachedIceServers: RTCIceServer[] | null = null;
-let cacheExpiry = 0;
-let cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
-let iceNegativeCacheExpiry = 0;
-let inFlightIceFetch: Promise<RTCIceServer[]> | null = null;
-
-function computeIceCacheExpiry(
-  servers: RTCIceServer[],
-  now: number
-): { expiry: number; ttlMs: number } {
-  const configuredTtl = Number(process.env.METERED_ICE_TTL_MS);
-  const baseTtl =
-    Number.isFinite(configuredTtl) && configuredTtl >= 60_000
-      ? Math.floor(configuredTtl)
-      : DEFAULT_ICE_CACHE_TTL_MS;
-  let expiry = now + baseTtl;
-
-  // Detecta credenciales TURN con marca de tiempo Unix (<unix_ts>:<user>) para renovar antes de caducar
-  for (const s of servers) {
-    if (typeof s.username !== 'string') continue;
-    const match = /^(\d{9,11}):/.exec(s.username.trim());
-    if (!match?.[1]) continue;
-    const credExpMs = Number(match[1]) * 1000;
-    if (Number.isFinite(credExpMs) && credExpMs > now + 60_000) {
-      const safeExp = Math.max(now + 60_000, credExpMs - ICE_CREDENTIAL_SAFETY_MARGIN_MS);
-      if (safeExp < expiry) {
-        expiry = safeExp;
-      }
-    }
-  }
-
-  return { expiry, ttlMs: Math.max(60_000, expiry - now) };
-}
-
-async function fetchFreshMeteredIceServers(
-  cleanDomain: string,
-  apiKey: string
-): Promise<RTCIceServer[]> {
-  if (inFlightIceFetch) {
-    return inFlightIceFetch;
-  }
-
-  const task = (async () => {
-    const now = Date.now();
-    try {
-      const url = `https://${cleanDomain}/api/v1/turn/credentials?apiKey=${apiKey}`;
-      const res = await fetchWithTimeout(url, {}, getIceHttpTimeoutMs());
-
-      if (!res.ok) {
-        const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
-        throw new Error(`Metered API status ${res.status}: ${errBody}`);
-      }
-
-      const parsed = await safeParseJson<RTCIceServer[]>(res);
-      if (!parsed.ok) {
-        throw new Error(`Respuesta no JSON de Metered: ${parsed.error.message}`);
-      }
-      const servers = parsed.data;
-      if (Array.isArray(servers) && servers.length > 0) {
-        cachedIceServers = servers;
-        const computed = computeIceCacheExpiry(servers, now);
-        cacheExpiry = computed.expiry;
-        cacheTtlMs = computed.ttlMs;
-        iceNegativeCacheExpiry = 0;
-        console.log(`[SignalingServer] ${servers.length} servidores ICE cacheados exitosamente.`);
-        return cachedIceServers;
-      }
-      throw new Error('Respuesta inválida de Metered');
-    } catch (err) {
-      console.error('[SignalingServer] Error consultando Metered.ca:', err);
-      const failureNow = Date.now();
-      iceNegativeCacheExpiry = failureNow + getIceFailureBackoffMs();
-      if (cachedIceServers && failureNow < cacheExpiry) {
-        return cachedIceServers;
-      }
-      return createPublicStunFallback();
-    } finally {
-      inFlightIceFetch = null;
-    }
-  })();
-
-  inFlightIceFetch = task;
-  return task;
-}
-
-export async function getMeteredIceServers(): Promise<RTCIceServer[]> {
-  const now = Date.now();
-  const rawDomain = process.env.METERED_DOMAIN || '';
-  const cleanDomain = rawDomain
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
-    .trim();
-  const apiKey = (process.env.METERED_API_KEY || '').trim();
-
-  if (cachedIceServers && now < cacheExpiry) {
-    // Renovación proactiva en segundo plano cuando queda menos del 10% del TTL
-    const remainingMs = cacheExpiry - now;
-    if (
-      cleanDomain &&
-      apiKey &&
-      !inFlightIceFetch &&
-      now >= iceNegativeCacheExpiry &&
-      remainingMs < cacheTtlMs * ICE_PROACTIVE_REFRESH_FRACTION
-    ) {
-      void fetchFreshMeteredIceServers(cleanDomain, apiKey);
-    }
-    return cachedIceServers;
-  }
-
-  if (now < iceNegativeCacheExpiry) {
-    return createPublicStunFallback();
-  }
-
-  if (!cleanDomain || !apiKey) {
-    console.warn(
-      '[SignalingServer] METERED_DOMAIN o METERED_API_KEY no configurados. Usando STUN público.'
-    );
-    return createPublicStunFallback();
-  }
-
-  return fetchFreshMeteredIceServers(cleanDomain, apiKey);
-}
-
-export function resetCachedIceServers(): void {
-  cachedIceServers = null;
-  cacheExpiry = 0;
-  cacheTtlMs = DEFAULT_ICE_CACHE_TTL_MS;
-  iceNegativeCacheExpiry = 0;
-  inFlightIceFetch = null;
-}
-
-export const getProvisionedIceServers = getMeteredIceServers;
-export const getRuntimeIceServers = getMeteredIceServers;
 
 export const registry = new RoomRegistry();
 
@@ -403,6 +174,9 @@ export interface SignalingServerOptions {
   rankedAbortRetryBaseDelayMs?: number;
   rankedAbortRetryMaxDelayMs?: number;
   internalDedicatedSecret?: string;
+  relayMaxBytesPerSecPerPeer?: number;
+  relaySnapshotMinIntervalMs?: number;
+  relaySoftBufferedAmountBytes?: number;
 }
 
 export function setupSignalingServer(wss: WebSocketServer, options?: SignalingServerOptions) {
@@ -743,6 +517,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
     return sendRaw(ws, JSON.stringify(enrichSignalError(data)), opts);
   }
+
+  const wsRelayRouter = createWsRelayRouter({
+    registry,
+    peerSockets,
+    sendSignal: send,
+    relayMaxBytesPerSecPerPeer: options?.relayMaxBytesPerSecPerPeer,
+    relaySnapshotMinIntervalMs: options?.relaySnapshotMinIntervalMs,
+    relaySoftBufferedAmountBytes: options?.relaySoftBufferedAmountBytes
+  });
 
   function enforceSingleSessionForUser(socket: WebSocket, userId?: string): void {
     const cleanUserId = typeof userId === 'string' && userId.trim() ? userId.trim() : undefined;
@@ -1339,12 +1122,29 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       }
     });
 
-    ws.on('message', async (raw: string | Buffer) => {
+    ws.on('message', async (raw: string | Buffer | ArrayBuffer, isBinary?: boolean) => {
       try {
         ws.isAlive = true;
+        if (isBinary || raw instanceof ArrayBuffer || Buffer.isBuffer(raw)) {
+          const binBuf = Buffer.isBuffer(raw)
+            ? raw
+            : raw instanceof ArrayBuffer
+              ? Buffer.from(raw)
+              : null;
+          if (binBuf && isRelayBinaryFrame(binBuf)) {
+            wsRelayRouter.handleBinaryRelayFrame(initialPeerId, binBuf);
+            return;
+          }
+        }
         let rawParsed: unknown;
         try {
-          rawParsed = JSON.parse(raw.toString());
+          const text =
+            typeof raw === 'string'
+              ? raw
+              : raw instanceof ArrayBuffer
+                ? Buffer.from(raw).toString('utf8')
+                : raw.toString('utf8');
+          rawParsed = JSON.parse(text);
         } catch {
           send(socket, {
             type: 'ERROR',
@@ -2074,14 +1874,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                   prestige: 0
                 };
 
-            const publishRes = globalChat.validateAndPublish(senderInfo, region, rawText);
+            const presetKey = typeof msg.presetKey === 'string' ? msg.presetKey : undefined;
+            const publishRes = globalChat.validateAndPublish(
+              senderInfo,
+              region,
+              rawText,
+              Date.now(),
+              presetKey ? { presetKey } : undefined
+            );
             if (!publishRes.ok) {
-              send(socket, {
-                type: 'GLOBAL_CHAT_ERROR',
-                code: publishRes.code,
-                error: publishRes.error,
-                retryAfterMs: publishRes.retryAfterMs
-              });
+              send(socket, globalChat.toErrorPayload(publishRes));
               break;
             }
 
@@ -2828,6 +2630,15 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             break;
           }
 
+          case 'RELAY_OPEN':
+          case 'RELAY_ACK':
+          case 'RELAY_CLOSE':
+          case 'RELAY_RELIABLE':
+          case 'RELAY_UNRELIABLE': {
+            wsRelayRouter.handleJsonRelayMessage(effectivePeerId, msg);
+            break;
+          }
+
           case 'RTC_PING_SIGNAL': {
             const roomId = typeof msg.roomId === 'string' ? msg.roomId : '';
             const probeId = typeof msg.probeId === 'string' ? msg.probeId : '';
@@ -3343,6 +3154,7 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
       lobbySubscribers.delete(socket);
       socketClubBinding.delete(socket);
       clearPendingProbesForPeers(allSocketPeerIds);
+      wsRelayRouter.cleanupPeer(initialPeerId);
 
       if (!isShuttingDown) {
         handlePeerLeave(allSocketPeerIds, undefined, { allowHostGrace: true });

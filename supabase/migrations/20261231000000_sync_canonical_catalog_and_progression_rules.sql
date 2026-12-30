@@ -633,7 +633,7 @@ DECLARE
   v_clean_acronym VARCHAR(4) := UPPER(LEFT(REGEXP_REPLACE(TRIM(COALESCE(p_acronym, '')), '[^A-Za-z0-9]', '', 'g'), 4));
   v_prof RECORD;
   v_club_id UUID;
-  v_cost CONSTANT INTEGER := 500;
+  v_cost CONSTANT INTEGER := 250;
   v_new_balance INTEGER;
 BEGIN
   IF v_uid IS NULL THEN
@@ -654,8 +654,8 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'Cuenta oficial verificada requerida.');
   END IF;
 
-  IF COALESCE(v_prof.prestige, 0) = 0 AND COALESCE(v_prof.level, 1) < 5 THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Necesitas Nivel 5 para fundar un Club.');
+  IF COALESCE(v_prof.prestige, 0) = 0 AND COALESCE(v_prof.level, 1) < 3 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Necesitas Nivel 3 para fundar un Club.');
   END IF;
 
   IF EXISTS (SELECT 1 FROM public.club_members WHERE user_id = v_uid) THEN
@@ -663,7 +663,7 @@ BEGIN
   END IF;
 
   IF COALESCE(v_prof.coins, 0) < v_cost THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Requiere 500 Créditos Legacy para fundar un Club.');
+    RETURN jsonb_build_object('success', false, 'error', 'Requiere 250 Créditos Legacy para fundar un Club.');
   END IF;
 
   IF EXISTS (

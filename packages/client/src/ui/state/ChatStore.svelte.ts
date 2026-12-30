@@ -1,9 +1,11 @@
 import type {
   ClubChatMessageRecord,
   DirectMessageRecord,
+  GlobalChatLfgPresetKey,
   GlobalChatMessage,
   GlobalChatRegion
 } from '@legacyx/core';
+import { dispatchGlobalLfgPreset, resolveChatTargetByNickname } from './chatLfgHelper.js';
 import { sharedSignaling } from '../../net/SignalingClient.js';
 import { gameUI } from './gameUI.svelte.js';
 import { userProfile } from './userProfile.svelte.js';
@@ -133,7 +135,12 @@ class ChatStore {
         userProfile.prestige > 0 ||
         userProfile.level >= 3)
   );
-
+  public readonly canSendGlobalLfgQuickChat = $derived(
+    !userProfile.isGuest &&
+      userProfile.isAuthenticated &&
+      userProfile.isVerified &&
+      !this.canWriteGlobal
+  );
   private listenersWired = false;
 
   constructor() {
@@ -622,6 +629,19 @@ class ChatStore {
     return { ok: true };
   }
 
+  public sendGlobalLfgPreset(presetKey: GlobalChatLfgPresetKey, nowMs = Date.now()) {
+    const ctx = {
+      canWriteGlobal: this.canWriteGlobal,
+      globalRegion: this.globalRegion,
+      slowModeUntilMs: this.slowModeUntilMs,
+      standardSlowModeMs: GLOBAL_SLOW_MODE_MS,
+      getFreshToken: () => this.getFreshToken(),
+      setSlowModeUntilMs: (ms: number) => (this.slowModeUntilMs = ms),
+      setLastGlobalError: (err: string | null) => (this.lastGlobalError = err)
+    };
+    return dispatchGlobalLfgPreset(ctx, presetKey, nowMs);
+  }
+
   public sendClubMessage(rawText: string): { ok: boolean; error?: string } {
     this.lastClubError = null;
     if (userProfile.isGuest || !userProfile.isAuthenticated || !userProfile.isVerified) {
@@ -692,25 +712,7 @@ class ChatStore {
   }
 
   public resolveTargetByNickname(nick: string): { userId: string; username: string } | null {
-    const clean = nick.trim().toLowerCase();
-    if (!clean) return null;
-
-    for (const c of this.dmContacts) {
-      if (c.username.toLowerCase() === clean) return { userId: c.userId, username: c.username };
-    }
-    for (const f of presenceStore.friends) {
-      if (f.username.toLowerCase() === clean) return { userId: f.userId, username: f.username };
-    }
-    for (const m of clubStore.members) {
-      if (m.username.toLowerCase() === clean) return { userId: m.userId, username: m.username };
-    }
-    for (const r of gameUI.rosterPlayers) {
-      const rName = (r.name || r.nickname || '').toLowerCase();
-      if (rName === clean && r.accountId) {
-        return { userId: r.accountId, username: r.name || r.nickname };
-      }
-    }
-    return null;
+    return resolveChatTargetByNickname(nick, this.dmContacts);
   }
 
   public dispatchMultichannelInput(
