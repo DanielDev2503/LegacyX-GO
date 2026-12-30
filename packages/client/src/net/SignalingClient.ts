@@ -1,4 +1,5 @@
 import { PeerConnection, setDynamicIceServers, DEFAULT_STUN_SERVERS } from './PeerConnection';
+import { getPublicWebOrigin, isNativeOrEmbeddedOrigin } from './apiBase';
 import type {
   ClientSignalMessage,
   IceServerConfig,
@@ -110,15 +111,11 @@ type EventCallback<T = unknown> = (payload: T) => void;
 
 export function getDefaultSignalingUrl(): string {
   if (typeof window === 'undefined') return 'ws://localhost:8080';
-  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    ?.VITE_SIGNALING_URL;
+  const envUrl = import.meta.env?.VITE_SIGNALING_URL?.trim();
   if (envUrl) return envUrl;
+  if (isNativeOrEmbeddedOrigin()) return getPublicWebOrigin().replace(/^http/i, 'ws');
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  // Si estamos en Vite dev server (puerto 5173), apunta al backend (8080)
-  if (window.location.port === '5173') {
-    return `${protocol}//${window.location.hostname}:8080`;
-  }
-  // En producción (Railway / Docker), el mismo host y puerto atienden HTTP y WS
+  if (window.location.port === '5173') return `${protocol}//${window.location.hostname}:8080`;
   return `${protocol}//${window.location.host}`;
 }
 

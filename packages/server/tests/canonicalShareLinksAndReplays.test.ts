@@ -4,7 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../src/auth/AuthService.js';
-import { buildAndroidAssetLinksPayload, createHttpServer } from '../src/index.js';
+import {
+  buildAndroidAssetLinksPayload,
+  buildAppleAppSiteAssociationPayload,
+  createHttpServer
+} from '../src/index.js';
 import { isKnownServerRoute, resolveRouteSeoMeta } from '../src/seo/routeMetadata.js';
 
 function requestHttp(
@@ -188,6 +192,9 @@ describe('Canonical /room & /replay share links, assetlinks.json, and public rep
     globalThis.fetch = originalFetch;
     delete process.env.ANDROID_ASSETLINKS_SHA256_FINGERPRINTS;
     delete process.env.ANDROID_APP_PACKAGE_NAME;
+    delete process.env.APPLE_TEAM_ID;
+    delete process.env.IOS_BUNDLE_ID;
+    delete process.env.APPLE_APP_BUNDLE_ID;
     vi.restoreAllMocks();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -212,6 +219,51 @@ describe('Canonical /room & /replay share links, assetlinks.json, and public rep
 
     const built = buildAndroidAssetLinksPayload(process.env);
     expect(built[0]?.target.package_name).toBe('com.legacyx.go.beta');
+  });
+
+  it('serves /.well-known/apple-app-site-association as HTTP 200 JSON without redirects on www.legacyxgo.com', async () => {
+    const fallbackRes = await requestHttp(port, '/.well-known/apple-app-site-association', {
+      headers: { Host: 'www.legacyxgo.com' }
+    });
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(fallbackRes.headers.location).toBeUndefined();
+    const fallbackJson = JSON.parse(fallbackRes.body);
+    expect(fallbackJson.applinks).toEqual({ apps: [], details: [] });
+    expect(fallbackJson.webcredentials).toEqual({ apps: [] });
+
+    // Invalid Apple Team ID safely falls back to empty details
+    process.env.APPLE_TEAM_ID = 'not-valid';
+    const invalidRes = await requestHttp(port, '/.well-known/apple-app-site-association');
+    expect(invalidRes.status).toBe(200);
+    expect(JSON.parse(invalidRes.body).applinks.details).toEqual([]);
+
+    // Valid Apple Team ID + custom bundle ID emits Universal Links components
+    process.env.APPLE_TEAM_ID = 'abcde12345';
+    process.env.IOS_BUNDLE_ID = 'com.legacyx.go';
+    const configuredRes = await requestHttp(port, '/.well-known/apple-app-site-association', {
+      headers: { Host: 'www.legacyxgo.com' }
+    });
+    expect(configuredRes.status).toBe(200);
+    expect(configuredRes.headers['content-type']).toBe('application/json; charset=utf-8');
+    const configuredJson = JSON.parse(configuredRes.body);
+    expect(configuredJson.applinks.details).toHaveLength(1);
+    expect(configuredJson.applinks.details[0].appIDs).toEqual(['ABCDE12345.com.legacyx.go']);
+    expect(
+      configuredJson.applinks.details[0].components.map((c: { '/': string }) => c['/'])
+    ).toEqual(['/room/*', '/play', '/play/*', '/replay/*']);
+    expect(configuredJson.webcredentials.apps).toEqual(['ABCDE12345.com.legacyx.go']);
+
+    const headRes = await requestHttp(port, '/.well-known/apple-app-site-association', {
+      method: 'HEAD',
+      headers: { Host: 'www.legacyxgo.com' }
+    });
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(headRes.body).toBe('');
+
+    const built = buildAppleAppSiteAssociationPayload(process.env);
+    expect(built.applinks.details[0]?.appIDs).toEqual(['ABCDE12345.com.legacyx.go']);
   });
 
   it('registers /replay/:id in SEO metadata and injects dynamic OG + Twitter tags with noindex, follow', async () => {
