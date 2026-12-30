@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_SETTINGS, gameUI } from '../../src/ui/state/gameUI.svelte.js';
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
@@ -314,7 +314,10 @@ describe('Accessible Picker Primitives & Keyboard Emote Menu', () => {
 
   describe('5. Static ARIA composite container verification across packages/client/src/ui/', () => {
     it('ensures every role="listbox", role="menu", role="tablist", and role="radiogroup" has required child roles', () => {
-      const uiRoot = join(process.cwd(), 'packages/client/src/ui');
+      const workspaceUiRoot = join(process.cwd(), 'src/ui');
+      const uiRoot = existsSync(workspaceUiRoot)
+        ? workspaceUiRoot
+        : join(process.cwd(), 'packages/client/src/ui');
       const files = collectSvelteFiles(uiRoot);
       expect(files.length).toBeGreaterThan(10);
 
