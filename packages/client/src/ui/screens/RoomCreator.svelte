@@ -36,7 +36,7 @@
   let isPasswordProtected = $state(false);
   let roomPassword = $state('');
   let isPublic = $state(true);
-  let teamsLocked = $state(true);
+  let teamsLocked = $state(false);
   let allowCaptainKitSwitch = $state(false);
   let selectedTimeMinutes = $state(4);
   let selectedGoalsLimit = $state(3);

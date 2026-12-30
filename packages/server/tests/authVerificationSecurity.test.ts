@@ -90,6 +90,7 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
   });
 
   it('resendVerificationCode does not return verificationCode or log it when email delivery fails', async () => {
+    process.env.BREVO_API_KEY = 'test-brevo-key-failing';
     let refreshedCode = '';
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -97,8 +98,8 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes('/auth/v1/resend')) {
-        return jsonResponse({});
+      if (url.includes('api.brevo.com')) {
+        return jsonResponse({ message: 'SMTP down' }, 500);
       }
       if (url.includes('/rest/v1/rpc/refresh_verification_code')) {
         const parsed = JSON.parse(String(init?.body || '{}'));
@@ -260,9 +261,9 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
     expect(res.requiresVerification).toBe(true);
     expect(res.email).toBe('canary@example.test');
     expect('verificationCode' in res).toBe(false);
-    expect(refreshedCode).toMatch(/^\d{6}$/);
-    expect(JSON.stringify(res)).not.toContain(refreshedCode);
-    expect(calls.some((u) => u.includes('/rest/v1/rpc/refresh_verification_code'))).toBe(true);
+    expect(refreshedCode).toBe('');
+    expect(calls.some((u) => u.includes('/auth/v1/resend'))).toBe(true);
+    expect(calls.some((u) => u.includes('/rest/v1/rpc/refresh_verification_code'))).toBe(false);
   });
 
   it('HTTP auth endpoints pass production reproduction check without leaking verificationCode or account email', async () => {
@@ -409,7 +410,7 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
       expect(loginJson.email).toBeUndefined();
       expect(JSON.stringify(loginJson)).not.toContain('canary@example.test');
 
-      // 3. Resend verification code
+      // 3. Resend verification code (Supabase-only path when no custom provider keys are set)
       const resendRes = await fetch(`${base}/api/auth/resend`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -418,7 +419,7 @@ describe('AuthService verification code & pre-auth email leak prevention', () =>
       const resendJson = (await resendRes.json()) as any;
       expect(resendRes.status).toBe(200);
       expect(resendJson.success).toBe(true);
-      expect(resendJson.emailDelivered).toBe(false);
+      expect(resendJson.emailDelivered).toBe(true);
       expect(resendJson.verificationCode).toBeUndefined();
       expect('verificationCode' in resendJson).toBe(false);
     } finally {

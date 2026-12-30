@@ -83,9 +83,9 @@
     soundFX.playUIClick();
     userProfile.authError = null;
     userProfile.authNotice = null;
+    if (userProfile.gatekeeperTab === 'verify') userProfile.clearPendingVerification();
     userProfile.gatekeeperTab = tab;
   }
-
   async function handleAccountLogin(e: SubmitEvent) {
     e.preventDefault();
     soundFX.ensureContext();
@@ -169,7 +169,7 @@
       otpJoined,
       regPassword || loginPassword
     );
-    if (res.ok) {
+    if (res.ok && userProfile.isAuthenticated) {
       emitGatekeeperAuth('sign_up', 'email');
       gameUI.navigateTo('LOBBY');
     }

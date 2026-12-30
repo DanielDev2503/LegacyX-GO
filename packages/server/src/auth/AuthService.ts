@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { buildOtpVerificationEmail } from './otpEmailTemplates.js';
+import { sendSupabaseVerificationResend } from './otpResend.js';
 import {
   callTypedRpc,
   deleteFromTable,
@@ -1245,58 +1246,54 @@ export class AuthService {
   ): Promise<{
     success: boolean;
     emailDelivered?: boolean;
+    statusCode?: number;
     error?: string;
   }> {
     const cleanEmail = String(email ?? '')
       .trim()
       .toLowerCase();
 
-    // Notificar a Supabase Auth para que envíe el correo vía SMTP configurado (Brevo)
-    try {
-      await fetchWithTimeout(
-        `${this.supabaseUrl}/auth/v1/resend`,
-        {
-          method: 'POST',
-          headers: this.buildHeaders(),
-          body: JSON.stringify({
-            type: 'signup',
-            email: cleanEmail
-          })
-        },
-        getUpstreamHttpTimeoutMs()
-      );
-    } catch (err) {
-      console.warn('[AuthService] Supabase resend error:', err);
-    }
+    const hasCustomMailProvider = Boolean(
+      (process.env.BREVO_API_KEY || '').trim() || (process.env.RESEND_API_KEY || '').trim()
+    );
 
-    const newCode = this.generateSixDigitCode();
-    let rpcRes: RpcReturns<'refresh_verification_code'>;
-    try {
-      rpcRes = await this.callRpc('refresh_verification_code', {
-        p_email: cleanEmail,
-        p_new_code: newCode
-      });
-    } catch (err: unknown) {
+    if (hasCustomMailProvider) {
+      const newCode = this.generateSixDigitCode();
+      let rpcRes: RpcReturns<'refresh_verification_code'>;
+      try {
+        rpcRes = await this.callRpc('refresh_verification_code', {
+          p_email: cleanEmail,
+          p_new_code: newCode
+        });
+      } catch (err: unknown) {
+        return {
+          success: false,
+          error: isTimeoutError(err)
+            ? 'Tiempo de espera agotado al regenerar el código.'
+            : getErrorMessage(err) || 'No se pudo regenerar el código.'
+        };
+      }
+      if (!rpcRes?.success) {
+        return { success: false, error: rpcRes?.error || 'No se pudo regenerar el código.' };
+      }
+      const delivered = await this.maybeSendVerificationEmail(
+        cleanEmail,
+        cleanEmail.split('@')[0] || 'Jugador',
+        newCode,
+        locale
+      );
       return {
-        success: false,
-        error: isTimeoutError(err)
-          ? 'Tiempo de espera agotado al regenerar el código.'
-          : getErrorMessage(err) || 'No se pudo regenerar el código.'
+        success: true,
+        emailDelivered: delivered
       };
     }
-    if (!rpcRes?.success) {
-      return { success: false, error: rpcRes?.error || 'No se pudo regenerar el código.' };
-    }
-    const delivered = await this.maybeSendVerificationEmail(
-      cleanEmail,
-      cleanEmail.split('@')[0] || 'Jugador',
-      newCode,
-      locale
-    );
-    return {
-      success: true,
-      emailDelivered: delivered
-    };
+
+    // Sin proveedor de correo personalizado: delegar únicamente a Supabase Auth (/auth/v1/resend)
+    return sendSupabaseVerificationResend({
+      supabaseUrl: this.supabaseUrl,
+      headers: this.buildHeaders(),
+      email: cleanEmail
+    });
   }
 
   public async login(params: { identifier: string; password: string }): Promise<{

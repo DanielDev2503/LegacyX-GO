@@ -6,13 +6,12 @@
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import {
-    getDisconnectBadgeLabel,
-    getDisconnectVariant,
     getLobbyPingTier as getPingTier,
     hydrateAuthenticatedLobbySession,
     mapStadiumToAspect
   } from '../state/lobbyAuthHydration.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { engineTutorialController } from '../../game/EngineTutorialController.svelte.js';
   import { sharedSignaling } from '../../net/SignalingClient.js';
   import { gameApp } from '../../net/GameApp.js';
   import { renderPitchPreviewCanvas, type PitchDesignId } from '../../renderer/pitchDesigns.js';
@@ -38,6 +37,8 @@
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
   import ReferralWelcomeBanner from '../components/ReferralWelcomeBanner.svelte';
+  import RoomDisconnectModal from '../components/RoomDisconnectModal.svelte';
+  import TutorialWelcomeModal from '../components/TutorialWelcomeModal.svelte';
   import { createHorizontalSeparatorHandlers } from '../utils/keyboardWidgets.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
@@ -126,6 +127,12 @@
   function handleGuestUpgraded() {
     guestUpgradeContext = null;
     hydrateAuthenticatedLobbySession();
+  }
+
+  function launchTutorialFromLobby() {
+    soundFX.playUIClick();
+    engineTutorialController.markWelcomePromptDismissed();
+    gameUI.enterTutorialMode();
   }
 
   onMount(() => {
@@ -412,6 +419,17 @@
               </div>
               <button
                 type="button"
+                class="toolbar-btn tutorial-toolbar-btn"
+                data-testid="toolbar-tutorial-btn"
+                title={i18nState.lobby.soloTutorialTitle}
+                aria-label={i18nState.lobby.soloTutorialTitle}
+                onclick={launchTutorialFromLobby}
+              >
+                <LobbyIcons name="tutorial_target" size={14} active={true} />
+                <span class="tutorial-btn-lbl">Tutorial</span>
+              </button>
+              <button
+                type="button"
                 class="toolbar-btn quick-play-btn"
                 title={i18nState.lobby.quickPlayBtn}
                 onclick={handleQuickPlay}
@@ -631,14 +649,7 @@
             </button>
           {/if}
 
-          <button
-            type="button"
-            class="insp-tutorial-link"
-            onclick={() => {
-              soundFX.playUIClick();
-              gameUI.enterTutorialMode();
-            }}
-          >
+          <button type="button" class="insp-tutorial-link" onclick={launchTutorialFromLobby}>
             <span>? Ir al Tutorial en cancha</span>
           </button>
 
@@ -775,42 +786,24 @@
 
   <!-- ROOM DISCONNECT / KICK / BAN / CLOSED MODAL -->
   {#if gameUI.roomDisconnectNotice}
-    {@const notice = gameUI.roomDisconnectNotice}
-    {@const variant = getDisconnectVariant(notice.kind)}
-    <div
-      class="modal-backdrop disconnect-backdrop"
-      role="presentation"
-      onclick={(e) => {
-        if (e.target === e.currentTarget) dismissRoomDisconnectNotice();
-      }}
-    >
-      <div
-        id="room-disconnect-modal"
-        class="disconnect-modal-card variant-{variant}"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="disconnect-modal-title"
-        aria-describedby="disconnect-modal-message"
-      >
-        <div class="disconnect-top-bar" aria-hidden="true"></div>
-        <span class="disconnect-kind-chip">{getDisconnectBadgeLabel(notice.kind)}</span>
-
-        {#if notice.roomName}
-          <div class="disconnect-room-pill">
-            <span class="room-pill-label">SALA</span>
-            <strong class="room-pill-name">{notice.roomName}</strong>
-          </div>
-        {/if}
-
-        <h3 id="disconnect-modal-title" class="disconnect-title">{notice.title}</h3>
-        <p id="disconnect-modal-message" class="disconnect-message">{notice.message}</p>
-
-        <button type="button" class="disconnect-confirm-btn" onclick={dismissRoomDisconnectNotice}>
-          ENTENDIDO
-        </button>
-      </div>
-    </div>
+    <RoomDisconnectModal
+      notice={gameUI.roomDisconnectNotice}
+      onDismiss={dismissRoomDisconnectNotice}
+    />
   {/if}
+
+  <TutorialWelcomeModal
+    blocked={Boolean(
+      gameUI.pendingInviteRoomId ||
+      isAutoJoiningInvite ||
+      gameUI.currentScreen !== 'LOBBY' ||
+      (gameUI.activeModal && gameUI.activeModal !== 'NONE') ||
+      gameUI.roomDisconnectNotice ||
+      guestUpgradeContext ||
+      chatStore.isMobileLobbyDrawerOpen
+    )}
+    onStart={launchTutorialFromLobby}
+  />
 </div>
 
 <style>
@@ -1001,6 +994,17 @@
     border-color: rgba(34, 197, 94, 0.6);
     background: rgba(34, 197, 94, 0.16);
     color: #86efac;
+  }
+
+  .tutorial-toolbar-btn {
+    border-color: rgba(250, 204, 21, 0.55);
+    background: rgba(250, 204, 21, 0.14);
+    color: #fef08a;
+  }
+
+  .tutorial-toolbar-btn:hover {
+    border-color: #facc15;
+    background: rgba(250, 204, 21, 0.22);
   }
 
   .room-filter-row {
@@ -1428,8 +1432,7 @@
     padding: 16px;
   }
 
-  .password-modal-card,
-  .disconnect-modal-card {
+  .password-modal-card {
     width: min(400px, 92vw);
     max-height: 92dvh;
     overflow-y: auto;
@@ -1481,8 +1484,7 @@
     gap: 8px;
   }
   .modal-cancel-btn,
-  .modal-submit-btn,
-  .disconnect-confirm-btn {
+  .modal-submit-btn {
     padding: 8px 14px;
     border-radius: 8px;
     font-size: 0.78rem;
@@ -1496,45 +1498,10 @@
     color: #cbd5e1;
   }
 
-  .modal-submit-btn,
-  .disconnect-confirm-btn {
+  .modal-submit-btn {
     border: 1px solid #00e5ff;
     background: rgba(0, 229, 255, 0.2);
     color: #e0f2fe;
-  }
-
-  .disconnect-top-bar {
-    height: 3px;
-    border-radius: 2px;
-    background: #00e5ff;
-  }
-
-  .disconnect-kind-chip {
-    align-self: flex-start;
-    font-size: 0.68rem;
-    font-weight: 900;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(239, 68, 68, 0.18);
-    color: #fca5a5;
-  }
-
-  .disconnect-room-pill {
-    display: inline-flex;
-    gap: 6px;
-    font-size: 0.76rem;
-    color: #94a3b8;
-  }
-
-  .disconnect-title {
-    margin: 0;
-    font-size: 1rem;
-  }
-
-  .disconnect-message {
-    margin: 0;
-    font-size: 0.82rem;
-    color: #cbd5e1;
   }
 
   @supports not selector(::-webkit-scrollbar) {
@@ -1615,13 +1582,17 @@
       gap: 5px;
     }
 
+    .room-search-wrap {
+      flex: 1 1 88px;
+      min-width: 0;
+      max-width: 220px;
+    }
+
     .room-search-input {
-      flex: 1 1 auto;
-      min-width: 110px;
-      max-width: 240px;
-      width: auto;
+      width: 100%;
+      min-width: 0;
       min-height: 30px;
-      padding: 3px 9px;
+      padding: 3px 9px 3px 26px;
       font-size: 0.72rem;
       box-sizing: border-box;
     }
@@ -1675,6 +1646,23 @@
     .ping-pill,
     .join-cue {
       font-size: 0.68rem;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .rooms-toolbar {
+      flex-wrap: wrap;
+    }
+
+    .rooms-controls {
+      flex-basis: 100%;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+
+    .room-search-wrap {
+      flex: 1 1 100%;
+      max-width: none;
     }
   }
 </style>

@@ -169,5 +169,122 @@ describe('Gates 1 & 2: 30-Player Room Capacity, Guest Prefix (inv_), Roles & Ran
       expect(body.p_status).toBe('ABORTED');
       expect(body.p_player_updates).toEqual([]);
     });
+
+    it('delivers OTP via single provider per resend, propagates Supabase 429 rate limits, and sanitizes SMTP signup errors', async () => {
+      const prevBrevo = process.env.BREVO_API_KEY;
+      const prevResend = process.env.RESEND_API_KEY;
+      const prevUrl = process.env.SUPABASE_URL;
+      const prevKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+
+      try {
+        process.env.SUPABASE_URL = 'https://test-otp-contract.supabase.co';
+        process.env.SUPABASE_PUBLISHABLE_KEY = 'test-publishable-key';
+
+        // 1. Custom mail provider configured -> uses refresh_verification_code + Brevo only (no /auth/v1/resend)
+        process.env.BREVO_API_KEY = 'brevo-live-test-key';
+        process.env.RESEND_API_KEY = '';
+        vi.spyOn(console, 'info').mockImplementation(() => {});
+        const customUrls: string[] = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          const url = String(input);
+          customUrls.push(url);
+          if (url.includes('/rest/v1/rpc/refresh_verification_code')) {
+            return new Response(JSON.stringify({ success: true }), { status: 200 });
+          }
+          if (url.includes('api.brevo.com/v3/smtp/email')) {
+            return new Response(JSON.stringify({ messageId: 'msg-1' }), { status: 201 });
+          }
+          return new Response(JSON.stringify({}), { status: 404 });
+        });
+
+        const svc = new AuthService();
+        const customRes = await svc.resendVerificationCode('player@example.test', 'es');
+        expect(customRes).toEqual({ success: true, emailDelivered: true });
+        expect(customUrls.some((u) => u.includes('/rest/v1/rpc/refresh_verification_code'))).toBe(
+          true
+        );
+        expect(customUrls.some((u) => u.includes('api.brevo.com'))).toBe(true);
+        expect(customUrls.some((u) => u.includes('/auth/v1/resend'))).toBe(false);
+
+        // 2. No custom mail provider configured -> calls Supabase /auth/v1/resend only (no refresh_verification_code)
+        process.env.BREVO_API_KEY = '';
+        process.env.RESEND_API_KEY = '';
+        const supUrls: string[] = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          const url = String(input);
+          supUrls.push(url);
+          if (url.includes('/auth/v1/resend')) {
+            return new Response(JSON.stringify({}), { status: 200 });
+          }
+          return new Response(JSON.stringify({}), { status: 404 });
+        });
+
+        const supRes = await svc.resendVerificationCode('player@example.test', 'es');
+        expect(supRes).toEqual({ success: true, emailDelivered: true });
+        expect(supUrls.some((u) => u.includes('/auth/v1/resend'))).toBe(true);
+        expect(supUrls.some((u) => u.includes('/rest/v1/rpc/refresh_verification_code'))).toBe(
+          false
+        );
+
+        // 3. Supabase 429 rate-limit -> returns clear wait message with statusCode 429 and no fallback code
+        const rateLimitUrls: string[] = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          const url = String(input);
+          rateLimitUrls.push(url);
+          if (url.includes('/auth/v1/resend')) {
+            return new Response(JSON.stringify({ msg: 'Rate limit exceeded' }), { status: 429 });
+          }
+          return new Response(JSON.stringify({}), { status: 404 });
+        });
+
+        const rateLimited = await svc.resendVerificationCode('player@example.test', 'es');
+        expect(rateLimited.success).toBe(false);
+        expect(rateLimited.statusCode).toBe(429);
+        expect(rateLimited.error).toContain('60 segundos');
+        expect(
+          rateLimitUrls.some((u) => u.includes('/rest/v1/rpc/refresh_verification_code'))
+        ).toBe(false);
+
+        // 4. Register SMTP/500 failure logs raw error via console.error and hides internal Brevo/Supabase setup steps
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          const url = String(input);
+          if (url.includes('/rest/v1/rpc/check_account_availability')) {
+            return new Response(JSON.stringify({ username_taken: false, email_taken: false }), {
+              status: 200
+            });
+          }
+          if (url.includes('/auth/v1/signup')) {
+            return new Response(
+              JSON.stringify({ msg: 'Error sending confirmation mail via SMTP relay' }),
+              { status: 500 }
+            );
+          }
+          return new Response(JSON.stringify({}), { status: 404 });
+        });
+
+        const regFail = await svc.register({
+          username: 'Valid_User1',
+          email: 'player@example.test',
+          password: 'Password123!'
+        });
+        expect(regFail.success).toBe(false);
+        expect(regFail.error).toBe(
+          'No pudimos enviar el correo de verificación en este momento. Inténtalo nuevamente en unos minutos.'
+        );
+        expect(regFail.error).not.toMatch(/brevo|supabase|smtp|confirm email/i);
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(String(errorSpy.mock.calls[0]?.[0] ?? '')).toContain('SMTP relay');
+      } finally {
+        if (prevBrevo === undefined) delete process.env.BREVO_API_KEY;
+        else process.env.BREVO_API_KEY = prevBrevo;
+        if (prevResend === undefined) delete process.env.RESEND_API_KEY;
+        else process.env.RESEND_API_KEY = prevResend;
+        if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+        else process.env.SUPABASE_URL = prevUrl;
+        if (prevKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+        else process.env.SUPABASE_PUBLISHABLE_KEY = prevKey;
+      }
+    });
   });
 });

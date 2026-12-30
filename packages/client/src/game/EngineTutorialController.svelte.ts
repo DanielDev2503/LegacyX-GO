@@ -12,6 +12,14 @@ import {
 } from '@legacyx/core';
 import type { GameRenderer, TutorialWorldOverlay } from '../renderer/GameRenderer.js';
 import { soundFX } from '../audio/SoundFX.js';
+import {
+  createEmptyCompletedStages,
+  hasDismissedTutorialWelcome,
+  markTutorialWelcomeDismissed,
+  readPersistedTutorialProgress,
+  resetTutorialWelcomeSessionFlag,
+  writePersistedTutorialProgress
+} from './tutorialProgressStorage.js';
 
 export interface TutorialStageDef {
   index: number;
@@ -68,14 +76,24 @@ const STAGE_0_RINGS: ReadonlyArray<{ x: number; y: number; radius: number }> = [
 const BARRIER_X = 200;
 const BARRIER_HALF_H = 82;
 
+export {
+  TUTORIAL_PROGRESS_STORAGE_KEY,
+  TUTORIAL_WELCOME_DISMISSED_STORAGE_KEY,
+  type PersistedTutorialProgress
+} from './tutorialProgressStorage.js';
+
 class EngineTutorialController {
   public active = $state<boolean>(false);
   public stageIndex = $state<number>(0);
-  public completedStages = $state<boolean[]>([false, false, false, false, false]);
+  public completedStages = $state<boolean[]>(
+    createEmptyCompletedStages(ENGINE_TUTORIAL_STAGES.length)
+  );
   public isFinished = $state<boolean>(false);
+  public completedAt = $state<string | null>(null);
   public retryFeedback = $state<string | null>(null);
   public stageSuccessBanner = $state<string | null>(null);
 
+  private persistedFinished = false;
   private engine: EngineInstance | null = null;
   private renderer: GameRenderer | null = null;
   private localPlayerId = 1;
@@ -96,6 +114,62 @@ class EngineTutorialController {
   private feedbackTimer = 0;
   private pulseTime = 0;
 
+  constructor() {
+    this.hydrateFromStorage();
+  }
+
+  public get completedCount(): number {
+    return this.completedStages.filter(Boolean).length;
+  }
+
+  public get hasSavedCompletion(): boolean {
+    return (
+      this.isFinished ||
+      this.persistedFinished ||
+      Boolean(this.completedAt) ||
+      this.completedStages.every(Boolean)
+    );
+  }
+
+  public hydrateFromStorage(): void {
+    const saved = readPersistedTutorialProgress(ENGINE_TUTORIAL_STAGES.length);
+    this.completedStages = saved.completedStages;
+    this.completedAt = saved.completedAt;
+    this.persistedFinished = saved.isFinished;
+    this.isFinished = saved.isFinished;
+  }
+
+  private persistProgress(): void {
+    const finished =
+      this.isFinished || this.persistedFinished || this.completedStages.every(Boolean);
+    if (finished) {
+      this.persistedFinished = true;
+      this.completedAt ??= new Date().toISOString();
+    }
+    writePersistedTutorialProgress({
+      completedStages: [...this.completedStages],
+      isFinished: finished,
+      completedAt: this.completedAt
+    });
+  }
+
+  public hasDismissedWelcomePrompt(): boolean {
+    return hasDismissedTutorialWelcome();
+  }
+
+  public markWelcomePromptDismissed(): void {
+    markTutorialWelcomeDismissed();
+  }
+
+  public shouldShowFirstVisitPrompt(): boolean {
+    return !this.hasSavedCompletion && !this.hasDismissedWelcomePrompt();
+  }
+
+  public resetSessionStateForTests(): void {
+    resetTutorialWelcomeSessionFlag();
+    this.hydrateFromStorage();
+  }
+
   public start(
     engine: EngineInstance,
     renderer: GameRenderer | null,
@@ -106,9 +180,9 @@ class EngineTutorialController {
     this.localPlayerId = localPlayerId;
     this.active = true;
     this.isFinished = false;
-    this.completedStages = [false, false, false, false, false];
     this.retryFeedback = null;
     this.stageSuccessBanner = null;
+    this.markWelcomePromptDismissed();
     this.loadStage(0);
   }
 
@@ -148,9 +222,11 @@ class EngineTutorialController {
     next[this.stageIndex] = true;
     this.completedStages = next;
     if (this.stageIndex < ENGINE_TUTORIAL_STAGES.length - 1) {
+      this.persistProgress();
       this.loadStage(this.stageIndex + 1);
     } else {
       this.isFinished = true;
+      this.persistProgress();
     }
   }
 
@@ -268,9 +344,12 @@ class EngineTutorialController {
     this.stageSuccessBanner = banner;
     this.retryFeedback = null;
     if (this.stageIndex < ENGINE_TUTORIAL_STAGES.length - 1) {
+      this.persistProgress();
       this.pendingAdvanceTo = this.stageIndex + 1;
       this.waitingAdvanceTimer = 1.05;
     } else {
+      this.persistedFinished = true;
+      this.persistProgress();
       this.pendingAdvanceTo = -1;
       this.waitingAdvanceTimer = 0.85;
     }
@@ -357,6 +436,7 @@ class EngineTutorialController {
           this.loadStage(this.pendingAdvanceTo);
         } else {
           this.isFinished = true;
+          this.persistProgress();
           this.syncOverlay();
         }
       } else {

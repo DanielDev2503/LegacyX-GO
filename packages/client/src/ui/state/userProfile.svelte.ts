@@ -38,6 +38,18 @@ import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 import * as AttrSync from '../../analytics/profileAttributionSync.js';
 import { compressReplayGzip, type LxrReplayFile } from '../../recorder/replayCodec.js';
+import {
+  GENERIC_SMTP_ERROR_MESSAGE,
+  PENDING_VERIFICATION_STORAGE_KEY,
+  clearPendingVerificationStorage,
+  decodeJwtExpirationMs,
+  formatGuestNickname,
+  getEnvVar,
+  persistPendingVerificationEmail,
+  readPendingVerificationEmail,
+  validateAccountUsername
+} from './authVerificationHelpers.js';
+export { PENDING_VERIFICATION_STORAGE_KEY, formatGuestNickname, validateAccountUsername };
 export type { UserRole, LeaderboardCategory, LeaderboardEntry };
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
   'elo',
@@ -99,65 +111,6 @@ export const SESSION_CLAIM_STORAGE_KEY = 'legacyx_active_session_claim_v1';
 
 const DEFAULT_SUPABASE_URL = 'https://jeopwutoxmaagxlebpsl.supabase.co';
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_YLPCQO9kz0l9oFkuEPIXow_uRebEaEf';
-
-function getEnvVar(name: string, fallback: string): string {
-  try {
-    const meta = (import.meta as any)?.env;
-    if (meta && typeof meta[name] === 'string' && meta[name].trim()) {
-      return meta[name].trim();
-    }
-  } catch {
-    // Ignorar entorno fuera de Vite
-  }
-  return fallback;
-}
-
-export function formatGuestNickname(raw: string): string {
-  const stripped = raw
-    .trim()
-    .replace(/^(inv_)+/i, '')
-    .replace(/\s+/g, '_')
-    .replace(/[^\p{L}\p{N}_\-]/gu, '')
-    .slice(0, 18);
-  const clean = stripped.length > 0 ? stripped : 'Jugador';
-  return `inv_${clean}`;
-}
-
-export function validateAccountUsername(raw: string): { valid: boolean; error?: string } {
-  const trimmed = raw.trim();
-  if (trimmed.length < 3 || trimmed.length > 15) {
-    return { valid: false, error: 'El usuario debe tener entre 3 y 15 caracteres.' };
-  }
-  if (/^inv_/i.test(trimmed)) {
-    return { valid: false, error: 'El prefijo inv_ está reservado exclusivamente para invitados.' };
-  }
-  if (!/^[a-zA-Z0-9_.-]{3,15}$/.test(trimmed)) {
-    return {
-      valid: false,
-      error: 'Solo se permiten letras, números, puntos, guiones y guiones bajos.'
-    };
-  }
-  return { valid: true };
-}
-
-function decodeJwtExpirationMs(token: string | null): number | null {
-  if (!token || typeof token !== 'string') return null;
-  const parts = token.split('.');
-  if (parts.length !== 3 || !parts[1]) return null;
-  try {
-    const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padLength = (4 - (normalized.length % 4)) % 4;
-    const padded = normalized + '='.repeat(padLength);
-    const decoded =
-      typeof atob === 'function' ? atob(padded) : Buffer.from(padded, 'base64').toString('utf8');
-    const payload = JSON.parse(decoded) as { exp?: unknown };
-    return typeof payload.exp === 'number' && Number.isFinite(payload.exp)
-      ? payload.exp * 1000
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 class UserProfileStore {
   public isAuthenticated = $state<boolean>(false);
@@ -731,13 +684,49 @@ class UserProfileStore {
     return this.refreshInFlight;
   }
 
+  private restorePendingVerification(): void {
+    if (this.isAuthenticated) return;
+    const email = readPendingVerificationEmail();
+    if (email) {
+      this.pendingVerificationEmail = email;
+      this.gatekeeperTab = 'verify';
+    }
+  }
+
+  public clearPendingVerification(resetTab: boolean = false): void {
+    this.pendingVerificationEmail = '';
+    this.pendingPasswordCache = '';
+    this.devVerificationCodeHint = null;
+    if (resetTab && this.gatekeeperTab === 'verify') this.gatekeeperTab = 'login';
+    clearPendingVerificationStorage();
+  }
+
+  private enterPendingVerification(
+    email: string,
+    options?: { password?: string; devCodeHint?: string | null; notice?: string }
+  ): void {
+    const cleanEmail = String(email ?? '')
+      .trim()
+      .toLowerCase();
+    this.pendingVerificationEmail = cleanEmail;
+    this.pendingPasswordCache = options?.password ?? '';
+    this.devVerificationCodeHint = options?.devCodeHint ?? null;
+    this.gatekeeperTab = 'verify';
+    if (options?.notice !== undefined) this.authNotice = options.notice;
+    persistPendingVerificationEmail(cleanEmail);
+  }
+
   public loadPersistedSession(): void {
-    if (typeof localStorage === 'undefined') return;
+    if (typeof localStorage === 'undefined') {
+      this.restorePendingVerification();
+      return;
+    }
     try {
       const raw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
       if (!raw) {
         this.isGuest = true;
         this.isAuthenticated = false;
+        this.restorePendingVerification();
         return;
       }
       const parsed = JSON.parse(raw);
@@ -748,6 +737,7 @@ class UserProfileStore {
           localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
           this.isGuest = true;
           this.isAuthenticated = false;
+          this.restorePendingVerification();
           return;
         }
 
@@ -784,6 +774,7 @@ class UserProfileStore {
         }
         this.isAuthenticated = true;
         this.isGuest = false;
+        this.clearPendingVerification(true);
         gameUI.setPlayerNickname(this.username);
         if (this.id) {
           this.broadcastSessionClaim(this.id);
@@ -791,10 +782,15 @@ class UserProfileStore {
         if (typeof window !== 'undefined' && typeof fetch === 'function') {
           void this.refreshSessionProfile();
         }
+        return;
       }
+      this.isGuest = true;
+      this.isAuthenticated = false;
+      this.restorePendingVerification();
     } catch {
       this.isGuest = true;
       this.isAuthenticated = false;
+      this.restorePendingVerification();
     }
   }
 
@@ -893,6 +889,7 @@ class UserProfileStore {
     this.personalSeasonRankByCategory = { elo: null, goals: null, assists: null, saves: null };
     this.authError = null;
     this.authNotice = null;
+    this.clearPendingVerification(true);
     this.persistSession();
     gameUI.saveProfile(guestNick, avatar, avatarMode);
     return guestNick;
@@ -963,6 +960,7 @@ class UserProfileStore {
 
   public logout(): void {
     this.resetSessionFields();
+    this.clearPendingVerification(true);
     this.authError = null;
     gameUI.setPlayerNickname('');
     gameUI.navigateTo('GATEKEEPER');
@@ -1069,6 +1067,9 @@ class UserProfileStore {
     }
     this.isAuthenticated = Boolean(this.jwt && this.isVerified);
     this.isGuest = !this.isAuthenticated;
+    if (this.isAuthenticated) {
+      this.clearPendingVerification(true);
+    }
     this.persistSession();
     if (this.isAuthenticated && this.username) {
       gameUI.setPlayerNickname(this.username);
@@ -1158,11 +1159,11 @@ class UserProfileStore {
           this.authError = apiRes.data?.error || 'No se pudo completar el registro.';
           return { ok: false, error: this.authError ?? undefined };
         }
-        this.pendingVerificationEmail = cleanEmail;
-        this.pendingPasswordCache = password;
-        this.devVerificationCodeHint = apiRes.data?.devVerificationCode ?? null;
-        this.gatekeeperTab = 'verify';
-        this.authNotice = 'Cuenta creada. Ingresa el código de 6 dígitos enviado a tu correo.';
+        this.enterPendingVerification(cleanEmail, {
+          password,
+          devCodeHint: apiRes.data?.verificationCode ?? apiRes.data?.devVerificationCode ?? null,
+          notice: 'Cuenta creada. Ingresa el código de 6 dígitos enviado a tu correo.'
+        });
         return { ok: true };
       }
 
@@ -1204,20 +1205,18 @@ class UserProfileStore {
           rawErr.toLowerCase().includes('smtp') ||
           signupRes.status >= 500
         ) {
-          this.authError =
-            'Error al enviar el correo (SMTP): Verifica en Supabase la clave SMTP de Brevo (o desactiva "Confirm email" en Authentication > Providers > Email para permitir registro directo).';
+          this.authError = GENERIC_SMTP_ERROR_MESSAGE;
         } else {
           this.authError = rawErr || 'Error al registrar la cuenta.';
         }
         return { ok: false, error: this.authError ?? undefined };
       }
 
-      this.pendingVerificationEmail = cleanEmail;
-      this.pendingPasswordCache = password;
-      this.devVerificationCodeHint = null;
-      this.gatekeeperTab = 'verify';
-      this.authNotice =
-        'Cuenta creada. Revisa tu correo e ingresa el código de verificación de 6 dígitos.';
+      this.enterPendingVerification(cleanEmail, {
+        password,
+        devCodeHint: null,
+        notice: 'Cuenta creada. Revisa tu correo e ingresa el código de verificación de 6 dígitos.'
+      });
       return { ok: true };
     } catch {
       this.authError = 'Error de conexión al registrar tu cuenta.';
@@ -1257,8 +1256,12 @@ class UserProfileStore {
           return { ok: false, error: this.authError ?? undefined };
         }
         this.applyServerProfilePayload(apiRes.data);
-        this.pendingPasswordCache = '';
-        this.devVerificationCodeHint = null;
+        this.clearPendingVerification();
+        if (!this.isAuthenticated) {
+          this.gatekeeperTab = 'login';
+          this.authNotice = 'Cuenta verificada con éxito. Inicia sesión para entrar.';
+          return { ok: true };
+        }
         void this.fetchLeaderboard(this.leaderboardCategory);
         return { ok: true };
       }
@@ -1308,6 +1311,7 @@ class UserProfileStore {
         return await this.login(cleanEmail, pwd);
       }
 
+      this.clearPendingVerification();
       this.gatekeeperTab = 'login';
       this.authNotice = 'Cuenta verificada con 1000 ELO inicial. Inicia sesión para entrar.';
       return { ok: true };
@@ -1329,27 +1333,6 @@ class UserProfileStore {
 
     this.isLoading = true;
     try {
-      // 1. Notificar a Supabase Auth GoTrue para que despache el correo vía SMTP (Brevo)
-      let supResendOk = false;
-      try {
-        const supResendRes = await fetch(`${this.supabaseUrl}/auth/v1/resend`, {
-          method: 'POST',
-          headers: this.supabaseHeaders(),
-          body: JSON.stringify({
-            type: 'signup',
-            email: cleanEmail
-          })
-        });
-        if (supResendRes.ok) {
-          supResendOk = true;
-        } else if (supResendRes.status === 429) {
-          this.authError = 'Por seguridad, debes esperar 60 segundos antes de reenviar el código.';
-          return { ok: false, error: this.authError };
-        }
-      } catch (err) {
-        console.warn('[userProfile] Falló envío Supabase auth/v1/resend:', err);
-      }
-
       const apiRes = await this.tryServerApi('/api/auth/resend-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1360,20 +1343,30 @@ class UserProfileStore {
           this.authError = apiRes.data?.error || 'No se pudo reenviar el código.';
           return { ok: false, error: this.authError ?? undefined };
         }
-        this.devVerificationCodeHint = apiRes.data?.devVerificationCode ?? null;
+        this.devVerificationCodeHint =
+          apiRes.data?.verificationCode ?? apiRes.data?.devVerificationCode ?? null;
         this.authNotice = 'Nuevo código enviado por correo. Revisa tu bandeja de entrada.';
         return { ok: true };
       }
 
-      const newCode = String(Math.floor(100000 + Math.random() * 900000));
-      const rpcRes = await callTypedRpc(this.getSupabaseConfig(), 'refresh_verification_code', {
-        p_email: cleanEmail,
-        p_new_code: newCode
+      // Fallback directo contra Supabase Auth GoTrue solo cuando la API del servidor no está disponible
+      const supResendRes = await fetch(`${this.supabaseUrl}/auth/v1/resend`, {
+        method: 'POST',
+        headers: this.supabaseHeaders(),
+        body: JSON.stringify({
+          type: 'signup',
+          email: cleanEmail
+        })
       });
-      if (!rpcRes.ok && !supResendOk) {
-        this.authError = 'No se pudo regenerar el código.';
+      if (supResendRes.status === 429) {
+        this.authError = 'Por seguridad, debes esperar 60 segundos antes de reenviar el código.';
         return { ok: false, error: this.authError };
       }
+      if (!supResendRes.ok) {
+        this.authError = 'No se pudo reenviar el código de verificación.';
+        return { ok: false, error: this.authError };
+      }
+
       this.devVerificationCodeHint = null;
       this.authNotice = 'Nuevo código enviado por correo. Revisa tu bandeja de entrada.';
       return { ok: true };
@@ -1407,12 +1400,18 @@ class UserProfileStore {
 
       if (apiRes.handled) {
         if (!apiRes.ok) {
-          if (apiRes.data?.needsVerification && apiRes.data?.email) {
-            this.pendingVerificationEmail = apiRes.data.email;
-            this.pendingPasswordCache = password;
-            this.devVerificationCodeHint = apiRes.data?.devVerificationCode ?? null;
-            this.gatekeeperTab = 'verify';
-            this.authNotice = 'Tu cuenta aún no está verificada. Ingresa tu código de 6 dígitos.';
+          const requiresVerification = Boolean(
+            apiRes.data?.requiresVerification || apiRes.data?.needsVerification
+          );
+          const pendingEmail =
+            apiRes.data?.email || (cleanId.includes('@') ? cleanId.toLowerCase() : '');
+          if (requiresVerification && pendingEmail) {
+            this.enterPendingVerification(pendingEmail, {
+              password,
+              devCodeHint:
+                apiRes.data?.verificationCode ?? apiRes.data?.devVerificationCode ?? null,
+              notice: 'Tu cuenta aún no está verificada. Ingresa tu código de 6 dígitos.'
+            });
             return { ok: false, needsVerification: true };
           }
           this.authError = apiRes.data?.error || 'Credenciales inválidas.';
@@ -1439,10 +1438,10 @@ class UserProfileStore {
           }
           loginEmail = first.email;
           if (first.is_verified === false) {
-            this.pendingVerificationEmail = loginEmail;
-            this.pendingPasswordCache = password;
-            this.gatekeeperTab = 'verify';
-            this.authNotice = 'Debes verificar tu correo con el código de 6 dígitos.';
+            this.enterPendingVerification(loginEmail, {
+              password,
+              notice: 'Debes verificar tu correo con el código de 6 dígitos.'
+            });
             return { ok: false, needsVerification: true };
           }
         }
@@ -1468,10 +1467,10 @@ class UserProfileStore {
         return { ok: false, error: this.authError };
       }
       if (!profile.is_verified) {
-        this.pendingVerificationEmail = profile.email ?? loginEmail;
-        this.pendingPasswordCache = password;
-        this.gatekeeperTab = 'verify';
-        this.authNotice = 'Verifica tu cuenta ingresando el código de 6 dígitos.';
+        this.enterPendingVerification(profile.email ?? loginEmail, {
+          password,
+          notice: 'Verifica tu cuenta ingresando el código de 6 dígitos.'
+        });
         return { ok: false, needsVerification: true };
       }
 

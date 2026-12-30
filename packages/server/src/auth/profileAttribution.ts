@@ -45,9 +45,13 @@ export function formatGoTrueSignupError(signupBody: unknown, status: number): st
   const rawErr = rec?.msg || rec?.error_description || rec?.message || '';
   const isSmtpErr =
     rawErr.toLowerCase().includes('mail') || rawErr.toLowerCase().includes('smtp') || status >= 500;
-  return isSmtpErr
-    ? 'Error al enviar el correo (SMTP): Verifica en Supabase la clave SMTP de Brevo (o desactiva "Confirm email" en Authentication > Providers > Email para permitir registro directo).'
-    : rawErr || `Error al registrar la cuenta (${status}).`;
+  if (isSmtpErr) {
+    console.error(
+      `[AuthService] Error al enviar correo de verificación (HTTP ${status}): ${rawErr || 'upstream error'}`
+    );
+    return 'No pudimos enviar el correo de verificación en este momento. Inténtalo nuevamente en unos minutos.';
+  }
+  return rawErr || `Error al registrar la cuenta (${status}).`;
 }
 
 export function extractRawAttribution(body: Record<string, unknown>): unknown {
