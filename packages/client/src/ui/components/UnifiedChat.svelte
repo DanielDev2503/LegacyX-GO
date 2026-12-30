@@ -10,31 +10,28 @@
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
-
+  const lb = $derived(i18nState.lobby ?? lobbyEs);
   interface Props {
     hideChannelTabs?: boolean;
     channelOverride?: 'global' | 'club' | 'dm';
   }
-
   const { hideChannelTabs = false, channelOverride }: Props = $props();
-
   const activeChannel = $derived(channelOverride ?? chatStore.activeLobbyChannel);
-
   let draft = $state('');
   let dmSearch = $state('');
   let scrollEl = $state<HTMLDivElement | null>(null);
   let inputEl = $state<HTMLInputElement | null>(null);
   let nowTick = $state(Date.now());
-
   const REGIONS: readonly GlobalChatRegion[] = GLOBAL_CHAT_CHANNELS;
   const CHANNEL_LABELS: Record<GlobalChatRegion, string> = {
     canal_1: 'Canal 1',
     canal_2: 'Canal 2',
     canal_3: 'Canal 3'
   };
-
   const filteredDmContacts = $derived.by(() => {
     const q = dmSearch.trim().toLowerCase();
     if (!q) return chatStore.dmContacts;
@@ -118,7 +115,7 @@
   }
 </script>
 
-<section class="unified-chat" aria-label="Chat Global y Social">
+<section class="unified-chat" aria-label={lb.chatTitle}>
   {#if !hideChannelTabs}
     <div class="uc-tabs" role="tablist">
       <button
@@ -129,9 +126,9 @@
         class:is-active={chatStore.activeLobbyChannel === 'global'}
         onclick={() => chatStore.selectLobbyChannel('global')}
       >
-        Global
+        {lb.chatGlobalTab}
         {#if chatStore.unreadByChannel.global > 0}
-          <span class="uc-badge">{chatStore.unreadByChannel.global}</span>
+          <span class="uc-badge">{i18nState.formatNumber(chatStore.unreadByChannel.global)}</span>
         {/if}
       </button>
       <button
@@ -142,9 +139,9 @@
         class:is-active={chatStore.activeLobbyChannel === 'club'}
         onclick={() => chatStore.selectLobbyChannel('club')}
       >
-        Club
+        {lb.chatClubTab}
         {#if chatStore.unreadByChannel.club > 0}
-          <span class="uc-badge">{chatStore.unreadByChannel.club}</span>
+          <span class="uc-badge">{i18nState.formatNumber(chatStore.unreadByChannel.club)}</span>
         {/if}
       </button>
       <button
@@ -155,9 +152,9 @@
         class:is-active={chatStore.activeLobbyChannel === 'dm'}
         onclick={() => chatStore.selectLobbyChannel('dm')}
       >
-        Privado ▾
+        {lb.chatDmTab} ▾
         {#if chatStore.unreadByChannel.dm > 0}
-          <span class="uc-badge">{chatStore.unreadByChannel.dm}</span>
+          <span class="uc-badge">{i18nState.formatNumber(chatStore.unreadByChannel.dm)}</span>
         {/if}
       </button>
     </div>

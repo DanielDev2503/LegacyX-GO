@@ -1,6 +1,17 @@
 import { isPublicEntityRoute } from './publicRouteMetadata.js';
 import { buildReplaySeoMeta, LEGAL_ROUTE_META, type ReplayPreviewInfo } from './replaySeoMeta.js';
 export type { ReplayPreviewInfo };
+import { parseAcceptLanguageHeader, type SupportedLocaleCode } from '@legacyx/core';
+import {
+  DELETE_ACCOUNT_ALTERNATES,
+  DELETE_ACCOUNT_COPY,
+  DEVLOG_HUB_ALTERNATES,
+  DEVLOG_HUB_COPY,
+  getLegalAlternates,
+  LEGAL_META_BY_LOCALE,
+  ogLocaleFor,
+  PLAY_ROUTE_COPY
+} from './localizedRouteMeta.js';
 export const CANONICAL_ORIGIN = 'https://www.legacyxgo.com';
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-legacyxgo.png`;
 
@@ -8,7 +19,6 @@ export interface HreflangAlternate {
   hreflang: string;
   href: string;
 }
-
 export interface RoomPreviewInfo {
   id: string;
   name: string;
@@ -17,7 +27,6 @@ export interface RoomPreviewInfo {
   maxPlayers: number;
   roomType: 'casual' | 'ranked';
 }
-
 export interface RouteSeoMeta {
   lang: 'es' | 'en' | 'pt';
   title: string;
@@ -33,45 +42,38 @@ export interface RouteSeoMeta {
   alternates: readonly HreflangAlternate[];
   jsonLd: Record<string, unknown>;
 }
-
 const HOME_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/` },
   { hreflang: 'pt', href: `${CANONICAL_ORIGIN}/pt/` },
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/` }
 ];
-
 const HAXBALL_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/juegos-como-haxball` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/games-like-haxball` },
   { hreflang: 'pt', href: `${CANONICAL_ORIGIN}/pt/jogos-como-haxball` },
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/juegos-como-haxball` }
 ];
-
 const FRIENDS_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/futbol-online-con-amigos` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/soccer-with-friends` },
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/futbol-online-con-amigos` }
 ];
-
 const HOWTO_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/como-jugar` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/how-to-play` },
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/como-jugar` }
 ];
-
 const MAGNUS_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/guias/efecto-magnus` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/guides/magnus-effect` },
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/guias/efecto-magnus` }
 ];
-
 const TACTICS_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/guias/estrategia-y-posiciones` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/guides/tactics-and-positions` },
   { hreflang: 'x-default', href: `${CANONICAL_ORIGIN}/guias/estrategia-y-posiciones` }
 ];
-
 const ABOUT_ALTERNATES: readonly HreflangAlternate[] = [
   { hreflang: 'es', href: `${CANONICAL_ORIGIN}/acerca-de` },
   { hreflang: 'en', href: `${CANONICAL_ORIGIN}/en/about` },
@@ -374,20 +376,27 @@ export function isKnownServerRoute(pathname: string): boolean {
     lower === '/en/guides/tactics-and-positions' ||
     lower === '/pt/jogos-como-haxball' ||
     lower === '/novedades' ||
+    lower === '/en/devlog' ||
+    lower === '/pt/devlog' ||
     lower === '/acerca-de' ||
     lower === '/en/about' ||
     lower === '/contacto' ||
     lower === '/en/contact' ||
     lower === '/delete-account' ||
     lower === '/eliminar-cuenta' ||
+    lower === '/en/delete-account' ||
+    lower === '/pt/delete-account' ||
     lower === '/legal' ||
-    /^\/legal\/(privacy|terms|legal|cookies|rights)$/.test(lower)
+    lower === '/en/legal' ||
+    lower === '/pt/legal' ||
+    /^(?:\/(?:en|pt))?\/legal\/(privacy|terms|legal|cookies|rights)$/.test(lower)
   ) {
     return true;
   }
 
-  if (lower.startsWith('/novedades/')) {
-    return Boolean(DEVLOG_ARTICLES[lower.slice('/novedades/'.length)]);
+  const devlogMatch = lower.match(/^\/(?:novedades|en\/devlog|pt\/devlog)\/([^/]+)$/);
+  if (devlogMatch && devlogMatch[1]) {
+    return Boolean(DEVLOG_ARTICLES[devlogMatch[1]]);
   }
 
   return false;
@@ -408,7 +417,8 @@ function escapeHtmlText(val: string): string {
 export function resolveRouteSeoMeta(
   pathname: string,
   roomLookup?: (roomId: string) => RoomPreviewInfo | undefined,
-  replayLookup?: (replayId: string) => ReplayPreviewInfo | undefined
+  replayLookup?: (replayId: string) => ReplayPreviewInfo | undefined,
+  acceptLanguage?: string
 ): RouteSeoMeta {
   const clean = normalizePathname(pathname);
   const lower = clean.toLowerCase();
@@ -772,31 +782,36 @@ export function resolveRouteSeoMeta(
         jsonLd: buildArticleJsonLd(url, title, description, 'en', '2026-12-24')
       };
     }
-    case '/novedades': {
-      const url = `${CANONICAL_ORIGIN}/novedades`;
-      const title = 'Novedades y Devlog de Ingeniería — LegacyX-GO';
-      const description =
-        'Diario de desarrollo y notas de versión de LegacyX-GO: motor físico determinista a 60 Hz, netcode WebRTC P2P y mejoras móviles.';
+    case '/novedades':
+    case '/en/devlog':
+    case '/pt/devlog': {
+      const lang: SupportedLocaleCode = lower.startsWith('/en/')
+        ? 'en'
+        : lower.startsWith('/pt/')
+          ? 'pt'
+          : 'es';
+      const copy = DEVLOG_HUB_COPY[lang];
+      const url = `${CANONICAL_ORIGIN}${lower}`;
       return {
-        lang: 'es',
-        title,
-        description,
+        lang,
+        title: copy.title,
+        description: copy.description,
         canonical: url,
-        ogLocale: 'es_ES',
+        ogLocale: ogLocaleFor(lang),
         ogType: 'website',
-        ogTitle: title,
-        ogDescription: description,
+        ogTitle: copy.title,
+        ogDescription: copy.description,
         ogUrl: url,
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
-        alternates: [],
+        alternates: DEVLOG_HUB_ALTERNATES,
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'Blog',
-          name: title,
-          description,
+          name: copy.title,
+          description: copy.description,
           url,
-          inLanguage: 'es',
+          inLanguage: lang,
           blogPost: Object.entries(DEVLOG_ARTICLES).map(([slug, post]) => ({
             '@type': 'BlogPosting',
             headline: post.title,
@@ -892,89 +907,105 @@ export function resolveRouteSeoMeta(
       };
     }
     case '/play': {
+      const lang = parseAcceptLanguageHeader(acceptLanguage);
+      const copy = PLAY_ROUTE_COPY[lang];
       const url = `${CANONICAL_ORIGIN}/play`;
-      const title = 'Jugar LegacyX-GO — Lobby Multijugador 2D Online';
-      const description =
-        'Entra al lobby de LegacyX-GO, únete a salas P2P en vivo o juega 3v3 vs bots al instante como invitado o con tu cuenta.';
       return {
-        lang: 'es',
-        title,
-        description,
+        lang,
+        title: copy.title,
+        description: copy.description,
         canonical: url,
-        ogLocale: 'es_ES',
+        ogLocale: ogLocaleFor(lang),
         ogType: 'website',
-        ogTitle: title,
-        ogDescription: description,
+        ogTitle: copy.title,
+        ogDescription: copy.description,
         ogUrl: url,
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'noindex, follow',
         alternates: [],
-        jsonLd: baseVideoGameJsonLd(url, description, ['es', 'en', 'pt'])
+        jsonLd: baseVideoGameJsonLd(url, copy.description, ['es', 'en', 'pt'])
       };
     }
     case '/delete-account':
-    case '/eliminar-cuenta': {
-      const url = `${CANONICAL_ORIGIN}/delete-account`;
-      const title = 'Eliminar Cuenta — LegacyX-GO';
-      const description =
-        'Elimina permanentemente tu cuenta de LegacyX-GO y todos los datos asociados en cumplimiento de GDPR y tiendas móviles.';
+    case '/eliminar-cuenta':
+    case '/en/delete-account':
+    case '/pt/delete-account': {
+      const lang: SupportedLocaleCode = lower.startsWith('/en/')
+        ? 'en'
+        : lower.startsWith('/pt/')
+          ? 'pt'
+          : 'es';
+      const copy = DELETE_ACCOUNT_COPY[lang];
+      const canonicalPath = lang === 'es' ? '/delete-account' : `/${lang}/delete-account`;
+      const url = `${CANONICAL_ORIGIN}${canonicalPath}`;
       return {
-        lang: 'es',
-        title,
-        description,
+        lang,
+        title: copy.title,
+        description: copy.description,
         canonical: url,
-        ogLocale: 'es_ES',
+        ogLocale: ogLocaleFor(lang),
         ogType: 'website',
-        ogTitle: title,
-        ogDescription: description,
+        ogTitle: copy.title,
+        ogDescription: copy.description,
         ogUrl: url,
         ogImage: DEFAULT_OG_IMAGE,
         robots: 'index, follow',
-        alternates: [],
-        jsonLd: buildWebPageJsonLd('WebPage', url, title, description, 'es')
+        alternates: DELETE_ACCOUNT_ALTERNATES,
+        jsonLd: buildWebPageJsonLd('WebPage', url, copy.title, copy.description, lang)
       };
     }
     default: {
-      if (lower.startsWith('/novedades/')) {
-        const slug = lower.slice('/novedades/'.length);
+      const devlogMatch = lower.match(/^\/(novedades|en\/devlog|pt\/devlog)\/([^/]+)$/);
+      if (devlogMatch && devlogMatch[2]) {
+        const slug = devlogMatch[2];
         const post = DEVLOG_ARTICLES[slug];
         if (post) {
-          const url = `${CANONICAL_ORIGIN}/novedades/${slug}`;
+          const lang: SupportedLocaleCode = devlogMatch[1].startsWith('en/')
+            ? 'en'
+            : devlogMatch[1].startsWith('pt/')
+              ? 'pt'
+              : 'es';
+          const url = `${CANONICAL_ORIGIN}/${devlogMatch[1]}/${slug}`;
           const title = `${post.title} — LegacyX-GO Devlog`;
           return {
-            lang: 'es',
+            lang,
             title,
             description: post.description,
             canonical: url,
-            ogLocale: 'es_ES',
+            ogLocale: ogLocaleFor(lang),
             ogType: 'article',
             ogTitle: title,
             ogDescription: post.description,
             ogUrl: url,
             ogImage: DEFAULT_OG_IMAGE,
             robots: 'index, follow',
-            alternates: [],
+            alternates: DEVLOG_HUB_ALTERNATES,
             jsonLd: buildBlogPostingJsonLd(url, post.title, post.description, post.datePublished)
           };
         }
       }
-      if (lower === '/legal' || lower.startsWith('/legal/')) {
-        const meta = LEGAL_ROUTE_META[lower] ?? LEGAL_ROUTE_META['/legal'];
+      const legalMatch = lower.match(/^(?:\/(en|pt))?(\/legal(?:\/[^/]+)?)$/);
+      if (legalMatch && legalMatch[2]) {
+        const lang: SupportedLocaleCode =
+          legalMatch[1] === 'en' ? 'en' : legalMatch[1] === 'pt' ? 'pt' : 'es';
+        const basePath = legalMatch[2];
+        const localeMap = LEGAL_META_BY_LOCALE[lang];
+        const meta = localeMap[basePath] ?? localeMap['/legal'];
         const url = `${CANONICAL_ORIGIN}${lower}`;
         return {
-          lang: 'es',
+          lang,
           title: meta.title,
           description: meta.description,
           canonical: url,
-          ogLocale: 'es_ES',
+          ogLocale: ogLocaleFor(lang),
           ogType: 'website',
           ogTitle: meta.title,
           ogDescription: meta.description,
           ogUrl: url,
           ogImage: DEFAULT_OG_IMAGE,
           robots: 'index, follow',
-          alternates: [],
-          jsonLd: buildWebPageJsonLd('WebPage', url, meta.title, meta.description, 'es')
+          alternates: getLegalAlternates(basePath),
+          jsonLd: buildWebPageJsonLd('WebPage', url, meta.title, meta.description, lang)
         };
       }
       const url = `${CANONICAL_ORIGIN}/`;
@@ -1038,42 +1069,23 @@ export function injectRouteMetadata(html: string, meta: RouteSeoMeta): string {
     `<link rel="canonical" href="${safeCanon}" />`
   );
   out = out.replace(/<!--\s*hreflang-start\s*-->[\s\S]*?<!--\s*hreflang-end\s*-->/i, hreflangBlock);
-  out = out.replace(
-    /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:type" content="${safeType}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:title" content="${safeOgTitle}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:description" content="${safeOgDesc}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:url" content="${safeOgUrl}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:image" content="${safeOgImg}" />`
-  );
-  out = out.replace(
-    /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:locale" content="${safeLocale}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:title" content="${safeOgTitle}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:description" content="${safeOgDesc}" />`
-  );
-  out = out.replace(
-    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:image" content="${safeOgImg}" />`
-  );
+  const metaPairs: ReadonlyArray<[string, string, string]> = [
+    ['property', 'og:type', safeType],
+    ['property', 'og:title', safeOgTitle],
+    ['property', 'og:description', safeOgDesc],
+    ['property', 'og:url', safeOgUrl],
+    ['property', 'og:image', safeOgImg],
+    ['property', 'og:locale', safeLocale],
+    ['name', 'twitter:title', safeOgTitle],
+    ['name', 'twitter:description', safeOgDesc],
+    ['name', 'twitter:image', safeOgImg]
+  ];
+  for (const [attr, key, val] of metaPairs) {
+    out = out.replace(
+      new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*"\\s*\\/?>`, 'i'),
+      `<meta ${attr}="${key}" content="${val}" />`
+    );
+  }
   out = out.replace(
     /<script\s+type="application\/ld\+json"\s+id="ld-json-primary">[\s\S]*?<\/script>/i,
     `<script type="application/ld+json" id="ld-json-primary">${safeJsonLd}</script>`

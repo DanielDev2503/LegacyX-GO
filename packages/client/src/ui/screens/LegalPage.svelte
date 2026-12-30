@@ -1,13 +1,15 @@
 <script lang="ts">
-  import {
-    LEGAL_DOCUMENTS,
-    LEGAL_OPERATOR,
-    getLegalHref,
-    type LegalSectionItem
-  } from '../../legal/legalContent.js';
+  import { LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
   import { type LegalDocId } from '../state/gameUI.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
   import { COOKIE_PREFS_STORAGE_KEY, updateAnalyticsConsent } from '../../analytics/analytics.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { legalEs } from '../../i18n/namespaces/legal/es.js';
+  import { getLocalizedPath, type SupportedLocale } from '../../routing/appRoutes.js';
+
+  i18nState.registerNamespaceFallback('legal', legalEs);
+
+  const LOCALES: readonly SupportedLocale[] = ['es', 'en', 'pt'];
 
   const {
     initialDoc = 'privacy'
@@ -15,6 +17,13 @@
     initialDoc?: LegalDocId;
   } = $props();
 
+  $effect(() => {
+    void i18nState.locale;
+    void i18nState.loadNamespace('legal');
+  });
+
+  const lc = $derived(i18nState.legal ?? legalEs);
+  const docs = $derived(lc.documents);
   let activeDocId = $derived<LegalDocId>(initialDoc);
   let cookieAnalytics = $state(false);
   let cookieFunctional = $state(true);
@@ -37,19 +46,29 @@
     }
   }
 
-  const activeDoc = $derived(
-    LEGAL_DOCUMENTS.find((d) => d.id === activeDocId) ?? LEGAL_DOCUMENTS[0]
-  );
+  const activeDoc = $derived(docs.find((d) => d.id === activeDocId) ?? docs[0]!);
 
   function selectDoc(id: LegalDocId) {
     soundFX.playUIClick();
     activeDocId = id;
     if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
       try {
-        window.history.pushState({}, '', getLegalHref(id));
+        window.history.pushState({}, '', getLegalHref(id, i18nState.locale));
         window.dispatchEvent(new Event('popstate'));
       } catch {
         // Ignore security restrictions in non-HTTP test environments
+      }
+    }
+  }
+
+  function switchLegalLocale(loc: SupportedLocale) {
+    soundFX.playUIClick();
+    i18nState.setLocale(loc);
+    if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
+      try {
+        window.history.pushState({}, '', getLegalHref(activeDocId, loc));
+      } catch {
+        // Ignore security restrictions
       }
     }
   }
@@ -82,7 +101,7 @@
 <div class="legal-page-root" data-testid="standalone-legal-page">
   <header class="legal-topbar">
     <div class="brand-area">
-      <a href="/" class="legal-home-link">
+      <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)} class="legal-home-link">
         <img
           src="/icons/logo-72.webp"
           alt="Logo de LegacyX-GO"
@@ -93,22 +112,40 @@
         <span>LegacyX-GO</span>
       </a>
       <div class="brand-meta">
-        <strong class="brand-title">CENTRO LEGAL · {LEGAL_OPERATOR.domain}</strong>
+        <strong class="brand-title">{lc.centerTitle} · {LEGAL_OPERATOR.domain}</strong>
         <span class="brand-sub">{LEGAL_OPERATOR.legalBaseUrl}</span>
       </div>
     </div>
 
     <div class="operator-badges">
-      <span class="meta-chip">Titular: {LEGAL_OPERATOR.owner}</span>
-      <span class="meta-chip">Contacto: {LEGAL_OPERATOR.supportEmail}</span>
-      <span class="meta-chip">Actualizado: {LEGAL_OPERATOR.lastUpdated}</span>
-      <a href="/play" class="legal-play-link">Jugar</a>
+      <span class="meta-chip"
+        >{i18nState.formatTemplate(lc.ownerLabel, { owner: LEGAL_OPERATOR.owner })}</span
+      >
+      <span class="meta-chip"
+        >{i18nState.formatTemplate(lc.contactLabel, { email: LEGAL_OPERATOR.supportEmail })}</span
+      >
+      <span class="meta-chip"
+        >{i18nState.formatTemplate(lc.updatedLabel, { date: LEGAL_OPERATOR.lastUpdated })}</span
+      >
+      <span class="meta-chip" role="group" aria-label="Language">
+        {#each LOCALES as loc (loc)}
+          <button
+            type="button"
+            class="legal-lang-btn"
+            class:is-active={i18nState.locale === loc}
+            onclick={() => switchLegalLocale(loc)}
+          >
+            {loc.toUpperCase()}
+          </button>
+        {/each}
+      </span>
+      <a href="/play" class="legal-play-link">{lc.playCta}</a>
     </div>
   </header>
 
   <main class="legal-main-shell">
-    <nav class="legal-doc-tabs" aria-label="Documentos legales">
-      {#each LEGAL_DOCUMENTS as doc (doc.id)}
+    <nav class="legal-doc-tabs" aria-label={lc.docsNavAria}>
+      {#each docs as doc (doc.id)}
         <button
           type="button"
           class="doc-tab-btn"
@@ -116,7 +153,7 @@
           onclick={() => selectDoc(doc.id)}
         >
           <span class="doc-tab-short">{doc.shortLabel}</span>
-          <span class="doc-tab-url">{getLegalHref(doc.id)}</span>
+          <span class="doc-tab-url">{getLegalHref(doc.id, i18nState.locale)}</span>
         </button>
       {/each}
     </nav>
@@ -139,50 +176,48 @@
 
         {#if activeDoc.id === 'cookies'}
           <section class="cookie-prefs-box">
-            <h3>Preferencias Técnicas y de Almacenamiento Local</h3>
+            <h3>{lc.cookiePrefsHeading}</h3>
             <label class="pref-row is-locked">
-              <span>Estrictamente necesarias (Sesión, WebRTC y Reglas)</span>
+              <span>{lc.cookieEssentialLabel}</span>
               <input type="checkbox" checked disabled />
             </label>
             <label class="pref-row">
-              <span>Funcionales (Equipos, audio, cámara, HUD y mando)</span>
+              <span>{lc.cookieFunctionalLabel}</span>
               <input type="checkbox" bind:checked={cookieFunctional} />
             </label>
             <label class="pref-row">
-              <span>Métricas agregadas de rendimiento sin rastreo entre sitios</span>
+              <span>{lc.cookieAnalyticsLabel}</span>
               <input type="checkbox" bind:checked={cookieAnalytics} />
             </label>
             <div class="pref-actions">
               <button type="button" class="save-prefs-btn" onclick={handleSaveCookiePrefs}>
-                {savedToast ? '✓ Preferencias guardadas' : 'Guardar preferencias'}
+                {savedToast ? lc.cookieSavedBtn : lc.cookieSaveBtn}
               </button>
             </div>
           </section>
         {:else if activeDoc.id === 'rights'}
           <section class="delete-cta-box">
             <div>
-              <h3>Enlace directo de eliminación de cuenta</h3>
-              <p>
-                Inicia sesión y elimina tu cuenta y datos asociados al instante desde nuestra
-                herramienta oficial.
-              </p>
+              <h3>{lc.rightsDeleteHeading}</h3>
+              <p>{lc.rightsDeleteDesc}</p>
             </div>
-            <a href="/delete-account" class="delete-account-link"
-              >Ir a Eliminar mi cuenta permanentemente →</a
+            <a
+              href={getLocalizedPath({ kind: 'deleteAccount' }, i18nState.locale)}
+              class="delete-account-link">{lc.rightsDeleteCta}</a
             >
           </section>
         {/if}
       </div>
 
       <footer class="reader-footer">
-        <span>Dominio oficial del servicio: <strong>{LEGAL_OPERATOR.appUrl}</strong></span>
+        <span>{lc.officialDomainLabel}: <strong>{LEGAL_OPERATOR.appUrl}</strong></span>
         <a
           href={LEGAL_OPERATOR.discordInvite}
           target="_blank"
           rel="noopener noreferrer"
           class="discord-pill"
         >
-          Soporte Discord
+          {lc.discordSupport}
         </a>
       </footer>
     </article>
@@ -504,6 +539,23 @@
     color: #c7d2fe;
     text-decoration: none;
     font-weight: 700;
+  }
+
+  .legal-lang-btn {
+    padding: 0.28rem 0.55rem;
+    border-radius: 0.4rem;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(15, 23, 42, 0.9);
+    color: #cbd5e1;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .legal-lang-btn.is-active {
+    border-color: #00e5ff;
+    background: rgba(0, 229, 255, 0.16);
+    color: #00e5ff;
   }
 
   @media (max-width: 780px) {

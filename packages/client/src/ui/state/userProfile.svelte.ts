@@ -1,10 +1,5 @@
-/**
- * userProfile.svelte.ts
- * Estado reactivo Svelte 5 ($state, $derived) para Cuentas Oficiales, Invitados (inv_),
- * Roles (superadmin, representante, jugador), Sesión JWT y Rankings Globales en Supabase.
- */
-
 import { gameUI, type BallSkinType, type TeamKitConfig } from './gameUI.svelte.js';
+import { i18nState } from '../../i18n/locale.svelte.js';
 import {
   AVATAR_MAX_BYTES,
   CANONICAL_COSMETIC_CATALOG,
@@ -43,7 +38,6 @@ import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
 import * as AttrSync from '../../analytics/profileAttributionSync.js';
 import { compressReplayGzip, type LxrReplayFile } from '../../recorder/replayCodec.js';
-
 export type { UserRole, LeaderboardCategory, LeaderboardEntry };
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
   'elo',
@@ -51,7 +45,6 @@ export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
   'assists',
   'saves'
 ] as const;
-
 export interface UserReplayRow {
   id: string;
   user_id: string;
@@ -67,7 +60,6 @@ export interface UserReplayRow {
   is_public?: boolean;
   created_at: string;
 }
-
 export interface PlayerRankingStats {
   matchesPlayed: number;
   wins: number;
@@ -78,7 +70,6 @@ export interface PlayerRankingStats {
   saves: number;
   mvpCount: number;
 }
-
 export interface DailyMissionState extends DailyMissionTemplate {
   progress: number;
   claimed: boolean;
@@ -1101,7 +1092,9 @@ class UserProfileStore {
       return { handled: false, ok: false, status: 0, data: null };
     }
     try {
-      const res = await fetch(resolveApiUrl(path), init);
+      const headers = new Headers(init?.headers ?? {});
+      if (!headers.has('Accept-Language')) headers.set('Accept-Language', i18nState.locale);
+      const res = await fetch(resolveApiUrl(path), { ...init, headers });
       const contentType = res.headers.get('content-type') || '';
       if (res.status === 404 && !contentType.includes('application/json')) {
         return { handled: false, ok: false, status: 404, data: null };
@@ -1110,6 +1103,9 @@ class UserProfileStore {
         return { handled: false, ok: false, status: res.status, data: null };
       }
       const data = await res.json();
+      if (data && typeof data === 'object' && data.error_code) {
+        data.error = i18nState.formatError(data.error_code, data.error_params, data.error);
+      }
       return { handled: true, ok: res.ok && data?.ok !== false, status: res.status, data };
     } catch {
       return { handled: false, ok: false, status: 0, data: null };
@@ -1149,7 +1145,12 @@ class UserProfileStore {
       const apiRes = await this.tryServerApi('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: AttrSync.stringifyRegisterPayload(cleanUsername, cleanEmail, password)
+        body: AttrSync.stringifyRegisterPayload(
+          cleanUsername,
+          cleanEmail,
+          password,
+          i18nState.locale
+        )
       });
 
       if (apiRes.handled) {
@@ -1352,7 +1353,7 @@ class UserProfileStore {
       const apiRes = await this.tryServerApi('/api/auth/resend-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail })
+        body: JSON.stringify({ email: cleanEmail, locale: i18nState.locale })
       });
       if (apiRes.handled) {
         if (!apiRes.ok) {

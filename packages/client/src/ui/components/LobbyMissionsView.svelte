@@ -2,6 +2,7 @@
   import { ACHIEVEMENT_THRESHOLDS, PROGRESSION_UNLOCK_RULES } from '@legacyx/core';
   import { userProfile } from '../state/userProfile.svelte.js';
   import LobbyDailyMissionsTile from './LobbyDailyMissionsTile.svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
 
   interface Props {
     onGoCreateAccount: () => void;
@@ -77,34 +78,31 @@
   ]);
 </script>
 
-<section class="missions-view" aria-label="Misiones y logros">
+<section class="missions-view" aria-label={i18nState.lobby.missionsTitle}>
   <div class="missions-col">
     <LobbyDailyMissionsTile {onGoCreateAccount} />
   </div>
 
-  <section class="achievements-card" aria-label="Hitos y progresión">
+  <section class="achievements-card" aria-label={i18nState.lobby.missionsTitle}>
     <header class="ach-head">
       <div>
-        <span class="ach-kicker">CARRERA DE CUENTA</span>
-        <h3 class="ach-title">HITOS Y LOGROS</h3>
+        <span class="ach-kicker">{i18nState.lobby.missionsDailyHeading}</span>
+        <h3 class="ach-title">{i18nState.lobby.missionsTitle}</h3>
       </div>
       {#if !isGuest}
         <span class="ach-xp-pill">
           {#if userProfile.prestige > 0}P{userProfile.prestige} ·
           {/if}
-          Nv.{userProfile.level} ({userProfile.levelProgress.progressPct}%)
+          Lv.{userProfile.level} ({userProfile.levelProgress.progressPct}%)
         </span>
       {/if}
     </header>
 
     {#if isGuest}
       <div class="ach-guest-box">
-        <p>
-          Los hitos competitivos desbloquean automáticamente marcos y títulos exclusivos según tus
-          goles, asistencias, atajadas, victorias y nivel.
-        </p>
+        <p>{i18nState.lobby.missionsGuestNotice}</p>
         <button type="button" class="ach-cta-btn" onclick={onGoCreateAccount}>
-          Iniciar sesión para guardar progreso
+          {i18nState.lobby.topBarSignIn}
         </button>
       </div>
     {:else}

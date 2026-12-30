@@ -1,15 +1,15 @@
 <script lang="ts">
-  // Vista exclusiva para la pestaña Campaña (Modo Historia + Modo Carrera).
+  import { i18nState } from '../../i18n/locale.svelte.js';
 </script>
 
-<section class="campaign-view" aria-label="Modos de campaña">
+<section class="campaign-view" aria-label={i18nState.lobby.soloTitle}>
   <div class="campaign-header">
     <div>
-      <span class="campaign-kicker">PROGRESIÓN EN SOLITARIO</span>
-      <h2 class="campaign-title">CAMPAÑA</h2>
+      <span class="campaign-kicker">{i18nState.lobby.navSolo.toUpperCase()}</span>
+      <h2 class="campaign-title">{i18nState.lobby.soloTitle}</h2>
     </div>
     <p class="campaign-sub">
-      Avanza por temporadas narrativas o dirige tu propio club frente a rivales tácticos.
+      {i18nState.lobby.soloSubtitle}
     </p>
   </div>
 

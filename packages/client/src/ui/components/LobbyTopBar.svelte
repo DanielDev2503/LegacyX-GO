@@ -10,15 +10,14 @@
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import LobbyIcons from './LobbyIcons.svelte';
-
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+  bootstrapGameplayI18n();
   interface Props {
     onGoCreateAccount: () => void;
   }
-
   const { onGoCreateAccount }: Props = $props();
-
   let isCompactTopBar = $state(false);
-
   $effect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia(COMPACT_LOBBY_MEDIA_QUERY);
@@ -29,7 +28,6 @@
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   });
-
   const isOfficialUser = $derived(!userProfile.isGuest && userProfile.isAuthenticated);
   const unreadChatTotal = $derived(
     chatStore.unreadByChannel.global + chatStore.unreadByChannel.club + chatStore.unreadByChannel.dm
@@ -43,19 +41,16 @@
       clubStore.pendingInvites.length
   );
   const isMusicMuted = $derived(!gameUI.settings.musicEnabled);
-
   function closeSideDrawers() {
     chatStore.toggleMobileDrawer(false);
     presenceStore.openDrawer(false);
     gameUI.openInboxDrawer(false);
   }
-
   function handleProfileClick() {
     soundFX.playUIClick();
     closeSideDrawers();
     gameUI.openProfileEditor();
   }
-
   function handleCoinsClick() {
     if (!isOfficialUser) return;
     soundFX.playUIClick();
@@ -115,9 +110,7 @@
         class="profile-main-btn"
         data-testid="topbar-profile-btn"
         onclick={handleProfileClick}
-        title={isOfficialUser
-          ? 'Editar perfil, foto, marco y etiqueta'
-          : 'Personalizar avatar en cancha'}
+        title={i18nState.lobby.topBarEditProfile}
       >
         <div class="capsule-avatar">
           <AvatarWithFrame
@@ -136,13 +129,15 @@
 
         <div class="capsule-identity">
           <div class="capsule-head-row">
-            <span class="acc-nick">{userProfile.username || gameUI.nickname || 'Jugador'}</span>
+            <span class="acc-nick"
+              >{userProfile.username || gameUI.nickname || i18nState.lobby.rankingColPlayer}</span
+            >
             {#if isOfficialUser}
               <span class="acc-level-pill">
                 {#if userProfile.prestige > 0}P{userProfile.prestige}·{/if}Lv. {userProfile.level}
               </span>
             {:else}
-              <span class="acc-guest-badge">Invitado</span>
+              <span class="acc-guest-badge">{i18nState.lobby.topBarGuestBadge}</span>
             {/if}
           </div>
 
@@ -153,10 +148,12 @@
                   <PlayerTagBadge tagId={userProfile.equippedTagId} compact={true} />
                 </span>
               {:else}
-                <span class="acc-no-tag">Sin etiqueta</span>
+                <span class="acc-no-tag">{i18nState.lobby.topBarEditProfile}</span>
               {/if}
             {:else}
-              <span class="acc-guest-sub">Invitado · Editar perfil</span>
+              <span class="acc-guest-sub"
+                >{i18nState.lobby.topBarGuestBadge} · {i18nState.lobby.topBarEditProfile}</span
+              >
             {/if}
           </div>
         </div>
@@ -171,9 +168,9 @@
             class="coins-tile-btn"
             data-testid="topbar-coins-btn"
             onclick={handleCoinsClick}
-            title="Créditos Legacy · Ir a Tienda"
+            title={i18nState.lobby.topBarCredits}
           >
-            <span class="coin-val">{userProfile.coins}</span>
+            <span class="coin-val">{i18nState.formatNumber(userProfile.coins)}</span>
             <span class="coin-gem" aria-hidden="true">◈</span>
           </button>
           <button
@@ -181,10 +178,10 @@
             class="inventory-tile-btn"
             data-testid="topbar-inventory-btn"
             onclick={handleInventoryClick}
-            title="Abrir Inventario y equipar cosméticos en propiedad"
+            title={i18nState.lobby.navInventory}
           >
             <LobbyIcons name="inventory" size={isCompactTopBar ? 13 : 14} />
-            <span>Inventario</span>
+            <span>{i18nState.lobby.navInventory}</span>
           </button>
         {:else}
           <button
@@ -197,7 +194,7 @@
               onGoCreateAccount();
             }}
           >
-            Iniciar sesión
+            {i18nState.lobby.topBarSignIn}
           </button>
         {/if}
       </div>
@@ -206,7 +203,7 @@
     {#if isOfficialUser}
       <div
         class="capsule-xp-track"
-        title={`Nivel ${userProfile.level} · ${userProfile.levelProgress.xpInLevel}/${userProfile.levelProgress.xpForNextLevel} XP (${userProfile.levelProgress.progressPct}%)`}
+        title={`${i18nState.formatTemplate(i18nState.lobby.topBarLevel, { level: userProfile.level })} · ${userProfile.levelProgress.xpInLevel}/${userProfile.levelProgress.xpForNextLevel} XP (${userProfile.levelProgress.progressPct}%)`}
       >
         <div class="capsule-xp-fill" style:width="{userProfile.levelProgress.progressPct}%"></div>
       </div>
@@ -214,14 +211,14 @@
   </div>
 
   <!-- BLOQUE DERECHO: 4 Utilidades Rápidas (Chat, Amigos, Buzón, Ajustes) -->
-  <nav class="hud-utils" aria-label="Accesos rápidos de comunicación y sistema">
+  <nav class="hud-utils" aria-label={i18nState.lobby.navSettings}>
     <button
       type="button"
       class="util-icon-btn"
       class:is-active={chatStore.isMobileLobbyDrawerOpen}
       data-testid="topbar-chat-btn"
-      aria-label="Chat"
-      use:tooltip={'Chat Multicanal (Global, Club y Privado)'}
+      aria-label={i18nState.lobby.chatTitle}
+      use:tooltip={i18nState.lobby.chatTitle}
       onclick={handleToggleChat}
     >
       <LobbyIcons
@@ -239,8 +236,8 @@
       class="util-icon-btn"
       class:is-active={presenceStore.isDrawerOpen}
       data-testid="topbar-friends-btn"
-      aria-label="Amigos"
-      use:tooltip={'Amigos y Presencia en tiempo real'}
+      aria-label={i18nState.lobby.navSocial}
+      use:tooltip={i18nState.lobby.socialTitle}
       onclick={handleToggleFriends}
     >
       <LobbyIcons
@@ -260,8 +257,8 @@
       class="util-icon-btn"
       class:is-active={gameUI.isInboxDrawerOpen}
       data-testid="topbar-inbox-btn"
-      aria-label="Buzón"
-      use:tooltip={'Buzón (Notificaciones, Solicitudes e Invitaciones)'}
+      aria-label={i18nState.lobby.navInbox}
+      use:tooltip={i18nState.lobby.inboxTitle}
       onclick={handleToggleInbox}
     >
       <LobbyIcons name="inbox" size={isCompactTopBar ? 18 : 20} active={gameUI.isInboxDrawerOpen} />
@@ -275,9 +272,9 @@
       class="util-icon-btn"
       class:is-muted-music={isMusicMuted}
       data-testid="topbar-music-btn"
-      aria-label={isMusicMuted ? 'Activar música' : 'Silenciar música'}
+      aria-label={i18nState.settings.audioMusicVolume}
       aria-pressed={isMusicMuted}
-      use:tooltip={isMusicMuted ? 'Activar música' : 'Silenciar música'}
+      use:tooltip={i18nState.settings.audioMusicVolume}
       onclick={handleToggleMusic}
     >
       <LobbyIcons
@@ -291,8 +288,8 @@
       type="button"
       class="util-icon-btn"
       data-testid="topbar-settings-btn"
-      aria-label="Ajustes"
-      use:tooltip={'Ajustes generales, Controles, VFX y Cuenta'}
+      aria-label={i18nState.lobby.navSettings}
+      use:tooltip={i18nState.lobby.navSettings}
       onclick={handleOpenSettings}
     >
       <LobbyIcons name="settings" size={isCompactTopBar ? 18 : 20} />

@@ -10,16 +10,14 @@ import { userProfile } from './userProfile.svelte.js';
 import { playerCardStore } from './playerCardStore.svelte.js';
 import { presenceStore } from './PresenceStore.svelte.js';
 import { clubStore } from './ClubStore.svelte.js';
-
+import { i18nState } from '../../i18n/locale.svelte.js';
 export type ChatChannel = 'room' | 'global' | 'club' | 'dm';
 export type LobbyChatChannel = 'global' | 'club' | 'dm';
 export type { GlobalChatRegion };
 export const GLOBAL_CHAT_CHANNELS = ['canal_1', 'canal_2', 'canal_3'] as const;
-
 export type GlobalChatItem = GlobalChatMessage;
 export type ClubChatItem = ClubChatMessageRecord;
 export type DirectMessageItem = DirectMessageRecord;
-
 export interface DmContactSummary {
   userId: string;
   username: string;
@@ -27,7 +25,6 @@ export interface DmContactSummary {
   unread: number;
   lastActivityAt: number;
 }
-
 const MAX_GLOBAL_HISTORY = 60;
 const MAX_CLUB_HISTORY = 150;
 const GLOBAL_SLOW_MODE_MS = 4000;
@@ -188,7 +185,7 @@ class ChatStore {
     });
 
     sharedSignaling.on('GLOBAL_CHAT_ERROR', (msg) => {
-      this.lastGlobalError = String(msg?.error || 'No se pudo enviar el mensaje global.');
+      this.lastGlobalError = i18nState.formatError(msg?.error_code, msg?.error_params, msg?.error);
       if (msg?.code === 'SLOW_MODE' && typeof msg?.retryAfterMs === 'number') {
         this.slowModeUntilMs = Date.now() + msg.retryAfterMs;
       }
@@ -211,7 +208,7 @@ class ChatStore {
     });
 
     sharedSignaling.on('CLUB_CHAT_ERROR', (msg) => {
-      this.lastClubError = String(msg?.error || 'No se pudo enviar al chat del club.');
+      this.lastClubError = i18nState.formatError(msg?.error_code, msg?.error_params, msg?.error);
     });
 
     sharedSignaling.on('DM_HISTORY', (msg) => {
@@ -240,7 +237,7 @@ class ChatStore {
     });
 
     sharedSignaling.on('DM_ERROR', (msg) => {
-      this.lastDmError = String(msg?.error || 'No se pudo enviar el mensaje privado.');
+      this.lastDmError = i18nState.formatError(msg?.error_code, msg?.error_params, msg?.error);
     });
 
     sharedSignaling.on('DM_CONVERSATIONS', (msg) => {

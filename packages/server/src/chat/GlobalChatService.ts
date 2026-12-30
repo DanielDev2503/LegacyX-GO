@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { GlobalChatMessage, GlobalChatRegion, UserRole } from '@legacyx/core';
+import type {
+  ApiErrorCode,
+  ErrorParams,
+  GlobalChatMessage,
+  GlobalChatRegion,
+  UserRole
+} from '@legacyx/core';
 
 export type { GlobalChatMessage, GlobalChatRegion, UserRole };
 
@@ -64,6 +70,8 @@ export type GlobalChatPublishResult =
         | 'SLOW_MODE'
         | 'INVALID_MESSAGE'
         | 'SPAM_DUPLICATE';
+      error_code: ApiErrorCode;
+      error_params?: ErrorParams;
       error: string;
       retryAfterMs?: number;
     };
@@ -125,16 +133,17 @@ export class GlobalChatService {
     reason?: string,
     nowMs: number = Date.now(),
     mutedBy?: string
-  ): { ok: boolean; error?: string; mute?: MuteRecord } {
+  ): { ok: boolean; error?: string; error_code?: ApiErrorCode; mute?: MuteRecord } {
     if (actorRole !== 'superadmin' && actorRole !== 'representante') {
       return {
         ok: false,
+        error_code: 'CHAT_MUTE_FORBIDDEN',
         error: 'Solo Superadmin o Representante pueden silenciar usuarios en Chat Global.'
       };
     }
     const cleanTarget = String(targetUserId || '').trim();
     if (!cleanTarget) {
-      return { ok: false, error: 'Usuario objetivo inválido.' };
+      return { ok: false, error_code: 'CHAT_INVALID_TARGET', error: 'Usuario objetivo inválido.' };
     }
     const clampedMs = Math.max(60_000, Math.min(7 * 24 * 60 * 60 * 1000, Math.round(durationMs)));
     const mute: MuteRecord = {
@@ -162,6 +171,7 @@ export class GlobalChatService {
       return {
         ok: false,
         code: 'GUEST_READ_ONLY',
+        error_code: 'CHAT_GUEST_READ_ONLY',
         error: 'El Chat Global es de solo lectura para invitados o cuentas sin verificar.'
       };
     }
@@ -173,6 +183,8 @@ export class GlobalChatService {
       return {
         ok: false,
         code: 'LEVEL_REQUIRED',
+        error_code: 'CHAT_LEVEL_REQUIRED',
+        error_params: { minLevel: GLOBAL_CHAT_MIN_LEVEL },
         error: `Necesitas alcanzar Nivel ${GLOBAL_CHAT_MIN_LEVEL} para escribir en el Chat Global.`
       };
     }
@@ -184,6 +196,8 @@ export class GlobalChatService {
       return {
         ok: false,
         code: 'MUTED',
+        error_code: 'CHAT_MUTED',
+        error_params: { minutes: mins },
         error: `Estás silenciado en el Chat Global (${mins} min restantes)${activeMute.reason ? `: ${activeMute.reason}` : '.'}`,
         retryAfterMs: remainingMs
       };
@@ -198,6 +212,8 @@ export class GlobalChatService {
       return {
         ok: false,
         code: 'INVALID_MESSAGE',
+        error_code: 'CHAT_INVALID_MESSAGE',
+        error_params: { maxLength: GLOBAL_CHAT_MAX_LENGTH },
         error: `El mensaje debe tener entre 1 y ${GLOBAL_CHAT_MAX_LENGTH} caracteres.`
       };
     }
@@ -206,10 +222,13 @@ export class GlobalChatService {
     const elapsed = nowMs - lastSentAt;
     if (lastSentAt > 0 && elapsed < GLOBAL_CHAT_SLOW_MODE_MS) {
       const retryAfterMs = GLOBAL_CHAT_SLOW_MODE_MS - elapsed;
+      const seconds = Math.ceil(retryAfterMs / 1000);
       return {
         ok: false,
         code: 'SLOW_MODE',
-        error: `Modo lento activo. Espera ${Math.ceil(retryAfterMs / 1000)}s antes de enviar otro mensaje.`,
+        error_code: 'CHAT_SLOW_MODE',
+        error_params: { seconds },
+        error: `Modo lento activo. Espera ${seconds}s antes de enviar otro mensaje.`,
         retryAfterMs
       };
     }
@@ -219,6 +238,7 @@ export class GlobalChatService {
       return {
         ok: false,
         code: 'SPAM_DUPLICATE',
+        error_code: 'CHAT_SPAM_DUPLICATE',
         error: 'Evita repetir exactamente el mismo mensaje en Chat Global.'
       };
     }

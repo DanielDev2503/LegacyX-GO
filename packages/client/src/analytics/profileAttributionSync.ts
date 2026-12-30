@@ -19,7 +19,8 @@ export function emitGatekeeperAuth(
 export function stringifyRegisterPayload(
   username: string,
   email: string,
-  password: string
+  password: string,
+  locale?: string
 ): string {
   const attribution = getFirstTouchProfileAttribution();
   return JSON.stringify({
@@ -27,6 +28,7 @@ export function stringifyRegisterPayload(
     displayName: username,
     email,
     password,
+    ...(locale ? { locale } : {}),
     ...(hasAttributionData(attribution) ? { attribution } : {})
   });
 }

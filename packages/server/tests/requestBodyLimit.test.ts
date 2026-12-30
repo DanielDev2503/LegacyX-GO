@@ -100,7 +100,11 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
 
     expect(res.status).toBe(401);
     expect(loginSpy).toHaveBeenCalledWith({ identifier: 'player1', password: 'secret' });
-    expect(JSON.parse(res.body)).toEqual({ success: false, error: 'Credenciales inválidas.' });
+    expect(JSON.parse(res.body)).toEqual({
+      success: false,
+      error: 'Credenciales inválidas.',
+      error_code: 'AUTH_INVALID_CREDENTIALS'
+    });
   });
 
   it('returns HTTP 400 with existing JSON error shape for malformed JSON', async () => {
@@ -110,7 +114,11 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
 
     expect(res.status).toBe(400);
     expect(res.headers['access-control-allow-origin']).toBe('*');
-    expect(JSON.parse(res.body)).toEqual({ success: false, error: 'JSON inválido' });
+    expect(JSON.parse(res.body)).toEqual({
+      success: false,
+      error: 'JSON inválido',
+      error_code: 'INVALID_JSON'
+    });
     expect(loginSpy).not.toHaveBeenCalled();
   });
 
@@ -160,7 +168,8 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
     expect(responseText.toLowerCase()).toContain('access-control-allow-origin: *');
     expect(JSON.parse(parseRawHttpBody(responseText))).toEqual({
       success: false,
-      error: 'Payload demasiado grande'
+      error: 'Payload demasiado grande',
+      error_code: 'PAYLOAD_TOO_LARGE'
     });
     expect(loginSpy).not.toHaveBeenCalled();
   });
@@ -313,7 +322,8 @@ describe('HTTP API JSON body limit (256 KB) and stream abort handling', () => {
     expect(result.hasConnectionClose).toBe(true);
     expect(JSON.parse(result.bodyText)).toEqual({
       success: false,
-      error: 'Payload demasiado grande'
+      error: 'Payload demasiado grande',
+      error_code: 'PAYLOAD_TOO_LARGE'
     });
     expect(result.socketClosedBeforeExtraWrites || result.extraWriteFailed).toBe(true);
     expect(loginSpy).not.toHaveBeenCalled();

@@ -74,16 +74,9 @@ export interface LocaleBundle {
     deleteAccount: string;
     community: string;
   };
-  gatekeeper: {
-    subtitle: string;
-    guestTitle: string;
-    guestBadge: string;
-    guestWarning: string;
-    guestNickLabel: string;
-    guestPlayPrefix: string;
-    accountTitle: string;
-    accountTag: string;
-    googleBtn: string;
+  loader: {
+    loading: string;
+    startingPitch: string;
   };
 }
 
@@ -273,17 +266,9 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       deleteAccount: 'Eliminar cuenta',
       community: 'Comunidad'
     },
-    gatekeeper: {
-      subtitle: 'FÚTBOL COMPETITIVO 2D · FÍSICA 60 HZ · P2P WEBRTC',
-      guestTitle: 'JUGAR AL INSTANTE (INVITADO)',
-      guestBadge: '1 CLIC · SIN REGISTRO',
-      guestWarning:
-        'Entrarás al instante como invitado. No se guarda progreso, ELO ni replays en la nube.',
-      guestNickLabel: 'TU APODO EN CANCHA',
-      guestPlayPrefix: 'JUGAR AHORA COMO',
-      accountTitle: 'ENTRAR CON TU CUENTA',
-      accountTag: 'RANKED & ELO',
-      googleBtn: 'CONTINUAR CON GOOGLE'
+    loader: {
+      loading: 'Cargando...',
+      startingPitch: 'Iniciando cancha 60 Hz...'
     }
   },
   en: {
@@ -472,17 +457,9 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       deleteAccount: 'Delete Account',
       community: 'Community'
     },
-    gatekeeper: {
-      subtitle: '2D COMPETITIVE SOCCER · 60 HZ PHYSICS · P2P WEBRTC',
-      guestTitle: 'PLAY INSTANTLY (GUEST)',
-      guestBadge: '1 CLICK · NO SIGN-UP',
-      guestWarning:
-        'You will enter instantly as a guest. Progress, ELO, and cloud replays are not saved.',
-      guestNickLabel: 'YOUR PITCH NICKNAME',
-      guestPlayPrefix: 'PLAY NOW AS',
-      accountTitle: 'SIGN IN WITH ACCOUNT',
-      accountTag: 'RANKED & ELO',
-      googleBtn: 'CONTINUE WITH GOOGLE'
+    loader: {
+      loading: 'Loading...',
+      startingPitch: 'Starting 60 Hz pitch...'
     }
   },
   pt: {
@@ -652,17 +629,9 @@ export const TRANSLATIONS: Record<SupportedLocale, LocaleBundle> = {
       deleteAccount: 'Excluir conta',
       community: 'Comunidade'
     },
-    gatekeeper: {
-      subtitle: 'FUTEBOL COMPETITIVO 2D · FÍSICA 60 HZ · P2P WEBRTC',
-      guestTitle: 'JOGAR AGORA (CONVIDADO)',
-      guestBadge: '1 CLIQUE · SEM CADASTRO',
-      guestWarning:
-        'Você entrará como convidado. Progresso, ELO e replays na nuvem não são salvos.',
-      guestNickLabel: 'SEU APELIDO EM CAMPO',
-      guestPlayPrefix: 'JOGAR AGORA COMO',
-      accountTitle: 'ENTRAR COM SUA CONTA',
-      accountTag: 'RANKED & ELO',
-      googleBtn: 'CONTINUAR COM GOOGLE'
+    loader: {
+      loading: 'Carregando...',
+      startingPitch: 'Iniciando campo 60 Hz...'
     }
   }
 };

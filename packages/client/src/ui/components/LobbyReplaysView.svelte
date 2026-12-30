@@ -5,6 +5,8 @@
   import { matchRecorder } from '../../recorder/MatchRecorder.svelte.js';
   import { exportReplayToWebm, triggerWebmDownload } from '../../recorder/ReplayHudCompositor.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
   import LobbyIcons from './LobbyIcons.svelte';
   import ReplayShareControls from './ReplayShareControls.svelte';
   import {
@@ -12,9 +14,9 @@
     formatReplayRecordedDate as formatRecordedDate
   } from '../../recorder/replayShareApi.js';
 
+  const lb = $derived(i18nState.lobby ?? lobbyEs);
   const isGuest = $derived(userProfile.isGuest || !userProfile.isAuthenticated);
   const isOfficialUser = $derived(!isGuest);
-
   interface LocalWebmEntry {
     id: string;
     name: string;
@@ -22,7 +24,6 @@
     recordedAt: number;
     durationSeconds: number | null;
   }
-
   let localVideos = $state<LocalWebmEntry[]>([]);
   let activeVideoEntry = $state<LocalWebmEntry | null>(null);
   let busyId = $state<string | null>(null);
@@ -32,13 +33,11 @@
   let confirmDeleteId = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let actionStatus = $state<string | null>(null);
-
   onMount(() => {
     if (!isGuest) {
       void userProfile.fetchUserReplays();
     }
   });
-
   onDestroy(() => {
     for (const v of localVideos) {
       URL.revokeObjectURL(v.objectUrl);

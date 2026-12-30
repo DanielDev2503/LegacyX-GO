@@ -9,6 +9,10 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import { tooltip } from '../actions/tooltip.js';
   import LobbyIcons, { type LobbyIconName } from './LobbyIcons.svelte';
+  import { i18nState } from '../../i18n/locale.svelte.js';
+  import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+
+  bootstrapGameplayI18n();
 
   let isCompactDock = $state(false);
 
@@ -35,18 +39,43 @@
   function getTabIcon(id: LobbyTabType): LobbyIconName {
     return id;
   }
+
+  function getTabLabel(id: LobbyTabType, fallback: string): string {
+    const l = i18nState.lobby;
+    switch (id) {
+      case 'training':
+        return l.navTraining;
+      case 'replays':
+        return l.navReplays;
+      case 'shop':
+        return l.navShop;
+      case 'club':
+        return l.navClub;
+      case 'ranking':
+        return l.navRanking;
+      case 'missions':
+        return l.navMissions;
+      case 'campaign':
+        return l.navSolo;
+      case 'play':
+        return l.navPlay;
+      default:
+        return fallback;
+    }
+  }
 </script>
 
-<div class="bottom-dock" aria-label="Navegación principal del Lobby" role="tablist">
+<div class="bottom-dock" aria-label={i18nState.lobby.navRooms} role="tablist">
   {#each LOBBY_TABS as tab (tab.id)}
     {@const isActive = gameUI.activeLobbyTab === tab.id}
     {@const badgeCount = tab.id === 'missions' ? claimableMissionsCount : 0}
+    {@const tabLabel = getTabLabel(tab.id, tab.label)}
     <button
       type="button"
       role="tab"
       aria-selected={isActive}
-      aria-label={tab.label}
-      use:tooltip={tab.kind === 'icon' ? tab.label : null}
+      aria-label={tabLabel}
+      use:tooltip={tab.kind === 'icon' ? tabLabel : null}
       data-testid={`dock-tab-${tab.id}`}
       class="dock-tab tab-{tab.id} tier-{tab.tier}"
       class:is-active={isActive}
@@ -57,11 +86,11 @@
       </span>
       <span class="dock-content">
         {#if tab.kind === 'text'}
-          <span class="dock-label-raised">{tab.label}</span>
+          <span class="dock-label-raised">{tabLabel}</span>
         {:else if tab.kind === 'hero'}
           <span class="hero-content">
             <LobbyIcons name="play" size={isCompactDock ? 18 : 22} active={isActive} />
-            <span class="dock-label-hero">{tab.label}</span>
+            <span class="dock-label-hero">{tabLabel}</span>
           </span>
         {:else}
           <span class="icon-wrap">
@@ -74,7 +103,7 @@
         {/if}
 
         {#if badgeCount > 0}
-          <span class="dock-badge" aria-label={`${badgeCount} recompensas por reclamar`}>
+          <span class="dock-badge" aria-label={`${badgeCount}`}>
             {badgeCount > 9 ? '9+' : badgeCount}
           </span>
         {/if}

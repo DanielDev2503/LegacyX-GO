@@ -17,6 +17,8 @@ import {
   type CosmeticUnlockSource,
   type DailyMissionTemplate
 } from '@legacyx/core';
+import { i18nState } from '../../i18n/locale.svelte.js';
+import { interpolate } from '../../i18n/types.js';
 
 export {
   getDailyMissionsForDate,
@@ -87,41 +89,64 @@ const COSMETIC_UI_AUTHORS: Readonly<Record<string, string>> = {
   pitch_botanical_garden: 'Paowet'
 };
 
-const ACHIEVEMENT_LABEL_BY_ID: Readonly<Record<string, string>> = Object.fromEntries(
-  ACHIEVEMENT_THRESHOLDS.map((rule) => {
-    const unit =
-      rule.stat === 'goals'
-        ? 'Goles'
-        : rule.stat === 'assists'
-          ? 'Asistencias'
-          : rule.stat === 'saves'
-            ? 'Atajadas'
-            : 'Victorias';
-    return [rule.id, `${rule.threshold} ${unit}`];
-  })
+const ACHIEVEMENT_RULE_BY_ID: Readonly<
+  Record<string, { stat: 'goals' | 'assists' | 'saves' | 'wins'; threshold: number }>
+> = Object.fromEntries(
+  ACHIEVEMENT_THRESHOLDS.map((rule) => [rule.id, { stat: rule.stat, threshold: rule.threshold }])
 );
 
 function formatRequirementLabel(req: CosmeticUnlockRequirement | null): string | undefined {
   if (!req) return undefined;
-  if ('level' in req) return `Nivel ${req.level}`;
-  if ('prestige' in req) return `Prestigio ${req.prestige}`;
-  if ('achievement' in req) return ACHIEVEMENT_LABEL_BY_ID[req.achievement] ?? req.achievement;
-  if ('event' in req) return req.event === 'beta_launch' ? 'Evento Inaugural' : req.event;
+  const dict = i18nState.cosmetics;
+  if ('level' in req) {
+    return dict ? interpolate(dict.unlockLevel, { level: req.level }) : `Nivel ${req.level}`;
+  }
+  if ('prestige' in req) {
+    return dict
+      ? interpolate(dict.unlockPrestige, { prestige: req.prestige })
+      : `Prestigio ${req.prestige}`;
+  }
+  if ('achievement' in req) {
+    const rule = ACHIEVEMENT_RULE_BY_ID[req.achievement];
+    if (!rule) return req.achievement;
+    const tpl = dict
+      ? rule.stat === 'goals'
+        ? dict.unlockGoals
+        : rule.stat === 'assists'
+          ? dict.unlockAssists
+          : rule.stat === 'saves'
+            ? dict.unlockSaves
+            : dict.unlockWins
+      : `{count} ${rule.stat}`;
+    return interpolate(tpl, { count: rule.threshold });
+  }
+  if ('event' in req) {
+    return req.event === 'beta_launch' ? (dict?.unlockEventBeta ?? 'Evento Inaugural') : req.event;
+  }
   return undefined;
 }
 
 function toClientCosmeticDef(item: CanonicalCosmeticItem): CosmeticItemDef {
-  const requirementLabel = formatRequirementLabel(item.unlockRequirement);
   const author = COSMETIC_UI_AUTHORS[item.id];
-  return {
+  const base: CosmeticItemDef = {
     id: item.id,
     category: item.category,
-    name: item.name,
-    description: item.description,
+    get name(): string {
+      return i18nState.cosmetics?.items[item.id]?.name ?? item.name;
+    },
+    get description(): string {
+      return i18nState.cosmetics?.items[item.id]?.description ?? item.description;
+    },
     rarity: item.rarity,
     priceCoins: item.priceCoins,
     unlockSource: item.unlockSource,
-    ...(requirementLabel ? { requirementLabel } : {}),
+    ...(item.unlockRequirement
+      ? {
+          get requirementLabel(): string | undefined {
+            return formatRequirementLabel(item.unlockRequirement);
+          }
+        }
+      : {}),
     accentColor: item.accentColor,
     ...(item.secondaryColor ? { secondaryColor: item.secondaryColor } : {}),
     ...(item.animated !== undefined ? { animated: item.animated } : {}),
@@ -130,6 +155,7 @@ function toClientCosmeticDef(item: CanonicalCosmeticItem): CosmeticItemDef {
     ...(item.ballSkin ? { ballSkin: item.ballSkin } : {}),
     ...(author ? { author } : {})
   };
+  return base;
 }
 
 export const AVATAR_PRESET_CATALOG: readonly CosmeticItemDef[] =
@@ -186,5 +212,7 @@ export function getExplosionPhysicsById(
 }
 
 export function getRarityMeta(rarity: CosmeticRarity) {
-  return RARITY_META[rarity] ?? RARITY_META.common;
+  const base = RARITY_META[rarity] ?? RARITY_META.common;
+  const localizedLabel = i18nState.cosmetics?.rarities[rarity];
+  return localizedLabel ? { ...base, label: localizedLabel } : base;
 }

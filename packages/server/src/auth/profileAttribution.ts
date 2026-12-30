@@ -9,6 +9,7 @@ export interface RegisterAccountParams {
   username: string;
   email: string;
   password: string;
+  locale?: string;
   attribution?: unknown;
 }
 
@@ -109,6 +110,7 @@ export async function tryHandleAuthAttributionRoutes(params: {
       username: string;
       email: string;
       password: string;
+      locale?: string;
       attribution?: unknown;
     }) => Promise<{ success: boolean; [key: string]: unknown }>;
     verifySession: (token: string) => Promise<unknown>;
@@ -122,10 +124,16 @@ export async function tryHandleAuthAttributionRoutes(params: {
 
   if (params.pathname === '/api/auth/register') {
     const body = await params.readBody();
+    const acceptLang =
+      typeof params.req.headers['accept-language'] === 'string'
+        ? params.req.headers['accept-language']
+        : undefined;
+    const rawLocale = typeof body.locale === 'string' ? body.locale.trim() : '';
     const result = await params.authService.register({
       username: params.readStringField(body, 'username'),
       email: params.readStringField(body, 'email'),
       password: params.readStringField(body, 'password'),
+      locale: rawLocale || acceptLang,
       attribution: extractRawAttribution(body)
     });
     return { status: result.success ? 200 : 400, payload: result };

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  ApiErrorCode,
   ClubChatMessageRecord,
   DirectMessageRecord,
+  ErrorParams,
   UserPresenceRecord,
   UserPresenceStatus
 } from '@legacyx/core';
@@ -231,18 +233,36 @@ export class PresenceAndSocialService {
     receiverAllowDmFrom: 'all' | 'friends' | 'none';
     areFriends: boolean;
     content: string;
-  }): { ok: boolean; error?: string; cleanContent?: string } {
+  }): {
+    ok: boolean;
+    error?: string;
+    error_code?: ApiErrorCode;
+    error_params?: ErrorParams;
+    cleanContent?: string;
+  } {
     if (!opts.senderId || !opts.receiverId || opts.senderId === opts.receiverId) {
-      return { ok: false, error: 'Destinatario inválido.' };
+      return { ok: false, error_code: 'DM_INVALID_RECIPIENT', error: 'Destinatario inválido.' };
     }
     if (this.isBlockedEitherWay(opts.senderId, opts.receiverId)) {
-      return { ok: false, error: 'No puedes enviar mensajes privados a este usuario.' };
+      return {
+        ok: false,
+        error_code: 'DM_BLOCKED',
+        error: 'No puedes enviar mensajes privados a este usuario.'
+      };
     }
     if (opts.receiverAllowDmFrom === 'none') {
-      return { ok: false, error: 'Este jugador no acepta mensajes privados.' };
+      return {
+        ok: false,
+        error_code: 'DM_DISABLED',
+        error: 'Este jugador no acepta mensajes privados.'
+      };
     }
     if (opts.receiverAllowDmFrom === 'friends' && !opts.areFriends) {
-      return { ok: false, error: 'Este jugador solo recibe mensajes privados de amigos.' };
+      return {
+        ok: false,
+        error_code: 'DM_FRIENDS_ONLY',
+        error: 'Este jugador solo recibe mensajes privados de amigos.'
+      };
     }
     const clean = String(opts.content ?? '')
       .replace(/[\r\n\t]+/g, ' ')
@@ -250,6 +270,8 @@ export class PresenceAndSocialService {
     if (!clean || clean.length > MAX_SOCIAL_MESSAGE_LENGTH) {
       return {
         ok: false,
+        error_code: 'DM_INVALID_MESSAGE',
+        error_params: { maxLength: MAX_SOCIAL_MESSAGE_LENGTH },
         error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.`
       };
     }
@@ -277,9 +299,15 @@ export class PresenceAndSocialService {
     },
     rawContent: string,
     nowMs: number = Date.now()
-  ): { ok: true; message: ClubChatMessageRecord } | { ok: false; error: string } {
+  ):
+    | { ok: true; message: ClubChatMessageRecord }
+    | { ok: false; error: string; error_code: ApiErrorCode; error_params?: ErrorParams } {
     if (!clubId || !sender.userId) {
-      return { ok: false, error: 'Debes pertenecer a un club para usar el chat de club.' };
+      return {
+        ok: false,
+        error_code: 'CLUB_NOT_IN_CLUB',
+        error: 'Debes pertenecer a un club para usar el chat de club.'
+      };
     }
     const clean = String(rawContent ?? '')
       .replace(/[\r\n\t]+/g, ' ')
@@ -287,6 +315,8 @@ export class PresenceAndSocialService {
     if (!clean || clean.length > MAX_SOCIAL_MESSAGE_LENGTH) {
       return {
         ok: false,
+        error_code: 'CLUB_CHAT_INVALID_MESSAGE',
+        error_params: { maxLength: MAX_SOCIAL_MESSAGE_LENGTH },
         error: `El mensaje debe tener entre 1 y ${MAX_SOCIAL_MESSAGE_LENGTH} caracteres.`
       };
     }

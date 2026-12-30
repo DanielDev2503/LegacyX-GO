@@ -1,11 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getDevlogPost, getDevlogPosts } from '../../content/editorialContent.js';
-  import { LEGAL_OPERATOR } from '../../legal/legalContent.js';
+  import { LEGAL_OPERATOR, getLegalHref } from '../../legal/legalContent.js';
   import { SOCIAL_LINKS } from '../config/socialLinks.js';
   import { resolveAnalyticsPlatform, trackEvent } from '../../analytics/analytics.js';
+  import { i18nState, interpolate } from '../../i18n/locale.svelte.js';
+  import { legalEs } from '../../i18n/namespaces/legal/es.js';
+  import { getLocalizedPath } from '../../routing/appRoutes.js';
+
+  i18nState.registerNamespaceFallback('legal', legalEs);
+  $effect(() => {
+    void i18nState.locale;
+    void i18nState.loadNamespace('legal');
+  });
 
   const { slug = null }: { slug?: string | null } = $props();
+  const lc = $derived(i18nState.legal ?? legalEs);
 
   const posts = getDevlogPosts();
   const activePost = $derived(slug ? getDevlogPost(slug) : undefined);
@@ -22,7 +32,7 @@
 
 <div class="devlog-root" data-testid="devlog-page">
   <header class="devlog-header">
-    <a href="/" class="brand">
+    <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)} class="brand">
       <img
         src="/icons/logo-72.webp"
         alt="Logo de LegacyX-GO"
@@ -32,22 +42,30 @@
       />
       <span>LegacyX-GO</span>
     </a>
-    <nav class="devlog-nav" aria-label="Navegación principal">
-      <a href="/">Inicio</a>
-      <a href="/juegos-como-haxball">Guías</a>
-      <a href="/novedades" class:is-active={!activePost}>Novedades</a>
-      <a href="/acerca-de">Acerca de</a>
-      <a href="/contacto">Contacto</a>
-      <a href="/play" class="nav-cta" onclick={trackDevlogPlay}>Jugar</a>
+    <nav class="devlog-nav" aria-label={lc.devlogNavDevlog}>
+      <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)}>{lc.devlogNavHome}</a>
+      <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, i18nState.locale)}
+        >{lc.devlogNavGuides}</a
+      >
+      <a href={getLocalizedPath({ kind: 'devlog' }, i18nState.locale)} class:is-active={!activePost}
+        >{lc.devlogNavDevlog}</a
+      >
+      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)}
+        >{lc.devlogNavAbout}</a
+      >
+      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)}
+        >{lc.devlogNavContact}</a
+      >
+      <a href="/play" class="nav-cta" onclick={trackDevlogPlay}>{lc.devlogNavPlay}</a>
     </nav>
   </header>
 
   <main class="devlog-main">
     {#if activePost}
-      <nav class="breadcrumb" aria-label="Ruta de navegación">
-        <a href="/">Inicio</a>
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href={getLocalizedPath({ kind: 'landing' }, i18nState.locale)}>{lc.devlogNavHome}</a>
         <span>/</span>
-        <a href="/novedades">Novedades</a>
+        <a href={getLocalizedPath({ kind: 'devlog' }, i18nState.locale)}>{lc.devlogNavDevlog}</a>
         <span>/</span>
         <span>{activePost.category}</span>
       </nav>
@@ -60,7 +78,7 @@
           <span>·</span>
           <span>{activePost.author}</span>
           <span>·</span>
-          <span>{activePost.readingMinutes} min lectura</span>
+          <span>{interpolate(lc.devlogMinRead, { minutes: activePost.readingMinutes })}</span>
         </div>
         <p class="post-lead">{activePost.summary}</p>
 
@@ -83,17 +101,20 @@
 
         <div class="cta-banner">
           <div>
-            <strong>Prueba estos cambios en partida real</strong>
-            <p>Entra como invitado en 1 clic a práctica libre, 3v3 vs bots o salas P2P.</p>
+            <strong>{lc.devlogCtaTitle}</strong>
+            <p>{lc.devlogCtaDesc}</p>
           </div>
-          <a href="/play" class="cta-btn" onclick={trackDevlogPlay}>JUGAR AHORA</a>
+          <a href="/play" class="cta-btn" onclick={trackDevlogPlay}>{lc.devlogCtaBtn}</a>
         </div>
 
         <section class="more-posts">
-          <h2>Más artículos de ingeniería y parches</h2>
+          <h2>{lc.devlogMorePosts}</h2>
           <div class="post-grid">
             {#each posts.filter((p) => p.slug !== activePost.slug) as other (other.slug)}
-              <a href={`/novedades/${other.slug}`} class="post-card">
+              <a
+                href={getLocalizedPath({ kind: 'devlog', slug: other.slug }, i18nState.locale)}
+                class="post-card"
+              >
                 <span class="card-meta">{other.date} · {other.category}</span>
                 <h3>{other.title}</h3>
                 <p>{other.summary}</p>
@@ -103,32 +124,38 @@
         </section>
       </article>
     {:else}
-      <span class="badge">DEVLOG Y NOTAS DE PARCHE</span>
-      <h1>Novedades y Diario de Desarrollo de LegacyX-GO</h1>
-      <p class="post-lead">
-        Documentamos de forma abierta la arquitectura, el motor físico determinista a 60 Hz, el
-        netcode WebRTC P2P y cada actualización de rendimiento y jugabilidad de LegacyX-GO.
-      </p>
+      <span class="badge">{lc.devlogBadge}</span>
+      <h1>{lc.devlogHubTitle}</h1>
+      <p class="post-lead">{lc.devlogHubLead}</p>
 
       <div class="post-grid">
         {#each posts as post (post.slug)}
-          <a href={`/novedades/${post.slug}`} class="post-card">
+          <a
+            href={getLocalizedPath({ kind: 'devlog', slug: post.slug }, i18nState.locale)}
+            class="post-card"
+          >
             <span class="card-meta">{post.date} · {post.category} · {post.readingMinutes} min</span>
             <h2>{post.title}</h2>
             <p>{post.summary}</p>
-            <span class="read-more">Leer artículo →</span>
+            <span class="read-more">{lc.devlogReadMore}</span>
           </a>
         {/each}
       </div>
 
       <section class="guides-strip">
-        <h2>Guías técnicas recomendadas</h2>
+        <h2>{lc.devlogRecommendedGuides}</h2>
         <div class="strip-links">
-          <a href="/juegos-como-haxball">Juegos como HaxBall</a>
-          <a href="/guias/efecto-magnus">Efecto Magnus</a>
-          <a href="/guias/estrategia-y-posiciones">Estrategia 3v3</a>
-          <a href="/como-jugar">Controles completos</a>
-          <a href="/futbol-online-con-amigos">Salas con amigos</a>
+          <a href={getLocalizedPath({ kind: 'seo', slug: 'haxball' }, i18nState.locale)}
+            >LegacyX-GO vs HaxBall</a
+          >
+          <a href={getLocalizedPath({ kind: 'seo', slug: 'magnus' }, i18nState.locale)}>Magnus</a>
+          <a href={getLocalizedPath({ kind: 'seo', slug: 'tactics' }, i18nState.locale)}>3v3</a>
+          <a href={getLocalizedPath({ kind: 'seo', slug: 'howto' }, i18nState.locale)}
+            >{lc.devlogNavGuides}</a
+          >
+          <a href={getLocalizedPath({ kind: 'seo', slug: 'friends' }, i18nState.locale)}
+            >{lc.devlogNavPlay}</a
+          >
         </div>
       </section>
     {/if}
@@ -136,12 +163,18 @@
 
   <footer class="devlog-footer">
     <div class="footer-links">
-      <a href="/acerca-de">Acerca de</a>
-      <a href="/contacto">Contacto</a>
-      <a href="/legal/privacy">Privacidad</a>
-      <a href="/legal/terms">Términos</a>
-      <a href="/legal/cookies">Cookies</a>
-      <a href="/delete-account">Eliminar cuenta</a>
+      <a href={getLocalizedPath({ kind: 'trust', page: 'about' }, i18nState.locale)}
+        >{lc.devlogNavAbout}</a
+      >
+      <a href={getLocalizedPath({ kind: 'trust', page: 'contact' }, i18nState.locale)}
+        >{lc.devlogNavContact}</a
+      >
+      <a href={getLegalHref('privacy', i18nState.locale)}>{lc.documents[0]?.shortLabel}</a>
+      <a href={getLegalHref('terms', i18nState.locale)}>{lc.documents[1]?.shortLabel}</a>
+      <a href={getLegalHref('cookies', i18nState.locale)}>{lc.documents[3]?.shortLabel}</a>
+      <a href={getLocalizedPath({ kind: 'deleteAccount' }, i18nState.locale)}
+        >{lc.deletePageBrandTitle}</a
+      >
       {#each SOCIAL_LINKS as social (social.id)}
         {#if social.url}
           <a href={social.url} target="_blank" rel="noopener noreferrer">{social.label}</a>

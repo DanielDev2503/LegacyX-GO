@@ -110,6 +110,7 @@
           console.error('[App] Failed to load SeoGuidePage view:', err);
         });
     } else if (view === 'devlog' && !DevlogComp && !devlogLoad) {
+      void i18nState.loadNamespace('legal');
       devlogLoad = import('./ui/screens/DevlogPage.svelte')
         .then((m) => {
           DevlogComp = m.default;
@@ -128,6 +129,7 @@
           console.error('[App] Failed to load TrustPage view:', err);
         });
     } else if (view === 'legal' && !LegalPageComp && !legalLoad) {
+      void i18nState.loadNamespace('legal');
       legalLoad = import('./ui/screens/LegalPage.svelte')
         .then((m) => {
           LegalPageComp = m.default;
@@ -137,6 +139,7 @@
           console.error('[App] Failed to load LegalPage view:', err);
         });
     } else if (view === 'deleteAccount' && !DeleteAccountComp && !deleteLoad) {
+      void i18nState.loadNamespaces(['legal', 'errors']);
       deleteLoad = import('./ui/screens/DeleteAccountPage.svelte')
         .then((m) => {
           DeleteAccountComp = m.default;
@@ -289,31 +292,31 @@
     {#if SeoGuideComp}
       <SeoGuideComp slug={seoGuide.slug} locale={seoGuide.locale} />
     {:else}
-      <div class="route-loader"><span>Cargando...</span></div>
+      <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}
   {:else if appView === 'devlog'}
     {#if DevlogComp}
       <DevlogComp slug={devlogSlug} />
     {:else}
-      <div class="route-loader"><span>Cargando...</span></div>
+      <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}
   {:else if appView === 'trustPage'}
     {#if TrustPageComp}
       <TrustPageComp kind={trustPage.kind} locale={trustPage.locale} />
     {:else}
-      <div class="route-loader"><span>Cargando...</span></div>
+      <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}
   {:else if appView === 'legal'}
     {#if LegalPageComp}
       <LegalPageComp initialDoc={legalDoc} />
     {:else}
-      <div class="route-loader"><span>Cargando...</span></div>
+      <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}
   {:else if appView === 'deleteAccount'}
     {#if DeleteAccountComp}
       <DeleteAccountComp />
     {:else}
-      <div class="route-loader"><span>Cargando...</span></div>
+      <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}
   {:else if appView === 'publicProfile'}
     {#if PublicProfileComp}
@@ -346,7 +349,7 @@
     {#if NotFoundComp}
       <NotFoundComp pathname={currentPath} />
     {:else}
-      <div class="route-loader"><span>Cargando...</span></div>
+      <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}
   {:else if PlayShellComp}
     <PlayShellComp onNavigate={navigateTo} />

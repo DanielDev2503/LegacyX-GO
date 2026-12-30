@@ -7,6 +7,7 @@
   import { gameApp } from '../../net/GameApp.js';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import { resolveApiUrl } from '../../net/apiBase.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
   import {
     resolveAnalyticsPlatform,
     resolveRoomMode,
@@ -120,8 +121,7 @@
       };
 
       const script = document.createElement('script');
-      script.src =
-        'https://www.google.com/recaptcha/api.js?onload=__legacyxRecaptchaOnLoad&render=explicit&hl=es';
+      script.src = `https://www.google.com/recaptcha/api.js?onload=__legacyxRecaptchaOnLoad&render=explicit&hl=${i18nState.locale}`;
       script.async = true;
       script.defer = true;
       script.dataset.legacyxRecaptcha = 'true';
@@ -467,7 +467,7 @@
         <line x1="19" y1="12" x2="5" y2="12"></line>
         <polyline points="12 19 5 12 12 5"></polyline>
       </svg>
-      <span>Volver</span>
+      <span>{i18nState.lobby.back}</span>
     </button>
   </header>
 
@@ -476,9 +476,9 @@
       <div class="title-with-bar">
         <div class="accent-bar"></div>
         <div>
-          <h1 class="card-title">Ajustes de la sala</h1>
+          <h1 class="card-title">{i18nState.lobby.roomCreatorTitle}</h1>
           <p class="card-subtitle">
-            Define el tipo de sala, accesos, normativa de partido y terreno de juego
+            {i18nState.lobby.roomCreatorMode} · {i18nState.lobby.roomCreatorStadium}
           </p>
         </div>
       </div>

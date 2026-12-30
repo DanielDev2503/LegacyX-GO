@@ -3,7 +3,6 @@
  * Sólo metadatos de emparejamiento, chat, presencia y progresión: el tráfico de juego viaja por DataChannel binario.
  * Tipos planos sin DOM ni Node para que @legacyx/core siga siendo isomórfico y sin dependencias.
  */
-
 import type {
   ClubChatMessageRecord,
   DirectMessageRecord,
@@ -14,32 +13,26 @@ import type {
   UserPresenceRecord,
   UserPresenceStatus
 } from './DomainDtos.js';
-
 export type RoomCategory = 'casual' | 'ranked';
-
 export interface IceServerConfig {
   urls: string | string[];
   username?: string;
   credential?: string;
 }
-
 export interface SessionDescription {
   type: string;
   sdp?: string;
 }
-
 export interface IceCandidate {
   candidate?: string;
   sdpMid?: string | null;
   sdpMLineIndex?: number | null;
   usernameFragment?: string | null;
 }
-
 export interface SignalData {
   sdp?: SessionDescription;
   candidate?: IceCandidate;
 }
-
 export interface RoomConfigPayload {
   name?: string;
   maxPlayers?: number;
@@ -59,7 +52,6 @@ export interface RoomConfigPayload {
   playerCount?: number;
   currentPlayers?: number;
 }
-
 export interface RoomSummary {
   id: string;
   name: string;
@@ -76,7 +68,6 @@ export interface RoomSummary {
   hostPingMs?: number;
   hostReconnecting?: boolean;
 }
-
 export interface RankedParticipantStat {
   userId: string;
   team: 'red' | 'blue';
@@ -86,9 +77,7 @@ export interface RankedParticipantStat {
   isMvp: boolean;
   elo?: number;
 }
-
 export type SignalType = 'SIGNAL_OFFER' | 'SIGNAL_ANSWER' | 'SIGNAL_ICE_CANDIDATE';
-
 export type LegacySignalType =
   'OFFER' | 'offer' | 'ANSWER' | 'answer' | 'SIGNAL_ICE' | 'ICE_CANDIDATE' | 'ice_candidate';
 
@@ -583,6 +572,8 @@ export type ServerSignalMessage =
       type: 'ERROR' | 'error';
       code: string;
       message: string;
+      error_code?: string;
+      error_params?: Record<string, string | number>;
       retryAfterMs?: number;
     }
   | {
@@ -628,6 +619,8 @@ export type ServerSignalMessage =
       type: 'GLOBAL_CHAT_ERROR';
       code: string;
       error: string;
+      error_code?: string;
+      error_params?: Record<string, string | number>;
       retryAfterMs?: number;
     }
   | {
@@ -670,6 +663,8 @@ export type ServerSignalMessage =
   | {
       type: 'CLUB_CHAT_ERROR';
       error: string;
+      error_code?: string;
+      error_params?: Record<string, string | number>;
     }
   | {
       type: 'DM_MSG';
@@ -691,6 +686,8 @@ export type ServerSignalMessage =
   | {
       type: 'DM_ERROR';
       error: string;
+      error_code?: string;
+      error_params?: Record<string, string | number>;
     };
 
 export type ServerSignalEventType = ServerSignalMessage['type'];

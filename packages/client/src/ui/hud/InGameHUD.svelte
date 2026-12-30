@@ -15,16 +15,15 @@
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { getKitPatternCss } from '../utils/kitPatterns.js';
+  import { i18nState } from '../../i18n/locale.svelte.js';
   import {
     applyMentionCandidate,
     findActiveMentionToken,
     getMentionCandidates,
     segmentChatMentions
   } from '../utils/chatMentions.js';
-
   let recAuthWarning = $state<string | null>(null);
   let recAuthWarningTimer: ReturnType<typeof setTimeout> | null = null;
-
   let dbgRttMs = $state(0);
   let dbgJitterMs = $state(0);
   let dbgLossPct = $state(0);
@@ -34,7 +33,6 @@
   let dbgExtrapMs = $state(0);
   let dbgLocalSteps = $state(0);
   let dbgFrameTimeP99 = $state(0);
-
   $effect(() => {
     if (!gameUI.showNetDebug) return;
     const syncNetDebug = () => {
@@ -53,12 +51,10 @@
     const timer = setInterval(syncNetDebug, 250);
     return () => clearInterval(timer);
   });
-
   const remainingSeconds = $derived.by(() => {
     if (gameUI.timeLimit <= 0) return 999;
     return Math.max(0, gameUI.timeLimit * 60 - gameUI.matchTimerSeconds);
   });
-
   const isWarning30s = $derived(
     (gameUI.matchPhase === 1 || gameUI.matchPhase === 2) &&
       gameUI.timeLimit > 0 &&
@@ -66,19 +62,16 @@
       remainingSeconds <= 30 &&
       remainingSeconds > 0
   );
-
   const normalizedChatOpacity = $derived.by(() => {
     const raw = Number(gameUI.settings.chatOpacity ?? 0.95);
     const normalized = raw > 1 ? raw / 100 : raw;
     if (!Number.isFinite(normalized)) return 0.95;
     return Math.max(0.05, Math.min(1, normalized));
   });
-
   const slidingEvents = $derived(
     (gameUI as any).slidingEventQueue ??
       (gameUI.currentSlidingEvent ? [gameUI.currentSlidingEvent] : [])
   );
-
   let chatMessage = $state('');
   let chatCursor = $state(0);
   let mentionIndex = $state(0);
@@ -190,8 +183,12 @@
     Boolean(blueActiveKit?.outline === true || blueActiveKit?.hasOutline === true)
   );
 
-  const redTeamName = $derived(redActiveKit?.name || gameUI.redTeamKit?.name || 'ROJO');
-  const blueTeamName = $derived(blueActiveKit?.name || gameUI.blueTeamKit?.name || 'AZUL');
+  const redTeamName = $derived(
+    redActiveKit?.name || gameUI.redTeamKit?.name || i18nState.hud.teamRed
+  );
+  const blueTeamName = $derived(
+    blueActiveKit?.name || gameUI.blueTeamKit?.name || i18nState.hud.teamBlue
+  );
   const redTeamTag = $derived(redActiveKit?.tag || gameUI.redTeamKit?.tag || 'RED');
   const blueTeamTag = $derived(blueActiveKit?.tag || gameUI.blueTeamKit?.tag || 'BLUE');
 

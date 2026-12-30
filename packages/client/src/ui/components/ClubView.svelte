@@ -13,7 +13,7 @@
   import ClubRecruitmentPanel from './ClubRecruitmentPanel.svelte';
   import ClubDirectoryRow from './ClubDirectoryRow.svelte';
   import { sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
-
+  import { i18nState } from '../../i18n/locale.svelte.js';
   let searchQuery = $state('');
   let showCreateModal = $state(false);
   let subTab = $state<'overview' | 'explore' | 'leaderboard'>('overview');
@@ -22,7 +22,6 @@
   let confirmKickUserId = $state<string | null>(null);
   let confirmLeaveClub = $state(false);
   let clubConfirmTimer: ReturnType<typeof setTimeout> | null = null;
-
   function handleLeaveClick() {
     soundFX.playUIClick();
     if (!confirmLeaveClub) {
@@ -37,7 +36,6 @@
     confirmLeaveClub = false;
     void clubStore.leaveOrKickMember();
   }
-
   function handleKickClick(userId: string) {
     soundFX.playUIClick();
     if (confirmKickUserId !== userId) {
@@ -53,7 +51,6 @@
     expandedMemberId = null;
     void clubStore.leaveOrKickMember(userId);
   }
-
   // Create form
   let newName = $state('');
   let newAcronym = $state('');
@@ -63,11 +60,9 @@
   let newDescription = $state('');
   let formError = $state<string | null>(null);
   let isBusy = $state(false);
-
   // Announcement form
   let annTitle = $state('');
   let annContent = $state('');
-
   // Kit editor state derived from clubStore (shared KitEditor with cloud auto-save)
   const clubLocalKit = $derived.by((): TeamKitConfig => {
     const club = clubStore.myClub;
@@ -100,7 +95,6 @@
       tag: club.acronym
     };
   });
-
   const clubVisitorKit = $derived.by((): TeamKitConfig => {
     const club = clubStore.myClub;
     if (!club) {
@@ -132,7 +126,6 @@
       tag: club.acronym
     };
   });
-
   onMount(() => {
     void clubStore.loadClubState();
   });
@@ -250,7 +243,11 @@
             <span class="c-pos">#{i + 1}</span>
             <span class="c-acr" style:border-color={row.primary_color}>{row.acronym}</span>
             <strong class="c-name">{row.name}</strong>
-            <span class="c-meta">{row.member_count} miembros</span>
+            <span class="c-meta"
+              >{i18nState.formatTemplate(i18nState.lobby.clubMembers, {
+                count: row.member_count
+              })}</span
+            >
             <span class="c-elo">{row.club_elo} ELO</span>
           </div>
         {/each}
