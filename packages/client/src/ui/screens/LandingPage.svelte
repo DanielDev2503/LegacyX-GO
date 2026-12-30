@@ -26,8 +26,7 @@
 
   function scrollToAbout(event: MouseEvent): void {
     event.preventDefault();
-    if (typeof document === 'undefined') return;
-    document.getElementById('about')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document?.getElementById('about')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function handleLocalePick(loc: SupportedLocale): void {
@@ -35,7 +34,7 @@
     if (typeof window !== 'undefined' && typeof window.history?.pushState === 'function') {
       const target = getLocalizedPath({ kind: 'landing' }, loc);
       if (window.location.pathname !== target) {
-        window.history.pushState(null, '', target);
+        window.history.pushState(null, '', `${target}${window.location.search}`);
       }
     }
   }

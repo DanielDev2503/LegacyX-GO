@@ -868,6 +868,15 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION public.update_club_recruitment_mode(TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.join_open_club(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.submit_club_join_request(UUID, TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.review_club_join_request(UUID, BOOLEAN) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.create_club_invite_code(INTEGER, INTEGER) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.revoke_club_invite_code(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.redeem_club_invite_code(TEXT) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.record_player_referral(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+
 GRANT EXECUTE ON FUNCTION public.get_public_player_profile(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_club_profile(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_invite_preview(TEXT) TO anon, authenticated;

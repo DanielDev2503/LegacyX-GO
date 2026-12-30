@@ -1,4 +1,6 @@
 import { isPublicEntityRoute } from './publicRouteMetadata.js';
+import { buildReplaySeoMeta, LEGAL_ROUTE_META, type ReplayPreviewInfo } from './replaySeoMeta.js';
+export type { ReplayPreviewInfo };
 export const CANONICAL_ORIGIN = 'https://www.legacyxgo.com';
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-legacyxgo.png`;
 
@@ -323,39 +325,6 @@ function buildBlogPostingJsonLd(
   };
 }
 
-const LEGAL_ROUTE_META: Record<string, { title: string; description: string }> = {
-  '/legal': {
-    title: 'Centro Legal y Documentación — LegacyX-GO',
-    description:
-      'Consulta la documentación oficial de LegacyX-GO: Política de Privacidad, Condiciones del Servicio, Política de Cookies, Aviso Legal y Derechos de Usuario.'
-  },
-  '/legal/privacy': {
-    title: 'Política de Privacidad — LegacyX-GO',
-    description:
-      'Política de Privacidad de LegacyX-GO: modo invitado, uso mínimo de datos con Google OAuth, publicidad Google AdSense/AdMob, seguridad y eliminación de cuenta.'
-  },
-  '/legal/terms': {
-    title: 'Condiciones del Servicio — LegacyX-GO',
-    description:
-      'Términos y condiciones de uso de LegacyX-GO: reglas de juego limpio, salas P2P WebRTC, conducta comunitaria, cosméticos y propiedad intelectual.'
-  },
-  '/legal/cookies': {
-    title: 'Política de Cookies — LegacyX-GO',
-    description:
-      'Información sobre cookies técnicas, almacenamiento local de idioma/ajustes y cookies publicitarias de Google AdSense en LegacyX-GO, además de cómo gestionarlas.'
-  },
-  '/legal/legal': {
-    title: 'Aviso Legal y Titularidad — LegacyX-GO',
-    description:
-      'Aviso legal oficial de LegacyX-GO (https://www.legacyxgo.com): titularidad, propiedad intelectual, limitación de responsabilidad y canal oficial de notificaciones.'
-  },
-  '/legal/rights': {
-    title: 'Derechos de Usuario (ARCO y GDPR) — LegacyX-GO',
-    description:
-      'Ejerce tus derechos de acceso, rectificación, portabilidad y supresión total de datos personales en LegacyX-GO conforme a GDPR y normativas de tiendas móviles.'
-  }
-};
-
 function buildWebPageJsonLd(
   type: 'WebPage' | 'AboutPage' | 'ContactPage',
   url: string,
@@ -387,6 +356,7 @@ export function isKnownServerRoute(pathname: string): boolean {
   const clean = normalizePathname(pathname);
   if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
   if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean) || isPublicEntityRoute(clean)) return true;
+  if (/^\/replay\/[A-Za-z0-9_-]{3,64}$/.test(clean)) return true;
 
   const lower = clean.toLowerCase();
   if (
@@ -437,10 +407,21 @@ function escapeHtmlText(val: string): string {
 
 export function resolveRouteSeoMeta(
   pathname: string,
-  roomLookup?: (roomId: string) => RoomPreviewInfo | undefined
+  roomLookup?: (roomId: string) => RoomPreviewInfo | undefined,
+  replayLookup?: (replayId: string) => ReplayPreviewInfo | undefined
 ): RouteSeoMeta {
   const clean = normalizePathname(pathname);
   const lower = clean.toLowerCase();
+  const replayMatch = clean.match(/^\/replay\/([A-Za-z0-9_-]{3,64})$/);
+  if (replayMatch?.[1]) {
+    return buildReplaySeoMeta(
+      replayMatch[1],
+      replayLookup?.(replayMatch[1]),
+      CANONICAL_ORIGIN,
+      DEFAULT_OG_IMAGE,
+      baseVideoGameJsonLd
+    );
+  }
 
   // Dynamic room invite Open Graph
   const roomMatch = clean.match(/^\/room\/([A-Za-z0-9_-]+)$/);

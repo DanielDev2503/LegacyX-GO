@@ -21,6 +21,7 @@ import {
   type SupabaseHealthCheckResult
 } from './auth/AuthService.js';
 import { getPublicRecaptchaSiteKey } from './auth/RecaptchaService.js';
+import { tryHandleAuthAttributionRoutes } from './auth/profileAttribution.js';
 import {
   validateServerEnv,
   type EnvValidationIssue,
@@ -47,6 +48,12 @@ import {
   resolveMediaDir,
   serveMediaWithRange
 } from './http/mediaRoutes.js';
+import { buildAndroidAssetLinksPayload, tryHandleAssetLinksRequest } from './replays/assetLinks.js';
+import {
+  tryHandleReplayApiRoute,
+  tryRenderDynamicShareRouteHtml
+} from './replays/replayHttpHandlers.js';
+export { buildAndroidAssetLinksPayload };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -102,53 +109,9 @@ const gzipAsync = promisify(zlib.gzip);
 
 const MAX_STATIC_COMPRESSED_CACHE_ENTRIES = 150;
 const MAX_SSR_HTML_CACHE_ENTRIES = 128;
-const DYNAMIC_ROOM_ROUTE_RE = /^\/room\/[A-Za-z0-9_-]+$/;
 
-export class LruCache<K, V> {
-  private readonly map = new Map<K, V>();
-
-  constructor(private readonly maxEntries: number) {}
-
-  get size(): number {
-    return this.map.size;
-  }
-
-  get(key: K): V | undefined {
-    const value = this.map.get(key);
-    if (value === undefined) return undefined;
-    this.map.delete(key);
-    this.map.set(key, value);
-    return value;
-  }
-
-  set(key: K, value: V): void {
-    if (this.map.has(key)) {
-      this.map.delete(key);
-    } else if (this.map.size >= this.maxEntries) {
-      const oldestKey = this.map.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.map.delete(oldestKey);
-      }
-    }
-    this.map.set(key, value);
-  }
-
-  has(key: K): boolean {
-    return this.map.has(key);
-  }
-
-  delete(key: K): boolean {
-    return this.map.delete(key);
-  }
-
-  clear(): void {
-    this.map.clear();
-  }
-
-  keys(): IterableIterator<K> {
-    return this.map.keys();
-  }
-}
+import { LruCache } from './httpLruCache.js';
+export { LruCache };
 
 interface StaticCompressedEntry {
   br: Buffer;
@@ -843,6 +806,19 @@ export function createHttpServer(
         );
       }
 
+      if (
+        await tryHandleAssetLinksRequest(
+          parsedUrl.pathname,
+          req,
+          res,
+          normalizedDistPath,
+          applySecurityHeaders,
+          sendCompressed
+        )
+      ) {
+        return;
+      }
+
       if (req.method === 'OPTIONS' && parsedUrl.pathname.startsWith('/api/')) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
@@ -855,16 +831,15 @@ export function createHttpServer(
       // Endpoints de Cuentas, Verificación por 6 Dígitos, Roles y Leaderboard Competitivo
       if (parsedUrl.pathname.startsWith('/api/')) {
         try {
-          if (parsedUrl.pathname === '/api/auth/register' && req.method === 'POST') {
-            const body = asJsonRecord(await readJsonBody(req));
-            const result = await authService.register({
-              username: readStringField(body, 'username'),
-              email: readStringField(body, 'email'),
-              password: readStringField(body, 'password')
-            });
-            return sendJson(res, result.success ? 200 : 400, result);
-          }
-
+          const authAttrRes = await tryHandleAuthAttributionRoutes({
+            pathname: parsedUrl.pathname,
+            method: req.method,
+            req,
+            readBody: async () => asJsonRecord(await readJsonBody(req)),
+            readStringField,
+            authService
+          });
+          if (authAttrRes) return sendJson(res, authAttrRes.status, authAttrRes.payload);
           if (parsedUrl.pathname === '/api/auth/verify' && req.method === 'POST') {
             const body = asJsonRecord(await readJsonBody(req));
             const result = await authService.verifyCode({
@@ -1239,6 +1214,22 @@ export function createHttpServer(
             return sendJson(res, result.success ? 200 : 400, result);
           }
 
+          if (
+            await tryHandleReplayApiRoute(
+              parsedUrl.pathname,
+              req.method,
+              req,
+              res,
+              bearer,
+              activeAuthService,
+              readJsonBody,
+              asJsonRecord,
+              sendJson
+            )
+          ) {
+            return;
+          }
+
           if (parsedUrl.pathname === '/api/media/list' && req.method === 'GET') {
             const introDir = resolveMediaDir(distPath, 'video intro');
             const musicDir = resolveMediaDir(distPath, 'musica');
@@ -1403,32 +1394,37 @@ export function createHttpServer(
         ) {
           return;
         }
-        // Dynamic /room/:id routes depend on live room player counts, so bypass the static SSR cache
-        if (!isUnknownRoute && DYNAMIC_ROOM_ROUTE_RE.test(cleanPathname)) {
-          const routeMeta = resolveRouteSeoMeta(parsedUrl.pathname, (roomId) => {
-            const room = registry.getRoomById(roomId);
-            return room
-              ? {
-                  id: room.id,
-                  name: room.name,
-                  stadiumId: room.stadiumId,
-                  currentPlayers: room.currentPlayers,
-                  maxPlayers: room.maxPlayers,
-                  roomType: room.roomType
-                }
-              : undefined;
-          });
-          const injectedHead = injectRouteMetadata(indexData.content, routeMeta);
-          const ssrBodiesData = await loadSsrBodies(normalizedDistPath);
-          const injectedHtml = injectRouteBody(injectedHead, ssrBodiesData.bodies[routeKey]);
-          return await sendCompressed(
-            req,
-            res,
-            200,
-            headers,
-            Buffer.from(injectedHtml, 'utf8'),
-            ext
+        if (!isUnknownRoute) {
+          const dynamicHtml = await tryRenderDynamicShareRouteHtml(
+            cleanPathname,
+            parsedUrl.pathname,
+            indexData.content,
+            (await loadSsrBodies(normalizedDistPath)).bodies[routeKey],
+            activeAuthService,
+            (roomId) => {
+              const r = registry.getRoomById(roomId);
+              return r
+                ? {
+                    id: r.id,
+                    name: r.name,
+                    stadiumId: r.stadiumId,
+                    currentPlayers: r.currentPlayers,
+                    maxPlayers: r.maxPlayers,
+                    roomType: r.roomType
+                  }
+                : undefined;
+            }
           );
+          if (dynamicHtml) {
+            return await sendCompressed(
+              req,
+              res,
+              200,
+              headers,
+              Buffer.from(dynamicHtml, 'utf8'),
+              ext
+            );
+          }
         }
 
         if (isUnknownRoute) {

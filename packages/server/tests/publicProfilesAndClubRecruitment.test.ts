@@ -387,7 +387,7 @@ describe('Public profile, club, and invite pages + club recruitment APIs', () =>
   it('includes recruitment_mode, join requests, invite codes, referrals, and RPCs in SQL migration', () => {
     const migrationPath = path.resolve(
       __dirname,
-      '../../../supabase/migrations/20261231120000_public_profiles_club_recruitment_and_invites.sql'
+      '../../../supabase/migrations/20261231130000_public_profiles_club_recruitment_and_invites.sql'
     );
     const sql = fs.readFileSync(migrationPath, 'utf8');
     expect(sql).toContain('recruitment_mode');

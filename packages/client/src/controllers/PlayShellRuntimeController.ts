@@ -125,11 +125,24 @@ export function bindPlayMobileRuntime(): () => void {
         return;
       }
       const roomMatch =
-        /\/room\/([A-Za-z0-9_-]+)/i.exec(clean) || /[#?&]room=([A-Za-z0-9_-]+)/i.exec(clean);
+        /\/room\/([A-Za-z0-9_-]{3,64})(?:[/?#]|$)/i.exec(clean) ||
+        /[#?&]room=([A-Za-z0-9_-]{3,64})(?:[&#]|$)/i.exec(clean);
       if (roomMatch?.[1]) {
-        gameUI.pendingInviteRoomId = roomMatch[1];
+        const roomId = roomMatch[1].trim();
+        gameUI.pendingInviteRoomId = roomId;
+        gameUI.persistPendingInviteRoomId(roomId);
         const isLoggedAccount = Boolean(userProfile.isAuthenticated && !userProfile.isGuest);
-        if (isLoggedAccount) {
+        const hasActiveGuestSession = Boolean(
+          userProfile.isGuest &&
+          gameUI.nickname.trim().length > 0 &&
+          gameUI.currentScreen !== 'GATEKEEPER'
+        );
+        if (isLoggedAccount || hasActiveGuestSession) {
+          if (gameApp.currentRoomId && gameApp.currentRoomId !== roomId) {
+            gameApp.leaveCurrentRoom();
+          } else if (gameUI.currentScreen === 'IN_GAME' && !gameApp.currentRoomId) {
+            gameApp.teardownNetworkSession();
+          }
           gameUI.clearModalStack();
           gameUI.navigateTo('LOBBY');
         }

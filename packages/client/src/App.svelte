@@ -4,9 +4,16 @@
   import LandingPage from './ui/screens/LandingPage.svelte';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import { i18nState } from './i18n/locale.svelte.js';
-  import { initAnalytics, trackPageView } from './analytics/analytics.js';
+  import {
+    appendAttributionParamsToHref,
+    captureAttributionFromLocation,
+    initAnalytics,
+    initAnalyticsSync,
+    trackPageView
+  } from './analytics/analytics.js';
   import {
     resolveAppRoute,
+    resolveReplayIdFromPath,
     resolveSeoGuideFromPath,
     resolveDevlogSlugFromPath,
     resolveTrustPageFromPath,
@@ -23,6 +30,7 @@
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
+  const replayId = $derived(resolveReplayIdFromPath(currentPath));
   const legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
   const seoGuide = $derived(
     resolveSeoGuideFromPath(currentPath) ?? {
@@ -64,6 +72,10 @@
     code?: string;
     onNavigate?: (href: string) => void;
   }> | null>(null);
+  let PublicReplayComp = $state<Component<{
+    replayId: string;
+    onNavigate?: (href: string) => void;
+  }> | null>(null);
   let NotFoundComp = $state<Component<{ pathname?: string }> | null>(null);
 
   let playLoad: Promise<void> | null = null;
@@ -75,6 +87,7 @@
   let publicProfileLoad: Promise<void> | null = null;
   let publicClubLoad: Promise<void> | null = null;
   let publicInviteLoad: Promise<void> | null = null;
+  let replayLoad: Promise<void> | null = null;
   let notFoundLoad: Promise<void> | null = null;
 
   function ensureViewLoaded(view: AppView): void {
@@ -159,6 +172,15 @@
           publicInviteLoad = null;
           console.error('[App] Failed to load PublicInvitePage view:', err);
         });
+    } else if (view === 'replay' && !PublicReplayComp && !replayLoad) {
+      replayLoad = import('./ui/screens/PublicReplayPage.svelte')
+        .then((m) => {
+          PublicReplayComp = m.default;
+        })
+        .catch((err) => {
+          replayLoad = null;
+          console.error('[App] Failed to load PublicReplayPage view:', err);
+        });
     } else if (view === 'notFound' && !NotFoundComp && !notFoundLoad) {
       notFoundLoad = import('./ui/screens/NotFoundPage.svelte')
         .then((m) => {
@@ -197,12 +219,15 @@
 
   function navigateTo(href: string): void {
     if (typeof window === 'undefined') return;
-    window.history.pushState(null, '', href);
+    const nextHref = appendAttributionParamsToHref(href, window.location.search);
+    window.history.pushState(null, '', nextHref);
     syncRoute(false);
     window.scrollTo?.(0, 0);
   }
 
   if (typeof window !== 'undefined') {
+    captureAttributionFromLocation();
+    initAnalyticsSync();
     syncRoute(false);
   }
 
@@ -307,6 +332,15 @@
       <PublicInviteComp code={publicInviteCode} onNavigate={navigateTo} />
     {:else}
       <div class="route-loader"><span>Cargando invitación...</span></div>
+    {/if}
+  {:else if appView === 'replay'}
+    {#if PublicReplayComp}
+      <PublicReplayComp replayId={replayId ?? ''} onNavigate={navigateTo} />
+    {:else}
+      <div class="route-loader is-game" aria-label="Cargando repetición">
+        <img src="/icons/logo-72.webp" alt="LegacyX-GO" width="56" height="56" />
+        <span class="loader-text">Cargando repetición...</span>
+      </div>
     {/if}
   {:else if appView === 'notFound'}
     {#if NotFoundComp}

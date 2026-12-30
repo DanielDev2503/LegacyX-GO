@@ -35,3 +35,4 @@ export * from './supabase/postgrest.js';
 export * from './economy/progression.js';
 export * from './economy/catalog.js';
 export * from './economy/sqlCodegen.js';
+export * from './analytics/attribution.js';
