@@ -3,8 +3,8 @@
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
-  import { tooltip } from '../actions/tooltip.js';
   import { gameApp } from '../../net/GameApp.js';
+  import InfoTooltipButton from '../components/InfoTooltipButton.svelte';
   import StadiumPreviewCanvas from '../components/StadiumPreviewCanvas.svelte';
   import ToggleSwitch from '../components/ToggleSwitch.svelte';
   import { resolveApiUrl } from '../../net/apiBase.js';
@@ -799,25 +799,10 @@
                   </svg>
                   <span>Mostrar en lista pública</span>
                 </label>
-                <div
-                  class="info-tooltip-wrapper"
-                  tabindex="0"
-                  role="button"
-                  aria-label="Información sobre visibilidad en lista pública"
-                  use:tooltip={'Si se desactiva, la sala no aparecerá en la lista pública y solo se podrá acceder por su ID.'}
-                >
-                  <svg
-                    class="info-help-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="16" x2="12" y2="12"></line>
-                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                  </svg>
-                </div>
+                <InfoTooltipButton
+                  ariaLabel="Información sobre visibilidad en lista pública"
+                  text="Si se desactiva, la sala no aparecerá en la lista pública y solo se podrá acceder por su ID."
+                />
               </div>
               <ToggleSwitch
                 id="rc-public-toggle"
@@ -1348,12 +1333,6 @@
     gap: 6px;
   }
 
-  .info-help-icon {
-    width: 14px;
-    height: 14px;
-    color: #67e8f9;
-  }
-
   .stepper-box {
     display: flex;
     align-items: center;
@@ -1429,6 +1408,8 @@
 
   .rule-select {
     flex: 1;
+    height: 100%;
+    min-height: 24px;
     background: #09101c;
     border: none;
     color: #ffffff;
@@ -1633,7 +1614,7 @@
 
   .param-sub {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     font-weight: 600;
   }
 

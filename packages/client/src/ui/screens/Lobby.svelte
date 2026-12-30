@@ -29,6 +29,7 @@
   import SocialDrawer from '../components/SocialDrawer.svelte';
   import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
+  import StatusBanner from '../components/StatusBanner.svelte';
   import GuestUpgradeModal, {
     type GuestUpgradeContext
   } from '../components/GuestUpgradeModal.svelte';
@@ -48,6 +49,7 @@
   } from '../../analytics/analytics.js';
   let passwordInput = $state('');
   let passwordError = $state('');
+  let pwErrNonce = $state(0);
   let isAutoJoiningInvite = $state(false);
   let pendingRankedInviteRoomId = $state<string | null>(null);
   let searchDraft = $state(gameUI.roomFilterQuery || '');
@@ -293,6 +295,7 @@
       gameUI.closeModal();
     } else {
       passwordError = gameApp.lastJoinError || 'Contraseña incorrecta.';
+      pwErrNonce += 1;
     }
   }
 
@@ -755,7 +758,7 @@
         />
 
         {#if passwordError}
-          <p class="error-msg">{passwordError}</p>
+          <StatusBanner message={passwordError} tone="alert" class="error-msg" nonce={pwErrNonce} />
         {/if}
 
         <div class="modal-actions">
@@ -857,14 +860,13 @@
     font-size: 0.8rem;
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   }
-
   .err-actions {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-
   .err-login-btn {
+    min-height: 24px;
     padding: 5px 10px;
     border-radius: 7px;
     border: 1px solid #ffd700;
@@ -876,15 +878,15 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-
   .err-dismiss-btn {
+    min-width: 24px;
+    min-height: 24px;
     background: none;
     border: none;
     color: #fecaca;
     cursor: pointer;
     font-size: 0.9rem;
   }
-
   .hub-stage {
     position: relative;
     z-index: 2;
@@ -957,11 +959,10 @@
     display: inline-flex;
     align-items: center;
   }
-
   .room-search-ico {
     position: absolute;
     left: 9px;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     display: inline-flex;
     pointer-events: none;
   }
@@ -1019,8 +1020,8 @@
       display: inline-flex;
     }
   }
-
   .rf-chip {
+    min-height: 24px;
     padding: 4px 10px;
     border-radius: 999px;
     border: 1px solid rgba(148, 163, 184, 0.24);
@@ -1469,7 +1470,7 @@
     outline-offset: var(--focus-ring-offset, 2px);
     box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
-  .error-msg {
+  .password-modal-card :global(.error-msg) {
     margin: 0;
     font-size: 0.78rem;
     color: #fca5a5;

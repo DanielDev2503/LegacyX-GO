@@ -1482,7 +1482,7 @@
   .info-help-icon {
     width: 0.825rem;
     height: 0.825rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     transition:
       color 0.15s ease,
       filter 0.15s ease;
@@ -1556,7 +1556,7 @@
 
   .unit-tag {
     font-size: 0.65rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     font-weight: 600;
     margin-right: 0.15rem;
   }
@@ -1576,7 +1576,7 @@
     justify-content: center;
     background: transparent;
     border: none;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     font-size: 0.52rem;
     line-height: 1;
     padding: 1px 2px;
@@ -1750,7 +1750,7 @@
 
   .toggle-sub {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .switch-capsule {

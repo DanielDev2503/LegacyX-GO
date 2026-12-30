@@ -1197,7 +1197,7 @@
   .divider-text {
     font-family: 'JetBrains Mono', monospace;
     font-size: 9.5px;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     letter-spacing: 0.08em;
   }
 
@@ -1560,11 +1560,12 @@
     border: 1px solid rgba(0, 229, 255, 0.28);
     border-radius: 6px;
     padding: 2px;
-    gap: 2px;
+    gap: 4px;
   }
 
   .mode-tab-btn {
-    padding: 3px 8px;
+    min-height: 24px;
+    padding: 4px 10px;
     border: none;
     border-radius: 4px;
     background: transparent;

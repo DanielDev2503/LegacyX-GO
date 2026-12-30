@@ -1887,7 +1887,7 @@
   }
 
   .quota-type {
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     font-size: 0.72rem;
   }
 
@@ -2009,7 +2009,7 @@
   }
 
   .score-sep {
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .action-icon-group {
