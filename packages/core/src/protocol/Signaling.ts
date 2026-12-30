@@ -1,8 +1,4 @@
-/**
- * Contrato JSON de señalización (WebSocket) compartido entre @legacyx/server y @legacyx/client.
- * Sólo metadatos de emparejamiento, chat, presencia y progresión: el tráfico de juego viaja por DataChannel binario.
- * Tipos planos sin DOM ni Node para que @legacyx/core siga siendo isomórfico y sin dependencias.
- */
+/** Contrato JSON de señalización (WebSocket) compartido entre @legacyx/server y @legacyx/client. */
 import type {
   ClubChatMessageRecord,
   DirectMessageRecord,
@@ -13,6 +9,11 @@ import type {
   UserPresenceRecord,
   UserPresenceStatus
 } from './DomainDtos.js';
+import {
+  RELAY_CLIENT_SIGNAL_TYPES,
+  type RelayClientSignalMessage,
+  type RelayServerSignalMessage
+} from './RelayFrame.js';
 export type RoomCategory = 'casual' | 'ranked';
 export interface IceServerConfig {
   urls: string | string[];
@@ -88,11 +89,7 @@ export interface ClientSignalEnvelopeBase {
   accessToken?: string;
 }
 
-/**
- * Discriminated union of all inbound client -> server WebSocket signaling messages.
- * Includes canonical uppercase event types and explicitly typed deprecated lowercase aliases
- * for backward compatibility with older deployed web/Capacitor clients.
- */
+/** Discriminated union of all inbound client -> server WebSocket signaling messages. */
 export type ClientSignalMessage =
   | (ClientSignalEnvelopeBase & { type: 'GET_ICE_CONFIG' | 'REQUEST_ICE_CONFIG' })
   | (ClientSignalEnvelopeBase & {
@@ -300,7 +297,8 @@ export type ClientSignalMessage =
       type: 'DM_HISTORY_REQ';
       peerUserId: string;
     })
-  | (ClientSignalEnvelopeBase & { type: 'DM_CONVERSATIONS_REQ' });
+  | (ClientSignalEnvelopeBase & { type: 'DM_CONVERSATIONS_REQ' })
+  | RelayClientSignalMessage<ClientSignalEnvelopeBase>;
 
 /**
  * Normalized inbound client message whose `type` has been uppercased by the server router.
@@ -368,7 +366,8 @@ const KNOWN_NORMALIZED_CLIENT_TYPES: ReadonlySet<string> = new Set<NormalizedCli
   'CLUB_CHAT_SEND',
   'DM_SEND',
   'DM_HISTORY_REQ',
-  'DM_CONVERSATIONS_REQ'
+  'DM_CONVERSATIONS_REQ',
+  ...RELAY_CLIENT_SIGNAL_TYPES
 ]);
 
 /**
@@ -688,7 +687,8 @@ export type ServerSignalMessage =
       error: string;
       error_code?: string;
       error_params?: Record<string, string | number>;
-    };
+    }
+  | RelayServerSignalMessage;
 
 export type ServerSignalEventType = ServerSignalMessage['type'];
 export type ServerSignalPayload<T extends ServerSignalEventType> = Extract<

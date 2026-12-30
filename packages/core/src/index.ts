@@ -27,6 +27,7 @@ export * from './game/GameConfig.js';
 export * from './protocol/DomainDtos.js';
 export * from './protocol/ErrorCodes.js';
 export * from './protocol/Signaling.js';
+export * from './protocol/RelayFrame.js';
 export type * from './protocol/HttpApi.js';
 export type * from './protocol/ControlMessages.js';
 export * from './protocol/JitterBuffer.js';

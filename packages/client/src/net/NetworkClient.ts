@@ -5,42 +5,30 @@ import {
   type PlayerPosition
 } from '@legacyx/core';
 import { PeerConnection, type IceRouteLabel } from './PeerConnection';
+import {
+  buildClientHelloPayload,
+  IceFallbackController,
+  WebSocketRelayTransport,
+  type ClientProfileOptions,
+  type PeerTransport
+} from './PeerTransport';
 import { SignalingClient } from './SignalingClient';
 import { NetworkImpairmentSimulator } from './NetworkImpairmentSimulator';
 import type { PlayerInfo } from './NetworkHost';
 import { gameUI } from '../ui/state/gameUI.svelte.js';
 
-export interface ClientProfileOptions {
-  userId?: string | null;
-  isGuest?: boolean;
-  elo?: number;
-  avatar?: string;
-  avatarType?: string;
-  avatarUrl?: string | null;
-  avatarPresetId?: string;
-  frameId?: string;
-  tagId?: string | null;
-  level?: number;
-  prestige?: number;
-  countryCode?: string;
-  turboSkinId?: string;
-  magnusSkinId?: string;
-  goalExplosionId?: string;
-  goalExplosionPhysics?: 'radial_push' | 'black_hole' | 'seismic_pulse';
-  kit?: any;
-  localKit?: any;
-  visitorKit?: any;
-}
+export type { ClientProfileOptions };
 
 export class NetworkClient {
   private signaling: SignalingClient;
-  private peer: PeerConnection | null = null;
+  private peer: PeerTransport | null = null;
   private hostPeerId: string = '';
   private iceServers: RTCIceServer[] = [];
   private profile: ClientProfileOptions;
   private helloSent: boolean = false;
   private isDisconnecting: boolean = false;
   private roomClosedNotified: boolean = false;
+  private readonly iceFallback: IceFallbackController;
 
   private boundOnWelcome!: (msg: any) => void;
   private boundOnJoinSuccess!: (msg: any) => void;
@@ -60,6 +48,8 @@ export class NetworkClient {
   private handshakeWaiters: Array<(ok: boolean) => void> = [];
   private static readonly HANDSHAKE_RETRY_MS = 5000;
   private static readonly MAX_HANDSHAKE_RETRIES = 3;
+  private static readonly ICE_ATTEMPT_TIMEOUT_MS = 3500;
+  private static readonly MAX_ICE_ATTEMPTS_BEFORE_RELAY = 2;
 
   public roomId: string = '';
   public roomName: string = '';
@@ -68,32 +58,23 @@ export class NetworkClient {
   public teamsLocked: boolean = false;
   public latestSnapshot: GameStateSnapshot | null = null;
   public activeGoalScorerId: number | null = null;
-  private readonly scratchSnapshotA: GameStateSnapshot = {
-    tick: 0,
-    phase: MatchPhase.STOP,
-    matchTimer: 0,
-    redScore: 0,
-    blueScore: 0,
-    soundMask: 0,
-    kickoffActive: false,
-    isGoldenGoal: false,
-    isNeutralKickoff: true,
-    kickoffPossessingTeam: 'red',
-    discs: []
-  };
-  private readonly scratchSnapshotB: GameStateSnapshot = {
-    tick: 0,
-    phase: MatchPhase.STOP,
-    matchTimer: 0,
-    redScore: 0,
-    blueScore: 0,
-    soundMask: 0,
-    kickoffActive: false,
-    isGoldenGoal: false,
-    isNeutralKickoff: true,
-    kickoffPossessingTeam: 'red',
-    discs: []
-  };
+  private static createScratchSnapshot(): GameStateSnapshot {
+    return {
+      tick: 0,
+      phase: MatchPhase.STOP,
+      matchTimer: 0,
+      redScore: 0,
+      blueScore: 0,
+      soundMask: 0,
+      kickoffActive: false,
+      isGoldenGoal: false,
+      isNeutralKickoff: true,
+      kickoffPossessingTeam: 'red',
+      discs: []
+    };
+  }
+  private readonly scratchSnapshotA = NetworkClient.createScratchSnapshot();
+  private readonly scratchSnapshotB = NetworkClient.createScratchSnapshot();
   private scratchDecodedSnapshot: GameStateSnapshot = this.scratchSnapshotA;
   private scratchPublishedSnapshot: GameStateSnapshot = this.scratchSnapshotB;
 
@@ -158,33 +139,20 @@ export class NetworkClient {
   private nickname: string;
   private number: number;
   // Ring buffer Zero-GC de los últimos 4 inputs sin confirmar para redundancia 4x (OP_INPUT_BUNDLE, 38 bytes)
-  private readonly inputHistory: Array<{
-    sequence: number;
-    tick: number;
-    inputMask: number;
-    aimAngle: number | null;
-    aimThrottle: number;
-  }> = [
-    { sequence: 0, tick: 0, inputMask: 0, aimAngle: null, aimThrottle: 0 },
-    { sequence: 0, tick: 0, inputMask: 0, aimAngle: null, aimThrottle: 0 },
-    { sequence: 0, tick: 0, inputMask: 0, aimAngle: null, aimThrottle: 0 },
-    { sequence: 0, tick: 0, inputMask: 0, aimAngle: null, aimThrottle: 0 }
-  ];
+  private readonly inputHistory = Array.from({ length: 4 }, () => ({
+    sequence: 0,
+    tick: 0,
+    inputMask: 0,
+    aimAngle: null as number | null,
+    aimThrottle: 0
+  }));
   private inputHistoryCount: number = 0;
-  private readonly reusableBundleBuffers: [ArrayBuffer, ArrayBuffer, ArrayBuffer, ArrayBuffer] = [
-    new ArrayBuffer(
-      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE
-    ),
-    new ArrayBuffer(
-      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 2
-    ),
-    new ArrayBuffer(
-      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 3
-    ),
-    new ArrayBuffer(
-      BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * 4
-    )
-  ];
+  private readonly reusableBundleBuffers = [1, 2, 3, 4].map(
+    (n) =>
+      new ArrayBuffer(
+        BinaryProtocol.INPUT_BUNDLE_HEADER_SIZE + BinaryProtocol.INPUT_BUNDLE_ENTRY_SIZE * n
+      )
+  ) as [ArrayBuffer, ArrayBuffer, ArrayBuffer, ArrayBuffer];
   private pingIntervalId: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -197,6 +165,21 @@ export class NetworkClient {
     this.nickname = nickname;
     this.number = number;
     this.profile = profile;
+    this.iceFallback = new IceFallbackController(
+      NetworkClient.ICE_ATTEMPT_TIMEOUT_MS,
+      NetworkClient.MAX_ICE_ATTEMPTS_BEFORE_RELAY,
+      {
+        isActive: () =>
+          !this.initialHandshakeConfirmed &&
+          !this.isDisconnecting &&
+          Boolean(this.peer) &&
+          !this.peer!.areChannelsOpen(),
+        restartIce: () => {
+          if (this.peer instanceof PeerConnection) void this.peer.executeIceRestart();
+        },
+        activateRelay: () => this.fallbackToWebSocketRelay()
+      }
+    );
     this.setupSignalingListeners();
   }
 
@@ -251,6 +234,36 @@ export class NetworkClient {
     }
   }
 
+  private fallbackToWebSocketRelay(): void {
+    if (this.isDisconnecting || !this.hostPeerId) return;
+    this.iceFallback.clearTimer();
+    const prev = this.peer;
+    this.peer = null;
+    prev?.close();
+    this.iceRoute = 'Relay (WS)';
+    const relay = new WebSocketRelayTransport({
+      peerId: this.hostPeerId,
+      roomId: this.roomId,
+      signaling: this.signaling,
+      isHost: false,
+      onReliableMessage: (msg: unknown) =>
+        this.handleReliableMessage(msg as Record<string, unknown>),
+      onUnreliableSnapshot: (buffer: ArrayBuffer) => this.handleIncomingSnapshotBuffer(buffer),
+      onUnreliableOpen: () => this.sendPingProbe(),
+      onConnected: () => {
+        if (!this.helloSent) this.startAtomicHandshake();
+        this.startPingProbe();
+      },
+      onDisconnected: () => this.handleTransportDisconnected()
+    });
+    relay.onStatsUpdated = (stats) => {
+      this.webrtcRttMs = stats.rttMs;
+      this.iceRoute = stats.iceRoute;
+    };
+    this.peer = relay;
+    relay.initiate();
+  }
+
   private startAtomicHandshake(): void {
     if (this.initialHandshakeConfirmed || this.isDisconnecting || !this.peer) return;
     if (!this.peer.areChannelsOpen()) return;
@@ -272,7 +285,9 @@ export class NetworkClient {
       }
       this.handshakeAttempts++;
       if (!this.peer.areChannelsOpen()) {
-        void this.peer.executeIceRestart();
+        if (this.peer instanceof PeerConnection) {
+          void this.peer.executeIceRestart();
+        }
       } else {
         this.sendClientHello();
       }
@@ -288,31 +303,7 @@ export class NetworkClient {
 
   private sendClientHello(): void {
     if (!this.peer) return;
-    this.peer.sendReliable({
-      type: 'CLIENT_HELLO',
-      name: this.nickname,
-      nickname: this.nickname,
-      userId: this.profile.userId ?? null,
-      isGuest: this.profile.isGuest ?? true,
-      elo: this.profile.elo,
-      number: this.number,
-      avatar: this.profile.avatar,
-      avatarType: this.profile.avatarType,
-      avatarUrl: this.profile.avatarUrl ?? null,
-      avatarPresetId: this.profile.avatarPresetId ?? 'preset_cyber_01',
-      frameId: this.profile.frameId ?? 'frame_default',
-      tagId: this.profile.tagId ?? null,
-      level: this.profile.level ?? 1,
-      prestige: this.profile.prestige ?? 0,
-      countryCode: this.profile.countryCode,
-      turboSkinId: this.profile.turboSkinId ?? 'turbo_classic',
-      magnusSkinId: this.profile.magnusSkinId ?? 'magnus_cyan',
-      goalExplosionId: this.profile.goalExplosionId ?? 'explosion_cyber_wave',
-      goalExplosionPhysics: this.profile.goalExplosionPhysics ?? 'radial_push',
-      kit: this.profile.kit,
-      localKit: this.profile.localKit,
-      visitorKit: this.profile.visitorKit
-    });
+    this.peer.sendReliable(buildClientHelloPayload(this.nickname, this.number, this.profile));
   }
 
   private setupSignalingListeners(): void {
@@ -358,15 +349,15 @@ export class NetworkClient {
       // Garantiza orden estricto y espera iceConfigReady ANTES de instanciar RTCPeerConnection
       this.signalQueue = this.signalQueue
         .then(async () => {
-          if (this.isDisconnecting) return;
+          if (this.isDisconnecting || this.iceFallback.usingRelay) return;
           if (!this.peer) {
             await this.signaling.whenIceReady();
-            if (this.isDisconnecting) return;
+            if (this.isDisconnecting || this.iceFallback.usingRelay) return;
             if (!this.peer) {
               this.initPeerConnection();
             }
           }
-          if (this.peer) {
+          if (this.peer instanceof PeerConnection) {
             await this.peer.handleSignal(msg.data ?? msg);
           }
         })
@@ -438,31 +429,31 @@ export class NetworkClient {
       }
     };
 
-    this.signaling.on('WELCOME', this.boundOnWelcome);
-    this.signaling.on('JOIN_SUCCESS', this.boundOnJoinSuccess);
-    this.signaling.on('SIGNAL', this.boundOnSignal);
-    this.signaling.on('PEER_LEFT', this.boundOnPeerLeft);
-    this.signaling.on('ROOM_CLOSED', this.boundOnRoomClosed);
-    this.signaling.on('room_closed', this.boundOnRoomClosed);
-    this.signaling.on('ROOM_CLOSED_NOTICE', this.boundOnRoomClosedNotice);
-    this.signaling.on('HOST_DISCONNECT', this.boundOnHostDisconnect);
-    this.signaling.on('HOST_RECONNECTING', this.boundOnHostReconnecting);
-    this.signaling.on('HOST_RECONNECTED', this.boundOnHostReconnected);
-    this.signaling.on('ROOM_MODERATION_NOTICE', this.boundOnModerationNotice);
+    this.toggleSignalingListeners(true);
+  }
+
+  private toggleSignalingListeners(attach: boolean): void {
+    const bindings = [
+      ['WELCOME', this.boundOnWelcome],
+      ['JOIN_SUCCESS', this.boundOnJoinSuccess],
+      ['SIGNAL', this.boundOnSignal],
+      ['PEER_LEFT', this.boundOnPeerLeft],
+      ['ROOM_CLOSED', this.boundOnRoomClosed],
+      ['room_closed', this.boundOnRoomClosed],
+      ['ROOM_CLOSED_NOTICE', this.boundOnRoomClosedNotice],
+      ['HOST_DISCONNECT', this.boundOnHostDisconnect],
+      ['HOST_RECONNECTING', this.boundOnHostReconnecting],
+      ['HOST_RECONNECTED', this.boundOnHostReconnected],
+      ['ROOM_MODERATION_NOTICE', this.boundOnModerationNotice]
+    ] as const;
+    for (const [ev, handler] of bindings) {
+      if (attach) this.signaling.on(ev, handler);
+      else this.signaling.off(ev, handler);
+    }
   }
 
   private cleanupSignalingListeners(): void {
-    this.signaling.off('WELCOME', this.boundOnWelcome);
-    this.signaling.off('JOIN_SUCCESS', this.boundOnJoinSuccess);
-    this.signaling.off('SIGNAL', this.boundOnSignal);
-    this.signaling.off('PEER_LEFT', this.boundOnPeerLeft);
-    this.signaling.off('ROOM_CLOSED', this.boundOnRoomClosed);
-    this.signaling.off('room_closed', this.boundOnRoomClosed);
-    this.signaling.off('ROOM_CLOSED_NOTICE', this.boundOnRoomClosedNotice);
-    this.signaling.off('HOST_DISCONNECT', this.boundOnHostDisconnect);
-    this.signaling.off('HOST_RECONNECTING', this.boundOnHostReconnecting);
-    this.signaling.off('HOST_RECONNECTED', this.boundOnHostReconnected);
-    this.signaling.off('ROOM_MODERATION_NOTICE', this.boundOnModerationNotice);
+    this.toggleSignalingListeners(false);
   }
 
   private notifyRoomClosed(
@@ -476,9 +467,37 @@ export class NetworkClient {
     this.disconnect();
   }
 
+  private handleIncomingSnapshotBuffer(buffer: ArrayBuffer): void {
+    if (this.downlinkImpairment) {
+      this.downlinkImpairment.send(buffer, performance.now(), (delayedBuf, arrivedAtMs) => {
+        if (delayedBuf instanceof ArrayBuffer) {
+          this.processIncomingSnapshot(delayedBuf, arrivedAtMs);
+        }
+      });
+      return;
+    }
+    this.processIncomingSnapshot(buffer, performance.now());
+  }
+
+  private handleTransportDisconnected(): void {
+    if (
+      !this.isDisconnecting &&
+      !this.roomClosedNotified &&
+      (this.localPlayerId !== null || Boolean(this.hostPeerId))
+    ) {
+      this.notifyRoomClosed(
+        'closed',
+        'Se ha perdido la conexión con el anfitrión o la sala ha sido cerrada.'
+      );
+      return;
+    }
+    this.onDisconnected?.();
+  }
+
   private initPeerConnection(): void {
     if (this.peer) return;
     this.helloSent = false;
+    this.iceFallback.reset();
     this.inputHistoryCount = 0;
     this.highestSnapshotTick = -1;
     this.lastSnapshotPhase = null;
@@ -497,45 +516,24 @@ export class NetworkClient {
       isInitiator: false,
       iceServers: this.iceServers.length > 0 ? this.iceServers : undefined,
       signalingClient: this.signaling,
-      onSignal: (data) => {
-        this.signaling.sendSignal(this.hostPeerId, data);
-      },
-      onReliableMessage: (msg: unknown) => {
-        this.handleReliableMessage(msg as Record<string, unknown>);
-      },
-      onUnreliableSnapshot: (buffer: ArrayBuffer) => {
-        if (this.downlinkImpairment) {
-          this.downlinkImpairment.send(buffer, performance.now(), (delayedBuf, arrivedAtMs) => {
-            if (delayedBuf instanceof ArrayBuffer) {
-              this.processIncomingSnapshot(delayedBuf, arrivedAtMs);
-            }
-          });
-          return;
-        }
-        this.processIncomingSnapshot(buffer, performance.now());
-      },
-      onUnreliableOpen: () => {
-        this.sendPingProbe();
-      },
+      onSignal: (data) => this.signaling.sendSignal(this.hostPeerId, data),
+      onReliableMessage: (msg: unknown) =>
+        this.handleReliableMessage(msg as Record<string, unknown>),
+      onUnreliableSnapshot: (buffer: ArrayBuffer) => this.handleIncomingSnapshotBuffer(buffer),
+      onUnreliableOpen: () => this.sendPingProbe(),
       onConnected: () => {
-        if (!this.helloSent) {
-          this.startAtomicHandshake();
-        }
+        this.iceFallback.clearTimer();
+        if (!this.helloSent) this.startAtomicHandshake();
         this.startPingProbe();
       },
       onDisconnected: () => {
-        if (
-          !this.isDisconnecting &&
-          !this.roomClosedNotified &&
-          (this.localPlayerId !== null || Boolean(this.hostPeerId))
-        ) {
-          this.notifyRoomClosed(
-            'closed',
-            'Se ha perdido la conexión con el anfitrión o la sala ha sido cerrada.'
-          );
+        const canRetry =
+          !this.initialHandshakeConfirmed && !this.iceFallback.usingRelay && !this.isDisconnecting;
+        if (canRetry && !this.roomClosedNotified && this.signaling.isOpen()) {
+          this.iceFallback.onAttemptFailed();
           return;
         }
-        this.onDisconnected?.();
+        this.handleTransportDisconnected();
       }
     });
     this.peer.onStatsUpdated = (stats) => {
@@ -545,6 +543,7 @@ export class NetworkClient {
         gameUI.recordTelemetrySample(stats.rttMs, gameUI.fps);
       }
     };
+    this.iceFallback.scheduleCheck();
   }
 
   private processIncomingSnapshot(buffer: ArrayBuffer, _receivedAtMs: number): void {
@@ -1101,6 +1100,7 @@ export class NetworkClient {
     }
     this.uplinkImpairment = null;
     this.downlinkImpairment = null;
+    this.iceFallback.clearTimer();
     this.resolveHandshakeWaiters(false);
     this.stopPingProbe();
     this.highestSnapshotTick = -1;

@@ -7,7 +7,10 @@ import {
   type PlayerPosition
 } from '@legacyx/core';
 import { PeerConnection, SCTP_BACKPRESSURE_LIMIT_BYTES } from './PeerConnection';
+import { WebSocketRelayTransport, type PeerTransport, type PlayerInfo } from './PeerTransport';
 import { SignalingClient } from './SignalingClient';
+
+export type { PlayerInfo };
 
 /** Valida si un peer está autorizado a cambiar de equipo a `targetPlayerId`. */
 export function canChangeTeam(
@@ -34,49 +37,13 @@ interface LatestRemoteInputSlot {
   hasReceived: boolean;
 }
 
-export interface PlayerInfo {
-  id: number;
-  peerId: string;
-  userId?: string | null;
-  isGuest?: boolean;
-  elo?: number;
-  nickname: string;
-  name?: string;
-  team: 'red' | 'blue' | 'spectator';
-  position?: PlayerPosition;
-  teamOrder?: number;
-  number: number;
-  isAdmin: boolean;
-  isHost?: boolean;
-  avatar?: string;
-  avatarType?: 'letters' | 'emoji' | string;
-  avatarUrl?: string | null;
-  avatarPresetId?: string;
-  frameId?: string;
-  tagId?: string | null;
-  level?: number;
-  prestige?: number;
-  countryCode?: string;
-  turboSkinId?: string;
-  magnusSkinId?: string;
-  goalExplosionId?: string;
-  goalExplosionPhysics?: 'radial_push' | 'black_hole' | 'seismic_pulse';
-  isBot?: boolean;
-  botDifficulty?: 'easy' | 'medium' | 'hard';
-  ping?: number;
-  kit?: any;
-  localKit?: any;
-  visitorKit?: any;
-  isTyping?: boolean;
-}
-
 export class NetworkHost {
   private static readonly MAX_PROBE_PEERS = 8;
   private static readonly PROBE_PEER_TTL_MS = 4000;
   private static readonly CHAT_EMOTE_COOLDOWN_MS = 1450;
 
   private signaling: SignalingClient;
-  private peers = new Map<string, PeerConnection>();
+  private peers = new Map<string, PeerTransport>();
   private probePeers = new Map<
     string,
     { peer: PeerConnection; timer: ReturnType<typeof setTimeout> }
@@ -96,7 +63,7 @@ export class NetworkHost {
   private latestRemoteInputs = new Map<number, LatestRemoteInputSlot>();
   private reusableRemoteInputsMap = new Map<number, PlayerInput>();
   private snapshotTickCounter = 0;
-  private pendingClosePeers = new Map<ReturnType<typeof setTimeout>, PeerConnection>();
+  private pendingClosePeers = new Map<ReturnType<typeof setTimeout>, PeerTransport>();
   private nextPlayerId = 2; // 1 is reserved for Host local player
   private nextTeamOrder = 1;
   private iceServers: RTCIceServer[] = [];
@@ -116,6 +83,7 @@ export class NetworkHost {
   private boundOnRtcPingSignal!: (msg: any) => void;
   private boundOnPeerLeft!: (msg: any) => void;
   private boundOnRoomReclaimed!: (msg: any) => void;
+  private boundOnRelayOpen!: (msg: any) => void;
 
   public onPlayerInput?: (
     playerId: number,
@@ -293,7 +261,7 @@ export class NetworkHost {
         .then(async () => {
           if (this.isDestroyed) return;
           const peer = this.peers.get(fromPeerId);
-          if (peer) {
+          if (peer instanceof PeerConnection) {
             await peer.handleSignal(msg.data ?? msg);
           }
         })
@@ -329,12 +297,17 @@ export class NetworkHost {
       }
     };
 
+    this.boundOnRelayOpen = (msg) => {
+      this.handleRelayOpen(msg);
+    };
+
     this.signaling.on('WELCOME', this.boundOnWelcome);
     this.signaling.on('PEER_JOINED', this.boundOnPeerJoined);
     this.signaling.on('SIGNAL', this.boundOnSignal);
     this.signaling.on('RTC_PING_SIGNAL', this.boundOnRtcPingSignal);
     this.signaling.on('PEER_LEFT', this.boundOnPeerLeft);
     this.signaling.on('ROOM_RECLAIMED', this.boundOnRoomReclaimed);
+    this.signaling.on('RELAY_OPEN', this.boundOnRelayOpen);
   }
 
   private cleanupSignalingListeners(): void {
@@ -344,6 +317,7 @@ export class NetworkHost {
     this.signaling.off('RTC_PING_SIGNAL', this.boundOnRtcPingSignal);
     this.signaling.off('PEER_LEFT', this.boundOnPeerLeft);
     this.signaling.off('ROOM_RECLAIMED', this.boundOnRoomReclaimed);
+    this.signaling.off('RELAY_OPEN', this.boundOnRelayOpen);
   }
 
   private cleanupProbePeer(probeKey: string): void {
@@ -509,14 +483,99 @@ export class NetworkHost {
     });
   }
 
+  private handlePeerUnreliableInput(peerId: string, buffer: ArrayBuffer): void {
+    const playerId = this.peerToPlayerId.get(peerId);
+    if (playerId === undefined) return;
+    const count = BinaryProtocol.decodeInputBundleInto(buffer, this.decodedInputScratch);
+    for (let i = 0; i < count; i++) {
+      const decoded = this.decodedInputScratch[i]!;
+      const seq = (decoded.tick ?? decoded.sequence ?? 0) >>> 0;
+      if (seq > 0 && this.checkAndMarkSeenInputSeq(playerId, seq)) continue;
+      const mask = decoded.inputMask ?? 0;
+      this.recordLatestRemoteInput(playerId, mask, seq, decoded.aimAngle, decoded.aimThrottle);
+      this.onPlayerInput?.(playerId, mask, seq, decoded.aimAngle, decoded.aimThrottle);
+    }
+  }
+
+  private handlePeerConnected(peerId: string, peer: PeerTransport): void {
+    let playerId = this.peerToPlayerId.get(peerId);
+    if (playerId === undefined) {
+      playerId = this.nextPlayerId++;
+      this.peerToPlayerId.set(peerId, playerId);
+      const initialNick = this.pendingNicknames.get(peerId) || `Player ${playerId}`;
+      const peerAuth = this.pendingPeerAuth.get(peerId) ?? { userId: null, isGuest: true };
+      const playerInfo: PlayerInfo = {
+        id: playerId,
+        peerId,
+        userId: peerAuth.userId,
+        isGuest: peerAuth.isGuest,
+        nickname: initialNick,
+        name: initialNick,
+        team: 'spectator',
+        number: playerId,
+        avatar: String(playerId),
+        avatarType: 'letters',
+        isAdmin: false,
+        isHost: false
+      };
+      this.players.set(playerId, playerInfo);
+      this.onPlayerJoined?.(playerInfo);
+      this.onPlayersUpdated?.(this.getPlayers());
+    }
+
+    const playersList = this.getPlayers();
+    const syncPayload = this.buildRoomStateSyncPayload(playerId);
+    peer.sendReliable(syncPayload);
+    peer.sendReliable({ ...syncPayload, type: 'INITIAL_STATE_PACKET' });
+    peer.sendReliable({
+      type: 'ASSIGN_ID',
+      playerId,
+      players: playersList,
+      teamsLocked: this.teamsLocked
+    });
+    this.broadcastReliable({
+      type: 'PLAYER_LIST',
+      players: playersList,
+      playersList,
+      teamsLocked: this.teamsLocked
+    });
+  }
+
+  private replacePeer(peerId: string): void {
+    const prev = this.peers.get(peerId);
+    if (!prev) return;
+    this.peers.delete(peerId);
+    this.peerSignalQueues.delete(peerId);
+    prev.close();
+  }
+
+  private handleRelayOpen(msg: any): void {
+    if (this.isDestroyed) return;
+    const fromPeerId = typeof msg?.fromPeerId === 'string' ? msg.fromPeerId.trim() : '';
+    const msgRoomId = typeof msg?.roomId === 'string' ? msg.roomId.trim() : '';
+    if (!fromPeerId || this.bannedPeerIds.has(fromPeerId)) return;
+    if (msgRoomId && this.roomId && msgRoomId !== this.roomId) return;
+    this.replacePeer(fromPeerId);
+    const relayPeer = new WebSocketRelayTransport({
+      peerId: fromPeerId,
+      roomId: msgRoomId || this.roomId,
+      signaling: this.signaling,
+      isHost: true,
+      onReliableMessage: (m: unknown) =>
+        this.handleReliableMessage(fromPeerId, m as Record<string, unknown>),
+      onUnreliableInput: (buf: ArrayBuffer) => this.handlePeerUnreliableInput(fromPeerId, buf),
+      onConnected: () => this.handlePeerConnected(fromPeerId, relayPeer),
+      onDisconnected: () => {
+        if (this.peers.get(fromPeerId) === relayPeer) this.handlePeerDisconnect(fromPeerId);
+      }
+    });
+    this.peers.set(fromPeerId, relayPeer);
+    relayPeer.initiate();
+  }
+
   private async initiatePeerConnection(peerId: string): Promise<void> {
     if (this.isDestroyed) return;
-    const previousPeer = this.peers.get(peerId);
-    if (previousPeer) {
-      this.peers.delete(peerId);
-      this.peerSignalQueues.delete(peerId);
-      previousPeer.close();
-    }
+    this.replacePeer(peerId);
 
     const peer = new PeerConnection({
       peerId,
@@ -529,82 +588,8 @@ export class NetworkHost {
       onReliableMessage: (msg: unknown) => {
         this.handleReliableMessage(peerId, msg as Record<string, unknown>);
       },
-      onUnreliableInput: (buffer: ArrayBuffer) => {
-        const playerId = this.peerToPlayerId.get(peerId);
-        if (playerId !== undefined) {
-          const count = BinaryProtocol.decodeInputBundleInto(buffer, this.decodedInputScratch);
-          for (let i = 0; i < count; i++) {
-            const decoded = this.decodedInputScratch[i]!;
-            const seq = (decoded.tick ?? decoded.sequence ?? 0) >>> 0;
-            if (seq > 0 && this.checkAndMarkSeenInputSeq(playerId, seq)) {
-              continue;
-            }
-            const mask = decoded.inputMask ?? 0;
-            this.recordLatestRemoteInput(
-              playerId,
-              mask,
-              seq,
-              decoded.aimAngle,
-              decoded.aimThrottle
-            );
-            this.onPlayerInput?.(playerId, mask, seq, decoded.aimAngle, decoded.aimThrottle);
-          }
-        }
-      },
-      onConnected: () => {
-        let playerId = this.peerToPlayerId.get(peerId);
-        const isFirstConnect = playerId === undefined;
-
-        if (isFirstConnect) {
-          playerId = this.nextPlayerId++;
-          this.peerToPlayerId.set(peerId, playerId);
-
-          const team = 'spectator';
-          const initialNick = this.pendingNicknames.get(peerId) || `Player ${playerId}`;
-          const peerAuth = this.pendingPeerAuth.get(peerId) ?? { userId: null, isGuest: true };
-
-          const playerInfo: PlayerInfo = {
-            id: playerId,
-            peerId,
-            userId: peerAuth.userId,
-            isGuest: peerAuth.isGuest,
-            nickname: initialNick,
-            name: initialNick,
-            team,
-            number: playerId,
-            avatar: String(playerId),
-            avatarType: 'letters',
-            isAdmin: false,
-            isHost: false
-          };
-
-          this.players.set(playerId, playerInfo);
-          this.onPlayerJoined?.(playerInfo);
-          this.onPlayersUpdated?.(this.getPlayers());
-        }
-
-        const playersList = this.getPlayers();
-        const syncPayload = this.buildRoomStateSyncPayload(playerId);
-
-        peer.sendReliable(syncPayload);
-        peer.sendReliable({
-          ...syncPayload,
-          type: 'INITIAL_STATE_PACKET'
-        });
-        peer.sendReliable({
-          type: 'ASSIGN_ID',
-          playerId,
-          players: playersList,
-          teamsLocked: this.teamsLocked
-        });
-
-        this.broadcastReliable({
-          type: 'PLAYER_LIST',
-          players: playersList,
-          playersList,
-          teamsLocked: this.teamsLocked
-        });
-      },
+      onUnreliableInput: (buffer: ArrayBuffer) => this.handlePeerUnreliableInput(peerId, buffer),
+      onConnected: () => this.handlePeerConnected(peerId, peer),
       onDisconnected: () => {
         if (this.peers.get(peerId) === peer) {
           this.handlePeerDisconnect(peerId);
@@ -1382,7 +1367,10 @@ export class NetworkHost {
     this.peers.forEach((peer) => {
       // Backpressure SCTP estricto (16 KB): omite snapshot para evitar bufferbloat
       if (peer.unreliableBufferedAmount > SCTP_BACKPRESSURE_LIMIT_BYTES) return;
-      const isTurnRelay = peer.candidateType === 'relay' || peer.iceRoute === 'Relay (TURN)';
+      const isTurnRelay =
+        peer.candidateType === 'relay' ||
+        peer.iceRoute === 'Relay (TURN)' ||
+        peer.iceRoute === 'Relay (WS)';
       const isCongestedRelay = isTurnRelay && peer.unreliableBufferedAmount > 4096;
       if (!forceImmediate) {
         if (highPlayerDensity || isCongestedRelay) {
@@ -1523,14 +1511,17 @@ export class NetworkHost {
 
   public getPrimaryIceRoute(): string {
     if (this.peers.size === 0) return 'Host Local';
+    let hasWsRelay = false;
     let hasRelay = false;
     let hasStun = false;
     let hasLan = false;
     for (const peer of this.peers.values()) {
-      if (peer.iceRoute === 'Relay (TURN)') hasRelay = true;
+      if (peer.iceRoute === 'Relay (WS)') hasWsRelay = true;
+      else if (peer.iceRoute === 'Relay (TURN)') hasRelay = true;
       else if (peer.iceRoute === 'Direct P2P (STUN/srflx)') hasStun = true;
       else if (peer.iceRoute === 'Direct P2P (LAN/host)') hasLan = true;
     }
+    if (hasWsRelay) return 'Relay (WS)';
     if (hasRelay) return 'Relay (TURN)';
     if (hasStun) return 'Direct P2P (STUN/srflx)';
     if (hasLan) return 'Direct P2P (LAN/host)';

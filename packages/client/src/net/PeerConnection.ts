@@ -3,7 +3,7 @@ import { BinaryProtocol } from '@legacyx/core';
 export type IceLinkState =
   'new' | 'checking' | 'connected' | 'Completed' | 'disconnected' | 'failed' | 'closed';
 export type IceRouteLabel =
-  'Direct P2P (LAN/host)' | 'Direct P2P (STUN/srflx)' | 'Relay (TURN)' | 'Unknown';
+  'Direct P2P (LAN/host)' | 'Direct P2P (STUN/srflx)' | 'Relay (TURN)' | 'Relay (WS)' | 'Unknown';
 
 export interface WebRtcStatsSnapshot {
   rttMs: number;
@@ -54,7 +54,6 @@ export const DEFAULT_STUN_SERVERS = [
   'stun:stun.l.google.com:19302',
   'stun:stun1.l.google.com:19302'
 ];
-
 let dynamicIceServers: RTCIceServer[] | null = null;
 
 export function setDynamicIceServers(servers: RTCIceServer[] | null): void {
@@ -87,6 +86,7 @@ export function getIceServers(env?: Record<string, string | undefined>): RTCIceS
 export class PeerConnection {
   public readonly peerId: string;
   public readonly remotePeerId: string;
+  public readonly transportMode = 'webrtc' as const;
   public pc: RTCPeerConnection;
   public dataChannel: RTCDataChannel | null = null;
   public reliableChannel: RTCDataChannel | null = null;

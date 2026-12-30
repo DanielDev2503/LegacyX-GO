@@ -1,11 +1,18 @@
 import { PeerConnection, setDynamicIceServers, DEFAULT_STUN_SERVERS } from './PeerConnection';
-import type {
-  ClientSignalMessage,
-  IceServerConfig,
-  RoomConfigPayload,
-  ServerSignalEventType,
-  ServerSignalMessage,
-  ServerSignalPayload
+import {
+  getOrCreateClientSessionId,
+  readStoredAccessToken,
+  readStoredUserId
+} from './signalingSessionStorage';
+import {
+  decodeRelayBinaryFrame,
+  encodeRelayBinaryFrame,
+  type ClientSignalMessage,
+  type IceServerConfig,
+  type RoomConfigPayload,
+  type ServerSignalEventType,
+  type ServerSignalMessage,
+  type ServerSignalPayload
 } from '@legacyx/core';
 
 export interface RoomListing {
@@ -29,6 +36,7 @@ export type SignalingClientLocalEvents = {
   join_success: ServerSignalPayload<'ROOM_JOINED'>;
   peer_left: ServerSignalPayload<'PEER_LEFT'>;
   host_left: ServerSignalPayload<'HOST_DISCONNECT'>;
+  RELAY_BINARY: { fromPeerId: string; payload: ArrayBuffer };
 };
 
 export type SignalingEventMap = {
@@ -36,75 +44,6 @@ export type SignalingEventMap = {
 } & SignalingClientLocalEvents;
 
 export type SignalingEventName = keyof SignalingEventMap;
-
-const CLIENT_SESSION_STORAGE_KEY = 'legacyx_client_session_id';
-const AUTH_SESSION_STORAGE_KEYS = ['legacyx_auth_session_v1', 'legacyx_auth_session'];
-let fallbackTabSessionId: string | null = null;
-
-function generateUuid(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `sess_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
-}
-
-function getOrCreateClientSessionId(): string {
-  if (typeof sessionStorage !== 'undefined') {
-    try {
-      const existing = sessionStorage.getItem(CLIENT_SESSION_STORAGE_KEY);
-      if (existing && existing.trim()) {
-        fallbackTabSessionId = existing;
-        return existing;
-      }
-      const created = generateUuid();
-      sessionStorage.setItem(CLIENT_SESSION_STORAGE_KEY, created);
-      fallbackTabSessionId = created;
-      return created;
-    } catch {
-      // Fallback to in-memory UUID when sessionStorage is restricted
-    }
-  }
-  if (!fallbackTabSessionId) {
-    fallbackTabSessionId = generateUuid();
-  }
-  return fallbackTabSessionId;
-}
-
-function readStoredUserId(): string | null {
-  if (typeof localStorage === 'undefined') return null;
-  for (const key of AUTH_SESSION_STORAGE_KEYS) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as Record<string, any>;
-      const candidate = parsed?.profile?.id ?? parsed?.user?.id ?? parsed?.id;
-      if (typeof candidate === 'string' && candidate.trim()) {
-        return candidate.trim();
-      }
-    } catch {
-      // Ignore parse error
-    }
-  }
-  return null;
-}
-
-function readStoredAccessToken(): string | null {
-  if (typeof localStorage === 'undefined') return null;
-  for (const key of AUTH_SESSION_STORAGE_KEYS) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as Record<string, any>;
-      const jwt = parsed?.jwt ?? parsed?.session?.access_token ?? parsed?.accessToken;
-      if (typeof jwt === 'string' && jwt.trim()) {
-        return jwt.trim();
-      }
-    } catch {
-      // Ignore parse error
-    }
-  }
-  return null;
-}
 
 type EventCallback<T = unknown> = (payload: T) => void;
 
@@ -310,11 +249,24 @@ export class SignalingClient {
     });
   }
 
-  public async whenIceReady(timeoutMs: number = 2500): Promise<RTCIceServer[]> {
+  public async whenIceReady(timeoutMs: number = 5500): Promise<RTCIceServer[]> {
     if (this.isIceReady) {
       return this.iceConfigReady;
     }
+    if (this.isOpen()) {
+      this.send({ type: 'GET_ICE_CONFIG' });
+    }
     let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    let retryHandle: ReturnType<typeof setTimeout> | null = null;
+    const retryDelayMs = Math.max(500, Math.min(2000, Math.floor(timeoutMs / 2)));
+    if (timeoutMs > retryDelayMs) {
+      retryHandle = setTimeout(() => {
+        retryHandle = null;
+        if (!this.isIceReady && this.isOpen()) {
+          this.send({ type: 'GET_ICE_CONFIG' });
+        }
+      }, retryDelayMs);
+    }
     const fallbackPromise = new Promise<RTCIceServer[]>((resolve) => {
       timeoutHandle = setTimeout(() => {
         console.warn('[WebRTC] Timeout esperando ice_config; usando STUN por defecto.');
@@ -324,6 +276,7 @@ export class SignalingClient {
 
     const result = await Promise.race([this.iceConfigReady, fallbackPromise]);
     if (timeoutHandle) clearTimeout(timeoutHandle);
+    if (retryHandle) clearTimeout(retryHandle);
     return result;
   }
 
@@ -752,6 +705,11 @@ export class SignalingClient {
         } catch {
           socket = (WebSocket as unknown as (u: string) => WebSocket)(this.url);
         }
+        try {
+          socket.binaryType = 'arraybuffer';
+        } catch {
+          // Ignore readonly binaryType in mock WebSockets
+        }
         this.ws = socket;
 
         socket.onopen = () => {
@@ -796,6 +754,16 @@ export class SignalingClient {
         socket.onmessage = (event) => {
           if (this.ws !== socket) return;
           this.lastPongReceivedAt = Date.now();
+          if (event.data instanceof ArrayBuffer || event.data instanceof Uint8Array) {
+            const decoded = decodeRelayBinaryFrame(event.data);
+            if (decoded) {
+              this.emit('RELAY_BINARY', {
+                fromPeerId: decoded.peerId,
+                payload: decoded.payload
+              });
+            }
+            return;
+          }
           try {
             const msg = JSON.parse(event.data as string) as SignalingMessage;
             if (
@@ -1169,6 +1137,24 @@ export class SignalingClient {
       targetPeerId,
       data
     });
+  }
+
+  public sendRelayBinary(targetPeerId: string, payload: ArrayBuffer): boolean {
+    const { open } = SignalingClient.getWsReadyStateConstants();
+    if (
+      !targetPeerId ||
+      !this.ws ||
+      !(this.isConnected || this.ws.readyState === open) ||
+      this.ws.readyState !== open
+    ) {
+      return false;
+    }
+    try {
+      this.ws.send(encodeRelayBinaryFrame(targetPeerId, payload));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   public sendOffer(
