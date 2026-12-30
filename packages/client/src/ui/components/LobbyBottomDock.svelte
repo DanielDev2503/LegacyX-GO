@@ -142,10 +142,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    outline: none;
     transition:
       color 0.14s ease,
       filter 0.14s ease;
+  }
+
+  .dock-tab:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .dock-tab:focus-visible .dock-bevel {

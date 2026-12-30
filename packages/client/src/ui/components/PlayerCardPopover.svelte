@@ -14,6 +14,7 @@
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
   import CountryFlagSvg from './CountryFlagSvg.svelte';
+  import StatusBanner from './StatusBanner.svelte';
   import { accessibleDialog } from '../actions/accessibleDialog.js';
 
   let popoverEl = $state<HTMLDivElement | null>(null);
@@ -282,13 +283,13 @@
     </header>
 
     {#if playerCardStore.isLoading}
-      <div class="pc-loading">Cargando ficha competitiva...</div>
+      <StatusBanner message="Cargando ficha competitiva..." tone="status" class="pc-loading" />
     {:else if isGuestTarget}
       <div class="pc-guest-box">
         <p>Cuenta de invitado temporal. No acumula ELO, XP, nivel ni estadísticas persistentes.</p>
       </div>
     {:else if playerCardStore.error}
-      <div class="pc-guest-box">{playerCardStore.error}</div>
+      <StatusBanner message={playerCardStore.error} tone="alert" class="pc-guest-box" />
     {:else if card}
       <div class="pc-stats-section">
         <div class="pc-stats-header">
@@ -399,7 +400,7 @@
         </button>
       </div>
       {#if socialStatus}
-        <p class="pc-report-status">{socialStatus}</p>
+        <StatusBanner message={socialStatus} tone="status" class="pc-report-status" tag="p" />
       {/if}
     {/if}
 
@@ -433,7 +434,7 @@
     {/if}
 
     {#if playerCardStore.reportStatus}
-      <p class="pc-report-status">{playerCardStore.reportStatus}</p>
+      <StatusBanner message={playerCardStore.reportStatus} class="pc-report-status" tag="p" />
     {/if}
 
     {#if inRoomAdminContext || canAssignTargetPos}
@@ -565,8 +566,9 @@
     cursor: pointer;
   }
 
-  .pc-loading,
-  .pc-guest-box {
+  .player-card-popover :global(.pc-loading),
+  .pc-guest-box,
+  .player-card-popover :global(.pc-guest-box) {
     padding: 10px;
     border-radius: 6px;
     background: #161c26;
@@ -701,7 +703,7 @@
     font-size: 0.74rem;
   }
 
-  .pc-report-status {
+  .player-card-popover :global(.pc-report-status) {
     margin: 0;
     font-size: 0.72rem;
     color: #9cf0ff;

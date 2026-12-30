@@ -202,7 +202,7 @@
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
     font-weight: 700;
-    color: #94a3b8;
+    color: var(--ui-text-muted-strong, #9fb3c8);
     padding-right: 0.15rem;
     user-select: none;
   }

@@ -229,6 +229,9 @@
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
           <span id="video-extrapolation-label">Extrapolación manual (0 - 250 ms)</span>
+          {#if gameUI.settings.autoExtrapolation !== false}
+            <span class="extrap-auto-status-pill">Auto activo</span>
+          {/if}
           <InfoTooltipButton
             ariaLabel="Info extrapolación"
             text="Ejecuta extrapolación física real (0 a 250 ms) con @legacyx/core sobre paredes y postes sin alterar el estado del Host ni disparar eventos falsos. Comando rápido: /extrapolation <0-250>"

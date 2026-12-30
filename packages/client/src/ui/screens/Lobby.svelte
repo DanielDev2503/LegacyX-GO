@@ -29,6 +29,7 @@
   import SocialDrawer from '../components/SocialDrawer.svelte';
   import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
+  import StatusBanner from '../components/StatusBanner.svelte';
   import GuestUpgradeModal, {
     type GuestUpgradeContext
   } from '../components/GuestUpgradeModal.svelte';
@@ -48,6 +49,7 @@
   } from '../../analytics/analytics.js';
   let passwordInput = $state('');
   let passwordError = $state('');
+  let pwErrNonce = $state(0);
   let isAutoJoiningInvite = $state(false);
   let pendingRankedInviteRoomId = $state<string | null>(null);
   let searchDraft = $state(gameUI.roomFilterQuery || '');
@@ -293,6 +295,7 @@
       gameUI.closeModal();
     } else {
       passwordError = gameApp.lastJoinError || 'Contraseña incorrecta.';
+      pwErrNonce += 1;
     }
   }
 
@@ -755,7 +758,7 @@
         />
 
         {#if passwordError}
-          <p class="error-msg">{passwordError}</p>
+          <StatusBanner message={passwordError} tone="alert" class="error-msg" nonce={pwErrNonce} />
         {/if}
 
         <div class="modal-actions">
@@ -857,13 +860,11 @@
     font-size: 0.8rem;
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   }
-
   .err-actions {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-
   .err-login-btn {
     min-height: 24px;
     padding: 5px 10px;
@@ -877,7 +878,6 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-
   .err-dismiss-btn {
     min-width: 24px;
     min-height: 24px;
@@ -887,7 +887,6 @@
     cursor: pointer;
     font-size: 0.9rem;
   }
-
   .hub-stage {
     position: relative;
     z-index: 2;
@@ -960,11 +959,10 @@
     display: inline-flex;
     align-items: center;
   }
-
   .room-search-ico {
     position: absolute;
     left: 9px;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     display: inline-flex;
     pointer-events: none;
   }
@@ -1022,7 +1020,6 @@
       display: inline-flex;
     }
   }
-
   .rf-chip {
     min-height: 24px;
     padding: 4px 10px;
@@ -1114,7 +1111,6 @@
     border-color: rgba(0, 229, 255, 0.62);
     background: rgba(20, 32, 54, 0.96);
   }
-
   .room-row-card.is-ranked {
     border-color: rgba(255, 215, 0, 0.35);
   }
@@ -1385,12 +1381,12 @@
     background: rgba(56, 189, 248, 0.36);
   }
 
+  .room-row-card:focus-visible,
   .chat-drawer-resize-handle:focus-visible {
-    outline: 2px solid #00e5ff;
-    outline-offset: 0;
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.55);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
-
   .drawer-head {
     display: flex;
     justify-content: space-between;
@@ -1468,19 +1464,22 @@
     background: #09101c;
     color: #f8fafc;
   }
-
-  .error-msg {
+  .modal-password-input:focus-visible {
+    border-color: var(--focus-ring-color, #00e5ff);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+  }
+  .password-modal-card :global(.error-msg) {
     margin: 0;
     font-size: 0.78rem;
     color: #fca5a5;
   }
-
   .modal-actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
   }
-
   .modal-cancel-btn,
   .modal-submit-btn,
   .disconnect-confirm-btn {
