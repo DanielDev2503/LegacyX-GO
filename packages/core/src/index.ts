@@ -25,6 +25,7 @@ export * from './protocol/BinaryProtocol.js';
 export * from './physics/GoalExplosionPhysics.js';
 export * from './game/GameConfig.js';
 export * from './protocol/DomainDtos.js';
+export * from './protocol/GlobalChatLfg.js';
 export * from './protocol/ErrorCodes.js';
 export * from './protocol/Signaling.js';
 export type * from './protocol/HttpApi.js';

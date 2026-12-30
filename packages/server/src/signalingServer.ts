@@ -2071,14 +2071,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                   prestige: 0
                 };
 
-            const publishRes = globalChat.validateAndPublish(senderInfo, region, rawText);
+            const presetKey = typeof msg.presetKey === 'string' ? msg.presetKey : undefined;
+            const publishRes = globalChat.validateAndPublish(
+              senderInfo,
+              region,
+              rawText,
+              Date.now(),
+              presetKey ? { presetKey } : undefined
+            );
             if (!publishRes.ok) {
-              send(socket, {
-                type: 'GLOBAL_CHAT_ERROR',
-                code: publishRes.code,
-                error: publishRes.error,
-                retryAfterMs: publishRes.retryAfterMs
-              });
+              send(socket, globalChat.toErrorPayload(publishRes));
               break;
             }
 
