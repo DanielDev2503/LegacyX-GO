@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { resolveGlobalChatLfgPresetByText, type GlobalChatLfgPresetKey } from '@legacyx/core';
   import {
     chatStore,
     GLOBAL_CHAT_CHANNELS,
     type GlobalChatRegion
   } from '../state/ChatStore.svelte.js';
+  import { openChatSenderCard } from '../state/chatLfgHelper.js';
+  import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
-  import { playerCardStore } from '../state/playerCardStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
   import { clubStore } from '../state/ClubStore.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -14,12 +16,16 @@
   import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import PlayerTagBadge from './PlayerTagBadge.svelte';
+  import GlobalChatLfgBar from './GlobalChatLfgBar.svelte';
+  import UnifiedChatGuestCta from './UnifiedChatGuestCta.svelte';
+  import type { GuestUpgradeContext } from './GuestUpgradeModal.svelte';
   const lb = $derived(i18nState.lobby ?? lobbyEs);
   interface Props {
     hideChannelTabs?: boolean;
     channelOverride?: 'global' | 'club' | 'dm';
+    onOpenGuestUpgrade?: (context: GuestUpgradeContext) => void;
   }
-  const { hideChannelTabs = false, channelOverride }: Props = $props();
+  const { hideChannelTabs = false, channelOverride, onOpenGuestUpgrade }: Props = $props();
   const activeChannel = $derived(channelOverride ?? chatStore.activeLobbyChannel);
   let draft = $state('');
   let dmSearch = $state('');
@@ -84,34 +90,20 @@
     }
   }
 
-  function openSenderCard(
-    e: MouseEvent,
-    sender: {
-      id: string;
-      username: string;
-      avatarUrl?: string | null;
-      avatarPresetId?: string;
-      frameId?: string;
-      tagId?: string | null;
-      level?: number;
-      prestige?: number;
+  function handleLfgPresetClick(presetKey: GlobalChatLfgPresetKey) {
+    const res = chatStore.sendGlobalLfgPreset(presetKey);
+    if (res.ok) {
+      soundFX.playUIClick();
     }
-  ) {
+  }
+
+  function triggerGuestUpgrade(context: GuestUpgradeContext) {
     soundFX.playUIClick();
-    void playerCardStore.open(
-      {
-        accountId: sender.id,
-        nickname: sender.username,
-        isGuest: false,
-        avatarUrl: sender.avatarUrl ?? null,
-        avatarPresetId: sender.avatarPresetId ?? 'preset_cyber_01',
-        frameId: sender.frameId ?? 'frame_default',
-        tagId: sender.tagId ?? null,
-        level: sender.level ?? 1,
-        prestige: sender.prestige ?? 0
-      },
-      { x: e.clientX, y: e.clientY }
-    );
+    if (onOpenGuestUpgrade) onOpenGuestUpgrade(context);
+    else {
+      userProfile.gatekeeperTab = 'register';
+      gameUI.navigateTo('GATEKEEPER');
+    }
   }
 </script>
 
@@ -197,41 +189,26 @@
                 prestige={msg.senderPrestige}
                 size="xs"
                 clickable={true}
-                onclick={(e) =>
-                  openSenderCard(e, {
-                    id: msg.senderId,
-                    username: msg.senderUsername,
-                    avatarUrl: msg.senderAvatarUrl,
-                    avatarPresetId: msg.senderAvatarPresetId,
-                    frameId: msg.senderFrameId,
-                    tagId: msg.senderTagId,
-                    level: msg.senderLevel,
-                    prestige: msg.senderPrestige
-                  })}
+                onclick={(e) => openChatSenderCard(e, msg)}
               />
               <div class="uc-line-body">
                 <div class="uc-line-meta">
                   <button
                     type="button"
                     class="uc-sender-btn"
-                    onclick={(e) =>
-                      openSenderCard(e, {
-                        id: msg.senderId,
-                        username: msg.senderUsername,
-                        avatarUrl: msg.senderAvatarUrl,
-                        avatarPresetId: msg.senderAvatarPresetId,
-                        frameId: msg.senderFrameId,
-                        tagId: msg.senderTagId,
-                        level: msg.senderLevel,
-                        prestige: msg.senderPrestige
-                      })}
+                    onclick={(e) => openChatSenderCard(e, msg)}
                   >
                     {msg.senderUsername}
                   </button>
                   <span class="uc-lvl">Nv.{msg.senderLevel}</span>
                   <PlayerTagBadge tagId={msg.senderTagId} compact={true} />
                 </div>
-                <p class="uc-text">{msg.content}</p>
+                <p
+                  class="uc-text"
+                  class:is-lfg={Boolean(resolveGlobalChatLfgPresetByText(msg.content))}
+                >
+                  {msg.content}
+                </p>
               </div>
             </div>
           {/if}
@@ -244,13 +221,18 @@
     {/if}
 
     {#if !chatStore.canWriteGlobal}
-      <div class="uc-readonly-banner">
-        {#if userProfile.isGuest || !userProfile.isAuthenticated}
-          Modo solo lectura · Inicia sesión con cuenta verificada para escribir.
-        {:else}
+      {#if userProfile.isGuest || !userProfile.isAuthenticated}
+        <UnifiedChatGuestCta
+          message="Modo solo lectura · Inicia sesión con cuenta verificada para escribir."
+          onUpgrade={() => triggerGuestUpgrade('global_chat')}
+        />
+      {:else if chatStore.canSendGlobalLfgQuickChat}
+        <GlobalChatLfgBar {slowCooldownSec} onSelectPreset={handleLfgPresetClick} />
+      {:else}
+        <div class="uc-readonly-banner">
           Modo solo lectura · Alcanza Nivel 3 para escribir en el Chat Global (actual: Nv.{userProfile.level}).
-        {/if}
-      </div>
+        </div>
+      {/if}
     {/if}
 
     <form class="uc-form" onsubmit={handleSubmit}>
@@ -262,7 +244,9 @@
         disabled={!chatStore.canWriteGlobal}
         placeholder={chatStore.canWriteGlobal
           ? `Mensaje en ${chatStore.globalRegion}...`
-          : 'Solo lectura'}
+          : chatStore.canSendGlobalLfgQuickChat
+            ? 'Chat libre desde Nivel 3'
+            : 'Solo lectura'}
       />
       <button type="submit" disabled={!chatStore.canWriteGlobal || slowCooldownSec > 0}>
         {slowCooldownSec > 0 ? `${slowCooldownSec}s` : 'Enviar'}
@@ -272,7 +256,15 @@
     {#if !clubStore.myClub}
       <div class="uc-empty-box">
         <strong>Chat de Club</strong>
-        <p>Únete o crea un Club en la pestaña CLUB para chatear con tus compañeros.</p>
+        {#if userProfile.isGuest || !userProfile.isAuthenticated}
+          <UnifiedChatGuestCta
+            inline={true}
+            message="Crea una cuenta verificada para unirte o fundar un Club y chatear con tu equipo."
+            onUpgrade={() => triggerGuestUpgrade('club_chat')}
+          />
+        {:else}
+          <p>Únete o crea un Club en la pestaña CLUB para chatear con tus compañeros.</p>
+        {/if}
       </div>
     {:else}
       <div class="uc-region-bar">
@@ -289,15 +281,7 @@
                   <button
                     type="button"
                     class="uc-sender-btn"
-                    onclick={(e) =>
-                      openSenderCard(e, {
-                        id: cmsg.senderId,
-                        username: cmsg.senderUsername,
-                        avatarUrl: cmsg.senderAvatarUrl,
-                        avatarPresetId: cmsg.senderAvatarPresetId,
-                        frameId: cmsg.senderFrameId,
-                        tagId: cmsg.senderTagId
-                      })}
+                    onclick={(e) => openChatSenderCard(e, cmsg)}
                   >
                     {cmsg.senderUsername}
                   </button>
@@ -392,6 +376,13 @@
 
         {#if chatStore.lastDmError}
           <div class="uc-error">{chatStore.lastDmError}</div>
+        {/if}
+
+        {#if userProfile.isGuest || !userProfile.isAuthenticated}
+          <UnifiedChatGuestCta
+            message="Crea una cuenta verificada para enviar mensajes privados."
+            onUpgrade={() => triggerGuestUpgrade('dm_chat')}
+          />
         {/if}
 
         <form class="uc-form" onsubmit={handleSubmit}>
@@ -585,6 +576,11 @@
     color: #e2e8f0;
     word-break: break-word;
     user-select: text;
+  }
+
+  .uc-text.is-lfg {
+    color: #00e5ff;
+    font-weight: 600;
   }
 
   .uc-dm-workspace {

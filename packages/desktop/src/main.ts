@@ -2,10 +2,28 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BrowserWindow as ElectronBrowserWindow } from 'electron';
-import { isSteamDeckEnvironment, resolveClientDistPath, resolvePreloadPath } from './runtime.js';
+import {
+  isSteamDeckEnvironment,
+  resolveClientDistPath,
+  resolvePreloadPath,
+  shouldEnableAutoUpdater
+} from './runtime.js';
 import { initSteamworks, getSteamClient } from './steam.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+async function checkForDesktopUpdates(isPackaged: boolean): Promise<void> {
+  if (!shouldEnableAutoUpdater(isPackaged, process.env)) {
+    return;
+  }
+
+  try {
+    const { autoUpdater } = await import('electron-updater');
+    await autoUpdater.checkForUpdatesAndNotify();
+  } catch (err) {
+    console.error('[Desktop] Auto-updater check failed:', err);
+  }
+}
 
 // Intentar importar Electron dinámicamente si está presente
 async function bootstrap() {
@@ -17,11 +35,26 @@ async function bootstrap() {
     app.commandLine.appendSwitch('disable-frame-rate-limit');
     app.commandLine.appendSwitch('disable-gpu-vsync');
 
+    // Handlers IPC para Steamworks (registrados una sola vez)
+    ipcMain.handle('steam:getInfo', async () => {
+      const steam = getSteamClient();
+      return {
+        isInitialized: steam.isInitialized,
+        steamId: steam.steamId,
+        name: steam.name
+      };
+    });
+
+    ipcMain.handle('steam:unlockAchievement', async (_event, name: string) => {
+      const steam = getSteamClient();
+      return steam.unlockAchievement(name);
+    });
+
     let mainWindow: ElectronBrowserWindow | null = null;
 
     async function createWindow() {
-      // Inicializar Steamworks en arranque
-      await initSteamworks(480);
+      // Inicializar Steamworks en arranque usando STEAM_APP_ID del entorno
+      await initSteamworks();
 
       const isDev = process.env.NODE_ENV === 'development';
       const isSteamDeck = isSteamDeckEnvironment(process.env);
@@ -40,32 +73,22 @@ async function bootstrap() {
         }
       });
 
-      // Handlers IPC para Steamworks
-      ipcMain.handle('steam:getInfo', async () => {
-        const steam = getSteamClient();
-        return {
-          isInitialized: steam.isInitialized,
-          steamId: steam.steamId,
-          name: steam.name
-        };
-      });
-
-      ipcMain.handle('steam:unlockAchievement', async (_event, name: string) => {
-        const steam = getSteamClient();
-        return steam.unlockAchievement(name);
-      });
-
       // Cargar cliente web empaquetado o servidor local Vite
-      const clientDist = resolveClientDistPath(currentDir);
+      const clientDist = resolveClientDistPath(currentDir, {
+        isPackaged: app.isPackaged,
+        resourcesPath: process.resourcesPath
+      });
       if (fs.existsSync(clientDist)) {
-        mainWindow.loadFile(clientDist);
+        await mainWindow.loadFile(clientDist);
       } else {
-        mainWindow.loadURL('http://localhost:5173');
+        await mainWindow.loadURL('http://localhost:5173');
       }
 
       mainWindow.on('closed', () => {
         mainWindow = null;
       });
+
+      void checkForDesktopUpdates(app.isPackaged);
     }
 
     app
@@ -73,6 +96,7 @@ async function bootstrap() {
       .then(createWindow)
       .catch((err) => {
         console.error('[Desktop] Failed to create Electron window:', err);
+        process.exit(1);
       });
 
     app.on('window-all-closed', () => {
@@ -89,6 +113,7 @@ async function bootstrap() {
     });
   } catch (err) {
     console.error('[Desktop] Failed to initialize Electron runtime:', err);
+    process.exit(1);
   }
 }
 

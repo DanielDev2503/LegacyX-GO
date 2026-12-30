@@ -130,16 +130,6 @@ class MusicPlayerManager {
     this.currentContext = context;
     this.lastMatchActive = isMatch;
 
-    if (!this.fetchedOnce && typeof window !== 'undefined') {
-      await this.refreshTracks();
-    }
-
-    const pool = this.getActivePool(context);
-    if (prevContext !== context && pool.length > 0) {
-      this.currentTrackIndex = this.pickRandomIndex(this.currentTrackIndex, prevUrl);
-      this.hasPickedInitialTrack = true;
-    }
-
     const targetVol = this.computeTargetVolume(isMatch);
     if (this.audio) {
       this.audio.volume = targetVol;
@@ -151,6 +141,16 @@ class MusicPlayerManager {
       }
       this.isPlaying = false;
       return;
+    }
+
+    if (!this.fetchedOnce && typeof window !== 'undefined') {
+      await this.refreshTracks();
+    }
+
+    const pool = this.getActivePool(context);
+    if (prevContext !== context && pool.length > 0) {
+      this.currentTrackIndex = this.pickRandomIndex(this.currentTrackIndex, prevUrl);
+      this.hasPickedInitialTrack = true;
     }
 
     if (pool.length > 0 && typeof window !== 'undefined') {
