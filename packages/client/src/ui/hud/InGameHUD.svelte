@@ -10,6 +10,7 @@
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
   import LobbyIcons from '../components/LobbyIcons.svelte';
+  import StatusBanner from '../components/StatusBanner.svelte';
   import MobileControlsOverlay from './MobileControlsOverlay.svelte';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { playerCardStore } from '../state/playerCardStore.svelte.js';
@@ -1818,11 +1819,22 @@
         {/if}
       {/if}
 
-      <div class="chat-messages-scroll custom-scrollbar" bind:this={chatScrollEl}>
+      <div
+        class="chat-messages-scroll custom-scrollbar"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        bind:this={chatScrollEl}
+      >
         {#if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'club'}
           {#if chatStore.lastClubError}
             <div class="chat-line chat-line-system">
-              <span class="chat-system-notice">{chatStore.lastClubError}</span>
+              <StatusBanner
+                message={chatStore.lastClubError}
+                tone="alert"
+                class="chat-system-notice"
+                tag="span"
+              />
             </div>
           {/if}
           {#if !clubStore.myClub}
@@ -1861,7 +1873,12 @@
         {:else if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'dm'}
           {#if chatStore.lastDmError}
             <div class="chat-line chat-line-system">
-              <span class="chat-system-notice">{chatStore.lastDmError}</span>
+              <StatusBanner
+                message={chatStore.lastDmError}
+                tone="alert"
+                class="chat-system-notice"
+                tag="span"
+              />
             </div>
           {/if}
           {#if isHudDmPickerOpen || !chatStore.activeDmPeerId}
@@ -1913,7 +1930,12 @@
         {:else if !gameUI.isMobileLayout && chatStore.activeInGameChannel === 'global'}
           {#if chatStore.lastGlobalError}
             <div class="chat-line chat-line-system">
-              <span class="chat-system-notice">{chatStore.lastGlobalError}</span>
+              <StatusBanner
+                message={chatStore.lastGlobalError}
+                tone="alert"
+                class="chat-system-notice"
+                tag="span"
+              />
             </div>
           {/if}
           {#if chatStore.currentGlobalMessages.length === 0}
@@ -3184,7 +3206,8 @@
     padding: 0.1rem 0;
   }
 
-  .chat-system-notice {
+  .chat-system-notice,
+  .chat-line-system :global(.chat-system-notice) {
     display: inline-flex;
     align-items: center;
     gap: 0.32rem;

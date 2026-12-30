@@ -2,6 +2,7 @@
   import type { Component } from 'svelte';
   import { onMount } from 'svelte';
   import LandingPage from './ui/screens/LandingPage.svelte';
+  import LiveRegion from './ui/components/LiveRegion.svelte';
   import { parseLegalDocFromLocation } from './legal/legalContent.js';
   import { i18nState } from './i18n/locale.svelte.js';
   import {
@@ -359,6 +360,7 @@
       <span class="loader-text">Iniciando cancha 60 Hz...</span>
     </div>
   {/if}
+  <LiveRegion />
 </div>
 
 <style>

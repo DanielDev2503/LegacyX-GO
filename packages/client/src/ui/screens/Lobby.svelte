@@ -29,6 +29,7 @@
   import SocialDrawer from '../components/SocialDrawer.svelte';
   import InboxDrawer from '../components/InboxDrawer.svelte';
   import UnifiedChat from '../components/UnifiedChat.svelte';
+  import StatusBanner from '../components/StatusBanner.svelte';
   import GuestUpgradeModal, {
     type GuestUpgradeContext
   } from '../components/GuestUpgradeModal.svelte';
@@ -48,6 +49,7 @@
   } from '../../analytics/analytics.js';
   let passwordInput = $state('');
   let passwordError = $state('');
+  let pwErrNonce = $state(0);
   let isAutoJoiningInvite = $state(false);
   let pendingRankedInviteRoomId = $state<string | null>(null);
   let searchDraft = $state(gameUI.roomFilterQuery || '');
@@ -293,6 +295,7 @@
       gameUI.closeModal();
     } else {
       passwordError = gameApp.lastJoinError || 'Contraseña incorrecta.';
+      pwErrNonce += 1;
     }
   }
 
@@ -755,7 +758,7 @@
         />
 
         {#if passwordError}
-          <p class="error-msg">{passwordError}</p>
+          <StatusBanner message={passwordError} tone="alert" class="error-msg" nonce={pwErrNonce} />
         {/if}
 
         <div class="modal-actions">
@@ -1465,7 +1468,7 @@
     color: #f8fafc;
   }
 
-  .error-msg {
+  .password-modal-card :global(.error-msg) {
     margin: 0;
     font-size: 0.78rem;
     color: #fca5a5;
