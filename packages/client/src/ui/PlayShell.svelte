@@ -5,7 +5,7 @@
 <script lang="ts">
   import { untrack, type Component } from 'svelte';
   import { resolveAnalyticsPlatform, trackEvent } from '../analytics/analytics.js';
-  import { gameUI } from './state/gameUI.svelte.js';
+  import { DEFAULT_BOT_PRACTICE_SETUP, gameUI } from './state/gameUI.svelte.js';
   import { musicPlayer } from '../audio/MusicPlayer.svelte.js';
   import { gameApp } from '../net/GameApp.js';
   import { matchRecorder } from '../recorder/MatchRecorder.svelte.js';
@@ -334,7 +334,7 @@
               }}
               onGoPractice={() => {
                 engineTutorialController.stop();
-                gameUI.enterPracticeMode('mediano');
+                gameUI.enterPracticeMode(DEFAULT_BOT_PRACTICE_SETUP);
               }}
             />
           {/await}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
+  import { DEFAULT_BOT_PRACTICE_SETUP, gameUI, type RoomInfo } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { chatStore } from '../state/ChatStore.svelte.js';
   import { presenceStore } from '../state/PresenceStore.svelte.js';
@@ -104,7 +104,7 @@
 
   function handleQuickPlay() {
     soundFX.playUIClick();
-    const candidates = visibleLobbyRooms
+    const candidates = gameUI.rooms
       .filter(
         (r) =>
           !r.isPrivate &&
@@ -120,7 +120,7 @@
     if (best) {
       void handleJoinRoom(best);
     } else {
-      gameUI.enterPracticeMode();
+      gameUI.enterPracticeMode(DEFAULT_BOT_PRACTICE_SETUP);
     }
   }
 
@@ -519,13 +519,7 @@
                     class="toolbar-btn quick-play-btn"
                     onclick={() => {
                       soundFX.playUIClick();
-                      gameUI.enterPracticeMode({
-                        stadiumId: 'mediano',
-                        scoreLimit: 3,
-                        timeLimitMinutes: 3,
-                        format: '3v3',
-                        botDifficulty: 'medium'
-                      });
+                      gameUI.enterPracticeMode(DEFAULT_BOT_PRACTICE_SETUP);
                     }}
                   >
                     <LobbyIcons name="bolt" size={14} active={true} />

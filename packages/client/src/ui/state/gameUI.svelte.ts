@@ -73,6 +73,14 @@ export const PRACTICE_FORMAT_TEAM_SIZE: Record<PracticeFormatId, number> = {
   '11v11': 11
 };
 
+export const DEFAULT_BOT_PRACTICE_SETUP: PracticeSetupOptions = {
+  stadiumId: 'mediano',
+  scoreLimit: 3,
+  timeLimitMinutes: 3,
+  format: '3v3',
+  botDifficulty: 'medium'
+};
+
 export type LobbyTabType =
   'training' | 'replays' | 'shop' | 'missions' | 'ranking' | 'club' | 'campaign' | 'play';
 
@@ -4720,12 +4728,17 @@ class GameUIStore {
   private _filteredRooms = $derived.by<RoomInfo[]>(() => {
     const lockedOnly = this.filterLockedOnly;
     const rawQuery = this.roomFilterQuery;
-    const hasQuery = rawQuery.trim().length > 0;
-    const q = hasQuery ? rawQuery.toLowerCase() : '';
+    const trimmedQuery = rawQuery.trim();
+    const hasQuery = trimmedQuery.length > 0;
+    const q = hasQuery ? trimmedQuery.toLowerCase() : '';
     return this.rooms.filter((room) => {
       if (lockedOnly && !room.isPrivate) return false;
       if (hasQuery) {
-        return room.name.toLowerCase().includes(q) || room.id.toLowerCase().includes(q);
+        return (
+          room.name.toLowerCase().includes(q) ||
+          room.id.toLowerCase().includes(q) ||
+          (room.countryCode ?? '').toLowerCase().includes(q)
+        );
       }
       return true;
     });
