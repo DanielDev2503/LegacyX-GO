@@ -48,38 +48,18 @@ export type {
   UserRole
 };
 import { isPlaceholderEnvValue, validateServerEnv } from '../envValidation.js';
+import * as ProfileAttr from './profileAttribution.js';
 import {
   fetchWithTimeout,
   getEmailHttpTimeoutMs,
+  getErrorMessage,
+  getErrorName,
   getUpstreamHttpTimeoutMs,
   isTimeoutError,
   readResponseTextSafe,
   safeParseJson
 } from '../upstreamHttp.js';
-function getErrorMessage(err: unknown): string | undefined {
-  if (err instanceof Error) return err.message;
-  if (
-    err &&
-    typeof err === 'object' &&
-    'message' in err &&
-    typeof (err as { message?: unknown }).message === 'string'
-  ) {
-    return (err as { message: string }).message;
-  }
-  return undefined;
-}
-function getErrorName(err: unknown): string | undefined {
-  if (err instanceof Error) return err.name;
-  if (
-    err &&
-    typeof err === 'object' &&
-    'name' in err &&
-    typeof (err as { name?: unknown }).name === 'string'
-  ) {
-    return (err as { name: string }).name;
-  }
-  return undefined;
-}
+
 interface GoTrueSignupResponse {
   msg?: string;
   error_description?: string;
@@ -110,6 +90,7 @@ export interface DirectMessageEntry {
   created_at: string;
   senderUsername: string;
 }
+import type { ReplayShareAuthContext } from '../replays/ReplayShareService.js';
 const VALID_USER_ROLES: ReadonlySet<UserRole> = new Set(['superadmin', 'representante', 'jugador']);
 export function isValidUserRole(role: unknown): role is UserRole {
   return typeof role === 'string' && VALID_USER_ROLES.has(role as UserRole);
@@ -1050,12 +1031,7 @@ export class AuthService {
     }
   }
 
-  public async register(params: {
-    username: string;
-    email: string;
-    password: string;
-    locale?: string;
-  }): Promise<{
+  public async register(params: ProfileAttr.RegisterAccountParams): Promise<{
     success: boolean;
     requiresVerification?: boolean;
     email?: string;
@@ -1109,14 +1085,12 @@ export class AuthService {
         {
           method: 'POST',
           headers: this.buildHeaders(),
-          body: JSON.stringify({
+          body: ProfileAttr.buildGoTrueSignupBody({
             email: cleanEmail,
             password,
-            data: {
-              username: cleanUsername,
-              display_name: cleanUsername,
-              verification_code: code
-            }
+            username: cleanUsername,
+            verificationCode: code,
+            attribution: params.attribution
           })
         },
         getUpstreamHttpTimeoutMs()
@@ -1133,19 +1107,9 @@ export class AuthService {
     const parsedSignup = await safeParseJson<GoTrueSignupResponse>(signupRes);
     const signupBody = parsedSignup.ok ? parsedSignup.data : null;
     if (!signupRes.ok) {
-      const rawErr =
-        (signupBody && typeof signupBody === 'object'
-          ? signupBody.msg || signupBody.error_description || signupBody.message
-          : '') || '';
-      const isSmtpErr =
-        rawErr.toLowerCase().includes('mail') ||
-        rawErr.toLowerCase().includes('smtp') ||
-        signupRes.status >= 500;
       return {
         success: false,
-        error: isSmtpErr
-          ? 'Error al enviar el correo (SMTP): Verifica en Supabase la clave SMTP de Brevo (o desactiva "Confirm email" en Authentication > Providers > Email para permitir registro directo).'
-          : rawErr || `Error al registrar la cuenta (${signupRes.status}).`
+        error: ProfileAttr.formatGoTrueSignupError(signupBody, signupRes.status)
       };
     }
     if (!parsedSignup.ok) {
@@ -1186,6 +1150,15 @@ export class AuthService {
       username: cleanUsername,
       emailDelivered: delivered
     };
+  }
+
+  public saveProfileAttribution(params: ProfileAttr.SaveProfileAttributionParams) {
+    return ProfileAttr.executeSaveProfileAttribution({
+      ...params,
+      callRpc: (args, token) => this.callRpc('set_profile_attribution_once', args, token),
+      isTimeoutError,
+      getErrorMessage
+    });
   }
 
   public async verifyCode(params: { email: string; code: string; password?: string }): Promise<{
@@ -2841,7 +2814,7 @@ export class AuthService {
         'clubs',
         {
           select:
-            'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins',
+            'id,name,acronym,crest_id,primary_color,secondary_color,accent_color,description,club_elo,matches_played,wins,recruitment_mode',
           order: 'club_elo.desc',
           limit: 50,
           filter
@@ -3098,7 +3071,10 @@ export class AuthService {
             president_id: clubRow.president_id,
             club_elo: clubRow.club_elo,
             matches_played: clubRow.matches_played,
-            wins: clubRow.wins
+            wins: clubRow.wins,
+            recruitment_mode:
+              ((clubRow as Record<string, unknown>)
+                .recruitment_mode as ClubRecord['recruitment_mode']) ?? 'invite_only'
           }
         : null;
 
@@ -3521,6 +3497,15 @@ export class AuthService {
     } catch {
       return { success: false, threadsByPeerId: {}, usernamesById: {} };
     }
+  }
+  public getReplayShareContext(): ReplayShareAuthContext {
+    return {
+      supabaseUrl: this.supabaseUrl,
+      apiKey: this.apiKey,
+      serviceRoleKey: this.serviceRoleKey,
+      getPostgrestConfig: this.getPostgrestConfig.bind(this),
+      verifySession: this.verifySession.bind(this)
+    };
   }
 }
 

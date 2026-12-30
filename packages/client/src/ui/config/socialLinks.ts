@@ -58,3 +58,9 @@ export const SOCIAL_LINKS: readonly SocialLinkEntry[] = [
     iconKind: 'tiktok'
   }
 ];
+
+export function getLiveSocialLinks(
+  links: readonly SocialLinkEntry[] = SOCIAL_LINKS
+): readonly SocialLinkEntry[] {
+  return links.filter((item) => item.url !== null && item.url.trim().length > 0);
+}

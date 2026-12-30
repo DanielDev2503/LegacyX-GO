@@ -142,6 +142,8 @@ export interface ClubKitSpec {
   outlineColor?: string;
 }
 
+export type ClubRecruitmentMode = 'open' | 'approval' | 'invite_only';
+
 export interface ClubRecord {
   id: string;
   name: string;
@@ -158,6 +160,115 @@ export interface ClubRecord {
   club_elo: number;
   matches_played: number;
   wins: number;
+  recruitment_mode?: ClubRecruitmentMode;
+  member_count?: number;
+}
+
+export interface ClubJoinRequestEntry {
+  id: string;
+  clubId: string;
+  applicantId: string;
+  username: string;
+  avatarUrl: string | null;
+  avatarPresetId: string;
+  equippedFrameId: string;
+  level: number;
+  prestige: number;
+  elo: number;
+  message: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  createdAt: string;
+}
+
+export interface ClubInviteCodeEntry {
+  id: string;
+  clubId: string;
+  code: string;
+  maxUses: number;
+  usesCount: number;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface PublicPlayerClubSummary {
+  id: string;
+  name: string;
+  acronym: string;
+  crestId: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  clubElo: number;
+  role: ClubRole | string;
+}
+
+export interface PublicPlayerProfileDto {
+  found: true;
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  avatarPresetId: string;
+  equippedFrameId: string;
+  equippedTagId: string | null;
+  level: number;
+  prestige: number;
+  elo: number;
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  goals: number;
+  assists: number;
+  saves: number;
+  mvpCount: number;
+  club: PublicPlayerClubSummary | null;
+  createdAt?: string | null;
+}
+
+export interface PublicClubRosterEntry {
+  userId: string;
+  username: string;
+  role: ClubRole | string;
+  avatarUrl: string | null;
+  avatarPresetId: string;
+  equippedFrameId: string;
+  level: number;
+  prestige: number;
+  elo: number;
+  joinedAt: string;
+}
+
+export interface PublicClubProfileDto {
+  found: true;
+  id: string;
+  name: string;
+  acronym: string;
+  crestId: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  description: string;
+  clubElo: number;
+  matchesPlayed: number;
+  wins: number;
+  recruitmentMode: ClubRecruitmentMode;
+  memberCount: number;
+  roster: PublicClubRosterEntry[];
+  createdAt?: string | null;
+}
+
+export interface PublicInvitePreviewDto {
+  found: true;
+  code: string;
+  valid: boolean;
+  invalidReason: 'revoked' | 'expired' | 'exhausted' | null;
+  usesRemaining: number;
+  maxUses: number;
+  expiresAt: string | null;
+  inviterUsername: string | null;
+  club: Omit<PublicClubProfileDto, 'found' | 'roster' | 'createdAt'>;
 }
 
 export interface ClubMemberEntry {

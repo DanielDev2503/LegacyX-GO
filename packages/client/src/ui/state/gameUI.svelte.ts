@@ -6,6 +6,10 @@
 import { Capacitor } from '@capacitor/core';
 import { soundFX } from '../../audio/SoundFX.js';
 import {
+  clearRoomInviteUrlHelper,
+  extractRoomIdFromLocationHelper
+} from '../../routing/roomInviteUrl.js';
+import {
   resolveAnalyticsPlatform,
   resolveRoomMode,
   trackEvent
@@ -2578,41 +2582,12 @@ class GameUIStore {
   }
 
   public extractRoomIdFromLocation(
-    loc: { search?: string; hash?: string } | null = typeof window !== 'undefined'
+    loc: { pathname?: string; search?: string; hash?: string } | null = typeof window !==
+    'undefined'
       ? window.location
       : null
   ): string | null {
-    if (loc) {
-      const hash = String(loc.hash || '');
-      if (hash && !hash.includes('access_token=')) {
-        const hashRoomParam = hash.match(/(?:^#|&)room=([A-Za-z0-9_-]{3,64})(?:&|$)/i);
-        if (hashRoomParam?.[1]) {
-          return hashRoomParam[1].trim();
-        }
-        const hashPathMatch = hash.match(/^#\/?room\/([A-Za-z0-9_-]{3,64})(?:[/?#]|$)/i);
-        if (hashPathMatch?.[1]) {
-          return hashPathMatch[1].trim();
-        }
-      }
-      const search = String(loc.search || '');
-      if (search && typeof URLSearchParams !== 'undefined') {
-        const qRoom = new URLSearchParams(search).get('room')?.trim();
-        if (qRoom && /^[A-Za-z0-9_-]{3,64}$/.test(qRoom)) {
-          return qRoom;
-        }
-      }
-    }
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        const stored = sessionStorage.getItem(PENDING_INVITE_STORAGE_KEY)?.trim();
-        if (stored && /^[A-Za-z0-9_-]{3,64}$/.test(stored)) {
-          return stored;
-        }
-      } catch {
-        // Ignore restricted sessionStorage
-      }
-    }
-    return null;
+    return extractRoomIdFromLocationHelper(loc, PENDING_INVITE_STORAGE_KEY);
   }
 
   public persistPendingInviteRoomId(roomId: string | null = this.pendingInviteRoomId): void {
@@ -2629,38 +2604,7 @@ class GameUIStore {
   }
 
   public clearRoomInviteUrl(): void {
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        sessionStorage.removeItem(PENDING_INVITE_STORAGE_KEY);
-      } catch {
-        // Ignore restricted sessionStorage
-      }
-    }
-    if (typeof window === 'undefined' || !window.location || !window.history?.replaceState) return;
-    try {
-      const url = new URL(window.location.href);
-      let changed = false;
-      if (url.searchParams.has('room')) {
-        url.searchParams.delete('room');
-        changed = true;
-      }
-      if (
-        url.hash &&
-        !url.hash.includes('access_token=') &&
-        (/^#room=/i.test(url.hash) ||
-          /^#\/?room\//i.test(url.hash) ||
-          /(?:^#|&)room=/i.test(url.hash))
-      ) {
-        url.hash = '';
-        changed = true;
-      }
-      if (changed) {
-        const nextUrl = `${url.pathname}${url.search}${url.hash}` || '/';
-        window.history.replaceState(window.history.state, '', nextUrl);
-      }
-    } catch {
-      // Ignore invalid URL environments
-    }
+    clearRoomInviteUrlHelper(PENDING_INVITE_STORAGE_KEY);
   }
 
   public loadPersistedState(): void {

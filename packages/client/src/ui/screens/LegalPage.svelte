@@ -5,6 +5,7 @@
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { legalEs } from '../../i18n/namespaces/legal/es.js';
   import { getLocalizedPath, type SupportedLocale } from '../../routing/appRoutes.js';
+  import { COOKIE_PREFS_STORAGE_KEY, updateAnalyticsConsent } from '../../analytics/analytics.js';
 
   i18nState.registerNamespaceFallback('legal', legalEs);
 
@@ -27,6 +28,23 @@
   let cookieAnalytics = $state(false);
   let cookieFunctional = $state(true);
   let savedToast = $state(false);
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const rawPrefs = localStorage.getItem(COOKIE_PREFS_STORAGE_KEY);
+      if (rawPrefs) {
+        const parsed = JSON.parse(rawPrefs) as { analytics?: unknown; functional?: unknown } | null;
+        if (parsed && typeof parsed === 'object') {
+          cookieAnalytics = parsed.analytics === true;
+          if (typeof parsed.functional === 'boolean') {
+            cookieFunctional = parsed.functional;
+          }
+        }
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+  }
 
   const activeDoc = $derived(docs.find((d) => d.id === activeDocId) ?? docs[0]!);
 
@@ -60,7 +78,7 @@
     if (typeof localStorage !== 'undefined') {
       try {
         localStorage.setItem(
-          'legacyx_cookie_prefs_v1',
+          COOKIE_PREFS_STORAGE_KEY,
           JSON.stringify({
             essential: true,
             functional: cookieFunctional,
@@ -72,6 +90,7 @@
         // Ignore storage error
       }
     }
+    updateAnalyticsConsent(cookieAnalytics);
     savedToast = true;
     setTimeout(() => {
       savedToast = false;

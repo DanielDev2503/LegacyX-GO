@@ -27,6 +27,7 @@
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
+  import ReferralWelcomeBanner from '../components/ReferralWelcomeBanner.svelte';
   bootstrapGameplayI18n();
   import {
     resolveAnalyticsPlatform,
@@ -389,6 +390,7 @@
   </svg>
 
   <LobbyTopBar onGoCreateAccount={goCreateAccount} />
+  <ReferralWelcomeBanner />
 
   {#if gameUI.lobbyError}
     <div class="lobby-error-banner" role="alert">

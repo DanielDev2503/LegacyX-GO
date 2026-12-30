@@ -1,4 +1,4 @@
-import type { SupportedLocaleCode } from '@legacyx/core';
+import { parseAcceptLanguageHeader, type SupportedLocaleCode } from '@legacyx/core';
 
 export interface LocalizedMetaCopy {
   title: string;
@@ -31,7 +31,7 @@ export function buildTriLocaleAlternates(
   ];
 }
 
-export const PLAY_ROUTE_COPY: Record<SupportedLocaleCode, LocalizedMetaCopy> = {
+const PLAY_ROUTE_COPY: Record<SupportedLocaleCode, LocalizedMetaCopy> = {
   es: {
     title: 'Jugar LegacyX-GO — Lobby Multijugador 2D Online',
     description:
@@ -49,7 +49,7 @@ export const PLAY_ROUTE_COPY: Record<SupportedLocaleCode, LocalizedMetaCopy> = {
   }
 };
 
-export const DELETE_ACCOUNT_COPY: Record<SupportedLocaleCode, LocalizedMetaCopy> = {
+const DELETE_ACCOUNT_COPY: Record<SupportedLocaleCode, LocalizedMetaCopy> = {
   es: {
     title: 'Eliminar Cuenta — LegacyX-GO',
     description:
@@ -67,7 +67,7 @@ export const DELETE_ACCOUNT_COPY: Record<SupportedLocaleCode, LocalizedMetaCopy>
   }
 };
 
-export const DELETE_ACCOUNT_ALTERNATES = buildTriLocaleAlternates(
+const DELETE_ACCOUNT_ALTERNATES = buildTriLocaleAlternates(
   '/delete-account',
   '/en/delete-account',
   '/pt/delete-account'
@@ -202,4 +202,67 @@ export const LEGAL_META_BY_LOCALE: Record<
 export function getLegalAlternates(baseLegalPath: string): readonly HreflangAlt[] {
   const clean = baseLegalPath.startsWith('/legal') ? baseLegalPath : '/legal';
   return buildTriLocaleAlternates(clean, `/en${clean}`, `/pt${clean}`);
+}
+
+export function buildPlayRouteMeta(
+  acceptLanguage: string | undefined,
+  canonicalOrigin: string,
+  defaultOgImage: string,
+  buildJsonLd: (url: string, description: string, languages: string[]) => Record<string, unknown>
+) {
+  const lang = parseAcceptLanguageHeader(acceptLanguage);
+  const copy = PLAY_ROUTE_COPY[lang];
+  const url = `${canonicalOrigin}/play`;
+  return {
+    lang,
+    title: copy.title,
+    description: copy.description,
+    canonical: url,
+    ogLocale: ogLocaleFor(lang),
+    ogType: 'website' as const,
+    ogTitle: copy.title,
+    ogDescription: copy.description,
+    ogUrl: url,
+    ogImage: defaultOgImage,
+    robots: 'noindex, follow',
+    alternates: [] as readonly HreflangAlt[],
+    jsonLd: buildJsonLd(url, copy.description, ['es', 'en', 'pt'])
+  };
+}
+
+export function buildDeleteAccountMeta(
+  lowerPath: string,
+  canonicalOrigin: string,
+  defaultOgImage: string,
+  buildWebPageJsonLd: (
+    type: 'WebPage',
+    url: string,
+    title: string,
+    description: string,
+    inLanguage: string
+  ) => Record<string, unknown>
+) {
+  const lang: SupportedLocaleCode = lowerPath.startsWith('/en/')
+    ? 'en'
+    : lowerPath.startsWith('/pt/')
+      ? 'pt'
+      : 'es';
+  const copy = DELETE_ACCOUNT_COPY[lang];
+  const canonicalPath = lang === 'es' ? '/delete-account' : `/${lang}/delete-account`;
+  const url = `${canonicalOrigin}${canonicalPath}`;
+  return {
+    lang,
+    title: copy.title,
+    description: copy.description,
+    canonical: url,
+    ogLocale: ogLocaleFor(lang),
+    ogType: 'website' as const,
+    ogTitle: copy.title,
+    ogDescription: copy.description,
+    ogUrl: url,
+    ogImage: defaultOgImage,
+    robots: 'index, follow',
+    alternates: DELETE_ACCOUNT_ALTERNATES,
+    jsonLd: buildWebPageJsonLd('WebPage', url, copy.title, copy.description, lang)
+  };
 }

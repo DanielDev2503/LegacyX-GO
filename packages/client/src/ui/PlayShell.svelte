@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { untrack, type Component } from 'svelte';
-  import { resolveAnalyticsPlatform, trackEvent } from '../analytics/analytics.js';
+  import { emitGatekeeperAuth } from '../analytics/profileAttributionSync.js';
   import { gameUI } from './state/gameUI.svelte.js';
   import { musicPlayer } from '../audio/MusicPlayer.svelte.js';
   import { gameApp } from '../net/GameApp.js';
@@ -47,10 +47,7 @@
   });
   type AnyComponentModule = { default: Component<any> };
   const lazyComponentCache = new Map<string, Promise<AnyComponentModule>>();
-  function loadLazyComponent(
-    key: string,
-    loader: () => Promise<AnyComponentModule>
-  ): Promise<AnyComponentModule> {
+  function loadLazyComponent(key: string, loader: () => Promise<AnyComponentModule>) {
     let pending = lazyComponentCache.get(key);
     if (!pending) {
       pending = loader();
@@ -65,22 +62,32 @@
   let roomEnteredAtMs = 0;
   let prevScreenForAds: string = gameUI.currentScreen;
   function maybeStartIntro(): void {
-    if (nativeOAuthBridgeMode !== 'none') return;
-    if (hasPlayedIntroThisPageLoad || showIntroOverlay || typeof window === 'undefined') return;
-    if (hasPlayDeepLinkParams(window.location.search, window.location.hash)) return;
+    if (
+      nativeOAuthBridgeMode !== 'none' ||
+      hasPlayedIntroThisPageLoad ||
+      showIntroOverlay ||
+      typeof window === 'undefined'
+    )
+      return;
+    if (
+      hasPlayDeepLinkParams(window.location.search, window.location.hash, window.location.pathname)
+    )
+      return;
     showIntroOverlay = true;
   }
-
   function navigateTo(href: string): void {
-    if (onNavigate) {
-      onNavigate(href);
-    } else if (typeof window !== 'undefined') {
+    if (onNavigate) return onNavigate(href);
+    if (typeof window !== 'undefined') {
       window.history.pushState(null, '', href);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
   }
 
   if (typeof window !== 'undefined') {
+    const initialInvite = gameUI.extractRoomIdFromLocation();
+    if (initialInvite && !gameUI.pendingInviteRoomId) {
+      gameUI.pendingInviteRoomId = initialInvite;
+    }
     const bridge = initNativeOAuthBridge();
     nativeOAuthBridgeMode = bridge.mode;
     nativeOAuthDeepLink = bridge.deepLink;
@@ -153,29 +160,17 @@
 
   let prevTrackedBallRadius = gameUI.physicsModifiers.ballRadius;
   let prevTrackedPlayerRadius = gameUI.physicsModifiers.playerRadius;
-
   function syncRecordedModifierRadii(): void {
-    const ballRadius = gameUI.physicsModifiers.ballRadius;
-    const playerRadius = gameUI.physicsModifiers.playerRadius;
-    if (!matchRecorder.isRecording) {
-      prevTrackedBallRadius = ballRadius;
-      prevTrackedPlayerRadius = playerRadius;
-      return;
-    }
-    if (ballRadius !== prevTrackedBallRadius || playerRadius !== prevTrackedPlayerRadius) {
-      prevTrackedBallRadius = ballRadius;
-      prevTrackedPlayerRadius = playerRadius;
-      matchRecorder.recordModifiers(
-        gameUI.physicsModifiers.ballRadius,
-        gameUI.physicsModifiers.playerRadius
-      );
-    }
+    const { ballRadius, playerRadius } = gameUI.physicsModifiers;
+    const changed =
+      ballRadius !== prevTrackedBallRadius || playerRadius !== prevTrackedPlayerRadius;
+    prevTrackedBallRadius = ballRadius;
+    prevTrackedPlayerRadius = playerRadius;
+    if (matchRecorder.isRecording && changed)
+      matchRecorder.recordModifiers(ballRadius, playerRadius);
   }
-
   $effect(() => {
     void matchRecorder.isRecording;
-    void gameUI.physicsModifiers.ballRadius;
-    void gameUI.physicsModifiers.playerRadius;
     syncRecordedModifierRadii();
   });
 
@@ -206,7 +201,7 @@
       return;
     }
     if (typeof window !== 'undefined' && window.location.hash?.includes('access_token=')) {
-      void userProfile.handleOAuthRedirect().then(() => {
+      void userProfile.handleOAuthRedirect().then((oauthOk) => {
         try {
           window.sessionStorage?.removeItem('legacyx_ga_auth_mode');
           const postOAuth = window.sessionStorage?.getItem('legacyx_post_oauth_path');
@@ -218,9 +213,9 @@
         } catch {
           // Ignore sessionStorage restrictions
         }
-        const platform = resolveAnalyticsPlatform();
-        trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
-        trackEvent('signup_completed', { auth_mode: 'google', platform });
+        if (oauthOk) {
+          emitGatekeeperAuth(userProfile.lastOAuthWasNewUser ? 'sign_up' : 'login', 'google');
+        }
         const invite = gameUI.extractRoomIdFromLocation();
         if (invite && !gameUI.pendingInviteRoomId) {
           gameUI.pendingInviteRoomId = invite;
@@ -238,9 +233,7 @@
           window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google'
         ) {
           window.sessionStorage.removeItem('legacyx_ga_auth_mode');
-          const platform = resolveAnalyticsPlatform();
-          trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
-          trackEvent('signup_completed', { auth_mode: 'google', platform });
+          emitGatekeeperAuth(userProfile.lastOAuthWasNewUser ? 'sign_up' : 'login', 'google');
         }
       } catch {
         // Ignore sessionStorage restrictions

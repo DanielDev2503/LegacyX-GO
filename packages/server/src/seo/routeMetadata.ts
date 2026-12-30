@@ -1,14 +1,16 @@
-import { parseAcceptLanguageHeader, type SupportedLocaleCode } from '@legacyx/core';
+import type { SupportedLocaleCode } from '@legacyx/core';
 import {
-  DELETE_ACCOUNT_ALTERNATES,
-  DELETE_ACCOUNT_COPY,
+  buildDeleteAccountMeta,
+  buildPlayRouteMeta,
   DEVLOG_HUB_ALTERNATES,
   DEVLOG_HUB_COPY,
   getLegalAlternates,
   LEGAL_META_BY_LOCALE,
-  ogLocaleFor,
-  PLAY_ROUTE_COPY
+  ogLocaleFor
 } from './localizedRouteMeta.js';
+import { isPublicEntityRoute } from './publicRouteMetadata.js';
+import { buildReplaySeoMeta, type ReplayPreviewInfo } from './replaySeoMeta.js';
+export type { ReplayPreviewInfo };
 export const CANONICAL_ORIGIN = 'https://www.legacyxgo.com';
 export const DEFAULT_OG_IMAGE = `${CANONICAL_ORIGIN}/og-legacyxgo.png`;
 
@@ -354,7 +356,8 @@ export function normalizePathname(pathname: string): string {
 export function isKnownServerRoute(pathname: string): boolean {
   const clean = normalizePathname(pathname);
   if (clean === '/' || clean === '/index.html' || clean === '/play') return true;
-  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean)) return true;
+  if (/^\/room\/[A-Za-z0-9_-]+$/.test(clean) || isPublicEntityRoute(clean)) return true;
+  if (/^\/replay\/[A-Za-z0-9_-]{3,64}$/.test(clean)) return true;
 
   const lower = clean.toLowerCase();
   if (
@@ -413,10 +416,27 @@ function escapeHtmlText(val: string): string {
 export function resolveRouteSeoMeta(
   pathname: string,
   roomLookup?: (roomId: string) => RoomPreviewInfo | undefined,
-  acceptLanguage?: string
+  replayLookupOrAcceptLanguage?: ((replayId: string) => ReplayPreviewInfo | undefined) | string,
+  acceptLanguageArg?: string
 ): RouteSeoMeta {
+  const replayLookup =
+    typeof replayLookupOrAcceptLanguage === 'function' ? replayLookupOrAcceptLanguage : undefined;
+  const acceptLanguage =
+    typeof replayLookupOrAcceptLanguage === 'string'
+      ? replayLookupOrAcceptLanguage
+      : acceptLanguageArg;
   const clean = normalizePathname(pathname);
   const lower = clean.toLowerCase();
+  const replayMatch = clean.match(/^\/replay\/([A-Za-z0-9_-]{3,64})$/);
+  if (replayMatch?.[1]) {
+    return buildReplaySeoMeta(
+      replayMatch[1],
+      replayLookup?.(replayMatch[1]),
+      CANONICAL_ORIGIN,
+      DEFAULT_OG_IMAGE,
+      baseVideoGameJsonLd
+    );
+  }
 
   // Dynamic room invite Open Graph
   const roomMatch = clean.match(/^\/room\/([A-Za-z0-9_-]+)$/);
@@ -891,54 +911,18 @@ export function resolveRouteSeoMeta(
         jsonLd: buildWebPageJsonLd('ContactPage', url, title, description, 'en')
       };
     }
-    case '/play': {
-      const lang = parseAcceptLanguageHeader(acceptLanguage);
-      const copy = PLAY_ROUTE_COPY[lang];
-      const url = `${CANONICAL_ORIGIN}/play`;
-      return {
-        lang,
-        title: copy.title,
-        description: copy.description,
-        canonical: url,
-        ogLocale: ogLocaleFor(lang),
-        ogType: 'website',
-        ogTitle: copy.title,
-        ogDescription: copy.description,
-        ogUrl: url,
-        ogImage: DEFAULT_OG_IMAGE,
-        robots: 'noindex, follow',
-        alternates: [],
-        jsonLd: baseVideoGameJsonLd(url, copy.description, ['es', 'en', 'pt'])
-      };
-    }
+    case '/play':
+      return buildPlayRouteMeta(
+        acceptLanguage,
+        CANONICAL_ORIGIN,
+        DEFAULT_OG_IMAGE,
+        baseVideoGameJsonLd
+      );
     case '/delete-account':
     case '/eliminar-cuenta':
     case '/en/delete-account':
-    case '/pt/delete-account': {
-      const lang: SupportedLocaleCode = lower.startsWith('/en/')
-        ? 'en'
-        : lower.startsWith('/pt/')
-          ? 'pt'
-          : 'es';
-      const copy = DELETE_ACCOUNT_COPY[lang];
-      const canonicalPath = lang === 'es' ? '/delete-account' : `/${lang}/delete-account`;
-      const url = `${CANONICAL_ORIGIN}${canonicalPath}`;
-      return {
-        lang,
-        title: copy.title,
-        description: copy.description,
-        canonical: url,
-        ogLocale: ogLocaleFor(lang),
-        ogType: 'website',
-        ogTitle: copy.title,
-        ogDescription: copy.description,
-        ogUrl: url,
-        ogImage: DEFAULT_OG_IMAGE,
-        robots: 'index, follow',
-        alternates: DELETE_ACCOUNT_ALTERNATES,
-        jsonLd: buildWebPageJsonLd('WebPage', url, copy.title, copy.description, lang)
-      };
-    }
+    case '/pt/delete-account':
+      return buildDeleteAccountMeta(lower, CANONICAL_ORIGIN, DEFAULT_OG_IMAGE, buildWebPageJsonLd);
     default: {
       const devlogMatch = lower.match(/^\/(novedades|en\/devlog|pt\/devlog)\/([^/]+)$/);
       if (devlogMatch && devlogMatch[2]) {

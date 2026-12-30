@@ -10,6 +10,8 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import KitEditor from './KitEditor.svelte';
+  import ClubRecruitmentPanel from './ClubRecruitmentPanel.svelte';
+  import ClubDirectoryRow from './ClubDirectoryRow.svelte';
   import { sanitizeKitRecord, type TeamKitConfig } from '../state/gameUI.svelte.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   let searchQuery = $state('');
@@ -315,6 +317,8 @@
           </div>
         </div>
 
+        <ClubRecruitmentPanel />
+
         <div class="club-card club-ann-card">
           <h4>Tablero de Anuncios</h4>
           {#if clubStore.announcements.length === 0}
@@ -457,18 +461,7 @@
         </p>
       {:else}
         {#each clubStore.directory as row (row.id)}
-          <div class="club-row">
-            <span class="c-acr" style:border-color={row.primary_color}>{row.acronym}</span>
-            <div class="mem-info">
-              <strong>{row.name}</strong>
-              <span
-                >{row.description || 'Club competitivo LegacyX'} · {row.matches_played} PJ · {row.wins}
-                V</span
-              >
-            </div>
-            <span class="c-meta">Por invitación</span>
-            <span class="c-elo">{row.club_elo} ELO</span>
-          </div>
+          <ClubDirectoryRow {row} />
         {/each}
       {/if}
     </div>

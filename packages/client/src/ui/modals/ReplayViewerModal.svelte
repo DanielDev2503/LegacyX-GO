@@ -31,7 +31,30 @@
     triggerWebmDownload
   } from '../../recorder/ReplayHudCompositor.js';
   import { soundFX } from '../../audio/SoundFX.js';
+  import ReplayShareControls from '../components/ReplayShareControls.svelte';
+  import ReplayAuthGate from './ReplayAuthGate.svelte';
+  import { formatReplayClockSec } from '../../recorder/replayShareApi.js';
+
+  const {
+    publicMode = false,
+    publicReplayMeta = null,
+    onPlayGame
+  }: {
+    publicMode?: boolean;
+    publicReplayMeta?: {
+      id: string;
+      name: string;
+      stadiumId: string;
+      durationSeconds: number;
+      redScore: number;
+      blueScore: number;
+      redAcronym: string;
+      blueAcronym: string;
+    } | null;
+    onPlayGame?: () => void;
+  } = $props();
   let viewMode = $state<'list' | 'player'>('list');
+  const activeViewMode = $derived<'list' | 'player'>(publicMode ? 'player' : viewMode);
   let stageWrapEl = $state<HTMLDivElement | null>(null);
   let replayCanvas = $state<HTMLCanvasElement | null>(null);
   let isPlaying = $state(true);
@@ -45,6 +68,10 @@
   let isActionLoading = $state(false);
   let exportingReplayId = $state<string | null>(null);
   let exportProgress = $state<number>(0);
+  let activeCloudReplayId = $state<string | null>(null);
+  const effectiveCloudReplayId = $derived(
+    publicReplayMeta?.id ?? activeCloudReplayId ?? matchRecorder.activeCloudReplayId ?? null
+  );
   // Renombrado y confirmación de borrado inline (sin window.confirm)
   let renamingReplayId = $state<string | null>(null);
   let renamingNameValue = $state('');
@@ -147,18 +174,23 @@
 
   // Cargar lista de repeticiones en la nube al montar o al cambiar autenticación
   $effect(() => {
-    if (userProfile.isAuthenticated) {
+    if (!publicMode && userProfile.isAuthenticated) {
       untrack(() => {
         void userProfile.fetchUserReplays();
       });
     }
   });
 
-  // Abrir directamente en modo reproductor cuando viene de LobbyReplaysView o de "Cargar .lxr"
+  // Abrir directamente en modo reproductor cuando viene de LobbyReplaysView, PublicReplayPage o de "Cargar .lxr"
   $effect(() => {
-    if (matchRecorder.pendingPlayerOpen && activeReplay && activeReplay.frames.length > 0) {
+    if (
+      (publicMode || matchRecorder.pendingPlayerOpen) &&
+      activeReplay &&
+      activeReplay.frames.length > 0
+    ) {
       untrack(() => {
         matchRecorder.pendingPlayerOpen = false;
+        activeCloudReplayId = publicReplayMeta?.id ?? matchRecorder.activeCloudReplayId ?? null;
         currentTimeSec = 0;
         currentFrameSnapshot = activeReplay.frames[0]?.snapshot ?? null;
         followRecorder =
@@ -196,23 +228,8 @@
     }
   }
 
-  function formatSec(sec: number): string {
-    const clamped = Math.max(0, Math.floor(sec));
-    const mins = Math.floor(clamped / 60)
-      .toString()
-      .padStart(2, '0');
-    const secs = (clamped % 60).toString().padStart(2, '0');
-    return `${mins}:${secs}`;
-  }
-
-  function formatHudClock(sec: number): string {
-    const clamped = Math.max(0, Math.ceil(sec));
-    const mins = Math.floor(clamped / 60)
-      .toString()
-      .padStart(2, '0');
-    const secs = (clamped % 60).toString().padStart(2, '0');
-    return `${mins}:${secs}`;
-  }
+  const formatSec = (sec: number): string => formatReplayClockSec(sec, false);
+  const formatHudClock = (sec: number): string => formatReplayClockSec(sec, true);
 
   function closeModal(): void {
     isPlaying = false;
@@ -242,6 +259,7 @@
 
   function handleWindowKeyDown(e: KeyboardEvent): void {
     if (e.code === 'Escape') {
+      if (publicMode) return;
       e.preventDefault();
       if (confirmDeleteId) {
         confirmDeleteId = null;
@@ -283,6 +301,8 @@
     try {
       const replay = await userProfile.downloadUserReplay(item.storage_path);
       matchRecorder.loadReplayData(replay);
+      matchRecorder.activeCloudReplayId = item.id;
+      activeCloudReplayId = item.id;
       currentTimeSec = 0;
       currentFrameSnapshot = replay.frames[0]?.snapshot ?? null;
       followRecorder =
@@ -717,7 +737,7 @@
   <div class="replay-shell">
     <header class="replay-header">
       <div class="header-left">
-        {#if viewMode === 'player'}
+        {#if activeViewMode === 'player' && !publicMode}
           <button
             type="button"
             class="cyber-btn ghost"
@@ -754,15 +774,16 @@
           </svg>
           <div>
             <h2>
-              {viewMode === 'list'
+              {activeViewMode === 'list'
                 ? 'MIS REPETICIONES EN LA NUBE'
-                : activeReplay?.roomName || 'REPRODUCTOR 16:9'}
+                : publicReplayMeta?.name || activeReplay?.roomName || 'REPRODUCTOR 16:9'}
             </h2>
             <p class="subtitle">
-              {#if viewMode === 'list'}
+              {#if activeViewMode === 'list'}
                 Grabaciones guardadas automáticamente en tu cuenta (GZIP Lossless)
               {:else if activeReplay}
-                Estadio {activeReplay.stadiumId.toUpperCase()} · {activeReplay.redScore} - {activeReplay.blueScore}
+                Estadio {(publicReplayMeta?.stadiumId || activeReplay.stadiumId).toUpperCase()} · {publicReplayMeta?.redScore ??
+                  activeReplay.redScore} - {publicReplayMeta?.blueScore ?? activeReplay.blueScore}
                 {#if activeCamMeta?.recordingPlayerName}
                   · Cámara: {activeCamMeta.recordingPlayerName}
                 {/if}
@@ -773,7 +794,7 @@
       </div>
 
       <div class="header-actions">
-        {#if viewMode === 'player' && activeReplay}
+        {#if activeViewMode === 'player' && activeReplay}
           {#if canFollowRecorder}
             <button
               type="button"
@@ -804,6 +825,31 @@
                 >{followRecorder ? activeCamMeta?.recordingPlayerName || 'Jugador' : 'Balón'}</span
               >
             </button>
+          {/if}
+
+          {#if effectiveCloudReplayId}
+            <ReplayShareControls
+              replayId={effectiveCloudReplayId}
+              isPublic={publicMode ||
+                Boolean(
+                  userProfile.userReplays.find((r) => r.id === effectiveCloudReplayId)?.is_public
+                )}
+              {publicMode}
+              variant="header"
+              onStatus={(msg) => (statusMessage = msg)}
+              onError={(msg) => (loadError = msg)}
+            />
+          {/if}
+          {#if publicMode}
+            <button
+              type="button"
+              class="cyber-btn accent"
+              data-testid="btn-public-player-play-now"
+              onclick={() => {
+                soundFX.playUIClick();
+                onPlayGame?.();
+              }}><span>Jugar LegacyX-GO</span></button
+            >
           {/if}
 
           <button
@@ -844,7 +890,7 @@
               {exportingReplayId === 'player-export-9x16' ? `${exportProgress}%` : '9:16 Shorts'}
             </span>
           </button>
-        {:else if viewMode === 'list' && userProfile.isAuthenticated}
+        {:else if activeViewMode === 'list' && userProfile.isAuthenticated}
           <button
             type="button"
             class="icon-action refresh"
@@ -874,19 +920,21 @@
           </button>
         {/if}
 
-        <button type="button" class="close-btn" onclick={closeModal} aria-label="Cerrar">
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-          >
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
+        {#if !publicMode}
+          <button type="button" class="close-btn" onclick={closeModal} aria-label="Cerrar">
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+            >
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        {/if}
       </div>
     </header>
 
@@ -907,42 +955,13 @@
       </div>
     {/if}
 
-    {#if viewMode === 'list'}
+    {#if activeViewMode === 'list'}
       <div class="cloud-replays-container">
         {#if !userProfile.isAuthenticated}
-          <div class="auth-gate-box">
-            <svg
-              viewBox="0 0 24 24"
-              width="46"
-              height="46"
-              fill="none"
-              stroke="#fbbf24"
-              stroke-width="1.8"
-            >
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            </svg>
-            <h3>CUENTA REQUERIDA PARA REPETICIONES</h3>
-            <p>
-              Carga archivos locales <code>.lxr</code> para reproducirlos ahora mismo, o inicia sesión
-              para guardar automáticamente hasta 10 grabaciones en la nube y exportarlas a video WebM
-              con HUD.
-            </p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
-              <label class="cyber-btn" style="cursor:pointer;">
-                <input
-                  type="file"
-                  accept=".lxr,.json,.gz"
-                  style="display:none;"
-                  onchange={handleLocalReplayFilePicked}
-                />
-                <span>CARGAR .LXR LOCAL</span>
-              </label>
-              <button type="button" class="cyber-btn accent" onclick={goToGatekeeper}>
-                INICIAR SESIÓN / CREAR CUENTA
-              </button>
-            </div>
-          </div>
+          <ReplayAuthGate
+            onLocalFilePicked={handleLocalReplayFilePicked}
+            onGoToGatekeeper={goToGatekeeper}
+          />
         {:else}
           <div class="quota-bar" class:quota-alert={userProfile.userReplays.length >= 9}>
             <div class="quota-info">
@@ -964,23 +983,7 @@
               <span>Cargando repeticiones guardadas...</span>
             </div>
           {:else if userProfile.userReplays.length === 0}
-            <div class="empty-cloud">
-              <svg
-                viewBox="0 0 24 24"
-                width="42"
-                height="42"
-                fill="none"
-                stroke="#8fa3bf"
-                stroke-width="1.6"
-              >
-                <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
-              </svg>
-              <h4>Aún no tienes grabaciones guardadas</h4>
-              <p>
-                Pulsa <strong>Grabar</strong> durante cualquier partido; al detenerlo se guardará automáticamente
-                aquí.
-              </p>
-            </div>
+            <ReplayAuthGate mode="empty" />
           {:else}
             <div class="replays-table-wrap custom-scrollbar">
               <table class="replays-table">
@@ -1160,6 +1163,15 @@
                                 <polygon points="6 4 20 12 6 20 6 4"></polygon>
                               </svg>
                             </button>
+                            <ReplayShareControls
+                              replayId={replay.id}
+                              replayName={replay.name}
+                              isPublic={Boolean(replay.is_public)}
+                              disabled={isActionLoading || Boolean(exportingReplayId)}
+                              variant="icon"
+                              onStatus={(msg) => (statusMessage = msg)}
+                              onError={(msg) => (loadError = msg)}
+                            />
                             <button
                               type="button"
                               class="icon-action video"
@@ -1828,8 +1840,6 @@
     gap: 14px;
   }
 
-  .auth-gate-box,
-  .empty-cloud,
   .cloud-loading {
     flex: 1;
     display: flex;
@@ -1842,22 +1852,6 @@
     border: 1px dashed rgba(148, 163, 184, 0.24);
     border-radius: 14px;
     background: rgba(15, 23, 42, 0.45);
-  }
-
-  .auth-gate-box h3,
-  .empty-cloud h4 {
-    margin: 0;
-    color: #f8fafc;
-    font-size: 1.05rem;
-  }
-
-  .auth-gate-box p,
-  .empty-cloud p {
-    margin: 0;
-    max-width: 480px;
-    font-size: 0.86rem;
-    color: #94a3b8;
-    line-height: 1.45;
   }
 
   .quota-bar {

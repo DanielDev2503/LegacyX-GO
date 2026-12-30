@@ -8,17 +8,14 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import AvatarWithFrame from './AvatarWithFrame.svelte';
   import { i18nState } from '../../i18n/locale.svelte.js';
+  import SocialShareLinkBox from './SocialShareLinkBox.svelte';
   import {
     resolveAnalyticsPlatform,
     resolveRoomMode,
     trackEvent
   } from '../../analytics/analytics.js';
 
-  interface Props {
-    onGoCreateAccount?: () => void;
-  }
-
-  const { onGoCreateAccount }: Props = $props();
+  const { onGoCreateAccount }: { onGoCreateAccount?: () => void } = $props();
 
   let searchQuery = $state('');
   let searchResults = $state<
@@ -166,6 +163,7 @@
             {/if}
           </div>
         {:else}
+          <SocialShareLinkBox />
           <section class="sd-sec">
             <h4>Buscar Jugador</h4>
             <form class="sd-search-form" onsubmit={handlePlayerSearch}>

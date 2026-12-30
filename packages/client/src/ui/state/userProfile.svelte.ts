@@ -26,14 +26,18 @@ import {
 import { normalizePitchDesignId } from '../../renderer/pitchDesigns.js';
 import { PLAY_PATH, isEmbeddedAppRuntime } from '../../routing/appRoutes.js';
 import { getPublicWebOrigin, resolveApiUrl } from '../../net/apiBase.js';
+import {
+  buildReplayShareUrl,
+  deleteReplayFromSupabaseStorage,
+  downloadReplayFromSupabaseStorage,
+  requestReplayPublicSharing,
+  uploadReplayToSupabaseStorage
+} from '../../recorder/replayShareApi.js';
 import { apiFetch } from '../../net/apiClient.js';
 import { openInAppBrowser } from '../../controllers/MobileRuntime.js';
 import { syncPlayGamesProgress } from '../../native/playGames.js';
-import {
-  compressReplayGzip,
-  decompressReplayGzip,
-  type LxrReplayFile
-} from '../../recorder/replayCodec.js';
+import * as AttrSync from '../../analytics/profileAttributionSync.js';
+import { compressReplayGzip, type LxrReplayFile } from '../../recorder/replayCodec.js';
 export type { UserRole, LeaderboardCategory, LeaderboardEntry };
 export const LEADERBOARD_CATEGORIES: readonly LeaderboardCategory[] = [
   'elo',
@@ -53,6 +57,7 @@ export interface UserReplayRow {
   red_acronym: string;
   blue_acronym: string;
   file_size_bytes: number;
+  is_public?: boolean;
   created_at: string;
 }
 export interface PlayerRankingStats {
@@ -209,6 +214,7 @@ class UserProfileStore {
   public gatekeeperTab = $state<'login' | 'register' | 'verify'>('login');
   public pendingVerificationEmail = $state<string>('');
   public devVerificationCodeHint = $state<string | null>(null);
+  public lastOAuthWasNewUser: boolean = false;
   private pendingPasswordCache: string = '';
 
   // Estado de UI
@@ -461,6 +467,7 @@ class UserProfileStore {
     const userData = await userRes.json();
     const userId = userData?.id;
     if (!userId) return false;
+    this.lastOAuthWasNewUser = AttrSync.isNewOAuthUserRecord(userData);
 
     let profile: ProfileSelectedRow | null = null;
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -484,6 +491,11 @@ class UserProfileStore {
       profile,
       ranking,
       session: { access_token: accessToken, refresh_token: refreshToken }
+    });
+    void AttrSync.syncUserFirstTouchAttribution({
+      accessToken,
+      tryServerApi: (p, i) => this.tryServerApi(p, i),
+      getSupabaseConfig: (t) => this.getSupabaseConfig(t)
     });
     void this.fetchLeaderboard(this.leaderboardCategory);
     gameUI.navigateTo('LOBBY');
@@ -1133,13 +1145,12 @@ class UserProfileStore {
       const apiRes = await this.tryServerApi('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: cleanUsername,
-          displayName: cleanUsername,
-          email: cleanEmail,
+        body: AttrSync.stringifyRegisterPayload(
+          cleanUsername,
+          cleanEmail,
           password,
-          locale: i18nState.locale
-        })
+          i18nState.locale
+        )
       });
 
       if (apiRes.handled) {
@@ -1176,15 +1187,12 @@ class UserProfileStore {
       const signupRes = await fetch(`${this.supabaseUrl}/auth/v1/signup`, {
         method: 'POST',
         headers: this.supabaseHeaders(),
-        body: JSON.stringify({
-          email: cleanEmail,
+        body: AttrSync.stringifySupabaseSignupPayload(
+          cleanUsername,
+          cleanEmail,
           password,
-          data: {
-            username: cleanUsername,
-            display_name: cleanUsername,
-            verification_code: generatedCode
-          }
-        })
+          generatedCode
+        )
       });
 
       const signupData = await signupRes.json();
@@ -2053,21 +2061,13 @@ class UserProfileStore {
     const storagePath = `${this.id}/${replayId}.lxr.gz`;
 
     // 3. Subir archivo comprimido a Supabase Storage bucket 'replays'
-    const uploadRes = await fetch(`${this.supabaseUrl}/storage/v1/object/replays/${storagePath}`, {
-      method: 'POST',
-      headers: {
-        apikey: this.supabaseKey,
-        Authorization: `Bearer ${activeToken}`,
-        'Content-Type': 'application/gzip',
-        'x-upsert': 'true'
-      },
-      body: compressed as unknown as BodyInit
-    });
-
-    if (!uploadRes.ok) {
-      const err = await uploadRes.json().catch(() => ({}));
-      throw new Error(err.message || 'Error al subir la repetición a Storage.');
-    }
+    await uploadReplayToSupabaseStorage(
+      this.supabaseUrl,
+      this.supabaseKey,
+      activeToken,
+      storagePath,
+      compressed
+    );
 
     // 4. Insertar fila en public.user_replays
     const safeName =
@@ -2094,14 +2094,12 @@ class UserProfileStore {
     );
 
     if (!dbRes.ok) {
-      // Limpiar objeto huérfano en Storage si falló el registro en DB
-      await fetch(`${this.supabaseUrl}/storage/v1/object/replays/${storagePath}`, {
-        method: 'DELETE',
-        headers: {
-          apikey: this.supabaseKey,
-          Authorization: `Bearer ${activeToken}`
-        }
-      }).catch(() => {});
+      await deleteReplayFromSupabaseStorage(
+        this.supabaseUrl,
+        this.supabaseKey,
+        activeToken,
+        storagePath
+      ).catch(() => {});
       throw new Error(
         dbRes.errorMessage || 'Error al registrar la repetición en la base de datos.'
       );
@@ -2114,33 +2112,20 @@ class UserProfileStore {
 
   public async downloadUserReplay(storagePath: string): Promise<LxrReplayFile> {
     const token = await this.ensureValidAccessToken();
-    if (!token) {
-      throw new Error(this.authError || 'Usuario no autenticado.');
-    }
-    const res = await fetch(`${this.supabaseUrl}/storage/v1/object/replays/${storagePath}`, {
-      headers: {
-        apikey: this.supabaseKey,
-        Authorization: `Bearer ${token}`
-      }
-    });
-    if (!res.ok) {
-      throw new Error('No se pudo descargar la repetición del servidor.');
-    }
-    const buf = await res.arrayBuffer();
-    return decompressReplayGzip(buf);
+    if (!token) throw new Error(this.authError || 'Usuario no autenticado.');
+    return downloadReplayFromSupabaseStorage(
+      this.supabaseUrl,
+      this.supabaseKey,
+      token,
+      storagePath
+    );
   }
 
   public async deleteUserReplay(id: string, storagePath: string): Promise<void> {
     const token = await this.ensureValidAccessToken();
     if (!token) return;
     try {
-      await fetch(`${this.supabaseUrl}/storage/v1/object/replays/${storagePath}`, {
-        method: 'DELETE',
-        headers: {
-          apikey: this.supabaseKey,
-          Authorization: `Bearer ${token}`
-        }
-      });
+      await deleteReplayFromSupabaseStorage(this.supabaseUrl, this.supabaseKey, token, storagePath);
       await deleteFromTable(
         this.getSupabaseConfig(token),
         'user_replays',
@@ -2167,6 +2152,24 @@ class UserProfileStore {
       const item = this.userReplays.find((r) => r.id === id);
       if (item) item.name = clean;
     }
+  }
+
+  public getReplayShareUrl(id: string): string {
+    return buildReplayShareUrl(id);
+  }
+  public async setReplayPublicSharing(id: string, isPublic: boolean) {
+    const token = await this.ensureValidAccessToken();
+    if (!token) {
+      const error = this.authError || 'Debes iniciar sesión para compartir repeticiones.';
+      return { ok: false, isPublic: false, error };
+    }
+    const res = await requestReplayPublicSharing(id, isPublic, token);
+    if (res.ok) {
+      this.userReplays = this.userReplays.map((r) =>
+        r.id === id.trim() ? { ...r, is_public: res.isPublic } : r
+      );
+    }
+    return res;
   }
 
   public async deleteAccount(): Promise<{ ok: boolean; error?: string }> {
