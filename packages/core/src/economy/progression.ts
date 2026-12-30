@@ -203,8 +203,8 @@ export const AVATAR_UPLOAD_RULES = {
   maxBytes: AVATAR_MAX_BYTES
 } as const;
 
-export const CLUB_CREATION_COST_COINS = 500;
-export const CLUB_CREATION_MIN_LEVEL = 5;
+export const CLUB_CREATION_COST_COINS = 250;
+export const CLUB_CREATION_MIN_LEVEL = 3;
 
 export const CLUB_CREATION_RULES = {
   costCoins: CLUB_CREATION_COST_COINS,

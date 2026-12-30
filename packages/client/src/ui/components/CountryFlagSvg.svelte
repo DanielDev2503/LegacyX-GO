@@ -11,7 +11,8 @@
   const iso = $derived((code || 'UN').trim().toUpperCase().slice(0, 2));
   const h = $derived(Math.round(size * 0.72));
   const isValidCountry = $derived(iso !== 'UN' && VALID_ISO_COUNTRY_CODES.has(iso));
-  const flagSrc = $derived(isValidCountry ? `/flags/${iso.toLowerCase()}.svg` : null);
+  const baseUrl = import.meta.env?.BASE_URL || '/';
+  const flagSrc = $derived(isValidCountry ? `${baseUrl}flags/${iso.toLowerCase()}.svg` : null);
 
   let imgFailed = $state(false);
 

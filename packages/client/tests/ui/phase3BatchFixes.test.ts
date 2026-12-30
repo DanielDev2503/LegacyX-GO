@@ -72,6 +72,7 @@ describe('Phase 3 Batch Fixes Verification', () => {
   it('halves MusicPlayer target volume during active matches and switches context safely', async () => {
     gameUI.settings.masterVolume = 0.8;
     gameUI.settings.musicVolume = 0.5;
+    gameUI.settings.musicEnabled = true;
     gameUI.settings.musicInMatch = true;
 
     const lobbyVol = musicPlayer.computeTargetVolume(false);

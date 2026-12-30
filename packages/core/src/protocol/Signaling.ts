@@ -170,6 +170,7 @@ export type ClientSignalMessage =
       type: 'GLOBAL_CHAT_SEND';
       region?: GlobalChatRegion | string;
       text: string;
+      presetKey?: string;
       nickname?: string;
       level?: number;
       prestige?: number;

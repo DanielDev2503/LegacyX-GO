@@ -16,6 +16,7 @@
     "build:desktop": "npm run build -w @legacyx/desktop",
     "build": "npm run build:core && run-p build:server build:client build:desktop",
     "android:builds": "node scripts/build-android-packages.mjs",
+    "ios:release": "node scripts/build-ios-release.mjs",
     "db:start": "node scripts/run-supabase.mjs start",
     "db:stop": "node scripts/run-supabase.mjs stop",
     "db:reset": "node scripts/run-supabase.mjs reset",

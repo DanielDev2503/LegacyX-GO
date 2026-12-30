@@ -173,6 +173,7 @@ export interface SignalingServerOptions {
   rankedAbortMaxRetries?: number;
   rankedAbortRetryBaseDelayMs?: number;
   rankedAbortRetryMaxDelayMs?: number;
+  internalDedicatedSecret?: string;
   relayMaxBytesPerSecPerPeer?: number;
   relaySnapshotMinIntervalMs?: number;
   relaySoftBufferedAmountBytes?: number;
@@ -1377,11 +1378,13 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
             const accessToken = typeof msg.accessToken === 'string' ? msg.accessToken : undefined;
 
             const dedicatedSecret = String(process.env.DEDICATED_ROOM_SECRET || '').trim();
+            const internalSecret = String(options?.internalDedicatedSecret || '').trim();
             const trustedDedicatedWorker =
               isDedicated &&
               (!process.env.RECAPTCHA_SECRET_KEY ||
-                (dedicatedSecret
-                  ? msg.dedicatedSecret === dedicatedSecret
+                (dedicatedSecret || internalSecret
+                  ? (Boolean(dedicatedSecret) && msg.dedicatedSecret === dedicatedSecret) ||
+                    (Boolean(internalSecret) && msg.dedicatedSecret === internalSecret)
                   : process.env.NODE_ENV !== 'production'));
 
             if (!trustedDedicatedWorker) {
@@ -1871,14 +1874,16 @@ export function setupSignalingServer(wss: WebSocketServer, options?: SignalingSe
                   prestige: 0
                 };
 
-            const publishRes = globalChat.validateAndPublish(senderInfo, region, rawText);
+            const presetKey = typeof msg.presetKey === 'string' ? msg.presetKey : undefined;
+            const publishRes = globalChat.validateAndPublish(
+              senderInfo,
+              region,
+              rawText,
+              Date.now(),
+              presetKey ? { presetKey } : undefined
+            );
             if (!publishRes.ok) {
-              send(socket, {
-                type: 'GLOBAL_CHAT_ERROR',
-                code: publishRes.code,
-                error: publishRes.error,
-                retryAfterMs: publishRes.retryAfterMs
-              });
+              send(socket, globalChat.toErrorPayload(publishRes));
               break;
             }
 
