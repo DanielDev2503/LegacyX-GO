@@ -10,9 +10,17 @@ import {
 } from './ContinuousCollision.js';
 import { clamp } from '../math/MathUtils.js';
 
+const DEFAULT_NET_ELASTICITY = 0.45;
+const DEFAULT_NET_DAMPING = 0.12;
+const DEFAULT_GOAL_NET_K_SPRING = 0.14;
+const DEFAULT_GOAL_NET_DAMPING = 0.05;
+
 export interface PhysicsWorldConfig {
   gravityX?: number;
   gravityY?: number;
+  airDensity?: number;
+  netElasticity?: number;
+  netDamping?: number;
   fixedDt?: number;
   maxSubsteps?: number;
   kickMargin?: number;
@@ -28,6 +36,11 @@ export class PhysicsWorld {
   public segments: Segment[] = [];
   public goalNets: GoalNet[] = [];
   public readonly fixedDt: number = 1 / 60; // 60 Hz estricto e invariable
+  public gravityX: number;
+  public gravityY: number;
+  public airDensity: number;
+  public netElasticity: number;
+  public netDamping: number;
   public maxSubsteps: number;
   public kickMargin: number;
   public magnusCoefficient: number;
@@ -47,9 +60,49 @@ export class PhysicsWorld {
 
   constructor(config: PhysicsWorldConfig = {}) {
     this.fixedDt = 1 / 60; // Invariable
+    this.gravityX = config.gravityX ?? 0;
+    this.gravityY = config.gravityY ?? 0;
+    this.airDensity = config.airDensity ?? 1.0;
+    this.netElasticity = config.netElasticity ?? DEFAULT_NET_ELASTICITY;
+    this.netDamping = config.netDamping ?? DEFAULT_NET_DAMPING;
     this.maxSubsteps = config.maxSubsteps ?? 8;
     this.kickMargin = config.kickMargin ?? 4.0;
     this.magnusCoefficient = config.magnusCoefficient ?? 0;
+  }
+
+  private computeGoalNetSpring(): number {
+    return this.netElasticity === DEFAULT_NET_ELASTICITY
+      ? DEFAULT_GOAL_NET_K_SPRING
+      : clamp((this.netElasticity / DEFAULT_NET_ELASTICITY) * DEFAULT_GOAL_NET_K_SPRING, 0.02, 0.4);
+  }
+
+  private computeGoalNetDamping(): number {
+    return this.netDamping === DEFAULT_NET_DAMPING
+      ? DEFAULT_GOAL_NET_DAMPING
+      : clamp((this.netDamping / DEFAULT_NET_DAMPING) * DEFAULT_GOAL_NET_DAMPING, 0.005, 0.5);
+  }
+
+  public applyGoalNetParameters(): void {
+    const kSpring = this.computeGoalNetSpring();
+    const damping = this.computeGoalNetDamping();
+    for (const net of this.goalNets) {
+      net.kSpring = kSpring;
+      net.kShape = kSpring;
+      net.damping = damping;
+    }
+  }
+
+  public setSurfaceBounciness(wallBounciness?: number, postBounciness?: number): void {
+    if (wallBounciness !== undefined) {
+      for (const seg of this.segments) {
+        if ((seg.cMask & COLLISION_GROUP_BALL) !== 0) seg.bounciness = wallBounciness;
+      }
+    }
+    if (postBounciness !== undefined) {
+      for (const disc of this.discs) {
+        if (disc.isPost) disc.bounciness = postBounciness;
+      }
+    }
   }
 
   public addDisc(disc: Disc): void {
@@ -130,6 +183,8 @@ export class PhysicsWorld {
 
     // Instanciar GoalNet de caja con red elástica subamortiguada (N = 15 partículas)
     const depth = stadium.goalDepth ?? 35;
+    const netKSpring = this.computeGoalNetSpring();
+    const netDamping = this.computeGoalNetDamping();
     const leftNet = new GoalNet({
       side: 'left',
       mouthX: leftXPost,
@@ -137,7 +192,9 @@ export class PhysicsWorld {
       depth,
       topY: -leftYPost,
       bottomY: leftYPost,
-      nodeCount: 15
+      nodeCount: 15,
+      kSpring: netKSpring,
+      damping: netDamping
     });
 
     const rightNet = new GoalNet({
@@ -147,7 +204,9 @@ export class PhysicsWorld {
       depth,
       topY: -rightYPost,
       bottomY: rightYPost,
-      nodeCount: 15
+      nodeCount: 15,
+      kSpring: netKSpring,
+      damping: netDamping
     });
 
     this.goalNets = [leftNet, rightNet];
@@ -220,8 +279,11 @@ export class PhysicsWorld {
     }
     const dynamicDampingFactors = this.dynamicDampingFactors;
     const invSubsteps = 1 / substeps;
+    const airDensity = Math.max(0, this.airDensity);
     for (let i = 0; i < dynamicCount; i++) {
-      const damping = dynamicDiscs[i].damping;
+      const rawDamping = dynamicDiscs[i].damping;
+      const damping =
+        airDensity === 1 ? rawDamping : clamp(1 - (1 - rawDamping) * airDensity, 0, 1);
       let factor = subDampingCache.get(damping);
       if (factor === undefined) {
         factor = Math.pow(damping, invSubsteps);
@@ -233,6 +295,9 @@ export class PhysicsWorld {
 
     const segments = this.segments;
     const kickoffContext = this.kickoffContext;
+    const gx = this.gravityX;
+    const gy = this.gravityY;
+    const hasGravity = gx !== 0 || gy !== 0;
 
     // 2. Substepping de integración y resolución de colisiones
     for (let s = 0; s < substeps; s++) {
@@ -240,6 +305,10 @@ export class PhysicsWorld {
       for (let i = 0; i < dynamicCount; i++) {
         const d = dynamicDiscs[i];
         d.prevPos.copy(d.pos);
+        if (hasGravity) {
+          d.vel.x += gx * subDt;
+          d.vel.y += gy * subDt;
+        }
         d.pos.x += d.vel.x * subDt;
         d.pos.y += d.vel.y * subDt;
       }
@@ -390,8 +459,14 @@ export class PhysicsWorld {
   /** Copia estado físico dinámico hacia `target` en estructuras preasignadas (Zero-Allocation). */
   public copyStateTo(target: PhysicsWorld): void {
     target.isPracticeMode = this.isPracticeMode;
+    target.gravityX = this.gravityX;
+    target.gravityY = this.gravityY;
+    target.airDensity = this.airDensity;
+    target.netElasticity = this.netElasticity;
+    target.netDamping = this.netDamping;
     target.kickMargin = this.kickMargin;
     target.magnusCoefficient = this.magnusCoefficient;
+    target.applyGoalNetParameters();
     if (this.kickoffContext && this.kickoffContext.active) {
       target.setKickoffContext(
         true,

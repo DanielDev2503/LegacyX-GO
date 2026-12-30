@@ -112,7 +112,12 @@ export function resolveDiscDiscCollision(
 
   // Do not resolve if velocities are already separating
   if (velAlongNormal < 0) {
-    const restitution = Math.min(d1.bounciness, d2.bounciness);
+    const isBallPostImpact = (d1.isBall && d2.isPost) || (d2.isBall && d1.isPost);
+    const restitution = isBallPostImpact
+      ? d1.isPost
+        ? d1.bounciness
+        : d2.bounciness
+      : Math.min(d1.bounciness, d2.bounciness);
     const impulseMag = (-(1 + restitution) * velAlongNormal) / totalInvMass;
 
     d1.vel.addScaled(normal, impulseMag * invMass1);
@@ -210,7 +215,7 @@ export function resolveDiscSegmentCollision(
       // Extremos de segmento como puntos estáticos con radio 0 (deslizamiento tangencial en esquinas)
       disc.vel.addScaled(normal, -velAlongNormal);
     } else {
-      const restitution = Math.min(disc.bounciness, seg.bounciness);
+      const restitution = disc.isBall ? seg.bounciness : Math.min(disc.bounciness, seg.bounciness);
       const impulseMag = -(1 + restitution) * velAlongNormal;
       disc.vel.addScaled(normal, impulseMag);
     }
@@ -906,52 +911,4 @@ export function applyPredictiveRenderSeparation(
       );
     }
   }
-}
-
-/**
- * Continuous Collision Detection (CCD) helper:
- * Computes whether a swept circle starting at p0 and moving by velocity * dt
- * intersects an obstacle circle (e.g. post) within interval [0, 1].
- */
-export function sweptCircleCircle(
-  p0: Vec2,
-  v: Vec2,
-  dt: number,
-  rA: number,
-  centerB: Vec2,
-  rB: number
-): { hit: boolean; toi: number; normal: Vec2 } {
-  const d = Vec2.t0.set(v.x * dt, v.y * dt);
-  const m = Vec2.t1.copy(p0).sub(centerB);
-  const r = rA + rB;
-
-  const a = d.dot(d);
-  const b = 2 * m.dot(d);
-  const c = m.dot(m) - r * r;
-
-  // Already overlapping at t = 0
-  if (c <= 0) {
-    const norm = m.len() > 1e-6 ? m.normalize() : Vec2.t2.set(1, 0);
-    return { hit: true, toi: 0, normal: norm.clone() };
-  }
-
-  if (a < 1e-9) {
-    return { hit: false, toi: 1, normal: new Vec2() };
-  }
-
-  const discr = b * b - 4 * a * c;
-  if (discr < 0) {
-    return { hit: false, toi: 1, normal: new Vec2() };
-  }
-
-  const sqrtDiscr = Math.sqrt(discr);
-  const t = (-b - sqrtDiscr) / (2 * a);
-
-  if (t >= 0 && t <= 1) {
-    const hitPosA = Vec2.t2.copy(p0).addScaled(d, t);
-    const norm = Vec2.t3.copy(hitPosA).sub(centerB).normalize();
-    return { hit: true, toi: t, normal: norm.clone() };
-  }
-
-  return { hit: false, toi: 1, normal: new Vec2() };
 }

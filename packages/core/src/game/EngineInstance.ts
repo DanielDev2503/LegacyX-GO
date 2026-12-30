@@ -244,7 +244,11 @@ export class EngineInstance {
       fixedDt: CORE_DT,
       maxSubsteps: 10,
       kickMargin: (this.modifiers as any).kickMargin ?? 4.0,
-      magnusCoefficient: 0
+      gravityY: this.modifiers.gravity,
+      airDensity: this.modifiers.airDensity,
+      netElasticity: this.modifiers.netElasticity,
+      netDamping: this.modifiers.netDamping,
+      magnusCoefficient: this.modifiers.magnusCoefficient
     });
 
     this.fsm = new GameFSM({
@@ -274,6 +278,7 @@ export class EngineInstance {
 
     this.world.addDisc(this.ball);
     this.world.loadStadium(this.stadium);
+    this.world.setSurfaceBounciness(this.modifiers.wallBounciness, this.modifiers.postBounciness);
     this.world.onSubstep = () => {
       this.enforceEngineKickoffBarriers();
     };
@@ -1388,7 +1393,7 @@ export class EngineInstance {
         } else {
           if (bSpeed <= 0.05 && this.ball.isCurvingAllowed) {
             this.ball.resetCurve();
-          } else if (this.ball.isCurving || this.ball.spin !== 0) {
+          } else if (this.ball.isCurving) {
             this.ball.isCurving = false;
             this.ball.curvePerp = 0;
             this.ball.spin = 0;
@@ -2224,6 +2229,15 @@ export class EngineInstance {
       this.ball.bounciness = (this.modifiers as any).ballRestitution;
     if ((this.modifiers as any).kickMargin !== undefined)
       this.world.kickMargin = (this.modifiers as any).kickMargin;
+    if (this.modifiers.gravity !== undefined) this.world.gravityY = this.modifiers.gravity;
+    if (this.modifiers.airDensity !== undefined) this.world.airDensity = this.modifiers.airDensity;
+    if (this.modifiers.magnusCoefficient !== undefined)
+      this.world.magnusCoefficient = this.modifiers.magnusCoefficient;
+    if (this.modifiers.netElasticity !== undefined)
+      this.world.netElasticity = this.modifiers.netElasticity;
+    if (this.modifiers.netDamping !== undefined) this.world.netDamping = this.modifiers.netDamping;
+    this.world.applyGoalNetParameters();
+    this.world.setSurfaceBounciness(this.modifiers.wallBounciness, this.modifiers.postBounciness);
     if (this.modifiers.goalCelebrationDuration !== undefined) {
       this.fsm.celebrationDurationTicks = Math.round(this.modifiers.goalCelebrationDuration * 60);
     }
@@ -2328,8 +2342,15 @@ export class EngineInstance {
     }
 
     target.world.isPracticeMode = this.world.isPracticeMode;
+    target.world.gravityX = this.world.gravityX;
+    target.world.gravityY = this.world.gravityY;
+    target.world.airDensity = this.world.airDensity;
+    target.world.netElasticity = this.world.netElasticity;
+    target.world.netDamping = this.world.netDamping;
     target.world.kickMargin = this.world.kickMargin;
     target.world.magnusCoefficient = this.world.magnusCoefficient;
+    target.world.applyGoalNetParameters();
+    target.world.setSurfaceBounciness(this.modifiers.wallBounciness, this.modifiers.postBounciness);
     if (this.world.kickoffContext?.active) {
       target.world.setKickoffContext(
         true,
@@ -2389,6 +2410,7 @@ export class EngineInstance {
     this.goalReplayGoalFrameIndex = -1;
     this.stadium = createStadium(stadiumId);
     this.world.loadStadium(this.stadium);
+    this.world.setSurfaceBounciness(this.modifiers.wallBounciness, this.modifiers.postBounciness);
     this.resetPositions();
   }
 }
