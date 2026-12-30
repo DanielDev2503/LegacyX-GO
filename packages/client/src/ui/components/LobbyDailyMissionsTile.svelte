@@ -257,7 +257,7 @@
     border-radius: 7px;
     border: 1px solid rgba(148, 163, 184, 0.25);
     background: rgba(30, 41, 59, 0.8);
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     font-size: 0.72rem;
     font-weight: 800;
     cursor: not-allowed;

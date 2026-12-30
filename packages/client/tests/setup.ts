@@ -5,6 +5,7 @@ import { userProfile } from '../src/ui/state/userProfile.svelte.js';
 import { presenceStore } from '../src/ui/state/PresenceStore.svelte.js';
 import { chatStore } from '../src/ui/state/ChatStore.svelte.js';
 import { ariaAnnouncer } from '../src/ui/state/ariaAnnouncer.svelte.js';
+import { i18nState } from '../src/i18n/locale.svelte.js';
 import { clearPitchEmotes } from '../src/renderer/DiscRenderer.js';
 import {
   $matchPhase,
@@ -212,6 +213,7 @@ function resetSingletons(): void {
   chatStore.resetForTests();
   presenceStore.resetForTests();
   ariaAnnouncer.clear();
+  i18nState.setLocale('es');
 }
 
 afterAll(() => {

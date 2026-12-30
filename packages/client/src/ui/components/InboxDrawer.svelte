@@ -373,7 +373,7 @@
   .inb-empty {
     margin: 0;
     font-size: 0.76rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .inb-notif-list {

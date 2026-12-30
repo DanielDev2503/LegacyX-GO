@@ -84,7 +84,7 @@
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.6rem;
     letter-spacing: 0.08em;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .ad-test-box {

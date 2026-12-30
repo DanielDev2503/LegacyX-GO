@@ -483,6 +483,7 @@
   }
 
   .uc-reg-btn {
+    min-height: 24px;
     padding: 2px 7px;
     border-radius: 5px;
     border: 1px solid rgba(148, 163, 184, 0.25);
@@ -513,11 +514,12 @@
   .uc-empty-box,
   .uc-empty-sm {
     font-size: 0.74rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     padding: 8px;
   }
 
   .uc-open-friends-btn {
+    min-height: 24px;
     margin: 2px 6px 6px;
     padding: 5px 8px;
     border-radius: 5px;

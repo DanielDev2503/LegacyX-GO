@@ -2,7 +2,7 @@
   import { gameUI } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
   import { musicPlayer } from '../../../audio/MusicPlayer.svelte.js';
-  import AccessibleRangeSlider from '../../components/AccessibleRangeSlider.svelte';
+  import RangeSlider from '../../components/RangeSlider.svelte';
 
   let showChatAccordion = $state(false);
   let showSfxAccordion = $state(false);
@@ -65,13 +65,13 @@
       </div>
 
       <div class="master-slider-row">
-        <AccessibleRangeSlider
+        <RangeSlider
+          size="master"
           class="master-slider"
           labelledBy="audio-master-volume-label"
           min={0}
           max={1}
           step={0.01}
-          style="--val-percent: {Math.round(gameUI.settings.masterVolume * 100)}%;"
           value={gameUI.settings.masterVolume}
           oninput={(e) => {
             gameUI.settings.masterVolume = Number((e.currentTarget as HTMLInputElement).value);
@@ -106,12 +106,11 @@
           </div>
         </div>
 
-        <AccessibleRangeSlider
+        <RangeSlider
           labelledBy="audio-chat-volume-label"
           min={0}
           max={1}
           step={0.01}
-          style="--val-percent: {Math.round(gameUI.settings.chatVolume * 100)}%;"
           value={gameUI.settings.chatVolume}
           oninput={(e) => {
             gameUI.settings.chatVolume = Number((e.currentTarget as HTMLInputElement).value);
@@ -217,12 +216,11 @@
             </div>
           </div>
 
-          <AccessibleRangeSlider
+          <RangeSlider
             labelledBy="audio-sfx-volume-label"
             min={0}
             max={1}
             step={0.01}
-            style="--val-percent: {Math.round(gameUI.settings.sfxVolume * 100)}%;"
             value={gameUI.settings.sfxVolume}
             oninput={(e) => {
               gameUI.settings.sfxVolume = Number((e.currentTarget as HTMLInputElement).value);
@@ -289,12 +287,11 @@
             </div>
           </div>
 
-          <AccessibleRangeSlider
+          <RangeSlider
             labelledBy="audio-env-volume-label"
             min={0}
             max={1}
             step={0.01}
-            style="--val-percent: {Math.round(gameUI.settings.envVolume * 100)}%;"
             value={gameUI.settings.envVolume}
             oninput={(e) => {
               gameUI.settings.envVolume = Number((e.currentTarget as HTMLInputElement).value);
@@ -397,12 +394,11 @@
         </div>
       </div>
 
-      <AccessibleRangeSlider
+      <RangeSlider
         labelledBy="audio-music-volume-label"
         min={0}
         max={1}
         step={0.01}
-        style="--val-percent: {Math.round(gameUI.settings.musicVolume * 100)}%;"
         value={gameUI.settings.musicVolume}
         oninput={(e) => {
           gameUI.settings.musicVolume = Number((e.currentTarget as HTMLInputElement).value);

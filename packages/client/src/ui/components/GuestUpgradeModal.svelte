@@ -387,8 +387,13 @@
   }
 
   .gu-field input:focus {
-    outline: none;
-    border-color: #00e5ff;
+    border-color: var(--focus-ring-color, #00e5ff);
+  }
+
+  .gu-field input:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .gu-field-err {

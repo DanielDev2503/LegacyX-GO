@@ -4,6 +4,9 @@
  * and Canvas 2D (DiscRenderer, ReplayHudCompositor, thumbnails).
  * ZERO soft faded gradients: all color transitions use sharp geometric edges.
  */
+import { getContrastRatio, getRelativeLuminance } from './colorContrast.js';
+
+export { getContrastRatio, getRelativeLuminance };
 
 export type KitPatternId =
   | 'solid'
@@ -146,6 +149,75 @@ export function resolveKitStyle(
     tertiaryColor,
     pattern,
     hasOutline
+  };
+}
+
+export interface AccessibleBadgeTextResolution {
+  color: string;
+  useBackingPill: boolean;
+  backingBackground: string | null;
+  contrastRatio: number;
+}
+
+const DARK_BADGE_TEXT = '#050811';
+const LIGHT_BADGE_TEXT = '#ffffff';
+const BACKING_PILL_BG = '#0b111c';
+const WCAG_AA_NORMAL_TEXT_RATIO = 4.5;
+
+/**
+ * Deterministically selects an accessible WCAG 2.2 AA (>= 4.5:1) label color for a kit badge.
+ * Evaluates primaryColor and secondaryColor:
+ * - Solid kits select #050811 or #ffffff when >= 4.5:1 is achieved.
+ * - Patterned kits (with distinct primary/secondary colors) or unparseable/mid-tone colors
+ *   enable a solid dark backing pill (#0b111c with #ffffff text) to avoid WCAG Failure F83
+ *   and guarantee >= 4.5:1 contrast.
+ */
+export function resolveAccessibleBadgeTextColor(
+  kit?: KitPatternInput | null,
+  fallbackPrimary: string = '#e74c3c'
+): AccessibleBadgeTextResolution {
+  const { primaryColor, secondaryColor, pattern } = resolveKitStyle(kit, fallbackPrimary);
+  const backingContrast = getContrastRatio(LIGHT_BADGE_TEXT, BACKING_PILL_BG);
+
+  const primaryNorm = primaryColor.trim().toLowerCase();
+  const secondaryNorm = secondaryColor.trim().toLowerCase();
+  const isPatternedMultiColor = pattern !== 'solid' && primaryNorm !== secondaryNorm;
+
+  if (isPatternedMultiColor || getRelativeLuminance(primaryColor) === null) {
+    return {
+      color: LIGHT_BADGE_TEXT,
+      useBackingPill: true,
+      backingBackground: BACKING_PILL_BG,
+      contrastRatio: backingContrast
+    };
+  }
+
+  const darkContrast = getContrastRatio(DARK_BADGE_TEXT, primaryColor);
+  const lightContrast = getContrastRatio(LIGHT_BADGE_TEXT, primaryColor);
+
+  if (darkContrast >= lightContrast && darkContrast >= WCAG_AA_NORMAL_TEXT_RATIO) {
+    return {
+      color: DARK_BADGE_TEXT,
+      useBackingPill: false,
+      backingBackground: null,
+      contrastRatio: darkContrast
+    };
+  }
+
+  if (lightContrast >= WCAG_AA_NORMAL_TEXT_RATIO) {
+    return {
+      color: LIGHT_BADGE_TEXT,
+      useBackingPill: false,
+      backingBackground: null,
+      contrastRatio: lightContrast
+    };
+  }
+
+  return {
+    color: LIGHT_BADGE_TEXT,
+    useBackingPill: true,
+    backingBackground: BACKING_PILL_BG,
+    contrastRatio: backingContrast
   };
 }
 

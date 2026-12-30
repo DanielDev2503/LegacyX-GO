@@ -443,7 +443,7 @@
 
   .step-empty-txt {
     font-size: 0.68rem;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
   }
 
   .panel-list {
@@ -544,7 +544,7 @@
   .filter-sub {
     font-size: 0.6rem;
     font-weight: 800;
-    color: #64748b;
+    color: var(--ui-text-secondary-dark, #94a3b8);
     letter-spacing: 0.08em;
   }
 

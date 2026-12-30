@@ -14,6 +14,7 @@
   } from './analytics/analytics.js';
   import {
     resolveAppRoute,
+    resolveDocumentTitle,
     resolveReplayIdFromPath,
     resolveSeoGuideFromPath,
     resolveDevlogSlugFromPath,
@@ -27,12 +28,19 @@
     type SupportedLocale,
     type TrustPageKind
   } from './routing/appRoutes.js';
+  import type { LegalDocId } from './ui/state/gameUI.svelte.js';
   import { captureReferralFromLocation } from './routing/referralContext.js';
 
   let currentPath = $state<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
   let appView = $state<AppView>('landing');
+  let selectedLegalDoc = $state<LegalDocId | null>(null);
   const replayId = $derived(resolveReplayIdFromPath(currentPath));
-  const legalDoc = $derived(parseLegalDocFromLocation('', currentPath) ?? 'privacy');
+  const legalDoc = $derived<LegalDocId>(
+    selectedLegalDoc ?? parseLegalDocFromLocation('', currentPath) ?? 'privacy'
+  );
+  const documentTitle = $derived(
+    resolveDocumentTitle(currentPath, appView, legalDoc, i18nState.locale)
+  );
   const seoGuide = $derived(
     resolveSeoGuideFromPath(currentPath) ?? {
       slug: 'haxball' as SeoGuideSlug,
@@ -59,7 +67,10 @@
   let TrustPageComp = $state<Component<{ kind?: TrustPageKind; locale?: SupportedLocale }> | null>(
     null
   );
-  let LegalPageComp = $state<Component<{ initialDoc?: any }> | null>(null);
+  let LegalPageComp = $state<Component<{
+    initialDoc?: LegalDocId;
+    onSelectDoc?: (docId: LegalDocId) => void;
+  }> | null>(null);
   let DeleteAccountComp = $state<Component | null>(null);
   let PublicProfileComp = $state<Component<{
     username?: string;
@@ -210,6 +221,7 @@
     if (r.redirectTo) {
       window.history.replaceState(window.history.state, '', r.redirectTo);
     }
+    selectedLegalDoc = null;
     currentPath = window.location.pathname || '/';
     captureReferralFromLocation(currentPath, window.location.search || '');
     i18nState.syncFromPathname(currentPath, allowAutoDetectLocale);
@@ -217,7 +229,13 @@
     ensureViewLoaded(r.view);
     if (currentPath !== lastTrackedPagePath) {
       lastTrackedPagePath = currentPath;
-      trackPageView(currentPath, typeof document !== 'undefined' ? document.title : '');
+      const resolvedTitle = resolveDocumentTitle(
+        currentPath,
+        r.view,
+        parseLegalDocFromLocation('', currentPath) ?? 'privacy',
+        i18nState.locale
+      );
+      trackPageView(currentPath, resolvedTitle);
     }
   }
 
@@ -286,6 +304,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>{documentTitle}</title>
+</svelte:head>
+
 <div class="app-root">
   {#if appView === 'landing'}
     <LandingPage />
@@ -309,7 +331,12 @@
     {/if}
   {:else if appView === 'legal'}
     {#if LegalPageComp}
-      <LegalPageComp initialDoc={legalDoc} />
+      <LegalPageComp
+        initialDoc={legalDoc}
+        onSelectDoc={(docId) => {
+          selectedLegalDoc = docId;
+        }}
+      />
     {:else}
       <div class="route-loader"><span>{i18nState.t.loader.loading}</span></div>
     {/if}

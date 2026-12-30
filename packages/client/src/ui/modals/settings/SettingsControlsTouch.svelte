@@ -7,6 +7,8 @@
     type MobileTurboMode
   } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
+  import RangeSlider from '../../components/RangeSlider.svelte';
+  import StepperControl from '../../components/StepperControl.svelte';
 
   const mobileHudScaleValue = $derived(
     Math.max(
@@ -245,41 +247,33 @@
         </div>
         <strong class="param-val-pill">{mobileHudScalePercent}%</strong>
       </div>
-      <div class="zoom-stepper-control">
-        <button
-          type="button"
-          class="zoom-step-btn"
-          aria-label="Reducir tamaño de controles"
-          disabled={mobileHudScaleValue <= 0.7}
-          onclick={() => {
-            soundFX.playUIClick();
-            setMobileHudScale(mobileHudScaleValue - 0.05);
-          }}>-</button
-        >
-        <input
-          type="range"
-          class="custom-slider"
-          aria-label="Tamaño de Controles"
-          min="0.70"
-          max="1.40"
-          step="0.05"
-          style:--val-percent="{((mobileHudScaleValue - 0.7) / (1.4 - 0.7)) * 100}%"
+      <StepperControl
+        variant="slider"
+        decrementLabel="Reducir tamaño de controles"
+        incrementLabel="Aumentar tamaño de controles"
+        decrementSymbol="-"
+        decrementDisabled={mobileHudScaleValue <= 0.7}
+        incrementDisabled={mobileHudScaleValue >= 1.4}
+        onDecrement={() => {
+          soundFX.playUIClick();
+          setMobileHudScale(mobileHudScaleValue - 0.05);
+        }}
+        onIncrement={() => {
+          soundFX.playUIClick();
+          setMobileHudScale(mobileHudScaleValue + 0.05);
+        }}
+      >
+        <RangeSlider
+          ariaLabel="Tamaño de Controles"
+          min={0.7}
+          max={1.4}
+          step={0.05}
           value={mobileHudScaleValue}
           oninput={(e) => {
             setMobileHudScale(Number((e.currentTarget as HTMLInputElement).value));
           }}
         />
-        <button
-          type="button"
-          class="zoom-step-btn"
-          aria-label="Aumentar tamaño de controles"
-          disabled={mobileHudScaleValue >= 1.4}
-          onclick={() => {
-            soundFX.playUIClick();
-            setMobileHudScale(mobileHudScaleValue + 0.05);
-          }}>+</button
-        >
-      </div>
+      </StepperControl>
     </div>
 
     <!-- 6. Opacidad del HUD Táctil (mobileHudOpacity: 20 - 100, step 5) -->
@@ -293,41 +287,33 @@
         </div>
         <strong class="param-val-pill">{mobileHudOpacityPercent}%</strong>
       </div>
-      <div class="zoom-stepper-control">
-        <button
-          type="button"
-          class="zoom-step-btn"
-          aria-label="Reducir opacidad del HUD táctil"
-          disabled={mobileHudOpacityPercent <= 20}
-          onclick={() => {
-            soundFX.playUIClick();
-            setMobileHudOpacityPercent(mobileHudOpacityPercent - 5);
-          }}>-</button
-        >
-        <input
-          type="range"
-          class="custom-slider"
-          aria-label="Opacidad del HUD Táctil"
-          min="20"
-          max="100"
-          step="5"
-          style:--val-percent="{((mobileHudOpacityPercent - 20) / (100 - 20)) * 100}%"
+      <StepperControl
+        variant="slider"
+        decrementLabel="Reducir opacidad del HUD táctil"
+        incrementLabel="Aumentar opacidad del HUD táctil"
+        decrementSymbol="-"
+        decrementDisabled={mobileHudOpacityPercent <= 20}
+        incrementDisabled={mobileHudOpacityPercent >= 100}
+        onDecrement={() => {
+          soundFX.playUIClick();
+          setMobileHudOpacityPercent(mobileHudOpacityPercent - 5);
+        }}
+        onIncrement={() => {
+          soundFX.playUIClick();
+          setMobileHudOpacityPercent(mobileHudOpacityPercent + 5);
+        }}
+      >
+        <RangeSlider
+          ariaLabel="Opacidad del HUD Táctil"
+          min={20}
+          max={100}
+          step={5}
           value={mobileHudOpacityPercent}
           oninput={(e) => {
             setMobileHudOpacityPercent(Number((e.currentTarget as HTMLInputElement).value));
           }}
         />
-        <button
-          type="button"
-          class="zoom-step-btn"
-          aria-label="Aumentar opacidad del HUD táctil"
-          disabled={mobileHudOpacityPercent >= 100}
-          onclick={() => {
-            soundFX.playUIClick();
-            setMobileHudOpacityPercent(mobileHudOpacityPercent + 5);
-          }}>+</button
-        >
-      </div>
+      </StepperControl>
     </div>
 
     <!-- 7. Vibración Háptica (mobileHapticsEnabled) -->
