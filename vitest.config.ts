@@ -13,6 +13,10 @@ const CLIENT_ISOLATED_TESTS = [
   'tests/ui/mobileRuntimeAndState.test.ts'
 ];
 const clientConditions = ['browser', '@legacyx/source', ...defaultClientConditions];
+const resolvedClientViteConfig =
+  typeof clientViteConfig === 'function'
+    ? clientViteConfig({ command: 'serve', mode: 'test' })
+    : clientViteConfig;
 
 export default defineConfig({
   test: {
@@ -41,7 +45,7 @@ export default defineConfig({
           include: ['tests/**/*.test.ts']
         }
       }),
-      mergeConfig(clientViteConfig, {
+      mergeConfig(resolvedClientViteConfig, {
         root: path.resolve(REPO_ROOT, 'packages/client'),
         plugins: [svelteTesting()],
         resolve: {
@@ -57,7 +61,7 @@ export default defineConfig({
           isolate: false
         }
       }),
-      mergeConfig(clientViteConfig, {
+      mergeConfig(resolvedClientViteConfig, {
         root: path.resolve(REPO_ROOT, 'packages/client'),
         plugins: [svelteTesting()],
         resolve: {

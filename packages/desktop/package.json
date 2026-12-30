@@ -7,17 +7,54 @@
     "build": "tsc -b tsconfig.build.json && tsc -p tsconfig.preload.json && node scripts/emit-preload-cjs.mjs",
     "check": "tsc --noEmit && tsc -p tsconfig.preload.json --noEmit",
     "test": "vitest run",
-    "start": "electron dist/main.js"
+    "start": "electron dist/main.js",
+    "package": "npm run build:desktop -w @legacyx/client && npm run build && electron-builder --dir",
+    "dist": "npm run build:desktop -w @legacyx/client && npm run build && electron-builder"
+  },
+  "build": {
+    "appId": "com.legacyx.go",
+    "productName": "LegacyX-GO",
+    "directories": {
+      "output": "../../builds/desktop"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../client/dist",
+        "to": "client"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    }
   },
   "dependencies": {
-    "@legacyx/core": "*"
-  },
-  "optionalDependencies": {
+    "@legacyx/core": "*",
+    "electron-updater": "^6.8.11",
     "steamworks.js": "^0.4.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.4.0"
   }
 }

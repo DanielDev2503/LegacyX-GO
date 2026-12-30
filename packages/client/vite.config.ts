@@ -172,7 +172,8 @@ function legacyMediaPlugin(): Plugin {
 const clientConditions = ['@legacyx/source', ...defaultClientConditions];
 const serverConditions = ['@legacyx/source', ...defaultServerConditions];
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === 'desktop' ? './' : '/',
   envDir: REPO_ROOT,
   resolve: {
     conditions: clientConditions
@@ -214,4 +215,4 @@ export default defineConfig({
       }
     }
   }
-});
+}));

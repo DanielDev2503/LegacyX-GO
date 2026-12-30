@@ -14,7 +14,7 @@ export interface DesktopAPI {
 try {
   const { contextBridge, ipcRenderer } = require('electron') as typeof import('electron');
 
-  const isSteamDeck = process.env.SteamAppId !== undefined || process.env.SteamDeck === '1';
+  const isSteamDeck = process.env.SteamDeck === '1' || process.env.SteamTenfoot === '1';
 
   contextBridge.exposeInMainWorld('desktopAPI', {
     platform: process.platform,

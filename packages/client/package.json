@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/generate-ssr-bodies.mjs",
+    "build:desktop": "vite build --mode desktop",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run --config ../../vitest.config.ts --project @legacyx/client --project @legacyx/client:isolated",
     "test:e2e": "playwright test",
