@@ -1296,8 +1296,17 @@
     font-family: 'Chivo', sans-serif;
     font-size: 13.5px;
     font-weight: 700;
-    outline: none;
     box-sizing: border-box;
+  }
+
+  .styled-input:focus-visible,
+  .styled-sub-input:focus-visible,
+  .rule-select-box:has(.rule-select:focus-visible),
+  .launch-btn:focus-visible {
+    border-color: var(--focus-ring-color, #00e5ff);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .param-row {
@@ -1402,6 +1411,14 @@
     padding: 0 10px;
     gap: 6px;
   }
+  @supports not selector(:has(*)) {
+    .rule-select-box:focus-within {
+      border-color: var(--focus-ring-color, #00e5ff);
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+      outline-offset: var(--focus-ring-offset, 2px);
+      box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+    }
+  }
 
   .rule-svg {
     width: 14px;
@@ -1418,9 +1435,12 @@
     font-family: 'Space Grotesk', sans-serif;
     font-size: 12px;
     font-weight: 700;
-    outline: none;
     appearance: none;
     cursor: pointer;
+  }
+
+  .rule-select:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid transparent;
   }
 
   .rule-arrow {
@@ -1656,7 +1676,6 @@
   .launch-btn:hover:not(:disabled) {
     filter: brightness(1.1);
   }
-
   .rc-modal-backdrop {
     position: fixed;
     inset: 0;

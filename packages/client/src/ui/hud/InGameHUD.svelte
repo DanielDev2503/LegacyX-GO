@@ -2713,7 +2713,12 @@
     justify-content: center;
     cursor: pointer;
     transition: all 0.15s ease;
-    outline: none;
+  }
+
+  .hud-action-btn:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .hud-action-btn:hover {
@@ -3078,13 +3083,18 @@
     touch-action: none;
     flex-shrink: 0;
     transition: background 0.15s ease;
-    outline: none;
   }
 
   .chat-resize-handle:hover,
   .chat-resize-handle:active,
-  .chat-resize-handle:focus {
+  .chat-resize-handle:focus-visible {
     background: rgba(0, 229, 255, 0.15);
+  }
+
+  .chat-resize-handle:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .resize-handle-bar {
@@ -3097,7 +3107,7 @@
 
   .chat-resize-handle:hover .resize-handle-bar,
   .chat-resize-handle:active .resize-handle-bar,
-  .chat-resize-handle:focus .resize-handle-bar {
+  .chat-resize-handle:focus-visible .resize-handle-bar {
     background: #00e5ff;
     box-shadow: 0 0 6px #00e5ff;
     width: 48px;
@@ -3769,10 +3779,16 @@
     width: 0;
     background: transparent;
     border: none;
-    outline: none;
+    border-radius: 0.25rem;
     font-family: 'Chivo', system-ui, sans-serif;
     font-size: 0.75rem;
     color: #ffffff;
+  }
+
+  .chat-text-input:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 
   .chat-text-input::placeholder {
@@ -4252,8 +4268,8 @@
 
   .hud-root button:focus-visible,
   .hud-root [role='slider']:focus-visible {
-    outline: 2px solid #00e5ff;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.28);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
 </style>

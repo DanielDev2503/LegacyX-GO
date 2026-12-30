@@ -446,10 +446,15 @@
     rgba(255, 255, 255, 0.1) 100%
   );
   border-radius: 3px;
-  outline: none;
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
+}
+
+.settings-modal-root .custom-slider:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
 }
 
 .settings-modal-root .custom-slider::-webkit-slider-thumb {
@@ -839,8 +844,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border-radius: 999px;
   cursor: help;
-  outline: none;
+}
+
+.settings-modal-root .info-tooltip-wrapper:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
 }
 
 .settings-modal-root .info-help-icon {
@@ -1697,11 +1708,26 @@
   cursor: not-allowed;
 }
 
+.settings-modal-root .extrap-stepper-group:has(.extrap-number-input:focus-visible) {
+  border-color: var(--focus-ring-color, #00e5ff);
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+  outline-offset: var(--focus-ring-offset, 2px);
+  box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+}
+
+@supports not selector(:has(*)) {
+  .settings-modal-root .extrap-stepper-group:focus-within {
+    border-color: var(--focus-ring-color, #00e5ff);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+  }
+}
+
 .settings-modal-root .extrap-number-input {
   width: 2.6rem;
   background: transparent;
   border: none;
-  outline: none;
   color: #00e5ff;
   font-family: "JetBrains Mono", monospace;
   font-size: 0.82rem;
@@ -1709,6 +1735,10 @@
   text-align: right;
   appearance: textfield;
   -moz-appearance: textfield;
+}
+
+.settings-modal-root .extrap-number-input:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid transparent;
 }
 
 .settings-modal-root .extrap-number-input::-webkit-outer-spin-button,

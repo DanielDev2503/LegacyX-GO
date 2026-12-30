@@ -1110,7 +1110,6 @@
     border-color: rgba(0, 229, 255, 0.62);
     background: rgba(20, 32, 54, 0.96);
   }
-
   .room-row-card.is-ranked {
     border-color: rgba(255, 215, 0, 0.35);
   }
@@ -1381,12 +1380,12 @@
     background: rgba(56, 189, 248, 0.36);
   }
 
+  .room-row-card:focus-visible,
   .chat-drawer-resize-handle:focus-visible {
-    outline: 2px solid #00e5ff;
-    outline-offset: 0;
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.55);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
   }
-
   .drawer-head {
     display: flex;
     justify-content: space-between;
@@ -1464,19 +1463,22 @@
     background: #09101c;
     color: #f8fafc;
   }
-
+  .modal-password-input:focus-visible {
+    border-color: var(--focus-ring-color, #00e5ff);
+    outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, #00e5ff);
+    outline-offset: var(--focus-ring-offset, 2px);
+    box-shadow: 0 0 0 var(--focus-ring-width, 2px) var(--focus-ring-inner, #050811);
+  }
   .error-msg {
     margin: 0;
     font-size: 0.78rem;
     color: #fca5a5;
   }
-
   .modal-actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
   }
-
   .modal-cancel-btn,
   .modal-submit-btn,
   .disconnect-confirm-btn {
