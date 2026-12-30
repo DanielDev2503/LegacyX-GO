@@ -8,6 +8,7 @@
   import { EMOJI_CATALOG } from '../utils/constants.js';
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
+  import AccessibleFileTrigger from '../components/AccessibleFileTrigger.svelte';
 
   type EditorTab = 'avatar' | 'frames' | 'tags' | 'pitch';
   let activeTab = $state<EditorTab>('avatar');
@@ -268,15 +269,14 @@
             {/if}
           </div>
           <div class="cropper-row">
-            <label class="upload-btn" class:is-disabled={!uploadGate.allowed}>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={!uploadGate.allowed || isBusy}
-                onchange={handleFileSelected}
-              />
+            <AccessibleFileTrigger
+              class="upload-btn"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!uploadGate.allowed || isBusy}
+              onchange={handleFileSelected}
+            >
               <span>Elegir imagen</span>
-            </label>
+            </AccessibleFileTrigger>
             {#if userProfile.isGuest}
               <button
                 type="button"
@@ -657,7 +657,7 @@
     flex-wrap: wrap;
   }
 
-  .upload-btn {
+  .cropper-row :global(.upload-btn) {
     display: inline-flex;
     align-items: center;
     padding: 8px 14px;
@@ -670,15 +670,11 @@
     cursor: pointer;
   }
 
-  .upload-btn.is-disabled {
+  .cropper-row :global(.upload-btn.is-disabled) {
     opacity: 0.45;
     cursor: not-allowed;
     border-color: #475569;
     color: #94a3b8;
-  }
-
-  .upload-btn input {
-    display: none;
   }
 
   .crop-preview {

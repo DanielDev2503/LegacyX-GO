@@ -8,6 +8,7 @@
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { lobbyEs } from '../../i18n/namespaces/lobby/es.js';
   import LobbyIcons from './LobbyIcons.svelte';
+  import AccessibleFileTrigger from './AccessibleFileTrigger.svelte';
   import ReplayShareControls from './ReplayShareControls.svelte';
   import {
     formatReplayDurationShort as formatDuration,
@@ -224,21 +225,17 @@
     </div>
 
     <div class="rep-actions">
-      <label
+      <AccessibleFileTrigger
         class="rep-icon-cta"
         title="Abrir video .webm"
-        aria-label="Abrir video .webm"
-        data-testid="btn-upload-webm"
+        ariaLabel="Abrir video .webm"
+        testId="btn-upload-webm"
+        accept="video/webm,.webm"
+        onchange={handleLocalWebmPicked}
       >
-        <input
-          type="file"
-          accept="video/webm,.webm"
-          class="sr-only-input"
-          onchange={handleLocalWebmPicked}
-        />
         <LobbyIcons name="replays" size={16} active={true} />
         <span class="btn-label-sm">Abrir .webm</span>
-      </label>
+      </AccessibleFileTrigger>
 
       {#if isOfficialUser}
         <button
@@ -279,16 +276,15 @@
           ? 'Pulsa REC durante un partido para guardar en la nube con tu cuenta, o abre un archivo de video .webm desde tu dispositivo.'
           : 'Graba un partido desde el botón REC mientras juegas para verlo aquí al instante, o abre un video .webm desde tu dispositivo.'}
       </p>
-      <label class="rep-icon-cta" data-testid="btn-empty-open-webm">
-        <input
-          type="file"
-          accept="video/webm,.webm"
-          class="sr-only-input"
-          onchange={handleLocalWebmPicked}
-        />
+      <AccessibleFileTrigger
+        class="rep-icon-cta"
+        testId="btn-empty-open-webm"
+        accept="video/webm,.webm"
+        onchange={handleLocalWebmPicked}
+      >
         <LobbyIcons name="replays" size={15} active={true} />
         <span>Abrir video .webm</span>
-      </label>
+      </AccessibleFileTrigger>
     </div>
   {:else if isOfficialUser && userProfile.isLoadingReplays && localVideos.length === 0}
     <div class="rep-empty-card">Cargando grabaciones...</div>
@@ -613,7 +609,7 @@
     gap: 8px;
   }
 
-  .rep-icon-cta,
+  .replays-view :global(.rep-icon-cta),
   .rep-icon-btn {
     display: inline-flex;
     align-items: center;
@@ -634,7 +630,7 @@
       color 0.14s ease;
   }
 
-  .rep-icon-cta {
+  .replays-view :global(.rep-icon-cta) {
     border-color: rgba(0, 229, 255, 0.55);
     background: rgba(0, 229, 255, 0.16);
     color: #e0f2fe;
@@ -654,7 +650,7 @@
   }
 
   .rep-icon-btn:hover:not(:disabled),
-  .rep-icon-cta:hover {
+  .replays-view :global(.rep-icon-cta):hover {
     border-color: #38bdf8;
     color: #ffffff;
   }
@@ -668,10 +664,6 @@
     font-size: 0.7rem;
     font-weight: 800;
     color: #38bdf8;
-  }
-
-  .sr-only-input {
-    display: none;
   }
 
   .rep-banner {
@@ -933,7 +925,7 @@
       margin: 0;
       font-size: 0.9rem;
     }
-    .rep-icon-cta,
+    .replays-view :global(.rep-icon-cta),
     .rep-icon-btn {
       height: 32px;
       padding: 0 9px;
