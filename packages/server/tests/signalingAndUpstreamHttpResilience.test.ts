@@ -441,6 +441,13 @@ describe('Synchronous WebSocket setup, ICE negative-cache backoff, bounded upstr
       });
       await svc.verifyCode({ email: 'u1@example.test', code: '123456' });
       await svc.resendVerificationCode('u1@example.test');
+      const prevBrevo = process.env.BREVO_API_KEY;
+      const prevResend = process.env.RESEND_API_KEY;
+      process.env.BREVO_API_KEY = '';
+      process.env.RESEND_API_KEY = '';
+      await svc.resendVerificationCode('u1@example.test');
+      process.env.BREVO_API_KEY = prevBrevo;
+      process.env.RESEND_API_KEY = prevResend;
       await svc.login({ identifier: 'alpha_user', password: 'Password123!' });
       await svc.verifySession('tok-1');
       await svc.deleteAccount('tok-1');

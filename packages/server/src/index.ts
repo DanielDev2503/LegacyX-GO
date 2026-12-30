@@ -880,7 +880,9 @@ export function createHttpServer(
               readStringField(body, 'email'),
               readOptionalStringField(body, 'locale') ?? acceptLang
             );
-            return sendJson(res, result.success ? 200 : 400, result);
+            const statusCode = result.success ? 200 : result.statusCode === 429 ? 429 : 400;
+            const { statusCode: _omittedStatusCode, ...payload } = result;
+            return sendJson(res, statusCode, payload);
           }
 
           if (parsedUrl.pathname === '/api/auth/login' && req.method === 'POST') {

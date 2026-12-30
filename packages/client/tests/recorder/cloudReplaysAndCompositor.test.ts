@@ -780,12 +780,13 @@ describe('Task 4: Gzip LXR2, JWT Refresh, Cloud Replays & 16:9 HUD Compositor', 
       });
       expect(userProfile.nameChanged).toBe(true);
 
-      // 4. validateAccountUsername matches ^[a-zA-Z0-9_.-]{3,15}$ and blocks inv_
+      // 4. validateAccountUsername matches ^[a-zA-Z0-9_]{3,15}$ and blocks inv_, dots, hyphens
       expect(validateAccountUsername('ab').valid).toBe(false);
       expect(validateAccountUsername('1234567890123456').valid).toBe(false);
       expect(validateAccountUsername('inv_hack').valid).toBe(false);
       expect(validateAccountUsername('bad space').valid).toBe(false);
-      expect(validateAccountUsername('pro.user-09_X').valid).toBe(true);
+      expect(validateAccountUsername('pro.user-09_X').valid).toBe(false);
+      expect(validateAccountUsername('pro_user09_X').valid).toBe(true);
 
       // 5. logout() wipes every field and navigates to GATEKEEPER
       const nickSpy = vi.spyOn(gameUI, 'setPlayerNickname');
