@@ -9,6 +9,7 @@
   import AvatarWithFrame from '../components/AvatarWithFrame.svelte';
   import PlayerTagBadge from '../components/PlayerTagBadge.svelte';
   import { accessibleDialog } from '../actions/accessibleDialog.js';
+  import AccessibleFileTrigger from '../components/AccessibleFileTrigger.svelte';
 
   type EditorTab = 'avatar' | 'frames' | 'tags' | 'pitch';
   let activeTab = $state<EditorTab>('avatar');
@@ -269,16 +270,14 @@
             {/if}
           </div>
           <div class="cropper-row">
-            <label class="upload-btn" class:is-disabled={!uploadGate.allowed}>
-              <input
-                type="file"
-                class="sr-only"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={!uploadGate.allowed || isBusy}
-                onchange={handleFileSelected}
-              />
+            <AccessibleFileTrigger
+              class="upload-btn"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!uploadGate.allowed || isBusy}
+              onchange={handleFileSelected}
+            >
               <span>Elegir imagen</span>
-            </label>
+            </AccessibleFileTrigger>
             {#if userProfile.isGuest}
               <button
                 type="button"
@@ -641,8 +640,7 @@
     flex-wrap: wrap;
   }
 
-  .upload-btn {
-    position: relative;
+  .cropper-row :global(.upload-btn) {
     display: inline-flex;
     align-items: center;
     padding: 8px 14px;
@@ -655,28 +653,11 @@
     cursor: pointer;
   }
 
-  .upload-btn:focus-within {
-    outline: 2px solid #00e5ff;
-    outline-offset: 2px;
-  }
-
-  .upload-btn.is-disabled {
+  .cropper-row :global(.upload-btn.is-disabled) {
     opacity: 0.45;
     cursor: not-allowed;
     border-color: #475569;
     color: #94a3b8;
-  }
-
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 
   .crop-preview {

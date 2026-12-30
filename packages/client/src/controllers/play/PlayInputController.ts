@@ -46,6 +46,17 @@ const EMPTY_GAMEPAD_RESULT = {
   focusBall: false
 };
 
+const INTERACTIVE_HUD_ROLES = new Set(['button', 'tab', 'slider']);
+
+function isInteractiveHudControl(el: Element | null): el is HTMLElement {
+  if (!el) return false;
+  if (el.tagName === 'BUTTON' || el.tagName === 'SELECT' || el.tagName === 'A') {
+    return true;
+  }
+  const role = el.getAttribute('role');
+  return role !== null && INTERACTIVE_HUD_ROLES.has(role);
+}
+
 export function createPlayInputController(ctx: PlaySessionContext): PlayInputController {
   const keyState = new Map<string, boolean>();
   let dashTriggered = false;
@@ -408,6 +419,17 @@ export function createPlayInputController(ctx: PlaySessionContext): PlayInputCon
 
     if (e.code === 'Escape') {
       if (e.defaultPrevented || gameUI.isSecondaryOverlayOpen) return;
+      const activeEl = document.activeElement;
+      if (
+        gameUI.currentScreen === 'IN_GAME' &&
+        gameUI.activeModal === 'NONE' &&
+        isInteractiveHudControl(activeEl)
+      ) {
+        activeEl.blur();
+        ctx.canvasEl?.focus?.();
+        e.preventDefault();
+        return;
+      }
       if (gameUI.currentScreen === 'IN_GAME') {
         gameUI.toggleRoomMenu();
       } else if (gameUI.activeModal !== 'NONE') {
@@ -419,7 +441,7 @@ export function createPlayInputController(ctx: PlaySessionContext): PlayInputCon
 
     const activeEl = document.activeElement;
     const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
-    if (isTyping) {
+    if (isTyping || isInteractiveHudControl(activeEl)) {
       return;
     }
 
@@ -468,6 +490,9 @@ export function createPlayInputController(ctx: PlaySessionContext): PlayInputCon
       gameUI.activeModal === 'NONE' &&
       gameUI.keybinds.focusBall.includes(e.code)
     ) {
+      if (e.code === 'Tab' && e.shiftKey) {
+        return;
+      }
       e.preventDefault();
     }
 
@@ -506,7 +531,12 @@ export function createPlayInputController(ctx: PlaySessionContext): PlayInputCon
 
   const onFocusIn = (e: FocusEvent) => {
     const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        isInteractiveHudControl(target))
+    ) {
       releaseAndFlushHeldInputs();
     }
   };

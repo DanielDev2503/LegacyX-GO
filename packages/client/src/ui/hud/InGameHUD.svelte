@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -22,6 +22,11 @@
     getMentionCandidates,
     segmentChatMentions
   } from '../utils/chatMentions.js';
+  import {
+    dispatchInGameChatKeyDown,
+    getInGameChatPlaceholder,
+    restoreInGameChatEscapeFocus
+  } from '../utils/chatKeyboard.js';
   let recAuthWarning = $state<string | null>(null);
   let recAuthWarningTimer: ReturnType<typeof setTimeout> | null = null;
   let dbgRttMs = $state(0);
@@ -75,8 +80,10 @@
   let chatMessage = $state('');
   let chatCursor = $state(0);
   let mentionIndex = $state(0);
+  let dismissedMentionKey = $state<string | null>(null);
   let isChatInputActive = $state(false);
   let chatInputEl = $state<HTMLInputElement | null>(null);
+  let mobileChatToggleEl = $state<HTMLButtonElement | null>(null);
   let chatScrollEl = $state<HTMLDivElement | null>(null);
   let chatContainerEl = $state<HTMLDivElement | null>(null);
   let telemetryEl = $state<HTMLElement | null>(null);
@@ -265,8 +272,19 @@
       : []
   );
 
+  const activeMentionKey = $derived(
+    activeMentionToken
+      ? `${activeMentionToken.start}:${activeMentionToken.end}:${activeMentionToken.query}`
+      : null
+  );
+
   const isMentionMenuOpen = $derived(
-    Boolean(isChatInputActive && activeMentionToken && mentionCandidates.length > 0)
+    Boolean(
+      isChatInputActive &&
+      activeMentionToken &&
+      mentionCandidates.length > 0 &&
+      activeMentionKey !== dismissedMentionKey
+    )
   );
 
   $effect(() => {
@@ -339,6 +357,7 @@
     chatMessage = nextText;
     chatCursor = nextCursor;
     mentionIndex = 0;
+    dismissedMentionKey = null;
     queueMicrotask(() => {
       if (chatInputEl) {
         chatInputEl.focus();
@@ -348,16 +367,12 @@
   }
 
   function blurHudControl(event?: Event) {
-    (event?.currentTarget as HTMLElement | null)?.blur?.();
+    if (typeof MouseEvent === 'undefined' || !(event instanceof MouseEvent) || event.detail <= 0) {
+      return;
+    }
+    (event.currentTarget as HTMLElement | null)?.blur?.();
     if (typeof document !== 'undefined') {
       (document.activeElement as HTMLElement | null)?.blur?.();
-    }
-  }
-
-  function preventHudButtonKeyActivation(e: KeyboardEvent) {
-    if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      e.stopPropagation();
     }
   }
 
@@ -555,6 +570,7 @@
       chatMessage = '';
       chatCursor = 0;
     }
+    dismissedMentionKey = null;
     isHudDmPickerOpen = false;
     isChatInputActive = false;
     gameUI.isChatFocused = false;
@@ -565,52 +581,35 @@
   }
 
   function handleChatKeyDown(e: KeyboardEvent) {
-    if (isMentionMenuOpen) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        e.stopPropagation();
-        mentionIndex = (mentionIndex + 1) % mentionCandidates.length;
-        return;
+    dispatchInGameChatKeyDown(e, {
+      isMentionMenuOpen,
+      onMentionNext: () => (mentionIndex = (mentionIndex + 1) % mentionCandidates.length),
+      onMentionPrev: () =>
+        (mentionIndex = (mentionIndex - 1 + mentionCandidates.length) % mentionCandidates.length),
+      onMentionSelect: () => selectMentionCandidate(mentionIndex),
+      onMentionDismiss: () => (dismissedMentionKey = activeMentionKey),
+      onCycleChannel: () => {
+        isHudDmPickerOpen = false;
+        chatStore.cycleInGameChannel();
+      },
+      onSend: handleSendChat,
+      onEscape: () => {
+        chatMessage = '';
+        chatCursor = 0;
+        dismissedMentionKey = null;
+        isHudDmPickerOpen = false;
+        isChatInputActive = false;
+        gameUI.isChatFocused = false;
+        if (gameUI.isMobileLayout) isMobileChatOpen = false;
+        restoreInGameChatEscapeFocus({
+          isMobileLayout: gameUI.isMobileLayout,
+          chatContainerEl,
+          mobileChatToggleEl,
+          chatInputEl,
+          waitForDomFlush: tick
+        });
       }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopPropagation();
-        mentionIndex = (mentionIndex - 1 + mentionCandidates.length) % mentionCandidates.length;
-        return;
-      }
-      if (e.key === 'Tab' || e.key === 'Enter' || e.code === 'NumpadEnter') {
-        e.preventDefault();
-        e.stopPropagation();
-        selectMentionCandidate(mentionIndex);
-        return;
-      }
-    }
-
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      e.stopPropagation();
-      isHudDmPickerOpen = false;
-      chatStore.cycleInGameChannel();
-      return;
-    }
-
-    if (e.key === 'Enter' || e.code === 'NumpadEnter') {
-      e.preventDefault();
-      e.stopPropagation();
-      handleSendChat();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      chatMessage = '';
-      chatCursor = 0;
-      isHudDmPickerOpen = false;
-      isChatInputActive = false;
-      gameUI.isChatFocused = false;
-      if (gameUI.isMobileLayout) {
-        isMobileChatOpen = false;
-      }
-      chatInputEl?.blur();
-    }
+    });
   }
 
   function focusChat() {
@@ -638,18 +637,10 @@
         if (activeEl === chatInputEl) {
           return;
         }
-        const isOtherInput =
-          activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
-        if (isOtherInput) {
+        const isCanvasOrBodyFocus =
+          activeEl === null || activeEl === document.body || activeEl.tagName === 'CANVAS';
+        if (!isCanvasOrBodyFocus) {
           return;
-        }
-        if (
-          activeEl &&
-          (activeEl.tagName === 'BUTTON' ||
-            activeEl.tagName === 'SELECT' ||
-            activeEl.getAttribute('role') === 'button')
-        ) {
-          (activeEl as HTMLElement).blur();
         }
 
         const modal = gameUI.activeModal;
@@ -882,8 +873,6 @@
           class="hud-leave-room-btn"
           title="Salir de la sala"
           aria-label="Salir de la sala"
-          tabindex="-1"
-          onkeydown={preventHudButtonKeyActivation}
           onclick={(e) => {
             blurHudControl(e);
             soundFX.playUIClick();
@@ -924,8 +913,6 @@
               type="button"
               id="btn-hud-skip-replay"
               class="goal-replay-skip-hint"
-              tabindex="-1"
-              onkeydown={preventHudButtonKeyActivation}
               onclick={handleSkipGoalReplay}
               >{gameUI.isMobileLayout ? 'Saltar repetición ⏭' : 'Pulsa ENTER para saltar'}</button
             >
@@ -954,7 +941,6 @@
           title="Ver Repeticiones guardadas"
           aria-label="Ver Repeticiones"
           onmouseenter={() => soundFX.playUIHover()}
-          onkeydown={preventHudButtonKeyActivation}
           onclick={openReplayViewer}
         >
           <svg
@@ -975,11 +961,12 @@
           id="btn-hud-record"
           class="hud-rec-btn"
           class:is-recording={matchRecorder.isRecording}
-          tabindex="-1"
           title={matchRecorder.isRecording ? 'Detener grabación' : 'Grabar partida en vivo'}
-          aria-label={matchRecorder.isRecording ? 'Detener grabación' : 'Iniciar grabación'}
+          aria-label={matchRecorder.isRecording
+            ? 'GRABANDO: Detener grabación'
+            : 'REC: Iniciar grabación'}
+          aria-pressed={matchRecorder.isRecording}
           onmouseenter={() => soundFX.playUIHover()}
-          onkeydown={preventHudButtonKeyActivation}
           onclick={toggleMatchRecording}
         >
           {#if matchRecorder.isRecording}
@@ -1004,10 +991,9 @@
             id="btn-hud-pause"
             class="hud-action-btn"
             class:is-paused-active={isMatchPaused}
-            tabindex="-1"
             title={isMatchPaused ? 'Reanudar partida' : 'Pausar partida'}
             aria-label={isMatchPaused ? 'Reanudar partida' : 'Pausar partida'}
-            onkeydown={preventHudButtonKeyActivation}
+            aria-pressed={isMatchPaused}
             onclick={handleQuickPause}
           >
             {#if isMatchPaused}
@@ -1040,12 +1026,10 @@
           data-testid="hud-music-btn"
           class="hud-action-btn"
           class:is-muted={isMusicMutedInHud}
-          tabindex="-1"
           title={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
           aria-label={isMusicMutedInHud ? 'Activar música' : 'Silenciar música'}
           aria-pressed={isMusicMutedInHud}
           onmouseenter={() => soundFX.playUIHover()}
-          onkeydown={preventHudButtonKeyActivation}
           onclick={toggleMusic}
         >
           <LobbyIcons
@@ -1063,8 +1047,8 @@
           class:is-muted={gameUI.isAudioMuted}
           title={gameUI.isAudioMuted ? 'Activar Sonido' : 'Silenciar Todo'}
           aria-label="Audio / Silenciar"
+          aria-pressed={gameUI.isAudioMuted}
           onmouseenter={() => soundFX.playUIHover()}
-          onkeydown={preventHudButtonKeyActivation}
           onclick={toggleAudio}
         >
           {#if gameUI.isAudioMuted}
@@ -1101,7 +1085,6 @@
           title="Menú de Sala [Esc]"
           aria-label="Menú de Sala"
           onmouseenter={() => soundFX.playUIHover()}
-          onkeydown={preventHudButtonKeyActivation}
           onclick={toggleRoomMenu}
         >
           <svg
@@ -1124,7 +1107,6 @@
           title="Ajustes Generales"
           aria-label="Ajustes"
           onmouseenter={() => soundFX.playUIHover()}
-          onkeydown={preventHudButtonKeyActivation}
           onclick={openSettings}
         >
           <svg
@@ -1520,8 +1502,6 @@
           class="var-close-btn"
           title="Cerrar panel /netdebug"
           aria-label="Cerrar panel /netdebug"
-          tabindex="-1"
-          onkeydown={preventHudButtonKeyActivation}
           onclick={(event) => {
             gameUI.showNetDebug = false;
             blurHudControl(event);
@@ -1579,8 +1559,6 @@
           class="var-close-btn"
           title="Cerrar monitor VAR"
           aria-label="Cerrar monitor VAR"
-          tabindex="-1"
-          onkeydown={preventHudButtonKeyActivation}
           onclick={(event) => {
             gameUI.showVarMonitor = false;
             blurHudControl(event);
@@ -1638,13 +1616,12 @@
   {#if !gameUI.isTutorialMode && gameUI.isMobileLayout && !isMobileChatOpen && gameUI.activeModal === 'NONE' && !gameUI.isHudEditorOpen}
     <div class="mobile-chat-collapsed" aria-label="Chat contraído">
       <button
+        bind:this={mobileChatToggleEl}
         type="button"
         id="btn-mobile-chat-toggle"
         class="mobile-chat-toggle-btn"
         title="Abrir chat"
         aria-label="Abrir chat"
-        tabindex="-1"
-        onkeydown={preventHudButtonKeyActivation}
         onclick={openMobileChat}
       >
         <svg
@@ -1676,7 +1653,6 @@
               type="button"
               class="mobile-chat-preview-bar"
               class:is-system={isSys}
-              tabindex="-1"
               onclick={openMobileChat}
             >
               {#if !isSys}
@@ -1709,8 +1685,6 @@
             <button
               type="button"
               class="mobile-other-chats-btn"
-              tabindex="-1"
-              onkeydown={preventHudButtonKeyActivation}
               onclick={() => {
                 soundFX.playUIClick();
                 closeMobileChat();
@@ -1726,8 +1700,6 @@
               class="mobile-chat-close-btn"
               title="Cerrar chat"
               aria-label="Cerrar chat"
-              tabindex="-1"
-              onkeydown={preventHudButtonKeyActivation}
               onclick={closeMobileChat}>✕</button
             >
           </div>
@@ -2044,19 +2016,13 @@
           bind:this={chatInputEl}
           type="text"
           class="chat-text-input"
-          placeholder={chatStore.activeInGameChannel === 'global'
-            ? chatStore.canWriteGlobal
-              ? `Chat Global (${chatStore.globalRegion}) · Tab cambia canal...`
-              : 'Solo lectura en Global (Nivel 3 + cuenta verificada)'
-            : chatStore.activeInGameChannel === 'club'
-              ? 'Chat de Club (/c) · Tab cambia canal...'
-              : chatStore.activeInGameChannel === 'dm'
-                ? chatStore.activeDmPeerName
-                  ? `Privado para ${chatStore.activeDmPeerName} (/r responde)...`
-                  : 'Usa /w <nick> <msg> o elige contacto...'
-                : gameUI.isMobileLayout
-                  ? 'Escribe un mensaje (@usuario, @all)...'
-                  : 'Enter para escribir (@usuario, /s /c /g /w /r, Tab)...'}
+          placeholder={getInGameChatPlaceholder({
+            activeChannel: chatStore.activeInGameChannel,
+            canWriteGlobal: chatStore.canWriteGlobal,
+            globalRegion: chatStore.globalRegion,
+            activeDmPeerName: chatStore.activeDmPeerName,
+            isMobileLayout: gameUI.isMobileLayout
+          })}
           bind:value={chatMessage}
           oninput={syncChatCursor}
           onclick={syncChatCursor}
@@ -2079,9 +2045,7 @@
           type="button"
           class="chat-send-trigger"
           class:is-cooldown={gameUI.chatCooldownActive}
-          tabindex="-1"
           aria-label="Enviar Mensaje"
-          onkeydown={preventHudButtonKeyActivation}
           onclick={handleSendChat}
         >
           <span>ENVIAR</span>
@@ -4284,5 +4248,12 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+  }
+
+  .hud-root button:focus-visible,
+  .hud-root [role='slider']:focus-visible {
+    outline: 2px solid #00e5ff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.28);
   }
 </style>

@@ -772,6 +772,15 @@ export class MobileTouchController {
     }
   }
 
+  public toggleEmoteMenu(): boolean {
+    if (this.isEmoteMenuOpen) {
+      this.closeEmoteMenu();
+      return false;
+    }
+    this.handleEmoteButtonPress();
+    this.emoteOpenedOnCurrentPress = false;
+    return this.isEmoteMenuOpen;
+  }
   public closeEmoteMenu(): void {
     if (this.isEmoteMenuOpen || this.hoveredEmoteIndex !== null) {
       this.isEmoteMenuOpen = false;
