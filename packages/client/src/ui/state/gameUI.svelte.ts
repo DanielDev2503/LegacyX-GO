@@ -503,7 +503,7 @@ export const DEFAULT_SETTINGS: SettingsConfig = {
   envVolume: 1.0,
   crowdVolume: 1.0,
   musicVolume: 0.65,
-  musicEnabled: true,
+  musicEnabled: false,
   musicInMatch: false,
   isMuted: false,
 
