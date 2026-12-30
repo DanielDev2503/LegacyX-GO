@@ -24,6 +24,32 @@ export function getIceHttpTimeoutMs(): number {
   return readPositiveIntEnv('METERED_ICE_TIMEOUT_MS', DEFAULT_ICE_TIMEOUT_MS);
 }
 
+export function getErrorMessage(err: unknown): string | undefined {
+  if (err instanceof Error) return err.message;
+  if (
+    err &&
+    typeof err === 'object' &&
+    'message' in err &&
+    typeof (err as { message?: unknown }).message === 'string'
+  ) {
+    return (err as { message: string }).message;
+  }
+  return undefined;
+}
+
+export function getErrorName(err: unknown): string | undefined {
+  if (err instanceof Error) return err.name;
+  if (
+    err &&
+    typeof err === 'object' &&
+    'name' in err &&
+    typeof (err as { name?: unknown }).name === 'string'
+  ) {
+    return (err as { name: string }).name;
+  }
+  return undefined;
+}
+
 export function isTimeoutError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const name = (err as { name?: unknown }).name;

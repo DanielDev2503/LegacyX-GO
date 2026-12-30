@@ -65,8 +65,23 @@
   function maybeStartIntro(): void {
     if (nativeOAuthBridgeMode !== 'none') return;
     if (hasPlayedIntroThisPageLoad || showIntroOverlay || typeof window === 'undefined') return;
-    if (hasPlayDeepLinkParams(window.location.search, window.location.hash)) return;
+    if (
+      hasPlayDeepLinkParams(window.location.search, window.location.hash, window.location.pathname)
+    ) {
+      return;
+    }
     showIntroOverlay = true;
+  }
+
+  function trackGoogleOAuthPass(isNewUser: boolean): void {
+    const platform = resolveAnalyticsPlatform();
+    trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
+    if (isNewUser) {
+      trackEvent('sign_up', { method: 'google', auth_mode: 'google', platform });
+      trackEvent('signup_completed', { auth_mode: 'google', platform });
+    } else {
+      trackEvent('login', { method: 'google', auth_mode: 'google', platform });
+    }
   }
 
   function navigateTo(href: string): void {
@@ -79,6 +94,10 @@
   }
 
   if (typeof window !== 'undefined') {
+    const initialInvite = gameUI.extractRoomIdFromLocation();
+    if (initialInvite && !gameUI.pendingInviteRoomId) {
+      gameUI.pendingInviteRoomId = initialInvite;
+    }
     const bridge = initNativeOAuthBridge();
     nativeOAuthBridgeMode = bridge.mode;
     nativeOAuthDeepLink = bridge.deepLink;
@@ -216,16 +235,7 @@
         } catch {
           // Ignore sessionStorage restrictions
         }
-        if (oauthOk) {
-          const platform = resolveAnalyticsPlatform();
-          trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
-          if (userProfile.lastOAuthWasNewUser) {
-            trackEvent('sign_up', { method: 'google', auth_mode: 'google', platform });
-            trackEvent('signup_completed', { auth_mode: 'google', platform });
-          } else {
-            trackEvent('login', { method: 'google', auth_mode: 'google', platform });
-          }
-        }
+        if (oauthOk) trackGoogleOAuthPass(Boolean(userProfile.lastOAuthWasNewUser));
         const invite = gameUI.extractRoomIdFromLocation();
         if (invite && !gameUI.pendingInviteRoomId) {
           gameUI.pendingInviteRoomId = invite;
@@ -243,14 +253,7 @@
           window.sessionStorage?.getItem('legacyx_ga_auth_mode') === 'google'
         ) {
           window.sessionStorage.removeItem('legacyx_ga_auth_mode');
-          const platform = resolveAnalyticsPlatform();
-          trackEvent('gatekeeper_pass', { auth_mode: 'google', platform });
-          if (userProfile.lastOAuthWasNewUser) {
-            trackEvent('sign_up', { method: 'google', auth_mode: 'google', platform });
-            trackEvent('signup_completed', { auth_mode: 'google', platform });
-          } else {
-            trackEvent('login', { method: 'google', auth_mode: 'google', platform });
-          }
+          trackGoogleOAuthPass(Boolean(userProfile.lastOAuthWasNewUser));
         }
       } catch {
         // Ignore sessionStorage restrictions

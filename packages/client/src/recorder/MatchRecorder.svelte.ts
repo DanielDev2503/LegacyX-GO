@@ -1,5 +1,6 @@
 import type { CompactDiscState, GameStateSnapshot } from '@legacyx/core';
 import { userProfile } from '../ui/state/userProfile.svelte.js';
+import { buildUniqueRecordingName } from './replayShareApi.js';
 import {
   cloneJsonSafe,
   cloneKit,
@@ -137,27 +138,7 @@ function cloneSnapshotForReplay(snap: GameStateSnapshot): GameStateSnapshot {
 const SAVED_CLOUD_NOTICE_TEXT =
   'Grabación guardada en tu cuenta. Ve al Visor de Repeticiones para verla o descargar el video.';
 
-let uniqueRecordingCounter = 0;
-
-export function buildUniqueRecordingName(
-  roomName: string,
-  scoreRed: number,
-  scoreBlue: number,
-  now: Date = new Date()
-): string {
-  uniqueRecordingCounter = (uniqueRecordingCounter + 1) % 1000;
-  const base =
-    (roomName || 'Partida LegacyX-GO').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Partida';
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const ss = String(now.getSeconds()).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mo = String(now.getMonth() + 1).padStart(2, '0');
-  return `${base} ${scoreRed}-${scoreBlue} · ${dd}/${mo} ${hh}:${mm}:${ss}.${uniqueRecordingCounter}`.slice(
-    0,
-    60
-  );
-}
+export { buildUniqueRecordingName };
 
 class MatchRecorderStore {
   isRecording = $state(false);
@@ -172,6 +153,7 @@ class MatchRecorderStore {
   lastFileBaseName = $state<string>('legacyx-partido');
   pendingPlayerOpen = $state<boolean>(false);
   openedFromInlineList = $state<boolean>(false);
+  activeCloudReplayId = $state<string | null>(null);
 
   formattedElapsed = $derived.by(() => {
     const total = Math.max(0, Math.floor(this.elapsedSeconds));
@@ -797,10 +779,15 @@ class MatchRecorderStore {
     this.hasRecordedClip = true;
   }
 
-  public openReplayInPlayer(replay: LxrReplayFile, fromInlineList: boolean = true): void {
+  public openReplayInPlayer(
+    replay: LxrReplayFile,
+    fromInlineList = true,
+    cloudReplayId: string | null = null
+  ): void {
     this.lastReplayData = replay;
     this.hasRecordedClip = true;
     this.openedFromInlineList = fromInlineList;
+    this.activeCloudReplayId = cloudReplayId;
     this.pendingPlayerOpen = true;
   }
 

@@ -5,6 +5,7 @@ import { PENDING_INVITE_STORAGE_KEY, gameUI } from '../../src/ui/state/gameUI.sv
 import { userProfile } from '../../src/ui/state/userProfile.svelte.js';
 import Gatekeeper from '../../src/ui/screens/Gatekeeper.svelte';
 import Lobby from '../../src/ui/screens/Lobby.svelte';
+import TeamSelectModal from '../../src/ui/modals/TeamSelectModal.svelte';
 
 function makeMemoryStorage() {
   const store = new Map<string, string>();
@@ -54,6 +55,18 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
 
   describe('1. Invite URL extraction edge cases', () => {
     it('extracts room ID from #room=XYZ, #/room/XYZ, #room/XYZ and ?room=XYZ', () => {
+      expect(
+        gameUI.extractRoomIdFromLocation({ pathname: '/room/TEST01', hash: '', search: '' })
+      ).toBe('TEST01');
+      expect(
+        gameUI.extractRoomIdFromLocation({ pathname: '/room/Copa_2026-A/', hash: '', search: '' })
+      ).toBe('Copa_2026-A');
+      expect(
+        gameUI.extractRoomIdFromLocation({ pathname: '/room/ab', hash: '', search: '' })
+      ).toBeNull();
+      expect(
+        gameUI.extractRoomIdFromLocation({ pathname: '/room/bad/extra', hash: '', search: '' })
+      ).toBeNull();
       expect(gameUI.extractRoomIdFromLocation({ hash: '#room=XYZ-01', search: '' })).toBe('XYZ-01');
       expect(gameUI.extractRoomIdFromLocation({ hash: '#foo=1&room=ABC_99', search: '' })).toBe(
         'ABC_99'
@@ -175,6 +188,23 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
 
       gameUI.clearRoomInviteUrl();
       expect(replaceStateMock).toHaveBeenCalledWith(null, '', '/');
+
+      replaceStateMock.mockClear();
+      vi.stubGlobal('window', {
+        location: {
+          href: 'https://legacyx.test/room/TEST01?ref=wa',
+          pathname: '/room/TEST01',
+          search: '?ref=wa',
+          hash: ''
+        },
+        history: {
+          state: null,
+          replaceState: replaceStateMock
+        }
+      });
+
+      gameUI.clearRoomInviteUrl();
+      expect(replaceStateMock).toHaveBeenCalledWith(null, '', '/play?ref=wa');
     });
   });
 
@@ -232,6 +262,29 @@ describe('Room Invite Links (#room=ID / ?room=ID) & Gatekeeper/Lobby Integration
       const { container } = render(Lobby);
       expect(container.textContent).toContain('SALA PRIVADA');
       expect(container.textContent).toContain('Sala PRIV-123');
+    });
+  });
+
+  describe('5. TeamSelectModal canonical /room/:id copy link', () => {
+    it('copies canonical /room/<roomCode> link when clicking INVITAR', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText }
+      });
+
+      gameUI.matchId = 'TEST01';
+      gameUI.players = [{ id: 1, name: 'HostPlayer', team: 0, isAdmin: true } as any];
+      gameUI.localPlayerId = 1;
+
+      const { container } = render(TeamSelectModal);
+      const inviteBtn = container.querySelector('#btn-header-copy-link') as HTMLButtonElement;
+      expect(inviteBtn).not.toBeNull();
+      await fireEvent.click(inviteBtn);
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0]?.[0]).toMatch(/\/room\/TEST01$/);
+      expect(writeText.mock.calls[0]?.[0]).not.toContain('#room=');
     });
   });
 });

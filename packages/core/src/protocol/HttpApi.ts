@@ -29,6 +29,7 @@ import type {
   UserRole
 } from './DomainDtos.js';
 import type { ProfileAttribution } from '../analytics/attribution.js';
+import type { PublicHttpApiContract } from './PublicHttpApi.js';
 
 export interface ApiErrorResponse {
   success: false;
@@ -58,7 +59,7 @@ export interface HttpApiEndpointSpec<
   response: TResponse;
 }
 
-export interface HttpApiContract {
+export interface HttpApiContract extends PublicHttpApiContract {
   '/api/health': HttpApiEndpointSpec<
     'GET',
     {
