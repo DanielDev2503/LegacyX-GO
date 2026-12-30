@@ -33,9 +33,11 @@
     type GuestUpgradeContext
   } from '../components/GuestUpgradeModal.svelte';
   import LobbyIcons from '../components/LobbyIcons.svelte';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
   import SidebarAdSlot from '../components/ads/SidebarAdSlot.svelte';
   import RewardedCoinsButton from '../components/ads/RewardedCoinsButton.svelte';
   import ReferralWelcomeBanner from '../components/ReferralWelcomeBanner.svelte';
+  import { createHorizontalSeparatorHandlers } from '../utils/keyboardWidgets.js';
   import { i18nState } from '../../i18n/locale.svelte.js';
   import { bootstrapGameplayI18n } from '../../i18n/gameplayBootstrap.js';
   bootstrapGameplayI18n();
@@ -52,38 +54,22 @@
   let roomFilterChip = $state<'all' | 'ranked' | 'open'>('all');
   let inspectedRoomId = $state<string | null>(null);
   let roomPreviewCanvas = $state<HTMLCanvasElement | null>(null);
+  const LOBBY_CHAT_MIN_WIDTH = 340;
+  const LOBBY_CHAT_MAX_WIDTH = 640;
   let lobbyChatWidth = $state(420);
   let isResizingLobbyChat = $state(false);
   let guestUpgradeContext = $state<GuestUpgradeContext | null>(null);
   const canDragResizeLobbyChat = $derived(!gameUI.isMobileLayout && !gameUI.hasCoarsePointer);
-  let lobbyResizeCleanup: (() => void) | null = null;
-  onDestroy(() => {
-    lobbyResizeCleanup?.();
-    lobbyResizeCleanup = null;
+  const lobbyChatResize = createHorizontalSeparatorHandlers({
+    getValue: () => lobbyChatWidth,
+    isEnabled: () => canDragResizeLobbyChat,
+    min: LOBBY_CHAT_MIN_WIDTH,
+    max: LOBBY_CHAT_MAX_WIDTH,
+    invertHorizontal: true,
+    onChange: (next) => (lobbyChatWidth = next),
+    onResizingChange: (active) => (isResizingLobbyChat = active)
   });
-  function startLobbyChatResize(e: PointerEvent) {
-    if (!canDragResizeLobbyChat || typeof window === 'undefined') return;
-    e.preventDefault();
-    lobbyResizeCleanup?.();
-    isResizingLobbyChat = true;
-    const startX = e.clientX;
-    const startW = lobbyChatWidth;
-    const onMove = (ev: PointerEvent) => {
-      const delta = startX - ev.clientX;
-      lobbyChatWidth = Math.max(340, Math.min(640, startW + delta));
-    };
-    const cleanup = () => {
-      isResizingLobbyChat = false;
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', cleanup);
-      window.removeEventListener('pointercancel', cleanup);
-      if (lobbyResizeCleanup === cleanup) lobbyResizeCleanup = null;
-    };
-    lobbyResizeCleanup = cleanup;
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', cleanup);
-    window.addEventListener('pointercancel', cleanup);
-  }
+  onDestroy(() => lobbyChatResize.destroy());
   const visibleLobbyRooms = $derived.by(() => {
     const base = gameUI.filteredRooms;
     if (roomFilterChip === 'ranked') return base.filter((r) => r.roomType === 'ranked');
@@ -323,9 +309,6 @@
       } else if (gameUI.roomDisconnectNotice) {
         e.preventDefault();
         dismissRoomDisconnectNotice();
-      } else if (chatStore.isMobileLobbyDrawerOpen) {
-        e.preventDefault();
-        chatStore.toggleMobileDrawer(false);
       }
     }
   }
@@ -418,6 +401,7 @@
                 <input
                   type="search"
                   class="room-search-input"
+                  aria-label={i18nState.lobby.searchRoomsPlaceholder}
                   placeholder={i18nState.lobby.searchRoomsPlaceholder}
                   value={searchDraft}
                   oninput={handleSearchInput}
@@ -691,21 +675,30 @@
         if (e.target === e.currentTarget) chatStore.toggleMobileDrawer(false);
       }}
     >
-      <aside
+      <div
+        id="lobby-chat-drawer-dialog"
         class="chat-drawer"
         class:is-resizing={isResizingLobbyChat}
         style:width={canDragResizeLobbyChat ? `${lobbyChatWidth}px` : undefined}
+        role="dialog"
+        aria-modal="true"
         aria-label="Chat multicanal de LegacyX"
+        use:accessibleDialog={{ modal: true, onClose: () => chatStore.toggleMobileDrawer(false) }}
       >
         {#if canDragResizeLobbyChat}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
           <div
             class="chat-drawer-resize-handle"
             role="separator"
             aria-orientation="vertical"
             aria-label="Arrastra para ajustar el ancho del chat"
+            aria-valuenow={lobbyChatWidth}
+            aria-valuemin={LOBBY_CHAT_MIN_WIDTH}
+            aria-valuemax={LOBBY_CHAT_MAX_WIDTH}
+            aria-valuetext={`${lobbyChatWidth}px`}
             tabindex="0"
-            onpointerdown={startLobbyChatResize}
+            onpointerdown={lobbyChatResize.onPointerDown}
+            onkeydown={lobbyChatResize.onKeydown}
           ></div>
         {/if}
         <div class="drawer-head">
@@ -721,7 +714,7 @@
         <div class="drawer-body">
           <UnifiedChat onOpenGuestUpgrade={openGuestUpgrade} />
         </div>
-      </aside>
+      </div>
     </div>
   {/if}
 
@@ -736,8 +729,18 @@
   <!-- PASSWORD PROMPT MODAL -->
   {#if gameUI.activeModal === 'PASSWORD_PROMPT' && gameUI.pendingPasswordRoom}
     <div class="modal-backdrop" role="presentation">
-      <div class="password-modal-card">
-        <h3 class="modal-title">SALA PRIVADA</h3>
+      <div
+        class="password-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="password-modal-title"
+        use:accessibleDialog={{
+          modal: true,
+          initialFocus: '.modal-password-input',
+          onClose: () => gameUI.closeModal()
+        }}
+      >
+        <h3 id="password-modal-title" class="modal-title">SALA PRIVADA</h3>
         <p class="modal-sub">
           Introduce la clave de acceso para <strong>{gameUI.pendingPasswordRoom.name}</strong>:
         </p>
@@ -745,6 +748,7 @@
         <input
           type="password"
           class="modal-password-input"
+          aria-label="Contraseña de la sala"
           placeholder="Contraseña de la sala..."
           bind:value={passwordInput}
           onkeydown={(e) => e.key === 'Enter' && handleConfirmPassword()}
@@ -1372,8 +1376,15 @@
   }
 
   .chat-drawer-resize-handle:hover,
+  .chat-drawer-resize-handle:focus-visible,
   .chat-drawer.is-resizing .chat-drawer-resize-handle {
     background: rgba(56, 189, 248, 0.36);
+  }
+
+  .chat-drawer-resize-handle:focus-visible {
+    outline: 2px solid #00e5ff;
+    outline-offset: 0;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.55);
   }
 
   .drawer-head {

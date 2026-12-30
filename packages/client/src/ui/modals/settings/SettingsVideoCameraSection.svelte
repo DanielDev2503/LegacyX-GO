@@ -2,6 +2,7 @@
   import { gameUI, type CanvasResolutionMode } from '../../state/gameUI.svelte.js';
   import { soundFX } from '../../../audio/SoundFX.js';
   import { tooltip } from '../../actions/tooltip.js';
+  import AccessibleRangeSlider from '../../components/AccessibleRangeSlider.svelte';
 
   const FPS_CAP_OPTIONS: readonly { value: 0 | 30 | 60 | 120 | 144 | 240; label: string }[] = [
     { value: 30, label: '30' },
@@ -60,7 +61,7 @@
     <div class="slider-meta">
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
-          Zoom de la cámara
+          <span id="video-camera-zoom-label">Zoom de la cámara</span>
           <span
             class="info-tooltip-wrapper"
             tabindex="0"
@@ -102,13 +103,12 @@
           gameUI.saveSettings();
         }}>-</button
       >
-      <input
-        type="range"
-        class="custom-slider"
-        min="0.40"
-        max="2.50"
-        step="0.05"
-        style:--val-percent="{((gameUI.settings.cameraZoom - 0.4) / (2.5 - 0.4)) * 100}%"
+      <AccessibleRangeSlider
+        labelledBy="video-camera-zoom-label"
+        min={0.4}
+        max={2.5}
+        step={0.05}
+        style="--val-percent: {((gameUI.settings.cameraZoom - 0.4) / (2.5 - 0.4)) * 100}%;"
         value={gameUI.settings.cameraZoom}
         oninput={(e) => {
           const val = Math.max(
@@ -278,7 +278,7 @@
     <div class="slider-meta">
       <div class="setting-copy">
         <span class="setting-title label-with-tooltip">
-          Extrapolación manual (0 - 250 ms)
+          <span id="video-extrapolation-label">Extrapolación manual (0 - 250 ms)</span>
           <span
             class="info-tooltip-wrapper"
             tabindex="0"
@@ -348,15 +348,14 @@
         </button>
       </div>
     </div>
-    <input
+    <AccessibleRangeSlider
       id="slider-extrapolation-ms"
-      type="range"
-      class="custom-slider"
-      min="0"
-      max="250"
-      step="5"
+      labelledBy="video-extrapolation-label"
+      min={0}
+      max={250}
+      step={5}
       disabled={gameUI.settings.autoExtrapolation !== false}
-      style:--val-percent="{(gameUI.extrapolationMs / 250) * 100}%"
+      style="--val-percent: {(gameUI.extrapolationMs / 250) * 100}%;"
       value={gameUI.extrapolationMs}
       oninput={(e) => {
         gameUI.setExtrapolationMs(Number((e.currentTarget as HTMLInputElement).value));

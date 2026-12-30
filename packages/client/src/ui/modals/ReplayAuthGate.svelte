@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AccessibleFileTrigger from '../components/AccessibleFileTrigger.svelte';
+
   const {
     mode = 'auth',
     onLocalFilePicked,
@@ -33,15 +35,9 @@
       automáticamente hasta 10 grabaciones en la nube y exportarlas a video WebM con HUD.
     </p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
-      <label class="cyber-btn" style="cursor:pointer;">
-        <input
-          type="file"
-          accept=".lxr,.json,.gz"
-          style="display:none;"
-          onchange={onLocalFilePicked}
-        />
+      <AccessibleFileTrigger class="cyber-btn" accept=".lxr,.json,.gz" onchange={onLocalFilePicked}>
         <span>CARGAR .LXR LOCAL</span>
-      </label>
+      </AccessibleFileTrigger>
       <button type="button" class="cyber-btn accent" onclick={onGoToGatekeeper}>
         INICIAR SESIÓN / CREAR CUENTA
       </button>
@@ -78,7 +74,7 @@
     color: #94a3b8;
     line-height: 1.45;
   }
-  .cyber-btn {
+  .auth-gate-box :global(.cyber-btn) {
     display: inline-flex;
     align-items: center;
     gap: 6px;
