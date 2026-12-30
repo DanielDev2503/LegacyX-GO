@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { gameUI } from '../state/gameUI.svelte.js';
   import { userProfile } from '../state/userProfile.svelte.js';
   import { soundFX } from '../../audio/SoundFX.js';
@@ -22,6 +22,11 @@
     getMentionCandidates,
     segmentChatMentions
   } from '../utils/chatMentions.js';
+  import {
+    dispatchInGameChatKeyDown,
+    getInGameChatPlaceholder,
+    restoreInGameChatEscapeFocus
+  } from '../utils/chatKeyboard.js';
   let recAuthWarning = $state<string | null>(null);
   let recAuthWarningTimer: ReturnType<typeof setTimeout> | null = null;
   let dbgRttMs = $state(0);
@@ -75,8 +80,10 @@
   let chatMessage = $state('');
   let chatCursor = $state(0);
   let mentionIndex = $state(0);
+  let dismissedMentionKey = $state<string | null>(null);
   let isChatInputActive = $state(false);
   let chatInputEl = $state<HTMLInputElement | null>(null);
+  let mobileChatToggleEl = $state<HTMLButtonElement | null>(null);
   let chatScrollEl = $state<HTMLDivElement | null>(null);
   let chatContainerEl = $state<HTMLDivElement | null>(null);
   let telemetryEl = $state<HTMLElement | null>(null);
@@ -265,8 +272,19 @@
       : []
   );
 
+  const activeMentionKey = $derived(
+    activeMentionToken
+      ? `${activeMentionToken.start}:${activeMentionToken.end}:${activeMentionToken.query}`
+      : null
+  );
+
   const isMentionMenuOpen = $derived(
-    Boolean(isChatInputActive && activeMentionToken && mentionCandidates.length > 0)
+    Boolean(
+      isChatInputActive &&
+      activeMentionToken &&
+      mentionCandidates.length > 0 &&
+      activeMentionKey !== dismissedMentionKey
+    )
   );
 
   $effect(() => {
@@ -339,6 +357,7 @@
     chatMessage = nextText;
     chatCursor = nextCursor;
     mentionIndex = 0;
+    dismissedMentionKey = null;
     queueMicrotask(() => {
       if (chatInputEl) {
         chatInputEl.focus();
@@ -555,6 +574,7 @@
       chatMessage = '';
       chatCursor = 0;
     }
+    dismissedMentionKey = null;
     isHudDmPickerOpen = false;
     isChatInputActive = false;
     gameUI.isChatFocused = false;
@@ -565,52 +585,35 @@
   }
 
   function handleChatKeyDown(e: KeyboardEvent) {
-    if (isMentionMenuOpen) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        e.stopPropagation();
-        mentionIndex = (mentionIndex + 1) % mentionCandidates.length;
-        return;
+    dispatchInGameChatKeyDown(e, {
+      isMentionMenuOpen,
+      onMentionNext: () => (mentionIndex = (mentionIndex + 1) % mentionCandidates.length),
+      onMentionPrev: () =>
+        (mentionIndex = (mentionIndex - 1 + mentionCandidates.length) % mentionCandidates.length),
+      onMentionSelect: () => selectMentionCandidate(mentionIndex),
+      onMentionDismiss: () => (dismissedMentionKey = activeMentionKey),
+      onCycleChannel: () => {
+        isHudDmPickerOpen = false;
+        chatStore.cycleInGameChannel();
+      },
+      onSend: handleSendChat,
+      onEscape: () => {
+        chatMessage = '';
+        chatCursor = 0;
+        dismissedMentionKey = null;
+        isHudDmPickerOpen = false;
+        isChatInputActive = false;
+        gameUI.isChatFocused = false;
+        if (gameUI.isMobileLayout) isMobileChatOpen = false;
+        restoreInGameChatEscapeFocus({
+          isMobileLayout: gameUI.isMobileLayout,
+          chatContainerEl,
+          mobileChatToggleEl,
+          chatInputEl,
+          waitForDomFlush: tick
+        });
       }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopPropagation();
-        mentionIndex = (mentionIndex - 1 + mentionCandidates.length) % mentionCandidates.length;
-        return;
-      }
-      if (e.key === 'Tab' || e.key === 'Enter' || e.code === 'NumpadEnter') {
-        e.preventDefault();
-        e.stopPropagation();
-        selectMentionCandidate(mentionIndex);
-        return;
-      }
-    }
-
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      e.stopPropagation();
-      isHudDmPickerOpen = false;
-      chatStore.cycleInGameChannel();
-      return;
-    }
-
-    if (e.key === 'Enter' || e.code === 'NumpadEnter') {
-      e.preventDefault();
-      e.stopPropagation();
-      handleSendChat();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      chatMessage = '';
-      chatCursor = 0;
-      isHudDmPickerOpen = false;
-      isChatInputActive = false;
-      gameUI.isChatFocused = false;
-      if (gameUI.isMobileLayout) {
-        isMobileChatOpen = false;
-      }
-      chatInputEl?.blur();
-    }
+    });
   }
 
   function focusChat() {
@@ -1638,6 +1641,7 @@
   {#if !gameUI.isTutorialMode && gameUI.isMobileLayout && !isMobileChatOpen && gameUI.activeModal === 'NONE' && !gameUI.isHudEditorOpen}
     <div class="mobile-chat-collapsed" aria-label="Chat contraído">
       <button
+        bind:this={mobileChatToggleEl}
         type="button"
         id="btn-mobile-chat-toggle"
         class="mobile-chat-toggle-btn"
@@ -2044,19 +2048,13 @@
           bind:this={chatInputEl}
           type="text"
           class="chat-text-input"
-          placeholder={chatStore.activeInGameChannel === 'global'
-            ? chatStore.canWriteGlobal
-              ? `Chat Global (${chatStore.globalRegion}) · Tab cambia canal...`
-              : 'Solo lectura en Global (Nivel 3 + cuenta verificada)'
-            : chatStore.activeInGameChannel === 'club'
-              ? 'Chat de Club (/c) · Tab cambia canal...'
-              : chatStore.activeInGameChannel === 'dm'
-                ? chatStore.activeDmPeerName
-                  ? `Privado para ${chatStore.activeDmPeerName} (/r responde)...`
-                  : 'Usa /w <nick> <msg> o elige contacto...'
-                : gameUI.isMobileLayout
-                  ? 'Escribe un mensaje (@usuario, @all)...'
-                  : 'Enter para escribir (@usuario, /s /c /g /w /r, Tab)...'}
+          placeholder={getInGameChatPlaceholder({
+            activeChannel: chatStore.activeInGameChannel,
+            canWriteGlobal: chatStore.canWriteGlobal,
+            globalRegion: chatStore.globalRegion,
+            activeDmPeerName: chatStore.activeDmPeerName,
+            isMobileLayout: gameUI.isMobileLayout
+          })}
           bind:value={chatMessage}
           oninput={syncChatCursor}
           onclick={syncChatCursor}
