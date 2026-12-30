@@ -8,6 +8,7 @@
   import { soundFX } from '../../audio/SoundFX.js';
   import LobbyIcons from '../components/LobbyIcons.svelte';
   import { i18nState } from '../../i18n/locale.svelte.js';
+  import { accessibleDialog } from '../actions/accessibleDialog.js';
 
   interface Props {
     onExit: () => void;
@@ -199,10 +200,20 @@
   {/if}
 
   {#if showControlsPopup}
-    <div class="tut-controls-card" data-testid="tutorial-controls-sheet">
+    <div
+      class="tut-controls-card"
+      data-testid="tutorial-controls-sheet"
+      role="dialog"
+      aria-label="Controles Rápidos"
+      use:accessibleDialog={{ modal: false, onClose: () => (showControlsPopup = false) }}
+    >
       <div class="cc-head">
         <strong>Controles Rápidos</strong>
-        <button type="button" onclick={() => (showControlsPopup = false)}>✕</button>
+        <button
+          type="button"
+          aria-label="Cerrar controles"
+          onclick={() => (showControlsPopup = false)}>✕</button
+        >
       </div>
       <div class="cc-grid">
         {#if isTouch}
@@ -241,7 +252,14 @@
 
   {#if engineTutorialController.isFinished}
     <div class="tut-finish-backdrop">
-      <div class="tut-finish-card" data-testid="tutorial-complete-card">
+      <div
+        class="tut-finish-card"
+        data-testid="tutorial-complete-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Entrenamiento completado"
+        use:accessibleDialog={{ modal: true, onClose: onExit }}
+      >
         <span class="fin-badge">ENTRENAMIENTO COMPLETADO</span>
         <h3>¡Dominas todas las mecánicas!</h3>
         <p>Ya estás listo para jugar Práctica Libre o competir en salas online.</p>

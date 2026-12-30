@@ -18,9 +18,16 @@
   } from '../../config/cosmeticsCatalog.js';
   import { KIT_COLOR_PALETTE } from '../../utils/kitPatterns.js';
   import MatchScoreboard from '../../components/MatchScoreboard.svelte';
+  import ColorSwatchGroup from '../../components/ColorSwatchGroup.svelte';
+  import SelectionButtonGroup from '../../components/SelectionButtonGroup.svelte';
   import GuestLockCard from './GuestLockCard.svelte';
 
   const { onClose }: { onClose: () => void } = $props();
+
+  const BALL_MODE_OPTIONS: readonly { id: 'texture' | 'color'; label: string }[] = [
+    { id: 'texture', label: 'Diseño' },
+    { id: 'color', label: 'Color sólido' }
+  ];
 
   const BALL_TEXTURE_OPTIONS: readonly {
     id: Exclude<BallSkinType, 'solid'>;
@@ -247,59 +254,53 @@
         <!-- Personalización del Balón -->
         <div class="graphics-card">
           <div class="card-header-flex">
-            <h4 class="card-title">Personalización del Balón</h4>
-            <div class="exclusive-mode-selector">
-              <button
-                type="button"
-                class="mode-choice-btn"
-                class:active={gameUI.settings.ballMode === 'texture'}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  gameUI.settings.ballMode = 'texture';
-                  gameUI.saveSettings();
-                }}
-              >
-                Diseño
-              </button>
-              <button
-                type="button"
-                class="mode-choice-btn"
-                class:active={gameUI.settings.ballMode === 'color'}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  gameUI.settings.ballMode = 'color';
-                  gameUI.saveSettings();
-                }}
-              >
-                Color sólido
-              </button>
-            </div>
+            <h4 id="settings-ball-customization-title" class="card-title">
+              Personalización del Balón
+            </h4>
+            <SelectionButtonGroup
+              options={BALL_MODE_OPTIONS}
+              value={gameUI.settings.ballMode}
+              containerClass="exclusive-mode-selector"
+              buttonClass="mode-choice-btn"
+              activeClass="active"
+              ariaLabel="Modo de visualización del balón"
+              onSelect={(mode) => {
+                soundFX.playUIClick();
+                gameUI.settings.ballMode = mode.id;
+                gameUI.saveSettings();
+              }}
+            >
+              {#snippet children(mode)}
+                {mode.label}
+              {/snippet}
+            </SelectionButtonGroup>
           </div>
 
           {#if gameUI.settings.ballMode === 'texture'}
-            <div class="ball-cards-grid">
-              {#each BALL_TEXTURE_OPTIONS as ball (ball.id)}
-                <button
-                  type="button"
-                  class="ball-card"
-                  class:selected={gameUI.settings.ballSkin === ball.id}
-                  onclick={() => {
-                    soundFX.playUIClick();
-                    gameUI.settings.ballSkin = ball.id;
-                    gameUI.saveSettings();
-                  }}
-                >
-                  <div class="ball-circle">
-                    <canvas width="84" height="84" use:ballPreview={{ skin: ball.id as BallSkin }}
-                    ></canvas>
-                  </div>
-                  <strong class="ball-name">{ball.label}</strong>
-                  {#if ball.era}
-                    <span class="ball-era-badge">{ball.era}</span>
-                  {/if}
-                </button>
-              {/each}
-            </div>
+            <SelectionButtonGroup
+              options={BALL_TEXTURE_OPTIONS}
+              value={gameUI.settings.ballSkin}
+              containerClass="ball-cards-grid"
+              buttonClass="ball-card"
+              activeClass="selected"
+              ariaLabelledby="settings-ball-customization-title"
+              onSelect={(ball) => {
+                soundFX.playUIClick();
+                gameUI.settings.ballSkin = ball.id;
+                gameUI.saveSettings();
+              }}
+            >
+              {#snippet children(ball)}
+                <div class="ball-circle">
+                  <canvas width="84" height="84" use:ballPreview={{ skin: ball.id as BallSkin }}
+                  ></canvas>
+                </div>
+                <strong class="ball-name">{ball.label}</strong>
+                {#if ball.era}
+                  <span class="ball-era-badge">{ball.era}</span>
+                {/if}
+              {/snippet}
+            </SelectionButtonGroup>
           {:else}
             <div class="solid-color-picker-box">
               <div
@@ -313,24 +314,13 @@
                   <span>Color plano del balón</span>
                   <strong>{getPaletteColorName(gameUI.settings.ballCustomColor)}</strong>
                 </div>
-                <div
-                  class="palette-swatch-grid compact"
-                  role="listbox"
-                  aria-label="Paleta de color del balón"
-                >
-                  {#each KIT_COLOR_PALETTE as swatch (swatch.hex)}
-                    <button
-                      type="button"
-                      class="palette-swatch"
-                      class:active={gameUI.settings.ballCustomColor?.toLowerCase() ===
-                        swatch.hex.toLowerCase()}
-                      style="background-color: {swatch.hex};"
-                      title={swatch.name}
-                      aria-label={swatch.name}
-                      onclick={() => selectBallPaletteColor(swatch.hex)}
-                    ></button>
-                  {/each}
-                </div>
+                <ColorSwatchGroup
+                  options={KIT_COLOR_PALETTE}
+                  value={gameUI.settings.ballCustomColor}
+                  compact={true}
+                  ariaLabel="Paleta de color del balón"
+                  onSelect={selectBallPaletteColor}
+                />
               </div>
             </div>
           {/if}
@@ -339,41 +329,44 @@
         <!-- Personalización del Marcador -->
         <div class="graphics-card">
           <div class="card-header-flex">
-            <h4 class="card-title">Personalización del Marcador</h4>
+            <h4 id="settings-scoreboard-customization-title" class="card-title">
+              Personalización del Marcador
+            </h4>
             <span class="val-badge"
               >{SCOREBOARD_DESIGN_OPTIONS.find((s) => s.id === gameUI.settings.scoreboardDesign)
                 ?.label || 'Original LegacyX'}</span
             >
           </div>
-          <div class="scoreboard-cards-grid">
-            {#each SCOREBOARD_DESIGN_OPTIONS as sb (sb.id)}
-              <button
-                type="button"
-                class="scoreboard-design-card"
-                class:selected={gameUI.settings.scoreboardDesign === sb.id}
-                onclick={() => {
-                  soundFX.playUIClick();
-                  gameUI.saveSettings({ scoreboardDesign: sb.id });
-                }}
-              >
-                <div class="scoreboard-live-preview">
-                  <MatchScoreboard
-                    design={sb.id}
-                    redScore={2}
-                    blueScore={1}
-                    clockText="02:30"
-                    redKit={gameUI.settings.localKit}
-                    blueKit={gameUI.settings.visitorKit}
-                    compact={true}
-                  />
-                </div>
-                <div class="scoreboard-card-meta">
-                  <strong class="ball-name">{sb.label}</strong>
-                  <span class="ball-era-badge">{sb.era}</span>
-                </div>
-              </button>
-            {/each}
-          </div>
+          <SelectionButtonGroup
+            options={SCOREBOARD_DESIGN_OPTIONS}
+            value={gameUI.settings.scoreboardDesign}
+            containerClass="scoreboard-cards-grid"
+            buttonClass="scoreboard-design-card"
+            activeClass="selected"
+            ariaLabelledby="settings-scoreboard-customization-title"
+            onSelect={(sb) => {
+              soundFX.playUIClick();
+              gameUI.saveSettings({ scoreboardDesign: sb.id });
+            }}
+          >
+            {#snippet children(sb)}
+              <div class="scoreboard-live-preview">
+                <MatchScoreboard
+                  design={sb.id}
+                  redScore={2}
+                  blueScore={1}
+                  clockText="02:30"
+                  redKit={gameUI.settings.localKit}
+                  blueKit={gameUI.settings.visitorKit}
+                  compact={true}
+                />
+              </div>
+              <div class="scoreboard-card-meta">
+                <strong class="ball-name">{sb.label}</strong>
+                <span class="ball-era-badge">{sb.era}</span>
+              </div>
+            {/snippet}
+          </SelectionButtonGroup>
         </div>
 
         <!-- Personalización del Diseño de Cancha -->

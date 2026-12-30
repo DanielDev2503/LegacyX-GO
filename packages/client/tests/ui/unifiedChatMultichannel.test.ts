@@ -200,17 +200,118 @@ describe('Phase 2 Unified Multichannel Chat (Sala, Club, Privado, Global)', () =
     expect(chatStore.activeDmMessages).toHaveLength(1);
   });
 
-  it('renders InGameHUD, ChatBox, UnifiedChat, and SocialDrawer cleanly with interactive channel cycling', async () => {
+  it('renders InGameHUD, UnifiedChat, and SocialDrawer cleanly with Alt+C channel cycling and accessible Tab/Escape focus', async () => {
     gameUI.currentScreen = 'IN_GAME';
     gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
+    gameUI.rosterPlayers = [
+      { id: 'p-1', name: 'CapitanMe', nickname: 'CapitanMe', team: 'red' } as any,
+      { id: 'p-2', name: 'Delantero', nickname: 'Delantero', team: 'blue' } as any
+    ];
     chatStore.enterRoom();
 
     const hudView = render(InGameHUD);
-    const hudInput = hudView.container.querySelector('.hud-chat-input, input[type="text"]');
+    const hudInput = hudView.container.querySelector<HTMLInputElement>(
+      '.chat-text-input, input[type="text"]'
+    );
     expect(hudInput).not.toBeNull();
-    await fireEvent.keyDown(hudInput!, { key: 'Tab' });
+    expect(hudInput!.placeholder).toContain('Alt+C');
+    expect(hudInput!.placeholder).not.toContain('Tab');
+
+    hudInput!.focus();
+    expect(document.activeElement).toBe(hudInput);
+
+    // Tab and Shift+Tab must not be trapped or cycle channels
+    const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    hudInput!.dispatchEvent(tabEvent);
+    expect(tabEvent.defaultPrevented).toBe(false);
+    expect(chatStore.activeInGameChannel).toBe('room');
+
+    const shiftTabEvent = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true
+    });
+    hudInput!.dispatchEvent(shiftTabEvent);
+    expect(shiftTabEvent.defaultPrevented).toBe(false);
+    expect(chatStore.activeInGameChannel).toBe('room');
+
+    // Alt+C cycles channels and prevents default character insertion (e.g. macOS Option+C -> 'ç')
+    const altCEvent = new KeyboardEvent('keydown', {
+      key: 'c',
+      code: 'KeyC',
+      altKey: true,
+      bubbles: true,
+      cancelable: true
+    });
+    hudInput!.dispatchEvent(altCEvent);
+    await Promise.resolve();
+    expect(altCEvent.defaultPrevented).toBe(true);
     expect(chatStore.activeInGameChannel).toBe('club');
+    expect(hudInput!.placeholder).toContain('Alt+C');
+
+    // Mention popup: Shift+Tab does not trap focus, Escape dismisses popup without dropping focus
+    await fireEvent.input(hudInput!, { target: { value: '@Del' } });
+    hudInput!.setSelectionRange(4, 4);
+    await fireEvent.keyUp(hudInput!);
+    expect(hudView.container.querySelector('.mention-popup')).not.toBeNull();
+
+    const mentionShiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true
+    });
+    hudInput!.dispatchEvent(mentionShiftTab);
+    expect(mentionShiftTab.defaultPrevented).toBe(false);
+
+    const mentionEsc = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true
+    });
+    hudInput!.dispatchEvent(mentionEsc);
+    await Promise.resolve();
+    expect(mentionEsc.defaultPrevented).toBe(true);
+    expect(hudView.container.querySelector('.mention-popup')).toBeNull();
+    expect(document.activeElement).toBe(hudInput);
+    expect(hudInput!.value).toBe('@Del');
+
+    // Pressing Escape when mention popup is closed clears input and restores focus to active channel tab
+    const escapeEvent = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true
+    });
+    hudInput!.dispatchEvent(escapeEvent);
+    await Promise.resolve();
+    expect(escapeEvent.defaultPrevented).toBe(true);
+    expect(hudInput!.value).toBe('');
+    const activeTab = hudView.container.querySelector<HTMLButtonElement>(
+      '.chat-channel-tabs [role="tab"][aria-selected="true"]'
+    );
+    expect(activeTab).not.toBeNull();
+    expect(document.activeElement).toBe(activeTab);
     hudView.unmount();
+
+    // Mobile layout: Escape closes mobile chat and restores focus to #btn-mobile-chat-toggle
+    gameUI.setViewportEnvironment(390, 844, true, true, false, false);
+    const mobileHudView = render(InGameHUD);
+    const mobileToggle =
+      mobileHudView.container.querySelector<HTMLButtonElement>('#btn-mobile-chat-toggle');
+    expect(mobileToggle).not.toBeNull();
+    await fireEvent.click(mobileToggle!);
+    const mobileInput = mobileHudView.container.querySelector<HTMLInputElement>('.chat-text-input');
+    expect(mobileInput).not.toBeNull();
+    mobileInput!.focus();
+    await fireEvent.keyDown(mobileInput!, { key: 'Escape' });
+    await Promise.resolve();
+    const restoredMobileToggle =
+      mobileHudView.container.querySelector<HTMLButtonElement>('#btn-mobile-chat-toggle');
+    expect(restoredMobileToggle).not.toBeNull();
+    expect(document.activeElement).toBe(restoredMobileToggle);
+    mobileHudView.unmount();
+    gameUI.setViewportEnvironment(1280, 720, false, false, false, false);
 
     const unifiedView = render(UnifiedChat);
     expect(unifiedView.container.firstElementChild).not.toBeNull();

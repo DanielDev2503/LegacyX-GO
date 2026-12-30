@@ -30,7 +30,7 @@
 >
   <input
     type="file"
-    class="accessible-file-input"
+    class="accessible-file-input sr-only"
     {accept}
     {disabled}
     aria-label={ariaLabel}
